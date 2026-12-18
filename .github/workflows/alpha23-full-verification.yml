@@ -51,7 +51,9 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          python tools/run_tests.py --all -j 4 -t 180 2>&1 | tee test-results/full-suite.log
+          # The hosted runner reports 2 CPUs. Keep test-file parallelism at 2 so
+          # timing-sensitive local load tests are not distorted by CPU oversubscription.
+          python tools/run_tests.py --all -j 2 -t 180 2>&1 | tee test-results/full-suite.log
       - name: Static code and SQL validation
         shell: bash
         run: |
