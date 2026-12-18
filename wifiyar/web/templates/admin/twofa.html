@@ -1,0 +1,8 @@
+{% extends "admin/base.html" %}{% block body %}<div class="narrow"><h1>امنیت ورود (دو مرحله‌ای)</h1>{# Set up or remove two-step sign-in (TOTP) for the signed-in staff member. #}
+{% if required and not enabled %}<div class="flash error">برای نقش شما فعال‌سازی ورود دو مرحله‌ای الزامی است.</div>{% endif %}
+{% if enabled %}<div class="card"><p><span class="pill ok">فعال است</span></p><p class="hint">برای غیرفعال‌کردن، رمز و کد فعلی را وارد کنید.</p>
+<form method="post">{{ csrf_field() }}<input type="hidden" name="act" value="disable"><label>رمز عبور</label><input name="password" type="password" required><label>کد ۶ رقمی</label><input name="code" class="ltr" inputmode="numeric" required><br><br><button class="danger">غیرفعال‌کردن</button></form></div>
+{% elif secret %}<div class="card"><h2>۱) برنامهٔ احراز هویت را نصب کنید</h2><p class="hint">Google Authenticator، Microsoft Authenticator، Aegis و مشابه آن‌ها.</p>
+<h2>۲) این کلید را در برنامه وارد کنید (افزودن حساب ▸ وارد کردن کلید)</h2><p><span class="code">{{ grouped }}</span></p><p class="hint">نوع: مبتنی بر زمان · یا این نشانی را در برنامه‌هایی که پشتیبانی می‌کنند باز کنید:</p><p class="ltr mut brk">{{ uri }}</p>
+<h2>۳) کد ۶ رقمی که برنامه نشان می‌دهد را وارد کنید</h2><form method="post">{{ csrf_field() }}<input type="hidden" name="act" value="enable"><div class="row"><input name="code" class="ltr" inputmode="numeric" required><button>تأیید و فعال‌سازی</button></div></form></div>
+{% else %}<div class="card"><p>با ورود دو مرحله‌ای، حتی اگر رمز شما لو برود، بدون گوشی شما کسی وارد پنل نمی‌شود. پیشنهاد می‌شود برای مالک و مدیر فعال باشد.</p><form method="post">{{ csrf_field() }}<input type="hidden" name="act" value="start"><button>شروع فعال‌سازی</button></form></div>{% endif %}</div>{% endblock %}

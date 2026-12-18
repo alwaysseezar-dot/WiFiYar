@@ -1,0 +1,113 @@
+"""SQLite access layer: connections, nested write transactions (BEGIN IMMEDIATE plus savepoints) and
+migration bookkeeping."""
+import hashlib, os, sqlite3, glob
+from contextlib import contextmanager
+from . import util
+
+MIGRATIONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "migrations")
+
+def _read(path):
+    """Read a text file as UTF-8."""
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
+
+class Conn(sqlite3.Connection):
+    depth = 0
+
+def connect(path, readonly=False):
+    """Open a SQLite connection: row factory, foreign keys, WAL, 20 s busy timeout and synchronous=FULL
+    (money must survive a power cut)."""
+    if path != ":memory:":
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    c = sqlite3.connect(path, factory=Conn, timeout=20, isolation_level=None)
+    c.row_factory = sqlite3.Row
+    c.execute("PRAGMA foreign_keys=ON")
+    c.execute("PRAGMA busy_timeout=20000")
+    c.execute("PRAGMA journal_mode=WAL")
+    # money + ledger: a power cut must not lose a transaction that was already acknowledged (NORMAL can, in
+    # WAL mode)
+    c.execute("PRAGMA synchronous=FULL")
+    return c
+
+@contextmanager
+def tx(conn):
+    """Write transaction (BEGIN IMMEDIATE); nested calls use savepoints."""
+    if conn.depth == 0:
+        conn.execute("BEGIN IMMEDIATE")
+        conn.depth = 1
+        try:
+            yield conn
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+        else:
+            conn.execute("COMMIT")
+        finally:
+            conn.depth = 0
+    else:
+        name = f"sp{conn.depth}"
+        conn.depth += 1
+        conn.execute(f"SAVEPOINT {name}")
+        try:
+            yield conn
+        except BaseException:
+            conn.execute(f"ROLLBACK TO {name}")
+            conn.execute(f"RELEASE {name}")
+            raise
+        else:
+            conn.execute(f"RELEASE {name}")
+        finally:
+            conn.depth -= 1
+
+def _files(extra_dir=None):
+    """Migration files (built-in plus any in `extra_dir`) sorted by file name."""
+    fs = sorted(glob.glob(os.path.join(MIGRATIONS_DIR, "*.sql")))
+    if extra_dir:
+        fs += sorted(glob.glob(os.path.join(extra_dir, "*.sql")))
+    return sorted(fs, key=lambda p: os.path.basename(p))
+
+def schema_version(conn):
+    """Highest applied migration number; 0 when the migrations table does not exist yet."""
+    try:
+        return conn.execute("SELECT COALESCE(MAX(version),0) v FROM schema_migrations").fetchone()["v"]
+    except sqlite3.OperationalError:
+        return 0
+
+def latest_version(extra_dir=None):
+    """Highest migration number among the migration files."""
+    return max([int(os.path.basename(f).split("_")[0]) for f in _files(extra_dir)] or [0])
+
+def migrate(conn, extra_dir=None, before_apply=None):
+    """Apply pending migrations in order, each atomically. Applied files are checksum-locked."""
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY, name TEXT NOT NULL, checksum TEXT NOT NULL, applied_at TEXT NOT NULL)"
+    )
+    applied = {r["version"]: r for r in conn.execute("SELECT * FROM schema_migrations")}
+    pending = []
+    for f in _files(extra_dir):
+        base = os.path.basename(f)
+        ver = int(base.split("_")[0])
+        sql = open(f, encoding="utf-8").read() if False else _read(f)
+        chk = hashlib.sha256(sql.encode()).hexdigest()
+        if ver in applied:
+            if applied[ver]["checksum"] != chk:
+                raise RuntimeError(f"Migration {base} was modified after being applied")
+        else:
+            pending.append((ver, base, sql, chk))
+    if pending and applied and before_apply:
+        before_apply()
+    done = []
+    for ver, base, sql, chk in pending:
+        try:
+            conn.executescript("BEGIN IMMEDIATE;\n" + sql + "\n")
+            conn.execute(
+                "INSERT INTO schema_migrations(version,name,checksum,applied_at) VALUES(?,?,?,?)",
+                (ver, base, chk, util.iso())
+            )
+            conn.execute("COMMIT")
+        except BaseException:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
+        done.append(base)
+    return done

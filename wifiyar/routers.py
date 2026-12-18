@@ -1,0 +1,89 @@
+"""Router registry + adapter factory. Credentials are resolved server-side at connection time and never leave this process."""
+import threading
+from . import util, secrets_store, audit
+from .routeros.adapter import RouterOSAdapter
+
+def build_adapter(cfg, router):
+    """Build a RouterOS adapter for a router row, resolving its stored secret."""
+    pw = secrets_store.resolve(cfg.MASTER_KEY, router["secret_ref"])
+    return RouterOSAdapter(router["host"], router["port"], router["username"], pw,
+        use_tls=bool(router["use_tls"]), timeout=cfg.ROUTER_TIMEOUT,
+                           tls_fingerprint=router["tls_fingerprint"], tls_verify=bool(router["tls_verify"]),
+                           hotspot_server=router["hotspot_server"])
+
+class AdapterPool:
+    """One lazily-opened adapter per router, reused within a worker tick / request."""
+    # shared by the threads of one web worker
+    def __init__(self, cfg, factory=None):
+        """Keep the config and the adapter factory (default: build_adapter)."""
+        self.cfg, self.factory, self._a, self._lock = cfg, factory or build_adapter, {}, threading.Lock()
+    def get(self, router):
+        """The cached adapter of a router, created on first use (thread-safe)."""
+        with self._lock:
+            if router["id"] not in self._a:
+                self._a[router["id"]] = self.factory(self.cfg, router)
+            return self._a[router["id"]]
+    def drop(self, router):
+        """Forget and close the cached adapter of one router, for example after its settings changed."""
+        with self._lock:
+            a = self._a.pop(router["id"], None)
+        if a and hasattr(a, "close"):
+            a.close()
+    def close(self):
+        """Close and forget every cached adapter."""
+        with self._lock:
+            items = list(self._a.values())
+            self._a.clear()
+        for a in items:
+            if hasattr(a, "close"):
+                a.close()
+
+def public_view(r):
+    """Router row safe for UI/API: no secret_ref contents, no credentials."""
+    d = {k: r[k] for k in r.keys() if k not in ("secret_ref",)}
+    d["has_secret"] = bool(r["secret_ref"])
+    d["secret_kind"] = r["secret_ref"].split(":", 1)[0]
+    return d
+
+def update_router_connection(
+    conn, cfg, code, *, host, username, password, port=8729, use_tls=True, tls_fingerprint=None
+):
+    """Replace address / user / encrypted password / pinned certificate of an EXISTING router (same id, history kept).
+    Used when the router wizard is run again: the router script re-creates the API user with a NEW password and a new certificate."""
+    r = conn.execute("SELECT id FROM routers WHERE code=?", (code,)).fetchone()
+    if not r:
+        raise ValueError("unknown router code")
+    if not password:
+        raise ValueError("password required")
+    ref = secrets_store.encrypt(cfg.MASTER_KEY, password)
+    conn.execute("UPDATE routers SET host=?,port=?,use_tls=?,tls_fingerprint=?,username=?,secret_ref=? WHERE id=?",
+                 (host, port, int(use_tls), tls_fingerprint, username, ref, r["id"]))
+    audit.log(
+        conn,
+        "router.connection_updated",
+        "router",
+        r["id"],
+        {"code": code, "host": host, "port": port, "tls": use_tls}
+    )
+    return r["id"]
+
+def create_router(conn, cfg, *, branch_id, code, name, host, username, password=None, secret_ref=None,
+        port=8729, use_tls=True, tls_verify=True,
+                  tls_fingerprint=None, hotspot_server="hotspot1", login_mode="api", user_prefix="wy"):
+    """Register a router: needs a password (stored encrypted) or a secret_ref, and a code of 2 to 32
+    lowercase letters, digits or '-'."""
+    if not (password or secret_ref):
+        raise ValueError("password or secret_ref required")
+    ref = secret_ref or secrets_store.encrypt(cfg.MASTER_KEY, password)
+    if not __import__("re").fullmatch(r"[a-z0-9\-]{2,32}", code):
+        raise ValueError("router code must be lowercase letters/digits/-")
+    cur = conn.execute("""INSERT INTO routers(branch_id,code,name,host,port,use_tls,tls_verify,tls_fingerprint,username,secret_ref,hotspot_server,login_mode,user_prefix,created_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (branch_id, code, name, host, port, int(use_tls), int(tls_verify), tls_fingerprint, username, ref, hotspot_server, login_mode, user_prefix, util.iso()))
+    audit.log(
+        conn,
+        "router.created",
+        "router",
+        cur.lastrowid,
+        {"code": code, "host": host, "port": port, "tls": use_tls, "login_mode": login_mode}
+    )
+    return cur.lastrowid

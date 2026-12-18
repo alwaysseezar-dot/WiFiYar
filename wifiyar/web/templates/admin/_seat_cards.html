@@ -1,0 +1,18 @@
+<div id="seat-cards">{# Fragment only: the cards of seated customers, refreshed by seats.js. #}
+<h2>در کافه ({{ active|length }})</h2>
+<div class="seatgrid">{% for s, amount, minutes, start in active %}<div class="seatcard"><div class="qhead"><span class="qname">{{ s.name or 'مشتری' }}</span><span class="tag">{{ s.resource }}</span></div>
+<div class="seatclock"><span class="elapsed" data-start="{{ s.started_at }}">0:00</span><small>از ساعت {{ start }}{% if s.people > 1 %} · {{ s.people }} نفر{% endif %}</small></div>
+<div class="seatamt">تا الان: <b>{{ amount|money }}</b> {{ cfg.CURRENCY_LABEL }}{% if not minutes %} <small>(هنوز رایگان)</small>{% endif %}</div>{% if s.note %}<p class="qnote">📝 {{ s.note }}</p>{% endif %}
+<form method="post" action="/admin/seats/{{ s.id }}/stop" class="stopform">{{ csrf_field() }}<input name="ended" class="ltr small" placeholder="ساعت خروج (اختیاری) ۱۴:۳۰" maxlength="5" inputmode="numeric"><button class="ok">خروج و محاسبهٔ هزینه</button></form>
+<details class="fold"><summary>لغو (اشتباه ثبت شده)</summary><form method="post" action="/admin/seats/{{ s.id }}/cancel">{{ csrf_field() }}<input name="reason" maxlength="120" placeholder="علت" required><button class="danger">لغو</button></form></details></div>
+{% else %}<p class="mut">الان کسی ثبت نشده است.</p>{% endfor %}</div>
+{% if unpaid %}<h2>خارج شده، منتظر پرداخت</h2><div class="seatgrid">{% for s, start, end in unpaid %}<div class="seatcard due"><div class="qhead"><span class="qname">{{ s.name or 'مشتری' }}</span><span class="tag">{{ s.resource }}</span></div>
+<div class="seatbig">{{ s.amount|money }} <small>{{ cfg.CURRENCY_LABEL }}</small></div><div class="mut">{{ start }} تا {{ end }} · {{ s.billed_minutes }} دقیقه{% if s.people > 1 %} · {{ s.people }} نفر{% endif %}</div>
+<form method="post" action="/admin/seats/{{ s.id }}/pay" class="payform">{{ csrf_field() }}<div class="pick pills">{% for k, v in methods.items() %}<input type="radio" name="method" id="m{{ s.id }}{{ k }}" value="{{ k }}"{{ ' checked' if k == 'cash' }}><label for="m{{ s.id }}{{ k }}">{{ v }}</label>{% endfor %}</div>
+{% if not s.phone %}<input name="phone" class="ltr" inputmode="tel" placeholder="شماره (فقط برای ثبت روی حساب)">{% endif %}<button class="big">ثبت پرداخت</button></form>
+<a class="alt" href="/admin/seats/{{ s.id }}/receipt" target="_blank" rel="noopener">رسید</a>
+<details class="fold"><summary>اصلاح ساعت خروج یا برگرداندن</summary>
+<form method="post" action="/admin/seats/{{ s.id }}/reprice">{{ csrf_field() }}<input name="ended" class="ltr small" placeholder="ساعت خروج درست ۱۴:۳۰" maxlength="5" inputmode="numeric" required><input name="reason" maxlength="120" placeholder="علت" required><button>اصلاح و محاسبهٔ دوباره</button></form>
+<form method="post" action="/admin/seats/{{ s.id }}/reopen">{{ csrf_field() }}<input name="reason" maxlength="120" placeholder="علت (مثلاً هنوز نرفته)" required><button class="alt">برگرداندن به «در کافه»</button></form>
+<p class="hint">چند دقیقهٔ اول بعد از ثبت خروج کار صندوقدار است؛ بعد از آن فقط مدیر.</p></details>
+<details class="fold"><summary>لغو</summary><form method="post" action="/admin/seats/{{ s.id }}/cancel">{{ csrf_field() }}<input name="reason" maxlength="120" placeholder="علت" required><button class="danger">لغو</button></form></details></div>{% endfor %}</div>{% endif %}</div>

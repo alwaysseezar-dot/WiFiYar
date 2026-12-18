@@ -1,0 +1,467 @@
+"""The website in a REAL browser (Chromium) against the live API on a DIFFERENT origin: calendar, slot grid, server-side prices, online payment round-trip,
+accounts, cancellation, safety. Skipped automatically when Playwright/Chromium is not installed."""
+import os, re, socket, threading, unittest
+from datetime import datetime, timedelta, timezone
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs
+from zoneinfo import ZoneInfo
+from werkzeug.serving import make_server
+try:
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as _p:
+        _p.chromium.launch().close()
+    HAVE = True
+except Exception:
+    HAVE = False
+from tests.support.browser_helpers import BrowserHelpers
+from tests.support.web import WebEnv
+from tests.support.fake_telegram import FakeTelegram
+from wifiyar import cli, util
+
+SITE = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "site", "pi-cafe-reservation"
+)
+TZ = ZoneInfo("Asia/Tehran")
+def free_port():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    p = s.getsockname()[1]
+    s.close()
+    return p
+
+@unittest.skipUnless(HAVE, "Playwright/Chromium not available")
+class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tg = FakeTelegram()
+        cls.site_port, cls.api_port = free_port(), free_port()
+        cls.origin = f"http://127.0.0.1:{cls.site_port}"
+        cls.e = WebEnv(
+            gateway=True,
+            SITE_ORIGINS=cls.origin,
+            TELEGRAM_TOKEN="TKN",
+            TELEGRAM_CHAT_IDS="-1001",
+            TELEGRAM_API_BASE=cls.tg.url
+        )
+        cls.e.clock.t = datetime.now(timezone.utc).replace(microsecond=0)                      # the browser uses the real clock; keep the server in step
+        cli.seed_pi_cafe(cls.e.conn)
+        cls.e.worker.gateway = cls.e.gateway
+        cls.api = make_server("127.0.0.1", cls.api_port, cls.e.app, threaded=True)
+        threading.Thread(target=cls.api.serve_forever, daemon=True).start()
+        cls.api_base = f"http://127.0.0.1:{cls.api_port}"
+        class H(SimpleHTTPRequestHandler):
+            def __init__(s, *a, **k):
+                super().__init__(*a, directory=SITE, **k)
+            def log_message(s, *a):
+                pass
+            def do_GET(s):
+                if s.path.startswith("/config.js"):
+                    b = f'window.CAFE_CONFIG={{API_BASE:"{cls.api_base}/api/v1",ADMIN_URL:"http://127.0.0.1:1/admin/"}};'.encode()
+                    s.send_response(200)
+                    s.send_header("Content-Type", "application/javascript")
+                    s.send_header("Content-Length", str(len(b)))
+                    s.end_headers()
+                    s.wfile.write(b)
+                    return
+                super().do_GET()
+        cls.static = ThreadingHTTPServer(("127.0.0.1", cls.site_port), H)
+        threading.Thread(target=cls.static.serve_forever, daemon=True).start()
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch()
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        cls.static.shutdown()
+        cls.api.shutdown()
+        cls.e.close()
+        cls.tg.close()
+    def setUp(self):
+        self.reset_state()
+        self.e.conn.execute("UPDATE resources SET name=REPLACE(name,'<','') WHERE 0")
+        self.page = self.browser.new_page(viewport={"width": 1100, "height": 900})
+        self.errors = []
+        self._failed = []
+        self.page.on("request", lambda r: self._failed.append(r.url))
+        self.page.on("pageerror", lambda x: self.errors.append(str(x)))
+        self.page.on("dialog", lambda d: d.accept())
+        self.page.route(
+            "https://pay.example/**", lambda r: r.fulfill(body="<h1>gateway</h1>", content_type="text/html")
+        )
+    def tearDown(self):
+        self.page.close()
+        self.assertEqual(self.errors, [], "no JavaScript errors")
+    _n = [0]
+    def phone(self):
+        TestSiteInBrowser._n[0] += 1
+        return f"0919{TestSiteInBrowser._n[0]:07d}"
+    def failed_bank(self):
+        return [u for u in getattr(self, "_failed", []) if u.startswith("https://pay.example/")]
+    def test_calendar_grid_and_prices_come_from_the_café_system(self):
+        d = self.tomorrow()
+        p = self.open(d)
+        self.assertGreaterEqual(p.locator(".dchip").count(), 8)
+        self.assertEqual(p.locator("#grid .rname").count(), 7)
+        self.assertEqual(p.locator("#pins .pin").count(), 7, "pins come from the café's map data")
+        t18 = p.get_attribute(self.slot("s6", "18:00"), "title")
+        t10 = p.get_attribute(self.slot("s6", "10:00"), "title")
+        self.assertIn("۳۵۰٬۰۰۰", t18)
+        self.assertIn("۲۵۰٬۰۰۰", t10)
+        self.assertIn("hi", p.get_attribute(self.slot("s6", "18:00"), "class"))
+        self.assertNotIn("hi", p.get_attribute(self.slot("s6", "10:00"), "class"))
+        self.assertIn("۲۵۰٬۰۰۰", p.inner_text("#cards"))
+        self.assertIn("ساعت", p.inner_text("#rules"))
+        self.e.conn.execute("UPDATE resources SET price_per_hour=260000 WHERE code='s6'")
+        p = self.open(d)
+        self.assertIn(
+            "۲۶۰٬۰۰۰",
+            p.get_attribute(self.slot("s6", "10:00"), "title"),
+            "a price edited in the panel shows up"
+        )
+
+    def test_selecting_a_range_shows_the_server_price_and_blocks_taken_slots(self):
+        d = self.tomorrow()
+        aid = self.e.customer(self.phone())
+        from wifiyar.services import reservations as resv
+        resv.create(
+            self.e.conn,
+            self.e.cfg,
+            account_id=aid,
+            resource_id="s5",
+            start=f"{d}T12:00",
+            hours=2,
+            source="cashier"
+        )
+        p = self.open(d)
+        self.assertIn("taken", p.get_attribute(self.slot("s5", "12:30"), "class"))
+        self.assertTrue(p.is_disabled(self.slot("s5", "12:30")))
+        self.pick(p, "s6", "18:00", "23:59".replace("23:59", "19:30"))
+        p.wait_for_function("!document.getElementById('sumGo').disabled")
+        self.assertIn("۷۰۰٬۰۰۰", p.inner_text("#sumPrice"), "the authoritative server quote")
+        self.assertIn("۲۰:۰۰", p.inner_text("#sumSub"))
+        p.click("#sumClear")
+        self.assertTrue(p.is_hidden("#summary"))
+        p.click(self.slot("s5", "11:30"))
+        self.assertIn(
+            "برای این ساعت", p.inner_text("#apiError"), "11:30 needs 12:00 too, which is taken -> refused"
+        )
+        self.assertTrue(p.is_hidden("#summary"))
+        p.click(self.slot("s5", "10:00"))
+        p.wait_for_selector("#summary:not([hidden])")
+        p.click(self.slot("s5", "14:00"))
+        p.wait_for_function("document.getElementById('apiError').textContent.includes('بین این ساعت')")
+        self.assertIn(
+            "۱۱:۰۰",
+            p.inner_text("#sumSub"),
+            "selection stays 10:00-11:00; it cannot stretch across the taken block"
+        )
+
+    def test_pin_status_colours_and_pin_click_highlights_the_row(self):
+        d = self.tomorrow()
+        aid = self.e.customer(self.phone())
+        from wifiyar.services import reservations as resv
+        for st, h in ((f"{d}T08:00", 8), (f"{d}T16:00", 7)):
+            resv.create(
+                self.e.conn, self.e.cfg, account_id=aid, resource_id="s5", start=st, hours=h, source="cashier"
+            )
+        resv.create(
+            self.e.conn,
+            self.e.cfg,
+            account_id=aid,
+            resource_id="s1",
+            start=f"{d}T10:00",
+            hours=2,
+            source="cashier"
+        )
+        p = self.open(d)
+        p.wait_for_selector('.pin[data-code="s5"].full')
+        self.assertIn("partial", p.get_attribute('.pin[data-code="s1"]', "class"))
+        self.assertNotIn("full", p.get_attribute('.pin[data-code="s6"]', "class"))
+        p.click('.pin[data-code="s6"]')
+        p.wait_for_selector('.rname[data-rowcode="s6"].hl')
+
+    def test_full_online_payment_round_trip_back_to_the_site(self):
+        d = self.tomorrow()
+        p = self.open(d)
+        self.pick(p, "s6", "18:00", "19:30")
+        p.wait_for_function("document.getElementById('sumPrice').textContent.includes('۷۰۰٬۰۰۰')")
+        p.click("#sumGo")
+        p.wait_for_selector("#modal", state="visible")
+        self.assertIn("پرداخت", p.inner_text("#payNote"))
+        self.assertEqual(p.inner_text("#submitBtn"), "پرداخت و رزرو")
+        p.wait_for_function("document.getElementById('total').textContent.includes('۷۰۰٬۰۰۰')")
+        self.fill_guest(p, "سارا احمدی", "09121234567", "جلسه")
+        self.submit_and_reach_the_bank(p)
+        r = self.row()
+        self.assertEqual((r["status"], r["awaiting_payment"], r["amount"]), ("pending", 1, 700000))
+        authority = urlparse(p.url).path.rsplit("/", 1)[-1]
+        self.e.worker.fast_tick()
+        self.assertEqual(self.tg.sent(), [], "staff not notified until paid")
+        self.complete_zarinpal_ok(p, authority)
+        p.wait_for_selector("#payBanner:not([hidden])")
+        self.assertIn("پرداخت انجام شد", p.inner_text("#payBanner"))
+        p.wait_for_selector("#trackResult .badge.s-confirmed")
+        self.assertIn("پرداخت‌شده", p.inner_text("#trackResult"))
+        r = self.row()
+        self.assertEqual((r["status"], r["paid_amount"], r["note"]), ("confirmed", 700000, "جلسه"))
+        self.e.worker.fast_tick()
+        self.assertTrue(any("پرداخت‌شده آنلاین" in m["text"] for m in self.tg.sent()))
+        p.reload()
+        p.wait_for_selector("#mine .badge.s-confirmed")
+        p.click(f'.dchip[data-date="{d}"]')
+        p.wait_for_selector(f'#grid[data-date="{d}"] .slot')
+        self.assertIn(
+            "taken",
+            p.get_attribute(self.slot("s6", "18:30"), "class"),
+            "the paid booking blocks the slot for everyone"
+        )
+
+    def test_abandoned_payment_can_be_retried_from_my_reservations(self):
+        d = self.tomorrow()
+        p = self.open(d)
+        self.pick(p, "s6", "10:00", "10:30")
+        p.click("#sumGo")
+        p.wait_for_function("document.getElementById('total').textContent.includes('٬')")
+        p.fill("#customer", "علی")
+        p.fill("#phone", "09127776655")
+        self.submit_and_reach_the_bank(p)
+        authority = urlparse(p.url).path.rsplit("/", 1)[-1]
+        self.abandon_at_the_bank(p, authority)
+        p.wait_for_selector("#payBanner:not([hidden])")
+        self.assertIn("انجام نشد", p.inner_text("#payBanner"))
+        p.wait_for_selector("#trackResult [data-pay]")
+        p.click("#trackResult [data-pay]")
+        p.wait_for_url("https://pay.example/**")
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) n FROM reservations").fetchone()["n"], 1)
+
+    def test_rules_are_shown_before_paying_and_a_paid_booking_becomes_a_ticket(self):
+        d = self.tomorrow()
+        p = self.open(d)
+        self.pick(p, "s6", "18:00", "19:30")
+        p.click("#sumGo")
+        p.wait_for_selector("#modal", state="visible")
+        note = p.inner_text("#payNote")
+        self.assertIn("لغو رایگان", note)
+        self.assertIn("حضوری", note, "refund is in person: said BEFORE the customer pays")
+        p.wait_for_function("document.getElementById('total').textContent.includes('٬')")
+        p.fill("#customer", "سارا")
+        p.fill("#phone", "09121234567")
+        self.submit_and_reach_the_bank(p)
+        authority = urlparse(p.url).path.rsplit("/", 1)[-1]
+        self.complete_zarinpal_ok(p, authority)
+        p.wait_for_selector("#trackResult .ticketcard")
+        code = self.row()["public_id"]
+        t = p.inner_text("#trackResult .ticketcard")
+        self.assertIn(code, t)
+        self.assertNotIn("اینترنت همراه رزرو", t, "seating and rooms sell no internet by default")
+        self.assertIn("لغو رایگان", t)
+        self.assertIn("پرداخت‌شده", t)
+        with p.expect_download() as dl:
+            p.click("#trackResult [data-ics]")
+        ics = open(dl.value.path(), encoding="utf-8").read()
+        self.assertIn("BEGIN:VEVENT", ics)
+        self.assertIn(code, ics)
+        self.assertRegex(ics, r"DTSTART:\d{8}T\d{6}Z")
+        self.assertTrue(dl.value.suggested_filename.endswith(".ics"))
+        p.reload()
+        p.wait_for_selector("#mine [data-ticket]")
+        p.click("#mine [data-ticket]")
+        p.wait_for_selector("#trackResult .ticketcard")
+        self.assertIn(
+            code,
+            p.inner_text("#trackResult .ticketcard"),
+            "the ticket can be reopened from 'my reservations'"
+        )
+
+    def test_unpaid_booking_shows_a_live_countdown(self):
+        d = self.tomorrow()
+        p = self.open(d)
+        self.pick(p, "s6", "10:00", "10:30")
+        p.click("#sumGo")
+        p.wait_for_function("document.getElementById('total').textContent.includes('٬')")
+        p.fill("#customer", "علی")
+        p.fill("#phone", "09127776655")
+        self.submit_and_reach_the_bank(p)
+        authority = urlparse(p.url).path.rsplit("/", 1)[-1]
+        self.abandon_at_the_bank(p, authority)
+        p.wait_for_selector("#trackResult .cd")
+        p.wait_for_function(
+            "document.querySelector('#trackResult .cd').textContent.startsWith('مهلت پرداخت:')"
+        )
+        first = p.inner_text("#trackResult .cd")
+        p.wait_for_timeout(2200)
+        self.assertNotEqual(first, p.inner_text("#trackResult .cd"), "the countdown ticks every second")
+
+    def test_register_login_my_reservations_and_cancel(self):
+        d = self.tomorrow()
+        self.e.conn.execute("DELETE FROM accounts WHERE phone='09125550123'")
+        self.e.conn.execute(
+            "INSERT OR REPLACE INTO settings(key,value,updated_at) VALUES('prepay_mode','0','t')"
+        )
+        p = self.open(d)
+        p.click("#accountBtn")
+        p.click("#tabReg")
+        p.fill("#aName", "مریم")
+        p.fill("#aPhone", "09125550123")
+        p.fill("#aPass", "customer-pass-1")
+        p.click("#acctSubmit")
+        p.wait_for_function("document.getElementById('whoName').textContent==='مریم'")
+        self.pick(p, "s4", "14:00", "14:30")
+        p.click("#sumGo")
+        self.assertEqual(p.input_value("#customer"), "مریم")
+        self.assertEqual(p.input_value("#phone"), "09125550123")
+        self.assertEqual(p.inner_text("#submitBtn"), "ثبت رزرو")
+        p.wait_for_function("document.getElementById('total').textContent.includes('٬')")
+        p.click("#submitBtn")
+        p.wait_for_function("document.getElementById('toast').textContent.includes('rsv_')")
+        r = self.row()
+        self.assertEqual((r["status"], r["source"], r["awaiting_payment"]), ("pending", "site", 0))
+        p.reload()
+        p.wait_for_selector("#mine .badge")
+        self.assertIn("حساب شما", p.inner_text("#mine"))
+        p.click("#mine [data-cancel]")
+        p.wait_for_selector("#mine .badge.s-cancelled")
+        self.assertEqual(self.row()["status"], "cancelled")
+        p.click("#accountBtn")
+        p.wait_for_function("document.getElementById('whoName').textContent===''")
+        self.assertIsNone(p.evaluate("localStorage.getItem('piCafeToken')"))
+        self.e.conn.execute("DELETE FROM settings WHERE key='prepay_mode'")
+
+    def test_pay_a_booking_from_the_credit_then_cancel_and_get_it_back(self):
+        from wifiyar.services import wallet
+        phone = "09125550123"
+        d = self.tomorrow()
+        self.e.conn.execute("DELETE FROM accounts WHERE phone=?", (phone,))
+        if not self.e.conn.execute("SELECT 1 FROM staff WHERE username='wcash'").fetchone():
+            self.e.add_staff("wcash", "cashier")
+        p = self.open(d)
+        p.click("#accountBtn")
+        p.click("#tabReg")
+        p.fill("#aName", "مریم")
+        p.fill("#aPhone", phone)
+        p.fill("#aPass", "customer-pass-1")
+        p.click("#acctSubmit")
+        p.wait_for_function("document.getElementById('whoName').textContent==='مریم'")
+        aid = self.e.conn.execute("SELECT id FROM accounts WHERE phone=?", (phone,)).fetchone()["id"]
+        wallet.topup_counter(
+            self.e.conn,
+            self.e.cfg,
+            account_id=aid,
+            amount=1000000,
+            method="cash",
+            staff=self.e.conn.execute("SELECT * FROM staff WHERE username='wcash'").fetchone()
+        )
+        # reopen ON the chosen (future) day: a plain reload would fall back to today, where 14:00 may already
+        # be past
+        p = self.open(d)
+        p.wait_for_function("document.getElementById('whoName').textContent==='مریم'")
+        self.pick(p, "s4", "14:00", "14:30")
+        p.click("#sumGo")
+        p.wait_for_function("document.getElementById('total').textContent.includes('٬')")
+        p.wait_for_selector("#payHowBox:not([hidden])")
+        self.assertIn("۱٬۰۰۰٬۰۰۰", p.inner_text("#walBal"))
+        self.assertFalse(p.is_disabled("#payWallet"))
+        self.assertTrue(p.is_checked("#payOnline"), "the bank stays the default")
+        p.click("#payWallet")
+        p.click("#submitBtn")
+        p.wait_for_selector("#trackResult .ticketcard", timeout=15000)
+        t = p.inner_text("#trackResult .ticketcard")
+        self.assertIn("از اعتبار", t)
+        self.assertEqual(len(self.failed_bank()), 0, "no trip to the bank")
+        r = self.row()
+        self.assertEqual(
+            (r["status"], r["awaiting_payment"], r["paid_from"], r["paid_amount"]),
+            ("confirmed", 0, "wallet", r["amount"])
+        )
+        self.assertEqual(wallet.balance(self.e.conn, aid), 1000000 - r["amount"])
+        p.click("#trackResult [data-cancel]")
+        self.until(lambda: self.row()["status"] == "cancelled", "the booking is cancelled")
+        self.assertEqual(wallet.balance(self.e.conn, aid), 1000000, "the money is back in the credit at once")
+        rf = self.e.conn.execute("SELECT * FROM reservation_refunds").fetchone()
+        self.assertEqual((rf["status"], rf["method"], rf["done_by"]), ("done", "wallet", None))
+    def test_without_enough_credit_the_credit_choice_is_disabled(self):
+        from wifiyar.services import wallet
+        phone = "09125550124"
+        d = self.tomorrow()
+        self.e.conn.execute("DELETE FROM accounts WHERE phone=?", (phone,))
+        p = self.open(d)
+        p.click("#accountBtn")
+        p.click("#tabReg")
+        p.fill("#aName", "علی")
+        p.fill("#aPhone", phone)
+        p.fill("#aPass", "customer-pass-1")
+        p.click("#acctSubmit")
+        p.wait_for_function("document.getElementById('whoName').textContent==='علی'")
+        self.pick(p, "s4", "15:00", "15:30")
+        p.click("#sumGo")
+        p.wait_for_function("document.getElementById('total').textContent.includes('٬')")
+        p.wait_for_selector("#payHowBox:not([hidden])")
+        self.assertTrue(p.is_disabled("#payWallet"))
+        self.assertIn("اعتبار کافی نیست", p.inner_text("#walHint"))
+    def test_a_guest_never_sees_the_credit_choice(self):
+        d = self.tomorrow()
+        p = self.open(d)
+        self.pick(p, "s4", "16:00", "16:30")
+        p.click("#sumGo")
+        p.wait_for_function("document.getElementById('total').textContent.includes('٬')")
+        self.assertTrue(p.is_hidden("#payHowBox"))
+
+    def test_other_date_input_and_staff_text_is_never_executed(self):
+        self.e.conn.execute(
+            "UPDATE resources SET name=?, description=? WHERE code='s4'",
+            ('<img src=x onerror="window.__xss=1">اتاق ۳', '<script>window.__xss=2</script>')
+        )
+        try:
+            d = (util.now().astimezone(TZ).date() + timedelta(days=3)).isoformat()
+            p = self.open()
+            p.fill("#otherDate", d)
+            p.dispatch_event("#otherDate", "change")
+            p.wait_for_function(
+                f"document.querySelector('.dchip.on')&&document.querySelector('.dchip.on').dataset.date==='{d}'"
+            )
+            self.assertIsNone(p.evaluate("window.__xss"))
+            self.assertEqual(p.locator("#grid img, #cards img, #pins img").count(), 0)
+            self.assertIn("<img src=x", p.inner_text("#grid"))
+        finally:
+            self.e.conn.execute(
+                "UPDATE resources SET name='اتاق ۳ · بالا راست', description='' WHERE code='s4'"
+            )
+
+    def test_unreachable_café_server_shows_a_clear_message_and_no_inline_handlers(self):
+        page = self.browser.new_page()
+        page.route(
+            "**/config.js",
+            lambda r: r.fulfill(
+                body='window.CAFE_CONFIG={API_BASE:"http://127.0.0.1:1/api/v1"};',
+                content_type="application/javascript"
+            )
+        )
+        page.goto(self.origin + "/index.html")
+        page.wait_for_selector("#apiError:not([hidden])")
+        self.assertIn("ارتباط با سرور", page.inner_text("#apiError"))
+        page.close()
+        html = open(
+            os.path.join(SITE, "index.html"), encoding="utf-8"
+        ).read() + open(os.path.join(SITE, "app.js"), encoding="utf-8").read()
+        for bad in ("piCafePrices", "نمایشی", "toggleAdmin", "onclick="):
+            self.assertNotIn(bad, html)
+
+    def test_submit_button_is_never_covered_on_a_short_screen(self):
+        """Regression: the sticky price bar once covered the booking dialog's submit button on short screens (the click was swallowed)."""
+        self.page.set_viewport_size({"width": 800, "height": 520})
+        d = self.tomorrow()
+        p = self.open(d)
+        self.pick(p, "s6", "10:00", "10:30")
+        p.click("#sumGo")
+        p.wait_for_function("document.getElementById('total').textContent.includes('٬')")
+        p.fill("#customer", "علی")
+        p.fill("#phone", "09127776611")
+        p.evaluate("document.getElementById('submitBtn').scrollIntoView({block:'center'})")
+        top = p.evaluate(
+            "(()=>{const b=document.getElementById('submitBtn').getBoundingClientRect();const e=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);return e&&e.closest('#submitBtn')?'button':(e?(e.id||e.className||e.tagName):'none')})()"
+        )
+        self.assertEqual(top, "button", "nothing may sit on top of the submit button")
+
+if __name__ == "__main__":
+    unittest.main()
+

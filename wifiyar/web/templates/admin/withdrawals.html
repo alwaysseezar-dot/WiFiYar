@@ -1,0 +1,7 @@
+{% extends "admin/base.html" %}{% block body %}{# Customer credit withdrawals: approve, transfer the money by hand, then mark done. #}
+<h1>برداشت از اعتبار مشتریان</h1>
+<div class="card"><p class="hint">مبلغ از لحظهٔ درخواست از اعتبار مشتری کم شده است. «دیدم» را بزنید، مبلغ را خودتان واریز کنید و بعد «واریز شد» را بزنید. اگر رد می‌کنید علت را بنویسید تا مبلغ برگردد. واریز در شیفت صندوق به‌عنوان کارت‌به‌کارت ثبت می‌شود.</p></div>
+{% for w in rows %}<div class="card"><div class="row"><div><b>{{ w.amount|money }}</b> {{ cfg.CURRENCY_LABEL }} · {{ w.name }} <span class="ltr mut">{{ w.phone or '' }}</span><div class="mut">{{ w.created_at|jdt }} · {{ 'در انتظار دیدن' if w.status == 'requested' else 'دیده شد؛ منتظر واریز' }}</div></div>
+<div>{% if w.status == 'requested' %}<form class="inline" method="post" action="/admin/withdrawals/{{ w.id }}/approve">{{ csrf_field() }}<button class="small">دیدم</button></form>{% else %}<form class="inline" method="post" action="/admin/withdrawals/{{ w.id }}/done">{{ csrf_field() }}<button class="small">واریز شد</button></form>{% endif %}
+<form class="inline" method="post" action="/admin/withdrawals/{{ w.id }}/reject">{{ csrf_field() }}<input name="reason" placeholder="علت رد" required class="w9"><button class="small danger">رد</button></form></div></div></div>
+{% else %}<div class="card"><p class="mut">درخواستی نیست.</p></div>{% endfor %}{% endblock %}
