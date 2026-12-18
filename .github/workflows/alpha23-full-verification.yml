@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - qa/alpha23-full-test-20261218
+  workflow_dispatch:
 
 permissions:
   contents: read
