@@ -1,0 +1,39 @@
+# Read-only job: runs tools/review_probes.py and uploads its report. It never fails the build (continue-on-error)
+# and changes nothing in the project. Put this file ONLY on the QA branch.
+name: WiFiYar review probes (read-only)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["qa/alpha23-full-test-20261218"]
+
+concurrency:
+  group: review-probes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip check
+      - name: Run review probes
+        run: python tools/review_probes.py --out review_probes_report.json | tee review_probes_log.txt
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-probes-report
+          path: |
+            review_probes_report.json
+            review_probes_log.txt
+          retention-days: 14
