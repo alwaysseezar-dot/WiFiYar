@@ -38,22 +38,63 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
+          python -m pip check
       - name: Install browser test dependencies
         run: |
           python -m pip install playwright
           python -m playwright install --with-deps chromium
+      - name: Prepare test report directory
+        run: mkdir -p test-results
       - name: Report test environment
         run: python tools/run_tests.py --check-env
       - name: Run complete test suite including browser tests
-        run: python tools/run_tests.py --all -j 4 -t 180
+        shell: bash
+        run: |
+          set -o pipefail
+          python tools/run_tests.py --all -j 4 -t 180 2>&1 | tee test-results/full-suite.log
       - name: Static code and SQL validation
-        run: python tools/check_code.py
+        shell: bash
+        run: |
+          set -o pipefail
+          python tools/check_code.py 2>&1 | tee test-results/static-sql-check.log
       - name: Source formatting check
-        run: python tools/reflow.py --check
+        shell: bash
+        run: |
+          set -o pipefail
+          python tools/reflow.py --check 2>&1 | tee test-results/format-check.log
       - name: Route fuzz test
-        run: python tools/fuzz_routes.py
+        shell: bash
+        run: |
+          set -o pipefail
+          python tools/fuzz_routes.py 2>&1 | tee test-results/route-fuzz.log
       - name: Wallet and ledger randomized test
-        run: python tools/fuzz_wallet.py 1 100
+        shell: bash
+        run: |
+          set -o pipefail
+          python tools/fuzz_wallet.py 1 100 2>&1 | tee test-results/wallet-fuzz.log
+      - name: Reservation payment randomized test
+        shell: bash
+        run: |
+          set -o pipefail
+          python tools/fuzz_reservations.py 1 100 2>&1 | tee test-results/reservation-fuzz.log
+      - name: Café order payment randomized test
+        shell: bash
+        run: |
+          set -o pipefail
+          python tools/fuzz_food_payments.py 1 100 2>&1 | tee test-results/food-payment-fuzz.log
+      - name: Collect per-test logs
+        if: always()
+        run: |
+          mkdir -p test-results/per-test
+          if [ -d /tmp/wifiyar-tests ]; then cp -a /tmp/wifiyar-tests/. test-results/per-test/; fi
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wifiyar-alpha23-test-reports-${{ github.run_id }}
+          path: test-results/
+          if-no-files-found: warn
+          retention-days: 14
 
   vps-linux-simulation:
     runs-on: ubuntu-latest
