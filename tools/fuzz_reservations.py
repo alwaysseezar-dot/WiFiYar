@@ -172,3 +172,5 @@ if __name__ == "__main__":
             print("time budget hit at seed", s)
             break
     print("done", n, "seeds;", len(bad), "failures")
+# Any invariant violation must propagate as a non-zero process exit to CI.
+sys.exit(1 if bad else 0)
