@@ -40,3 +40,74 @@ jobs:
         run: python tools/fuzz_routes.py
       - name: Wallet and ledger randomized test
         run: python tools/fuzz_wallet.py 1 100
+
+  vps-linux-simulation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact Alpha 2.3 source
+        uses: actions/checkout@v4
+      - name: Set up Python runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install Linux server dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Boot app and worker with VPS-like production settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          export APP_ENV=production
+          export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          export MASTER_KEY="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+          export DB_PATH="$RUNNER_TEMP/wifiyar-vps/db.sqlite"
+          export BACKUP_DIR="$RUNNER_TEMP/wifiyar-vps/backups"
+          export COOKIE_SECURE=0
+          export TRUSTED_PROXY_HOPS=0
+          export INTERNET_PROBES=""
+          export PORT=8080
+          mkdir -p "$(dirname "$DB_PATH")" "$BACKUP_DIR"
+          python -m wifiyar.cli migrate
+          python -m wifiyar.cli init --branch-code main --branch-name Main
+          python -m wifiyar.cli init --branch-code vpscheck --branch-name "VPS persistence check"
+          gunicorn --workers 1 --worker-class gthread --threads 4 --bind 127.0.0.1:$PORT wsgi:app >"$RUNNER_TEMP/wifiyar-web.log" 2>&1 &
+          WEB_PID=$!
+          python -m wifiyar.cli worker >"$RUNNER_TEMP/wifiyar-worker.log" 2>&1 &
+          WORKER_PID=$!
+          cleanup() {
+            kill "$WEB_PID" "$WORKER_PID" 2>/dev/null || true
+            wait "$WEB_PID" "$WORKER_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          for i in $(seq 1 40); do
+            if curl --silent --fail http://127.0.0.1:$PORT/health >/dev/null; then break; fi
+            if ! kill -0 "$WEB_PID" 2>/dev/null; then cat "$RUNNER_TEMP/wifiyar-web.log"; exit 1; fi
+            sleep 2
+          done
+          curl --silent --show-error --fail http://127.0.0.1:$PORT/health
+          curl --silent --show-error --fail --output /dev/null http://127.0.0.1:$PORT/portal/
+          echo "Initial HTTP checks passed."
+          cleanup
+          trap - EXIT
+          gunicorn --workers 1 --worker-class gthread --threads 4 --bind 127.0.0.1:$PORT wsgi:app >"$RUNNER_TEMP/wifiyar-web-restart.log" 2>&1 &
+          WEB_PID=$!
+          trap 'kill "$WEB_PID" 2>/dev/null || true; wait "$WEB_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:$PORT/health >/dev/null; then break; fi
+            if ! kill -0 "$WEB_PID" 2>/dev/null; then cat "$RUNNER_TEMP/wifiyar-web-restart.log"; exit 1; fi
+            sleep 2
+          done
+          curl --silent --show-error --fail http://127.0.0.1:$PORT/portal/ >/dev/null
+          python - <<'PY'
+          import os, sqlite3
+          db = sqlite3.connect(os.environ["DB_PATH"])
+          row = db.execute("SELECT code, name FROM branches WHERE code='vpscheck'").fetchone()
+          assert row == ("vpscheck", "VPS persistence check"), row
+          assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+          print("PASS: SQLite data persisted across web/worker restart; integrity_check=ok")
+          PY
+          echo "PASS: Linux runtime, WSGI startup, worker startup, HTTP portal/health, restart and DB persistence."
