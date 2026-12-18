@@ -4,7 +4,20 @@ on:
   push:
     branches:
       - qa/alpha23-full-test-20261218
+  pull_request:
+    branches:
+      - qa/alpha23-full-test-20261218
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
   workflow_dispatch:
+
+# Cancel obsolete runs for the same branch/PR when a newer commit arrives.
+concurrency:
+  group: wifiyar-alpha23-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -15,9 +28,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout exact Alpha 2.3 source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.13"
           cache: pip
@@ -47,9 +60,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout exact Alpha 2.3 source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Set up Python runtime
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.13"
       - name: Install Linux server dependencies
@@ -118,7 +131,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Checkout exact Alpha 2.3 source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Install reverse proxy and TLS test tools
         run: |
           sudo apt-get update
