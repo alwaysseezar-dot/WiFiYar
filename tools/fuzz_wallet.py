@@ -146,14 +146,16 @@ if __name__ == "__main__":
     start, n = int(sys.argv[1]), int(sys.argv[2])
     t0 = time.time()
     bad = []
+    completed = 0
     for s in range(start, start + n):
+        completed += 1
         out = one(s)
         if out:
             bad.append(out)
             print("SEED", out[0], out[1][-6:], out[2], flush=True)
         if time.time() - t0 > 230:
-            print("time budget at", s)
+            print("time budget reached at seed", s)
             break
-    print("done to", s, ";", len(bad), "failures")
-# Any invariant violation must propagate as a non-zero process exit to CI.
-sys.exit(1 if bad else 0)
+    print(f"done {completed}/{n} seeds; {len(bad)} failures")
+    # Incomplete seed coverage is not a pass.
+    sys.exit(1 if bad or completed != n else 0)
