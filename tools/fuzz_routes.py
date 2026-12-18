@@ -154,3 +154,5 @@ print(
     round(time.time() - t0),
     "s"
 )
+# A discovered 5xx must fail the CI job; otherwise GitHub Actions could show a false green.
+sys.exit(1 if found else 0)
