@@ -158,15 +158,31 @@ def login_failed(conn, cfg, ip, username):
     rate_limit(conn, f"su:{username.lower()[:40]}", *cfg.LOGIN_RATE)
 
 
+def _key_mark(secret_key):
+    """A short fingerprint of SECRET_KEY (an HMAC of a fixed text), safe to keep in the database."""
+    return hmac.new(secret_key.encode(), b"wifiyar-key-fingerprint", hashlib.sha256).hexdigest()[:16]
+
+
 def check_key_fingerprint(conn, secret_key):
     """Remember a fingerprint of SECRET_KEY; ('degraded', note) when a different key is now in use, because
-    tokens and login codes hashed with the old key no longer work."""
-    mark = hmac.new(secret_key.encode(), b"wifiyar-key-fingerprint", hashlib.sha256).hexdigest()[:16]
+    tokens and login codes hashed with the old key no longer work. `accept_key_fingerprint` ends the warning
+    after a change made on purpose."""
+    mark = _key_mark(secret_key)
     conn.execute("INSERT OR IGNORE INTO app_meta(key,value) VALUES('secret_fp',?)", (mark,))
     stored = conn.execute("SELECT value FROM app_meta WHERE key='secret_fp'").fetchone()["value"]
     if stored == mark:
         return "ok", {}
-    return "degraded", {"note": "SECRET_KEY changed: unused tokens and codes sold before no longer work"}
+    return "degraded", {"note": "SECRET_KEY changed: unused tokens and codes sold before no longer work. If this was on "
+                                "purpose run: python -m wifiyar.cli accept-key --yes"}
+
+
+def accept_key_fingerprint(conn, secret_key):
+    """The owner changed SECRET_KEY on purpose: remember the fingerprint of the key now in use. Returns True when
+    it differed from the one remembered before (False when nothing had to change)."""
+    mark = _key_mark(secret_key)
+    row = conn.execute("SELECT value FROM app_meta WHERE key='secret_fp'").fetchone()
+    conn.execute("INSERT OR REPLACE INTO app_meta(key,value) VALUES('secret_fp',?)", (mark,))
+    return not row or row["value"] != mark
 
 
 def purge_rate_limits(conn):

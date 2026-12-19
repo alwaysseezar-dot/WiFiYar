@@ -329,6 +329,7 @@ def account():
                            tab_due=tab_svc.balance(g.conn, a["id"]),
                            can_withdraw=withdrawals.withdrawable(g.conn, a["id"]),
                            open_withdrawal=withdrawals.open_request(g.conn, a["id"]),
+                           wd_recent=withdrawals.recent(g.conn, a["id"]), wd_fa=withdrawals.STATUS_FA,
                            wal_min=settings_mod.get(g.conn, "wallet_min_topup"),
                            online_enabled=bool(wy().gateway), has_ctx=bool(r and mac), mac=mac,
                            online=online, net=_net_state(), idem=uuid.uuid4().hex,

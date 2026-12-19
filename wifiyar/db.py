@@ -1,6 +1,6 @@
 """SQLite access layer: connections, nested write transactions (BEGIN IMMEDIATE plus savepoints) and
 migration bookkeeping."""
-import hashlib, os, sqlite3, glob
+import functools, hashlib, os, sqlite3, glob
 from contextlib import contextmanager
 from . import util
 
@@ -58,6 +58,16 @@ def tx(conn):
             conn.execute(f"RELEASE {name}")
         finally:
             conn.depth -= 1
+
+def atomic(fn):
+    """Run the whole function in one write transaction. Money that is taken at the counter must check the open shift and
+    write its rows under the same lock: otherwise a shift closed in between leaves the money in no shift at all."""
+    @functools.wraps(fn)
+    def run(conn, *args, **kwargs):
+        """Open the transaction, then call the wrapped function with the same arguments."""
+        with tx(conn):
+            return fn(conn, *args, **kwargs)
+    return run
 
 def _files(extra_dir=None):
     """Migration files (built-in plus any in `extra_dir`) sorted by file name."""

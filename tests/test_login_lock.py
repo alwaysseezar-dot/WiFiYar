@@ -1,6 +1,6 @@
 """R-101: customers share the cafe's public IP, so a guest's wrong passwords must not lock the staff out.
 R-104: a changed SECRET_KEY is reported."""
-import unittest
+import re, unittest
 from tests.support.web import WebEnv
 from wifiyar import health, security
 
@@ -26,6 +26,19 @@ class LoginLock(unittest.TestCase):
             self.assertEqual(self.attempt("boss", "no"), 401)
         self.assertEqual(self.attempt("boss", "a-very-long-passphrase"), 429)
         self.assertEqual(self.attempt("cashier1", "a-very-long-passphrase"), 200)
+
+    def test_the_html_login_page_locks_the_same_way(self):
+        c = self.e.client()
+
+        def post(user, pw):
+            html = c.get("/admin/login").get_data(as_text=True)
+            token = re.search(r'name="csrf_token" value="([0-9a-f]+)"', html).group(1)
+            return c.post(
+                "/admin/login", data={"username": user, "password": pw, "csrf_token": token}
+            ).status_code
+        self.assertEqual({post("ghost%d" % i, "x") for i in range(30)}, {200}, "fake names lock nobody")
+        self.assertEqual([post("boss", "wrong-pass-123") for _ in range(12)], [200] * 10 + [429] * 2)
+        self.assertEqual(post("boss", "a-very-long-passphrase"), 429, "locked even with the right password")
 
     def test_successful_logins_use_up_nothing(self):
         for _ in range(12):

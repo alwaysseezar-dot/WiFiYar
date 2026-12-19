@@ -393,7 +393,7 @@ def _sec0_vps(ctx, host, port):
             "Without it the backups die with the server's disk.", S)
     st, d = security.check_key_fingerprint(ctx.conn, cfg.SECRET_KEY)
     rep.add("secret_key", "SECRET_KEY is the one used so far", "ok" if st == "ok" else "warn", str(d or "same key"),
-            "Restore the old key from the backup of .env, or tell customers their unused tokens must be reissued.", S)
+            "Restore the old key from the backup of .env; if the change was on purpose, tell customers their unused tokens must be reissued and run: python -m wifiyar.cli accept-key --yes", S)
 
 
 # ================================================================ 1. router + network

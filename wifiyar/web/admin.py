@@ -590,7 +590,8 @@ def order_correct(oid):
 @staff_page("wallet.payout")
 def withdrawals_page():
     """Customers' requests to take money out of their credit, with the three steps for the clerk."""
-    return render_template("admin/withdrawals.html", rows=withdrawals.open_requests(g.conn))
+    return render_template("admin/withdrawals.html", rows=withdrawals.open_requests(g.conn),
+                           done_rows=withdrawals.history(g.conn), status_fa=withdrawals.STATUS_FA)
 
 @bp.post("/withdrawals/<int:wid>/<step>")
 @staff_page("wallet.payout")

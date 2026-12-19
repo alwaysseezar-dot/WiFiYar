@@ -5,7 +5,7 @@ import json, re
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 from .. import util, audit, settings
-from ..db import tx
+from ..db import tx, atomic
 from . import ledger, events, shifts
 
 class FoodError(ValueError):
@@ -158,6 +158,7 @@ def _insert(
         )
     return conn.execute("SELECT * FROM food_orders WHERE id=?", (cur.lastrowid,)).fetchone(), True
 
+@atomic
 def create_counter(conn, cfg, *, name, items, note="", method, staff, idem_key=None):
     """An order taken and PAID at the counter (cash / card reader / transfer). It joins the same queue and the same daily numbering at once; the money
     belongs to the cash shift of the person who took it."""
@@ -316,6 +317,7 @@ def cancel(conn, cfg, fid, staff, reason):
         )
     return rid
 
+@atomic
 def refund_done(conn, rid, staff, method, cfg=None):
     """Record an owed café refund as paid with `method`; one already recorded is refused, and 'wallet' puts
     the money back on the customer's credit."""

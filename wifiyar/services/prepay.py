@@ -4,7 +4,7 @@ check-in applies it to the visit's charge, a late cancellation / no-show keeps t
 import math
 from datetime import timedelta
 from .. import util, audit, settings
-from ..db import tx
+from ..db import tx, atomic
 from . import ledger, tab, events, shifts
 
 class PrepayError(ValueError):
@@ -351,6 +351,7 @@ def _refund(conn, cfg, r, amount, reason):
 
 REFUND_METHODS = ("cash", "pos", "transfer", "gateway", "wallet")        # in person (cash / card reader / transfer) or through the gateway panel
 
+@atomic
 def refund_done(conn, refund_id, staff, method="gateway", cfg=None):
     """Mark a queued refund as returned (reference and note) and post it in the ledger."""
     if method not in REFUND_METHODS:

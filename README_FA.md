@@ -11,7 +11,7 @@ Backend پایتون (Flask + SQLite WAL) که از طریق **RouterOS API وا
    shared-users
 ```
 
-> **نسخهٔ فعلی: alpha-2.3** (`alpha-2.3`؛ آخرین نسخهٔ شماره‌دار پیش از آلفا: ۵.۹.۳۵). **نقشهٔ کد برای برنامه‌نویس تازه‌وارد: `docs/CODE_MAP_FA.md`.** **هر بازبین کد باید طبق `docs/REVIEW_PROCESS_FA.md` کار کند و اول یک فایل توصیه‌ها تحویل دهد.** نقشهٔ راه آلفا ۱ تا ۱۰: **`ALPHA_ROADMAP_FA.md`**؛ هدف و تصمیم‌ها: `docs/ALPHA_PLAN_FA.md`؛ جزئیات هر آلفا: `CHANGELOG_ALPHA_<n>_FA.md` (مثلاً `CHANGELOG_ALPHA_2_FA.md`). جزئیات هر نسخه در فایل‌های `CHANGELOG_V5_9_*_FA.md` است. از ۵.۹.۱۳ به بعد بخش پرداخت سخت‌گیرانه بازنویسی شده است: وضعیت `Status` درگاه فقط یک اشاره است و نتیجه با استعلام تعیین می‌شود؛ شروع پرداخت اتمیک است؛ پرداخت‌های مشکوک (اختلاف مبلغ، پرداخت تکراری، خارج از تلاش) در `/admin/payments/review` با ثبت سابقه رسیدگی می‌شوند. پیش از راه‌اندازی واقعی، حتماً `docs/HARDWARE_ACCEPTANCE_FA.md` را روی روتر، درگاه و چاپگر واقعی اجرا کنید.
+> **نسخهٔ فعلی: alpha-2.4** (`alpha-2.4`؛ آخرین نسخهٔ شماره‌دار پیش از آلفا: ۵.۹.۳۵). **نقشهٔ کد برای برنامه‌نویس تازه‌وارد: `docs/CODE_MAP_FA.md`.** **هر بازبین کد باید طبق `docs/REVIEW_PROCESS_FA.md` کار کند و اول یک فایل توصیه‌ها تحویل دهد.** نقشهٔ راه آلفا ۱ تا ۱۰: **`ALPHA_ROADMAP_FA.md`**؛ هدف و تصمیم‌ها: `docs/ALPHA_PLAN_FA.md`؛ جزئیات هر آلفا: `CHANGELOG_ALPHA_<n>_FA.md` (مثلاً `CHANGELOG_ALPHA_2_FA.md`). جزئیات هر نسخه در فایل‌های `CHANGELOG_V5_9_*_FA.md` است. از ۵.۹.۱۳ به بعد بخش پرداخت سخت‌گیرانه بازنویسی شده است: وضعیت `Status` درگاه فقط یک اشاره است و نتیجه با استعلام تعیین می‌شود؛ شروع پرداخت اتمیک است؛ پرداخت‌های مشکوک (اختلاف مبلغ، پرداخت تکراری، خارج از تلاش) در `/admin/payments/review` با ثبت سابقه رسیدگی می‌شوند. پیش از راه‌اندازی واقعی، حتماً `docs/HARDWARE_ACCEPTANCE_FA.md` را روی روتر، درگاه و چاپگر واقعی اجرا کنید.
 
 ## امکانات اصلی (از ۵.۸) در یک نگاه
 علاوه بر هستهٔ بالا (هات‌اسپات، بسته‌ها، پرداخت، حسابداری)، این نسخه برای **کافه‌ای در فود کورت** این‌ها را دارد (جزئیات و دستور ارتقا: **`CHANGELOG_V5_8_FA.md`**):
@@ -103,12 +103,12 @@ scrypt برای رمزها · Rate Limit سازگار با NAT کافه (سهم�
 **آماده‌سازی محیط (پیش از هر اجرا یا بازبینی):** `pip install -r requirements.txt` و برای تست‌های مرورگری `pip install playwright && playwright install chromium`. با `python tools/run_tests.py --check-env` وضعیت را ببینید. اگر چیزی کم باشد، اجرا با کد خروج ۲ و پیام `BLOCKED` متوقف می‌شود (یعنی «هیچ تستی اجرا نشد»، نه «همه پاس شد»). فایلی که تست «skip» دارد در خروجی علامت می‌خورد.
 
 ```bash
-python tools/run_tests.py                                  # 779 تست غیرمرورگری (55 فایل)، هر فایل جدا و با زمان‌سنج؛ حدود ۵ تا ۶ دقیقه
+python tools/run_tests.py                                  # 817 تست غیرمرورگری (61 فایل)، هر فایل جدا و با زمان‌سنج؛ حدود ۵ تا ۶ دقیقه
 python tools/check_code.py                                 # نام‌های تعریف‌نشده + اعتبار همهٔ SQLها
 python tools/reflow.py --check                              # سبک: خط ≤ ۱۱۰ کاراکتر، یک دستور در هر خط (راهنما: STYLE.md؛ در tests/test_code_style.py هم تست شده)
 python tools/fuzz_routes.py                                # ~۱۲٬۰۰۰ درخواست ناجور به همهٔ مسیرها؛ باید «0 routes with 5xx» بدهد
 python tools/fuzz_wallet.py 1 100                          # توالی تصادفی کیف پول/بدهی؛ دفتر کل همیشه باید بخواند
-python tools/run_tests.py --all                            # + ۲۰ تست مرورگر واقعی (Chromium؛ نیاز به Playwright: pip install playwright && playwright install chromium)
+python tools/run_tests.py --all                            # + ۲۱ تست مرورگر واقعی (Chromium؛ نیاز به Playwright: pip install playwright && playwright install chromium)
 # اجرای قدیمی یک‌جا: python -W ignore -m unittest discover -s tests -t .   (اگر مرورگر نباشد تست‌های مرورگری خودکار رد می‌شوند)
 ```
 شامل E2E: توکن→ورود→مصرف→قطع→گزارش، حجم، دستگاه، انقضا، قطع/ریستارت/ریست روتر، پرداخت (Replay، همزمانی، قطع درگاه، Callback گم‌شده)، بازپرداخت، حسابداری/Webhook، RBAC کامل، CSRF، Rate Limit، نشت اسرار، Audit، بکاپ/ریستور، مهاجرت.
