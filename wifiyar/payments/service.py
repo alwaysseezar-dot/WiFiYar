@@ -116,6 +116,7 @@ def _start(conn, cfg, gw, col, subject, description, mobile):
     table = _SUBJECTS[col]
     claim = PLACEHOLDER + util.public_id("c_")
     now = util.iso()
+    blocked = None
     with tx(conn):
         cur = conn.execute(f"SELECT status FROM {table} WHERE id=?", (subject["id"],)).fetchone()
         if not cur or cur["status"] != "awaiting_payment":
@@ -142,31 +143,32 @@ def _start(conn, cfg, gw, col, subject, description, mobile):
             (subject["id"],)
         ).fetchone()
         if unresolved:
-            raise PaymentError("وضعیت شروع پرداخت نامشخص است؛ ابتدا باید مدیر آن را در صف بررسی پرداخت‌ها تعیین تکلیف کند.")
-
-        pending = conn.execute(
-            f"SELECT * FROM payments WHERE {col}=? AND status IN ('initiated','verify_pending','verifying') "
-            "AND authority LIKE 'pending:%' ORDER BY id DESC LIMIT 1",
-            (subject["id"],)
-        ).fetchone()
-        if pending:
-            if pending["needs_review"]:
-                raise PaymentError("وضعیت شروع پرداخت نامشخص است؛ ابتدا باید مدیر آن را در صف بررسی پرداخت‌ها تعیین تکلیف کند.")
-            raise PaymentError("پرداخت در حال شروع است؛ چند لحظه دیگر دوباره تلاش کنید.")
-
-        live = conn.execute(
-            f"SELECT * FROM payments WHERE {col}=? AND status IN ('initiated','verify_pending','verifying') "
-            "ORDER BY id DESC",
-            (subject["id"],)
-        ).fetchone()
-        if live:
-            return gw.redirect_url(live["authority"])
-        conn.execute(
-            f"INSERT INTO payments({col},gateway,authority,amount,gateway_amount,status,created_at,updated_at) "
-            "VALUES(?,?,?,?,?,'initiated',?,?)",
-            (subject["id"], gw.name, claim, subject["amount"],
-             gw.to_gateway_amount(subject["amount"]), now, now)
-        )
+            blocked = "وضعیت شروع پرداخت نامشخص است؛ ابتدا باید مدیر آن را در صف بررسی پرداخت‌ها تعیین تکلیف کند."
+        else:
+            pending = conn.execute(
+                f"SELECT * FROM payments WHERE {col}=? AND status IN ('initiated','verify_pending','verifying') "
+                "AND authority LIKE 'pending:%' ORDER BY id DESC LIMIT 1",
+                (subject["id"],)
+            ).fetchone()
+            if pending:
+                blocked = "پرداخت در حال شروع است؛ چند لحظه دیگر دوباره تلاش کنید."
+            else:
+                live = conn.execute(
+                    f"SELECT * FROM payments WHERE {col}=? AND status IN ('initiated','verify_pending','verifying') "
+                    "ORDER BY id DESC",
+                    (subject["id"],)
+                ).fetchone()
+                if live:
+                    return gw.redirect_url(live["authority"])
+                conn.execute(
+                    f"INSERT INTO payments({col},gateway,authority,amount,gateway_amount,status,created_at,updated_at) "
+                    "VALUES(?,?,?,?,?,'initiated',?,?)",
+                    (subject["id"], gw.name, claim, subject["amount"],
+                     gw.to_gateway_amount(subject["amount"]), now, now)
+                )
+    # Raise only after COMMIT: stale-claim review flags must survive this rejection.
+    if blocked:
+        raise PaymentError(blocked)
 
     try:
         res = gw.request(
@@ -180,7 +182,7 @@ def _start(conn, cfg, gw, col, subject, description, mobile):
         # A definitive refusal means the gateway did not create an authority; retry is safe.
         with tx(conn):
             conn.execute(
-                "DELETE FROM payments WHERE authority=? AND status='initiated' AND needs_review=0",
+                "DELETE FROM payments WHERE authority=? AND status='initiated'",
                 (claim,)
             )
         raise
