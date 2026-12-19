@@ -1,0 +1,53 @@
+name: WiFiYar Alpha 2.4 - cross-language static validation
+
+on:
+  push:
+    branches:
+      - review/alpha-2.4-static
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: review/alpha-2.4-static
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install project dependencies and check environment
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip check
+      - name: Compile every Python source, test and tool module
+        run: python -m compileall -q wifiyar tests tools
+      - name: Parse every JavaScript file with Node
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=0
+          while IFS= read -r -d '' file; do
+            node --check "$file"
+            echo "PASS $file"
+            count=$((count + 1))
+          done < <(find site wifiyar/web/static -type f -name '*.js' -print0)
+          test "$count" -gt 0
+          echo "Parsed $count JavaScript files."
+      - name: Parse every shell script
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=0
+          while IFS= read -r -d '' file; do
+            bash -n "$file"
+            echo "PASS $file"
+            count=$((count + 1))
+          done < <(find . -type f -name '*.sh' -print0)
+          test "$count" -gt 0
+          echo "Parsed $count shell scripts."
