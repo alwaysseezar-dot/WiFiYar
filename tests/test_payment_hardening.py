@@ -84,7 +84,7 @@ class TestOneLiveTransactionPerSubject(FoodBase):
         self.assertEqual(
             c.execute("SELECT COUNT(*) n FROM payments WHERE authority LIKE 'pending:%'").fetchone()["n"], 0
         )
-    def test_gateway_failure_releases_the_claim(self):
+    def test_ambiguous_gateway_http_failure_keeps_claim_and_blocks_duplicate_start(self):
         self.order()
         c = self.e.conn
         c.execute("DELETE FROM payments")
@@ -92,8 +92,13 @@ class TestOneLiveTransactionPerSubject(FoodBase):
         self.e.gw.request_http_failures = 1
         with self.assertRaises(Exception):
             pay.start_food(c, self.e.cfg, self.e.gateway, fo)
-        self.assertEqual(c.execute("SELECT COUNT(*) n FROM payments").fetchone()["n"], 0)
-        self.assertTrue(pay.start_food(c, self.e.cfg, self.e.gateway, fo).startswith("https://pay.example/"))
+        row = c.execute("SELECT * FROM payments").fetchone()
+        self.assertIsNotNone(row, "an HTTP/network failure may happen after the gateway created a transaction")
+        self.assertEqual(row["status"], "initiated")
+        self.assertEqual(row["needs_review"], 1)
+        with self.assertRaises(pay.PaymentError):
+            pay.start_food(c, self.e.cfg, self.e.gateway, fo)
+        self.assertEqual(c.execute("SELECT COUNT(*) n FROM payments").fetchone()["n"], 1)
     def test_paid_order_cannot_be_started_again(self):
         self.order()
         self.pay()
