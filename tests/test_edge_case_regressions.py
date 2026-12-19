@@ -61,6 +61,31 @@ class TestAmbiguousGatewayInitiation(FoodBase):
 
 
 class TestExpiredGatewayClaimRace(FoodBase):
+    def test_worker_does_not_expire_an_unresolved_gateway_start_placeholder(self):
+        self.order()
+        food_order = self.fo()
+        now = __import__("wifiyar.util", fromlist=["iso"]).iso()
+        self.e.conn.execute(
+            "INSERT INTO payments(food_order_id,gateway,authority,amount,gateway_amount,status,created_at,updated_at) "
+            "VALUES(?,?,?,?,?,'initiated',?,?)",
+            (food_order["id"], self.e.gateway.name, "pending:crash-recovery-test",
+             food_order["amount"], self.e.gateway.to_gateway_amount(food_order["amount"]), now, now)
+        )
+        self.e.clock.advance(1)
+        with patch.object(payments, "_claim_ttl", return_value=0):
+            payments.reconcile(self.e.conn, self.e.cfg, self.e.gateway)
+            row = self.e.conn.execute(
+                "SELECT * FROM payments WHERE authority='pending:crash-recovery-test'"
+            ).fetchone()
+            self.assertIsNotNone(row, "reconcile deleted an unresolved initiation claim")
+            self.assertEqual(row["status"], "initiated", "reconcile must not mark an unknown start as unpaid")
+            with self.assertRaises(payments.PaymentError):
+                payments.start_food(self.e.conn, self.e.cfg, self.e.gateway, food_order)
+        row = self.e.conn.execute(
+            "SELECT * FROM payments WHERE authority='pending:crash-recovery-test'"
+        ).fetchone()
+        self.assertEqual(row["needs_review"], 1, "stale unresolved claims must move to manual review")
+
     def test_slow_first_gateway_request_and_second_start_never_leave_two_live_authorities(self):
         self.order()
         self.e.conn.execute("DELETE FROM payments")
