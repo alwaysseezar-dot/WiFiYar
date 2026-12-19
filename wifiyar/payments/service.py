@@ -105,32 +105,60 @@ def _later(minutes=0, hours=0):
     return util.iso(util.now() + timedelta(minutes=minutes, hours=hours))
 
 def _start(conn, cfg, gw, col, subject, description, mobile):
-    """Atomic start. Under ONE write transaction we either find the live transaction of this subject or claim the subject with a placeholder
-    payment row; only the claim holder talks to the gateway. Two concurrent requests can therefore never open two gateway transactions."""
+    """Claim a subject before contacting the gateway. Ambiguous starts fail closed for manual review.
+
+    A placeholder is never deleted merely because its age exceeded the HTTP timeout: a slow request
+    may still be in flight. If the gateway accepted a request but its response was lost, retrying could
+    create a second charge. Stale/unknown placeholders therefore remain visible to the review queue.
+    """
     if gw is None:
         raise PaymentError("online payment is not configured")
     table = _SUBJECTS[col]
     claim = PLACEHOLDER + util.public_id("c_")
     now = util.iso()
     with tx(conn):
-        cur = conn.execute(f"SELECT status FROM {table} WHERE id=?", (subject["id"],)).fetchone()          # re-read inside the lock: the caller's row may be stale
+        cur = conn.execute(f"SELECT status FROM {table} WHERE id=?", (subject["id"],)).fetchone()
         if not cur or cur["status"] != "awaiting_payment":
             raise PaymentError("order is not awaiting payment")
-        conn.execute(
-            f"DELETE FROM payments WHERE {col}=? AND status='initiated' AND authority LIKE 'pending:%' AND created_at<?",
-            (subject["id"], util.add_seconds(now, -_claim_ttl(gw)))
-        )
+
+        stale_before = util.add_seconds(now, -_claim_ttl(gw))
+        stale = conn.execute(
+            f"SELECT * FROM payments WHERE {col}=? AND status='initiated' "
+            "AND authority LIKE 'pending:%' AND created_at<? AND needs_review=0",
+            (subject["id"], stale_before)
+        ).fetchall()
+        for old_claim in stale:
+            _flag_review(
+                conn,
+                old_claim,
+                "gateway initiation exceeded its expected duration; check the bank panel before retrying",
+                {"claim": old_claim["authority"], "age_exceeded": True}
+            )
+
+        pending = conn.execute(
+            f"SELECT * FROM payments WHERE {col}=? AND status IN ('initiated','verify_pending','verifying') "
+            "AND authority LIKE 'pending:%' ORDER BY id DESC LIMIT 1",
+            (subject["id"],)
+        ).fetchone()
+        if pending:
+            if pending["needs_review"]:
+                raise PaymentError("وضعیت شروع پرداخت نامشخص است؛ ابتدا باید مدیر آن را در صف بررسی پرداخت‌ها تعیین تکلیف کند.")
+            raise PaymentError("پرداخت در حال شروع است؛ چند لحظه دیگر دوباره تلاش کنید.")
+
         live = conn.execute(
-            f"SELECT * FROM payments WHERE {col}=? AND status IN ('initiated','verify_pending','verifying') ORDER BY id DESC",
+            f"SELECT * FROM payments WHERE {col}=? AND status IN ('initiated','verify_pending','verifying') "
+            "ORDER BY id DESC",
             (subject["id"],)
         ).fetchone()
         if live:
-            if live["authority"].startswith(PLACEHOLDER):
-                raise PaymentError("payment is being started; try again in a moment")
-            return gw.redirect_url(live["authority"])           # double-click / refresh: reuse the live transaction
-        conn.execute(f"INSERT INTO payments({col},gateway,authority,amount,gateway_amount,status,created_at,updated_at) VALUES(?,?,?,?,?,'initiated',?,?)",
-                     (subject["id"], gw.name, claim, subject["amount"],
-                      gw.to_gateway_amount(subject["amount"]), now, now))
+            return gw.redirect_url(live["authority"])
+        conn.execute(
+            f"INSERT INTO payments({col},gateway,authority,amount,gateway_amount,status,created_at,updated_at) "
+            "VALUES(?,?,?,?,?,'initiated',?,?)",
+            (subject["id"], gw.name, claim, subject["amount"],
+             gw.to_gateway_amount(subject["amount"]), now, now)
+        )
+
     try:
         res = gw.request(
             subject["public_id"],
@@ -139,35 +167,85 @@ def _start(conn, cfg, gw, col, subject, description, mobile):
             f"{cfg.PUBLIC_BASE_URL}/payment/callback/{gw.name}",
             mobile
         )
-    except BaseException:
-        # release the claim so the customer can retry
+    except GatewayRejected:
+        # A definitive refusal means the gateway did not create an authority; retry is safe.
         with tx(conn):
-            conn.execute("DELETE FROM payments WHERE authority=? AND status='initiated'", (claim,))
+            conn.execute(
+                "DELETE FROM payments WHERE authority=? AND status='initiated' AND needs_review=0",
+                (claim,)
+            )
         raise
+    except Exception as exc:
+        # A timeout/5xx/transport error does NOT prove that the gateway did nothing.
+        # Keep the claim and require a human to check the gateway panel before retrying.
+        pay = conn.execute("SELECT * FROM payments WHERE authority=?", (claim,)).fetchone()
+        if pay:
+            _flag_review(
+                conn,
+                pay,
+                "gateway initiation outcome unknown; check the bank panel before accepting or rejecting",
+                {"error_type": type(exc).__name__}
+            )
+        raise
+
+    chosen_authority = res.authority
     with tx(conn):
         n = conn.execute(
-            "UPDATE payments SET authority=?,updated_at=? WHERE authority=? AND status='initiated'",
+            "UPDATE payments SET authority=?,updated_at=?,needs_review=0,review_reason=NULL,next_check_at=NULL "
+            "WHERE authority=? AND status='initiated'",
             (res.authority, util.iso(), claim)
         ).rowcount
-        # the claim was swept (a gateway slower than expected): the customer is being sent to the bank, so the
-        # real transaction MUST be recorded
         if n == 0:
-            log.error(
-                "start claim %s vanished before the gateway answered: recording authority %s anyway",
-                claim,
-                res.authority
-            )
-            conn.execute(f"INSERT INTO payments({col},gateway,authority,amount,gateway_amount,status,created_at,updated_at) VALUES(?,?,?,?,?,'initiated',?,?)",
-                         (subject["id"], gw.name, res.authority, subject["amount"],
-                          gw.to_gateway_amount(subject["amount"]), util.iso(), util.iso()))
+            # A manager may have resolved the stale placeholder while the network call was still in flight.
+            # Preserve the returned authority as a separate review item; never silently lose a possible charge.
+            current = conn.execute(
+                "SELECT * FROM payments WHERE authority=?", (claim,)
+            ).fetchone()
+            if current:
+                conn.execute(
+                    f"INSERT INTO payments({col},gateway,authority,amount,gateway_amount,status,needs_review,review_reason,last_error,created_at,updated_at) "
+                    "VALUES(?,?,?,?,?,'initiated',1,?,?,?,?)",
+                    (subject["id"], gw.name, res.authority, subject["amount"],
+                     gw.to_gateway_amount(subject["amount"]),
+                     "gateway authority arrived after the original claim was resolved; inspect the bank panel",
+                     "late gateway response after claim resolution", util.iso(), util.iso())
+                )
+                new_pay = conn.execute(
+                    "SELECT * FROM payments WHERE authority=?", (res.authority,)
+                ).fetchone()
+                _flag_review(
+                    conn,
+                    new_pay,
+                    "late gateway response after claim resolution; check for a duplicate payment",
+                    {"authority": res.authority}
+                )
+            else:
+                live = conn.execute(
+                    f"SELECT authority FROM payments WHERE {col}=? "
+                    "AND status IN ('initiated','verify_pending','verifying') AND authority NOT LIKE 'pending:%' "
+                    "ORDER BY id DESC LIMIT 1",
+                    (subject["id"],)
+                ).fetchone()
+                if live:
+                    chosen_authority = live["authority"]
+                else:
+                    conn.execute(
+                        f"INSERT INTO payments({col},gateway,authority,amount,gateway_amount,status,needs_review,review_reason,last_error,created_at,updated_at) "
+                        "VALUES(?,?,?,?,?,'initiated',1,?,?,?,?)",
+                        (subject["id"], gw.name, res.authority, subject["amount"],
+                         gw.to_gateway_amount(subject["amount"]),
+                         "gateway response arrived after its claim disappeared; inspect the bank panel",
+                         "claim missing after gateway response", util.iso(), util.iso())
+                    )
         audit.log(
             conn,
             "payment.initiated",
             col[:-3],
             subject["id"],
-            {"gateway": gw.name, "authority": res.authority, "amount": subject["amount"]}
+            {"gateway": gw.name, "authority": res.authority, "amount": subject["amount"],
+             "claim_recovered": n == 0}
         )
-    return res.redirect_url
+    return gw.redirect_url(chosen_authority)
 
 def start(conn, cfg, gw, order, mobile=None):
     """Create the gateway transaction for an awaiting_payment order. Returns redirect URL."""
@@ -546,10 +624,8 @@ def reconcile(conn, cfg, gw):
     now = util.now()
     out = {"verified": 0, "failed": 0, "retry": 0, "needs_review": 0}
     stale_verifying = util.iso(now - timedelta(seconds=STALE_VERIFYING_S))
-    conn.execute(
-        "DELETE FROM payments WHERE status='initiated' AND authority LIKE 'pending:%' AND created_at<?",
-        (util.iso(now - timedelta(seconds=_claim_ttl(gw))),)
-    )
+    # A stale start claim may still have a gateway request in flight. Never delete it automatically;
+    # _start moves it to the manual-review queue and blocks a second initiation.
     # out of automatic attempts: keep it OUT of silence - flag it (health shows it, the order is not expired
     # while the money is in doubt)
     with tx(conn):
@@ -781,6 +857,10 @@ def review_resolve(conn, cfg, gw, pid, action, note):
         if pay["status"] == "verified":
             raise PaymentError(
                 "this payment is already verified; use 'handled' once the duplicate is refunded"
+            )
+        if (pay["authority"] or "").startswith(PLACEHOLDER):
+            raise PaymentError(
+                "این پرداخت هنوز authority معتبر درگاه ندارد؛ وضعیت را در پنل بانک بررسی و سپس قبول یا رد کنید."
             )
         if gw is None:
             raise PaymentError("online payment is not configured")
