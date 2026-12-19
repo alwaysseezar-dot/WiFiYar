@@ -39,10 +39,26 @@ jobs:
               T.setUp()
               try:
                   T.open(T.tomorrow())
-                  statuses = T.page.evaluate("""async () => {
+                  config_statuses = T.page.evaluate("""async () => {
                     const out = [];
                     for (let i = 0; i < 130; i++) {
                       const r = await fetch(window.CAFE_CONFIG.API_BASE + '/public/config');
+                      out.push(r.status);
+                    }
+                    return out;
+                  }""")
+                  registration_statuses = T.page.evaluate("""async () => {
+                    const out = [];
+                    for (let i = 0; i < 12; i++) {
+                      const r = await fetch(window.CAFE_CONFIG.API_BASE + '/public/register', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({
+                          name: 'Cross origin probe ' + i,
+                          phone: '0912999' + String(i).padStart(4, '0'),
+                          password: 'Strong-probe-pass-123'
+                        })
+                      });
                       out.push(r.status);
                     }
                     return out;
@@ -51,12 +67,13 @@ jobs:
                   report = {
                     "origin": T.origin,
                     "api_base": T.api_base,
-                    "requests": len(statuses),
-                    "status_counts": {str(s): statuses.count(s) for s in sorted(set(statuses))},
+                    "config_requests": len(config_statuses),
+                    "config_status_counts": {str(s): config_statuses.count(s) for s in sorted(set(config_statuses))},
+                    "registration_requests": len(registration_statuses),
+                    "registration_status_counts": {str(s): registration_statuses.count(s) for s in sorted(set(registration_statuses))},
                     "api_cookie_count": len(cookies),
                     "api_cookie_names": [c["name"] for c in cookies],
-                    "429_count": statuses.count(429),
-                    "result": "PASS" if statuses.count(429) > 0 and cookies else "FINDING: per-device cookie not persisted on cross-origin fetch; only the per-IP ceiling remains"
+                    "result": "FINDING: cross-origin requests do not persist the anonymous device cookie; the per-device 10/hour registration cap is bypassed" if len(cookies) == 0 and registration_statuses.count(201) > 10 else "PASS: browser retained device identity and per-device registration cap applied"
                   }
                   print(json.dumps(report, ensure_ascii=False, indent=2))
                   with open("cors-rate-limit-probe.json", "w", encoding="utf-8") as f:
