@@ -244,7 +244,8 @@ def voucher_login(conn, cfg, code):
         return "bad", None
     if row["status"] != "active":
         return "suspended", None
-    conn.execute("UPDATE accounts SET last_login_at=? WHERE id=?", (util.iso(), row["id"]))
+    # Keep voucher authentication read-only. Updating last_login_at here can hold a
+    # SQLite write lock while another concurrent claimant is authenticating the same code.
     return "ok", row
 
 def set_customer_status(conn, account_id, status):
