@@ -1,4 +1,4 @@
-name: WiFiYar Alpha 2.5 ChatGPT VPS Deployment Smoke Test
+name: WiFiYar Alpha 2.5 ChatGPT VPS Deployment and Resilience Tests
 
 on:
   push:
@@ -27,80 +27,193 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  ubuntu-vps-smoke:
-    name: Ubuntu VPS deployment smoke test
+  ubuntu-vps-resilience:
+    name: Ubuntu VPS install, runtime, recovery and data-integrity tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Checkout exact commit
         uses: actions/checkout@v4
-      - name: Validate installer shell syntax
-        run: bash -n deploy/install-server.sh
-      - name: Validate systemd unit files
+
+      - name: Install host tools and validate installer
         run: |
           sudo apt-get update
-          sudo apt-get install -y systemd
-          sudo mkdir -p /opt/wifiyar/venv/bin
-          sudo touch /opt/wifiyar/venv/bin/gunicorn /opt/wifiyar/venv/bin/python
-          sudo chmod +x /opt/wifiyar/venv/bin/gunicorn /opt/wifiyar/venv/bin/python
-          systemd-analyze verify deploy/wifiyar-web.service deploy/wifiyar-worker.service
-      - name: Install app dependencies in a clean Ubuntu environment
+          sudo apt-get install -y systemd shellcheck rsync
+          bash -n deploy/install-server.sh
+          shellcheck -S error deploy/install-server.sh
+          bash deploy/install-server.sh --help
+
+      - name: Stage a production-like installation with real executable paths
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
-      - name: Start web app and worker, then check health endpoint
+          if ! id wifiyar >/dev/null 2>&1; then
+            sudo useradd --system --home-dir /opt/wifiyar --create-home --shell /usr/sbin/nologin wifiyar
+          fi
+          sudo install -d -o wifiyar -g wifiyar -m 750 /opt/wifiyar /var/lib/wifiyar /var/lib/wifiyar/backups
+          sudo install -d -o root -g wifiyar -m 750 /etc/wifiyar
+          sudo rsync -a --delete --exclude='.git/' --exclude='venv/' --exclude='data/' ./ /opt/wifiyar/
+          sudo chown -R wifiyar:wifiyar /opt/wifiyar
+          sudo -u wifiyar python3 -m venv /opt/wifiyar/venv
+          sudo -u wifiyar /opt/wifiyar/venv/bin/python -m pip install --upgrade pip
+          sudo -u wifiyar /opt/wifiyar/venv/bin/pip install -r /opt/wifiyar/requirements.txt
+          sudo chown -R wifiyar:wifiyar /var/lib/wifiyar
+          sudo tee /etc/wifiyar/wifiyar.env >/dev/null <<'EOF'
+          APP_ENV=production
+          SECRET_KEY=ci-production-secret-key-0123456789-abcdefghijklmnopqrstuvwxyz
+          MASTER_KEY=MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
+          DB_PATH=/var/lib/wifiyar/wifiyar.db
+          BACKUP_DIR=/var/lib/wifiyar/backups
+          PUBLIC_BASE_URL=http://127.0.0.1:8000
+          COOKIE_SECURE=0
+          TRUSTED_PROXY_HOPS=0
+          TIMEZONE=Asia/Tehran
+          POLL_INTERVAL=2
+          EOF
+          sudo chown root:wifiyar /etc/wifiyar/wifiyar.env
+          sudo chmod 640 /etc/wifiyar/wifiyar.env
+          sudo systemd-analyze verify deploy/wifiyar-web.service deploy/wifiyar-worker.service
+
+      - name: Initialize and audit the production-like database
         run: |
-          export APP_ENV=test
-          export SECRET_KEY=ci-test-secret-key
-          export MASTER_KEY=MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
-          export DB_PATH="$RUNNER_TEMP/wifiyar-vps-smoke.db"
-          export BACKUP_DIR="$RUNNER_TEMP/wifiyar-backups"
-          export PUBLIC_BASE_URL=http://127.0.0.1:8000
-          export COOKIE_SECURE=0
-          export TIMEZONE=Asia/Tehran
-          mkdir -p "$BACKUP_DIR"
-          gunicorn -w 1 --threads 2 -b 127.0.0.1:8000 wsgi:app > "$RUNNER_TEMP/gunicorn.log" 2>&1 &
-          web_pid=$!
-          trap 'kill "$web_pid" "${worker_pid:-}" 2>/dev/null || true' EXIT
-          # Let the web process finish its one-time database migration before the worker opens the DB.
-          web_ready=0
-          for i in $(seq 1 30); do
+          set -euo pipefail
+          run_cli() {
+            sudo -u wifiyar bash -c 'set -a; . /etc/wifiyar/wifiyar.env; set +a; cd /opt/wifiyar; exec /opt/wifiyar/venv/bin/python -m wifiyar.cli "$@"' _ "$@"
+          }
+          run_cli init --branch-code main --branch-name Main
+          run_cli check
+          run_cli verify-audit
+          run_cli backup
+          sudo -u wifiyar bash -c '
+            set -a; . /etc/wifiyar/wifiyar.env; set +a
+            cd /opt/wifiyar
+            /opt/wifiyar/venv/bin/python - <<'"'"'PY'"'"'
+          import glob, os, sqlite3
+          from wifiyar import backup, db
+          from wifiyar.config import Config
+          cfg = Config()
+          candidates = sorted(glob.glob(os.path.join(cfg.BACKUP_DIR, "wifiyar-*.db")))
+          assert candidates, "backup command did not create a database snapshot"
+          path = candidates[-1]
+          ok, detail = backup.verify(path)
+          assert ok, f"backup verification failed: {detail}"
+          restored = backup.restore(cfg, path)
+          assert restored["restored_from"] == os.path.basename(path), restored
+          conn = db.connect(cfg.DB_PATH)
+          try:
+              assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+              assert not conn.execute("PRAGMA foreign_key_check").fetchall()
+          finally:
+              conn.close()
+          print("backup verified and restore round-trip passed:", os.path.basename(path))
+          PY
+          '
+
+      - name: Start web and worker as the actual service account
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/wifiyar-logs"
+          sudo -u wifiyar bash -c 'set -a; . /etc/wifiyar/wifiyar.env; set +a; cd /opt/wifiyar; exec /opt/wifiyar/venv/bin/gunicorn -w 1 --threads 4 --timeout 30 -b 127.0.0.1:8000 wsgi:app' > "$RUNNER_TEMP/wifiyar-logs/web.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/web.pid"
+          for i in $(seq 1 40); do
             code=$(curl --silent --output "$RUNNER_TEMP/health.json" --write-out '%{http_code}' http://127.0.0.1:8000/health || true)
-            if [ "$code" = "200" ] || [ "$code" = "503" ]; then
-              web_ready=1
-              break
-            fi
-            if ! kill -0 "$web_pid" 2>/dev/null; then
-              cat "$RUNNER_TEMP/gunicorn.log"
-              exit 1
-            fi
+            if [ "$code" = "200" ] || [ "$code" = "503" ]; then break; fi
             sleep 1
           done
-          if [ "$web_ready" -ne 1 ]; then
-            echo "Web app did not start listening; last HTTP status: $code"
-            cat "$RUNNER_TEMP/gunicorn.log"
-            exit 1
-          fi
-          python -m wifiyar.cli worker > "$RUNNER_TEMP/worker.log" 2>&1 &
-          worker_pid=$!
+          sudo -u wifiyar bash -c 'set -a; . /etc/wifiyar/wifiyar.env; set +a; cd /opt/wifiyar; exec /opt/wifiyar/venv/bin/python -m wifiyar.cli worker' > "$RUNNER_TEMP/wifiyar-logs/worker.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/worker.pid"
+          ready=0
           for i in $(seq 1 45); do
             code=$(curl --silent --output "$RUNNER_TEMP/health.json" --write-out '%{http_code}' http://127.0.0.1:8000/health || true)
-            if [ "$code" = "200" ]; then
-              cat "$RUNNER_TEMP/health.json"
-              exit 0
-            fi
-            if ! kill -0 "$web_pid" 2>/dev/null; then
-              cat "$RUNNER_TEMP/gunicorn.log"
-              exit 1
-            fi
-            if ! kill -0 "$worker_pid" 2>/dev/null; then
-              cat "$RUNNER_TEMP/worker.log"
-              exit 1
-            fi
+            if [ "$code" = "200" ]; then ready=1; break; fi
+            if ! kill -0 "$(cat "$RUNNER_TEMP/web.pid")" 2>/dev/null; then cat "$RUNNER_TEMP/wifiyar-logs/web.log"; exit 1; fi
+            if ! kill -0 "$(cat "$RUNNER_TEMP/worker.pid")" 2>/dev/null; then cat "$RUNNER_TEMP/wifiyar-logs/worker.log"; exit 1; fi
             sleep 1
           done
-          echo "Health endpoint did not become ready; last HTTP status: $code"
-          cat "$RUNNER_TEMP/health.json" || true
-          cat "$RUNNER_TEMP/gunicorn.log"
-          cat "$RUNNER_TEMP/worker.log"
-          exit 1
+          if [ "$ready" -ne 1 ]; then
+            echo "Application did not become healthy; HTTP=$code"
+            cat "$RUNNER_TEMP/health.json" || true
+            cat "$RUNNER_TEMP/wifiyar-logs/web.log"
+            cat "$RUNNER_TEMP/wifiyar-logs/worker.log"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/health.json"
+
+      - name: Exercise concurrent requests and worker single-instance protection
+        run: |
+          set -euo pipefail
+          run_cli() {
+            sudo -u wifiyar bash -c 'set -a; . /etc/wifiyar/wifiyar.env; set +a; cd /opt/wifiyar; exec /opt/wifiyar/venv/bin/python -m wifiyar.cli "$@"' _ "$@"
+          }
+          seq 1 32 | xargs -P 8 -I{} sh -c 'curl --fail --silent --show-error http://127.0.0.1:8000/health >/dev/null'
+          set +e
+          run_cli worker > "$RUNNER_TEMP/wifiyar-logs/duplicate-worker.log" 2>&1
+          duplicate_status=$?
+          set -e
+          if [ "$duplicate_status" -ne 3 ]; then
+            echo "Expected a second worker to refuse startup with exit 3; got $duplicate_status"
+            cat "$RUNNER_TEMP/wifiyar-logs/duplicate-worker.log"
+            exit 1
+          fi
+          echo "Concurrent HTTP requests passed; duplicate worker correctly refused."
+
+      - name: Verify worker and web process recovery
+        run: |
+          set -euo pipefail
+          web_pid=$(cat "$RUNNER_TEMP/web.pid")
+          worker_pid=$(cat "$RUNNER_TEMP/worker.pid")
+          kill "$worker_pid"
+          for i in $(seq 1 15); do kill -0 "$worker_pid" 2>/dev/null || break; sleep 1; done
+          sudo -u wifiyar bash -c 'set -a; . /etc/wifiyar/wifiyar.env; set +a; cd /opt/wifiyar; exec /opt/wifiyar/venv/bin/python -m wifiyar.cli worker' >> "$RUNNER_TEMP/wifiyar-logs/worker.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/worker.pid"
+          kill "$web_pid"
+          for i in $(seq 1 15); do kill -0 "$web_pid" 2>/dev/null || break; sleep 1; done
+          sudo -u wifiyar bash -c 'set -a; . /etc/wifiyar/wifiyar.env; set +a; cd /opt/wifiyar; exec /opt/wifiyar/venv/bin/gunicorn -w 1 --threads 4 --timeout 30 -b 127.0.0.1:8000 wsgi:app' >> "$RUNNER_TEMP/wifiyar-logs/web.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/web.pid"
+          ready=0
+          for i in $(seq 1 45); do
+            code=$(curl --silent --output "$RUNNER_TEMP/health.json" --write-out '%{http_code}' http://127.0.0.1:8000/health || true)
+            if [ "$code" = "200" ]; then ready=1; break; fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo "Health did not recover after process restarts; HTTP=$code"
+            cat "$RUNNER_TEMP/health.json" || true
+            cat "$RUNNER_TEMP/wifiyar-logs/web.log"
+            cat "$RUNNER_TEMP/wifiyar-logs/worker.log"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/health.json"
+
+      - name: Final database, audit and process checks
+        run: |
+          set -euo pipefail
+          run_cli() {
+            sudo -u wifiyar bash -c 'set -a; . /etc/wifiyar/wifiyar.env; set +a; cd /opt/wifiyar; exec /opt/wifiyar/venv/bin/python -m wifiyar.cli "$@"' _ "$@"
+          }
+          run_cli check
+          run_cli verify-audit
+          sudo -u wifiyar bash -c '
+            set -a; . /etc/wifiyar/wifiyar.env; set +a
+            /opt/wifiyar/venv/bin/python - <<'"'"'PY'"'"'
+          import os, sqlite3
+          p = os.environ["DB_PATH"]
+          c = sqlite3.connect(p)
+          try:
+              assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+              assert not c.execute("PRAGMA foreign_key_check").fetchall()
+          finally:
+              c.close()
+          print("SQLite integrity and foreign-key checks passed.")
+          PY
+          '
+          curl --fail --silent --show-error http://127.0.0.1:8000/health
+
+      - name: Stop test processes and print logs on failure
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/web.pid" ]; then kill "$(cat "$RUNNER_TEMP/web.pid")" 2>/dev/null || true; fi
+          if [ -f "$RUNNER_TEMP/worker.pid" ]; then kill "$(cat "$RUNNER_TEMP/worker.pid")" 2>/dev/null || true; fi
+          if [ "${{ job.status }}" != "success" ]; then
+            for f in "$RUNNER_TEMP"/wifiyar-logs/*.log; do
+              [ -f "$f" ] && { echo "===== $f ====="; cat "$f"; }
+            done
+          fi
