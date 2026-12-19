@@ -17,6 +17,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: review/alpha-2.4-windows
+      - name: Preserve committed line endings for shell-script checks
+        shell: powershell
+        run: |
+          git config core.autocrlf false
+          git checkout-index --force --all
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
