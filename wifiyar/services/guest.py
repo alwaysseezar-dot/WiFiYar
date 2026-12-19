@@ -84,15 +84,22 @@ def claim(conn, cfg, row):
         try:
             aid, _ = orders.redeem_token(conn, cfg, code)
         except orders.OrderError as e:
-            raise GuestError(
-                {
-                    "busy": "تلاش‌های ناموفق زیاد بوده؛ چند دقیقه بعد دوباره امتحان کنید.",
-                    "used": "این خرید قبلاً استفاده شده است.",
-                    "expired": "مهلت استفاده پایان یافته است.",
-                    "revoked": "این خرید باطل شده است."
-                }.get(str(e), "خرید معتبر نیست.")
-            )
-        acc = conn.execute("SELECT * FROM accounts WHERE id=?", (aid,)).fetchone()
+            # Another request may have redeemed this same voucher between voucher_login()
+            # and redeem_token(). Resolve the race by logging into the account it just created.
+            st2, acc2 = accounts.voucher_login(conn, cfg, code)
+            if st2 == "ok":
+                acc = acc2
+            else:
+                raise GuestError(
+                    {
+                        "busy": "تلاش‌های ناموفق زیاد بوده؛ چند دقیقه بعد دوباره امتحان کنید.",
+                        "used": "این خرید قبلاً استفاده شده است.",
+                        "expired": "مهلت استفاده پایان یافته است.",
+                        "revoked": "این خرید باطل شده است."
+                    }.get(str(e), "خرید معتبر نیست.")
+                )
+        else:
+            acc = conn.execute("SELECT * FROM accounts WHERE id=?", (aid,)).fetchone()
     with tx(conn):
         conn.execute(
             "UPDATE guest_orders SET claimed_at=COALESCE(claimed_at,?) WHERE order_id=?",
