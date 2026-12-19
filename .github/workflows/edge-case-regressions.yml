@@ -5,6 +5,7 @@ on:
     branches: [alpha-2.4, alpha-2.5-chatgpt]
     paths:
       - "wifiyar/**"
+      - "site/**"
       - "tests/**"
       - "tools/run_tests.py"
       - "requirements.txt"
