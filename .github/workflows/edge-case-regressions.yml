@@ -1,4 +1,4 @@
-name: WiFiYar Alpha 2.4 Edge-case regression tests
+name: WiFiYar Alpha 2.5 Edge-case regression tests
 
 on:
   push:
@@ -10,14 +10,14 @@ on:
       - "requirements.txt"
       - ".github/workflows/edge-case-regressions.yml"
   pull_request:
-    branches: [alpha-2.4]
+    branches: [alpha-2.4, chatgpt-alpha-2.5]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: wifiyar-alpha24-edge-tests-${{ github.ref }}
+  group: wifiyar-alpha25-edge-tests-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
