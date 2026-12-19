@@ -9,9 +9,10 @@ on:
       - "tests/**"
       - "tools/run_tests.py"
       - "requirements.txt"
+      - "deploy/**"
       - ".github/workflows/edge-case-regressions.yml"
   pull_request:
-    branches: [alpha-2.4]
+    branches: [alpha-2-4]
   workflow_dispatch:
 
 permissions:
@@ -29,17 +30,14 @@ jobs:
     steps:
       - name: Checkout exact commit
         uses: actions/checkout@v4
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: requirements.txt
-
       - name: Install project test dependencies
         run: python -m pip install -r requirements.txt
-
       - name: Run deterministic edge-case tests
         run: python -m unittest tests.test_edge_case_regressions -v
 
@@ -50,16 +48,73 @@ jobs:
     steps:
       - name: Checkout exact commit
         uses: actions/checkout@v4
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: requirements.txt
-
       - name: Install project test dependencies
         run: python -m pip install -r requirements.txt
-
       - name: Run full non-browser suite with per-file timeouts
         run: python tools/run_tests.py -t 150 -j 4
+
+  browser-regression-suite:
+    name: Chromium browser regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install project and browser test dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Run real Chromium browser tests
+        run: python -m unittest tests.test_portal_browser tests.test_site_browser -v
+
+  vps-deployment-smoke:
+    name: Ubuntu VPS deployment smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Validate installer shell syntax
+        run: bash -n deploy/install-server.sh
+      - name: Validate systemd unit files
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y systemd
+          systemd-analyze verify deploy/wifiyar-web.service deploy/wifiyar-worker.service
+      - name: Install app dependencies in a clean Ubuntu environment
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Start production WSGI app and check health endpoint
+        run: |
+          export APP_ENV=test
+          export SECRET_KEY=ci-test-secret-key
+          export MASTER_KEY=MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
+          export DB_PATH="$RUNNER_TEMP/wifiyar-vps-smoke.db"
+          export BACKUP_DIR="$RUNNER_TEMP/wifiyar-backups"
+          export PUBLIC_BASE_URL=http://127.0.0.1:8000
+          export COOKIE_SECURE=0
+          export TIMEZONE=Asia/Tehran
+          mkdir -p "$BACKUP_DIR"
+          gunicorn -w 1 --threads 2 -b 127.0.0.1:8000 wsgi:app > "$RUNNER_TEMP/gunicorn.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/health; then exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/gunicorn.log"
+          exit 1
