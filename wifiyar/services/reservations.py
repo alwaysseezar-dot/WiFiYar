@@ -250,6 +250,11 @@ def create(
     people = check_rules(conn, cfg, pol, r0, s, minutes, people)
     h = json.dumps([account_id, r0["id"], util.iso(s), minutes, people, source], sort_keys=True)
     with tx(conn):
+        # Policies are read again under the write lock. A request may have waited while
+        # an administrator changed the reservation limits; never commit against a stale snapshot.
+        pol = settings.get_all(conn)
+        slot = pol["slot_minutes"]
+        people = check_rules(conn, cfg, pol, r0, s, minutes, people)
         if idem_key:
             old = conn.execute(
                 "SELECT * FROM reservations WHERE idem_scope=? AND idem_key=?", (idem_scope, idem_key)
