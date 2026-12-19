@@ -1,5 +1,6 @@
 """Staff and customer account management + authentication primitives (lockout, timing-safe checks)."""
 from datetime import timedelta
+import sqlite3
 from .. import util, security, audit, rbac
 from ..db import tx
 
