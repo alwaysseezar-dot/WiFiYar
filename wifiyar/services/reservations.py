@@ -247,7 +247,9 @@ def create(
     s = parse_start(cfg, start)
     minutes = int(minutes if minutes is not None else round(float(hours or 0) * 60))
     e = s + timedelta(minutes=minutes)
-    r0 = resolve_resource(conn, resource_id)
+    # Resolve identity without requiring current availability: an idempotent replay must still
+    # return its original booking after a manager disables the resource.
+    r0 = resolve_resource(conn, resource_id, active=False)
     h = json.dumps([account_id, r0["id"], util.iso(s), minutes, int(people or 1), source], sort_keys=True)
 
     with tx(conn):
