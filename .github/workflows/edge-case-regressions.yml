@@ -1,8 +1,8 @@
-name: WiFiYar Alpha 2.5 ChatGPT Core Regression Tests
+name: WiFiYar Alpha 2.6 ChatGPT Core Regression Tests
 
 on:
   push:
-    branches: [alpha-2.5-chatgpt]
+    branches: [alpha-2.6-chatgpt]
     paths:
       - "wifiyar/**"
       - "tests/**"
@@ -11,7 +11,7 @@ on:
       - "tools/run_tests.py"
       - "requirements.txt"
   pull_request:
-    branches: [alpha-2.5-chatgpt]
+    branches: [alpha-2.6-chatgpt]
     paths:
       - "wifiyar/**"
       - "tests/**"
@@ -26,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: wifiyar-alpha25-chatgpt-core-${{ github.ref }}
+  group: wifiyar-alpha26-chatgpt-core-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
