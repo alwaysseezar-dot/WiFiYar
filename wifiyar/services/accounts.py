@@ -334,15 +334,23 @@ def upsert_external(conn, cfg, name, phone, password=None, source="site", branch
         if p:
             raise AccountError(p)
         ph = security.hash_password(password)
-    with tx(conn):
-        cur = conn.execute(
-            "INSERT INTO accounts(kind,phone,name,password_hash,branch_id,source,ext_ref,created_at) VALUES('registered',?,?,?,?,?,?,?)",
-            (phone, (name or phone).strip()[:100], ph, branch_id, source, ext_ref, util.iso())
-        )
-        audit.log(conn, "customer.created", "account", cur.lastrowid, {"source": source})
-        events.emit(
-            conn,
-            "customer.created",
-            {"account_id": cur.lastrowid, "phone": phone, "name": name, "source": source}
-        )
-    return cur.lastrowid, True
+    try:
+        with tx(conn):
+            cur = conn.execute(
+                "INSERT INTO accounts(kind,phone,name,password_hash,branch_id,source,ext_ref,created_at) VALUES('registered',?,?,?,?,?,?,?)",
+                (phone, (name or phone).strip()[:100], ph, branch_id, source, ext_ref, util.iso())
+            )
+            audit.log(conn, "customer.created", "account", cur.lastrowid, {"source": source})
+            events.emit(
+                conn,
+                "customer.created",
+                {"account_id": cur.lastrowid, "phone": phone, "name": name, "source": source}
+            )
+        return cur.lastrowid, True
+    except sqlite3.IntegrityError:
+        # A concurrent request may have inserted the same normalized phone after our first SELECT.
+        # Resolve the unique-key race as an ordinary "existing account" result.
+        existing = conn.execute("SELECT id FROM accounts WHERE phone=?", (phone,)).fetchone()
+        if existing:
+            return existing["id"], False
+        raise
