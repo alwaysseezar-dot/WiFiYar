@@ -281,6 +281,43 @@ class TestCustomerPasswordSessionRevocation(unittest.TestCase):
 
 
 class TestReservationPolicyRace(ReservationBase):
+    def test_idempotent_replay_returns_original_booking_after_resource_is_disabled(self):
+        self.settings(max_active_reservations=0)
+        account_id = self.e.conn.execute(
+            "SELECT id FROM accounts WHERE phone='09121234567'"
+        ).fetchone()
+        if account_id is None:
+            self.book(hour=18, hours=1)
+            account_id = self.e.conn.execute(
+                "SELECT id FROM accounts WHERE phone='09121234567'"
+            ).fetchone()
+        row, created = reservations.create(
+            self.e.conn, self.e.cfg,
+            account_id=account_id["id"],
+            resource_id=self.room,
+            start=self.at(20),
+            minutes=60,
+            people=1,
+            source="site",
+            idem_scope="edge-test",
+            idem_key="stable-replay-key"
+        )
+        self.assertTrue(created)
+        self.e.conn.execute("UPDATE resources SET active=0 WHERE id=?", (self.room,))
+        replay, replay_created = reservations.create(
+            self.e.conn, self.e.cfg,
+            account_id=account_id["id"],
+            resource_id=self.room,
+            start=self.at(20),
+            minutes=60,
+            people=1,
+            source="site",
+            idem_scope="edge-test",
+            idem_key="stable-replay-key"
+        )
+        self.assertFalse(replay_created)
+        self.assertEqual(replay["id"], row["id"])
+
     def test_new_active_reservation_cap_is_rechecked_after_policy_changes(self):
         self.settings(max_active_reservations=0)
         first = self.book(hour=18, hours=1)
