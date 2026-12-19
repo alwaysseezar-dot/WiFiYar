@@ -239,16 +239,17 @@ def create(
     awaiting_payment=False,
     required_amount=0
 ):
-    """Returns (row, created). Raises ResError with a customer-readable Persian message. `resource_id` may be the numeric id or the code.
-    force_pending: unauthenticated guest requests always wait for a human, whatever the auto-confirm policy says."""
-    pol = settings.get_all(conn)
+    """Create a booking using one consistent policy snapshot inside the write transaction.
+
+    Idempotent retries are resolved before current policy validation: a replay of an already-created
+    request must return the original reservation even if the manager has since changed the rules.
+    """
     s = parse_start(cfg, start)
     minutes = int(minutes if minutes is not None else round(float(hours or 0) * 60))
     e = s + timedelta(minutes=minutes)
-    slot = pol["slot_minutes"]
     r0 = resolve_resource(conn, resource_id)
-    people = check_rules(conn, cfg, pol, r0, s, minutes, people)
-    h = json.dumps([account_id, r0["id"], util.iso(s), minutes, people, source], sort_keys=True)
+    h = json.dumps([account_id, r0["id"], util.iso(s), minutes, int(people or 1), source], sort_keys=True)
+
     with tx(conn):
         if idem_key:
             old = conn.execute(
@@ -258,8 +259,14 @@ def create(
                 if old["idem_hash"] != h:
                     raise ResError("Idempotency-Key با درخواست دیگری استفاده شده است.")
                 return old, False
-        # re-read inside the lock
+
+        # Read all mutable policy/resource inputs only after acquiring the write lock. The price,
+        # capacity, limits and online-enabled flag now belong to one consistent snapshot.
+        pol = settings.get_all(conn)
         r = resolve_resource(conn, r0["id"])
+        people = check_rules(conn, cfg, pol, r, s, minutes, people)
+        slot = pol["slot_minutes"]
+
         acc = conn.execute("SELECT status FROM accounts WHERE id=?", (account_id,)).fetchone()
         if not acc:
             raise ResError("مشتری پیدا نشد.")
@@ -283,7 +290,6 @@ def create(
             (pol["auto_confirm"] and not r["needs_approval"] and not force_pending) or source == "cashier"
         ) and not awaiting_payment
         status = "confirmed" if auto else "pending"
-        # the slot is held (counts against capacity) until then
         pay_by = util.iso(
             util.now() + timedelta(minutes=pol["pay_hold_minutes"])
         ) if awaiting_payment else None
@@ -311,7 +317,6 @@ def create(
             }
         )
         events.emit(conn, "reservation.created", _payload(conn, cfg, row))
-        # staff hear about a paid-booking request only AFTER the money arrives
         if not awaiting_payment:
             _notify(conn, cfg, row, new=True)
     return row, True
