@@ -1,8 +1,8 @@
-name: WiFiYar Alpha 2.5 ChatGPT Browser Tests
+name: WiFiYar Alpha 2.6 ChatGPT Browser Tests
 
 on:
   push:
-    branches: [alpha-2.5-chatgpt]
+    branches: [alpha-2.6-chatgpt]
     paths:
       - "wifiyar/**"
       - "site/**"
@@ -11,7 +11,7 @@ on:
       - "requirements.txt"
       - ".github/workflows/browser-regression.yml"
   pull_request:
-    branches: [alpha-2.5-chatgpt]
+    branches: [alpha-2.6-chatgpt]
     paths:
       - "wifiyar/**"
       - "site/**"
@@ -25,7 +25,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: wifiyar-alpha25-chatgpt-browser-${{ github.ref }}
+  group: wifiyar-alpha26-chatgpt-browser-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
