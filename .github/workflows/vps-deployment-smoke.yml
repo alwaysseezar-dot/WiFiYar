@@ -163,6 +163,11 @@ jobs:
           sudo systemctl restart nginx
           curl --fail --silent --show-error http://127.0.0.1:8080/health
           sudo systemctl --no-pager --full status wifiyar-web.service wifiyar-worker.service nginx
+          if sudo journalctl -u wifiyar-web.service --no-pager | grep -q "Control server error"; then
+            echo "Gunicorn reported a control-socket startup error"
+            sudo journalctl -u wifiyar-web.service -n 100 --no-pager
+            exit 1
+          fi
           cat "$RUNNER_TEMP/health.json"
 
       - name: Exercise concurrent requests and worker single-instance protection
@@ -209,6 +214,9 @@ jobs:
           done
           test "$worker_recovered" -eq 1 || { sudo journalctl -u wifiyar-worker.service -n 120 --no-pager; exit 1; }
           curl --fail --silent --show-error http://127.0.0.1:8080/health
+          if sudo journalctl -u wifiyar-web.service --no-pager | grep -q "Control server error"; then
+            echo "Gunicorn control-socket error detected after restart"; exit 1
+          fi
           echo "systemd restarted both killed services successfully."
 
       - name: Final database, audit and process checks
@@ -220,8 +228,8 @@ jobs:
           run_cli check
           run_cli verify-audit
           # Validate service-account and secret-file boundaries.
-          test "$(stat -c '%a' /etc/wifiyar/wifiyar.env)" = "640"
-          test "$(stat -c '%U:%G' /etc/wifiyar/wifiyar.env)" = "root:wifiyar"
+          test "$(sudo stat -c '%a' /etc/wifiyar/wifiyar.env)" = "640"
+          test "$(sudo stat -c '%U:%G' /etc/wifiyar/wifiyar.env)" = "root:wifiyar"
           sudo -u wifiyar test -r /etc/wifiyar/wifiyar.env
           sudo -u wifiyar test -w /var/lib/wifiyar
           if sudo -u nobody test -r /etc/wifiyar/wifiyar.env; then
