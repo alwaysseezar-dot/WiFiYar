@@ -55,6 +55,8 @@ jobs:
           sudo -u wifiyar python3 -m venv /opt/wifiyar/venv
           sudo -u wifiyar /opt/wifiyar/venv/bin/python -m pip install --upgrade pip
           sudo -u wifiyar /opt/wifiyar/venv/bin/pip install -r /opt/wifiyar/requirements.txt
+          sudo -u wifiyar /opt/wifiyar/venv/bin/pip check
+          sudo -u wifiyar /opt/wifiyar/venv/bin/python -m compileall -q /opt/wifiyar/wifiyar /opt/wifiyar/wsgi.py
           sudo chown -R wifiyar:wifiyar /var/lib/wifiyar
           sudo tee /etc/wifiyar/wifiyar.env >/dev/null <<'EOF'
           APP_ENV=production
@@ -71,6 +73,12 @@ jobs:
           sudo chown root:wifiyar /etc/wifiyar/wifiyar.env
           sudo chmod 640 /etc/wifiyar/wifiyar.env
           sudo systemd-analyze verify deploy/wifiyar-web.service deploy/wifiyar-worker.service
+          sudo systemd-analyze security --no-pager deploy/wifiyar-web.service deploy/wifiyar-worker.service || true
+          sudo install -m 644 deploy/wifiyar-web.service /etc/systemd/system/wifiyar-web.service
+          sudo install -m 644 deploy/wifiyar-worker.service /etc/systemd/system/wifiyar-worker.service
+          sudo systemctl daemon-reload
+          sudo systemctl enable wifiyar-web.service wifiyar-worker.service
+          sudo nginx -t
 
       - name: Initialize and audit the production-like database
         run: |
@@ -107,34 +115,54 @@ jobs:
           PY
           '
 
-      - name: Start web and worker as the actual service account
+      - name: Start real systemd services and verify reverse proxy
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/wifiyar-logs"
-          sudo -u wifiyar bash -c 'set -a; . /etc/wifiyar/wifiyar.env; set +a; cd /opt/wifiyar; exec /opt/wifiyar/venv/bin/gunicorn -w 1 --threads 4 --timeout 30 -b 127.0.0.1:8000 wsgi:app' > "$RUNNER_TEMP/wifiyar-logs/web.log" 2>&1 &
-          echo $! > "$RUNNER_TEMP/web.pid"
-          for i in $(seq 1 40); do
+          sudo systemctl start wifiyar-web.service
+          for i in $(seq 1 45); do
             code=$(curl --silent --output "$RUNNER_TEMP/health.json" --write-out '%{http_code}' http://127.0.0.1:8000/health || true)
             if [ "$code" = "200" ] || [ "$code" = "503" ]; then break; fi
             sleep 1
           done
-          sudo -u wifiyar bash -c 'set -a; . /etc/wifiyar/wifiyar.env; set +a; cd /opt/wifiyar; exec /opt/wifiyar/venv/bin/python -m wifiyar.cli worker' > "$RUNNER_TEMP/wifiyar-logs/worker.log" 2>&1 &
-          echo $! > "$RUNNER_TEMP/worker.pid"
+          sudo systemctl start wifiyar-worker.service
           ready=0
           for i in $(seq 1 45); do
             code=$(curl --silent --output "$RUNNER_TEMP/health.json" --write-out '%{http_code}' http://127.0.0.1:8000/health || true)
             if [ "$code" = "200" ]; then ready=1; break; fi
-            if ! kill -0 "$(cat "$RUNNER_TEMP/web.pid")" 2>/dev/null; then cat "$RUNNER_TEMP/wifiyar-logs/web.log"; exit 1; fi
-            if ! kill -0 "$(cat "$RUNNER_TEMP/worker.pid")" 2>/dev/null; then cat "$RUNNER_TEMP/wifiyar-logs/worker.log"; exit 1; fi
+            if ! systemctl is-active --quiet wifiyar-web.service; then sudo journalctl -u wifiyar-web.service -n 100 --no-pager; exit 1; fi
+            if ! systemctl is-active --quiet wifiyar-worker.service; then sudo journalctl -u wifiyar-worker.service -n 100 --no-pager; exit 1; fi
             sleep 1
           done
           if [ "$ready" -ne 1 ]; then
             echo "Application did not become healthy; HTTP=$code"
             cat "$RUNNER_TEMP/health.json" || true
-            cat "$RUNNER_TEMP/wifiyar-logs/web.log"
-            cat "$RUNNER_TEMP/wifiyar-logs/worker.log"
+            sudo journalctl -u wifiyar-web.service -u wifiyar-worker.service -n 150 --no-pager
             exit 1
           fi
+          # Put Nginx in front of Gunicorn as the real deployment does.
+          sudo tee /etc/nginx/sites-available/wifiyar-ci >/dev/null <<'EOF'
+          server {
+              listen 127.0.0.1:8080;
+              server_name localhost;
+              client_max_body_size 1m;
+              location / {
+                  proxy_pass http://127.0.0.1:8000;
+                  proxy_set_header Host $host;
+                  proxy_set_header X-Real-IP $remote_addr;
+                  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                  proxy_set_header X-Forwarded-Proto $scheme;
+                  proxy_connect_timeout 5s;
+                  proxy_read_timeout 60s;
+              }
+          }
+          EOF
+          sudo ln -sf /etc/nginx/sites-available/wifiyar-ci /etc/nginx/sites-enabled/wifiyar-ci
+          sudo rm -f /etc/nginx/sites-enabled/default
+          sudo nginx -t
+          sudo systemctl restart nginx
+          curl --fail --silent --show-error http://127.0.0.1:8080/health
+          sudo systemctl --no-pager --full status wifiyar-web.service wifiyar-worker.service nginx
           cat "$RUNNER_TEMP/health.json"
 
       - name: Exercise concurrent requests and worker single-instance protection
@@ -143,7 +171,7 @@ jobs:
           run_cli() {
             sudo -u wifiyar bash -c 'set -a; . /etc/wifiyar/wifiyar.env; set +a; cd /opt/wifiyar; exec /opt/wifiyar/venv/bin/python -m wifiyar.cli "$@"' _ "$@"
           }
-          seq 1 32 | xargs -P 8 -I{} sh -c 'curl --fail --silent --show-error http://127.0.0.1:8000/health >/dev/null'
+          seq 1 200 | xargs -P 16 -I{} sh -c 'curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8080/health >/dev/null'
           set +e
           run_cli worker > "$RUNNER_TEMP/wifiyar-logs/duplicate-worker.log" 2>&1
           duplicate_status=$?
@@ -155,33 +183,33 @@ jobs:
           fi
           echo "Concurrent HTTP requests passed; duplicate worker correctly refused."
 
-      - name: Verify worker and web process recovery
+      - name: Verify systemd crash recovery and service restart policy
         run: |
           set -euo pipefail
-          web_pid=$(cat "$RUNNER_TEMP/web.pid")
-          worker_pid=$(cat "$RUNNER_TEMP/worker.pid")
-          kill "$worker_pid"
-          for i in $(seq 1 15); do kill -0 "$worker_pid" 2>/dev/null || break; sleep 1; done
-          sudo -u wifiyar bash -c 'set -a; . /etc/wifiyar/wifiyar.env; set +a; cd /opt/wifiyar; exec /opt/wifiyar/venv/bin/python -m wifiyar.cli worker' >> "$RUNNER_TEMP/wifiyar-logs/worker.log" 2>&1 &
-          echo $! > "$RUNNER_TEMP/worker.pid"
-          kill "$web_pid"
-          for i in $(seq 1 15); do kill -0 "$web_pid" 2>/dev/null || break; sleep 1; done
-          sudo -u wifiyar bash -c 'set -a; . /etc/wifiyar/wifiyar.env; set +a; cd /opt/wifiyar; exec /opt/wifiyar/venv/bin/gunicorn -w 1 --threads 4 --timeout 30 -b 127.0.0.1:8000 wsgi:app' >> "$RUNNER_TEMP/wifiyar-logs/web.log" 2>&1 &
-          echo $! > "$RUNNER_TEMP/web.pid"
-          ready=0
-          for i in $(seq 1 45); do
-            code=$(curl --silent --output "$RUNNER_TEMP/health.json" --write-out '%{http_code}' http://127.0.0.1:8000/health || true)
-            if [ "$code" = "200" ]; then ready=1; break; fi
+          old_web=$(systemctl show -p MainPID --value wifiyar-web.service)
+          old_worker=$(systemctl show -p MainPID --value wifiyar-worker.service)
+          test "$old_web" -gt 1
+          test "$old_worker" -gt 1
+          # SIGKILL the main process; systemd Restart=always must bring it back.
+          sudo systemctl kill --kill-who=main --signal=KILL wifiyar-web.service
+          web_recovered=0
+          for i in $(seq 1 30); do
+            new_web=$(systemctl show -p MainPID --value wifiyar-web.service)
+            if systemctl is-active --quiet wifiyar-web.service && [ "$new_web" -gt 1 ] && [ "$new_web" != "$old_web" ]; then web_recovered=1; break; fi
             sleep 1
           done
-          if [ "$ready" -ne 1 ]; then
-            echo "Health did not recover after process restarts; HTTP=$code"
-            cat "$RUNNER_TEMP/health.json" || true
-            cat "$RUNNER_TEMP/wifiyar-logs/web.log"
-            cat "$RUNNER_TEMP/wifiyar-logs/worker.log"
-            exit 1
-          fi
-          cat "$RUNNER_TEMP/health.json"
+          test "$web_recovered" -eq 1 || { sudo journalctl -u wifiyar-web.service -n 120 --no-pager; exit 1; }
+          old_worker=$(systemctl show -p MainPID --value wifiyar-worker.service)
+          sudo systemctl kill --kill-who=main --signal=KILL wifiyar-worker.service
+          worker_recovered=0
+          for i in $(seq 1 30); do
+            new_worker=$(systemctl show -p MainPID --value wifiyar-worker.service)
+            if systemctl is-active --quiet wifiyar-worker.service && [ "$new_worker" -gt 1 ] && [ "$new_worker" != "$old_worker" ]; then worker_recovered=1; break; fi
+            sleep 1
+          done
+          test "$worker_recovered" -eq 1 || { sudo journalctl -u wifiyar-worker.service -n 120 --no-pager; exit 1; }
+          curl --fail --silent --show-error http://127.0.0.1:8080/health
+          echo "systemd restarted both killed services successfully."
 
       - name: Final database, audit and process checks
         run: |
@@ -191,6 +219,14 @@ jobs:
           }
           run_cli check
           run_cli verify-audit
+          # Validate service-account and secret-file boundaries.
+          test "$(stat -c '%a' /etc/wifiyar/wifiyar.env)" = "640"
+          test "$(stat -c '%U:%G' /etc/wifiyar/wifiyar.env)" = "root:wifiyar"
+          sudo -u wifiyar test -r /etc/wifiyar/wifiyar.env
+          sudo -u wifiyar test -w /var/lib/wifiyar
+          if sudo -u nobody test -r /etc/wifiyar/wifiyar.env; then
+            echo "Unprivileged user can read production environment file"; exit 1
+          fi
           sudo -u wifiyar bash -c '
             set -a; . /etc/wifiyar/wifiyar.env; set +a
             /opt/wifiyar/venv/bin/python - <<'"'"'PY'"'"'
@@ -205,14 +241,14 @@ jobs:
           print("SQLite integrity and foreign-key checks passed.")
           PY
           '
-          curl --fail --silent --show-error http://127.0.0.1:8000/health
+          curl --fail --silent --show-error http://127.0.0.1:8080/health
 
       - name: Stop test processes and print logs on failure
         if: always()
         run: |
-          if [ -f "$RUNNER_TEMP/web.pid" ]; then kill "$(cat "$RUNNER_TEMP/web.pid")" 2>/dev/null || true; fi
-          if [ -f "$RUNNER_TEMP/worker.pid" ]; then kill "$(cat "$RUNNER_TEMP/worker.pid")" 2>/dev/null || true; fi
+          sudo systemctl stop wifiyar-web.service wifiyar-worker.service nginx 2>/dev/null || true
           if [ "${{ job.status }}" != "success" ]; then
+            sudo journalctl -u wifiyar-web.service -u wifiyar-worker.service -u nginx -n 250 --no-pager || true
             for f in "$RUNNER_TEMP"/wifiyar-logs/*.log; do
               [ -f "$f" ] && { echo "===== $f ====="; cat "$f"; }
             done
