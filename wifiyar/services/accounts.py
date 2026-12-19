@@ -300,6 +300,8 @@ def change_customer_password(conn, cfg, account_id, old, new):
             "UPDATE accounts SET password_hash=?,pw_reset_pending=0 WHERE id=?",
             (security.hash_password(new), account_id)
         )
+        # Password changes revoke every existing browser/API session, including other devices.
+        security.revoke_subject_sessions(conn, "customer", account_id)
         audit.log(conn, "customer.password_changed", "account", account_id)
 
 def adjust_credit(conn, account_id, snap, note, staff_id=None):
