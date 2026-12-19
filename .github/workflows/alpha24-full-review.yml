@@ -1,0 +1,165 @@
+name: WiFiYar Alpha 2.4 - full review CI
+
+on:
+  push:
+    branches:
+      - review/alpha-2.4-ci
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full-suite:
+    name: Full unit + browser suite and static checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: review/alpha-2.4-ci
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install project and browser dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Check test environment
+        run: python tools/run_tests.py --check-env
+      - name: Run every test file including browser tests
+        run: |
+          set -o pipefail
+          python tools/run_tests.py --all -t 180 -j 4 | tee review-suite.log
+      - name: Static code and formatting checks
+        run: |
+          python tools/check_code.py
+          python tools/reflow.py --check
+      - name: Build and verify clean release archive
+        run: |
+          python tools/make_release.py --out /tmp/wifiyar-alpha-2.4-review.zip
+          python tools/make_release.py --verify /tmp/wifiyar-alpha-2.4-review.zip
+      - name: Run Alpha 2.4 review regression probes
+        run: |
+          mkdir -p review-artifacts
+          python tools/review_probes.py --strict --out review-artifacts/review_probes_report.json | tee review-artifacts/review-probes.log
+      - name: Collect logs
+        if: always()
+        run: |
+          mkdir -p review-artifacts/test-logs
+          cp review-suite.log review-artifacts/ 2>/dev/null || true
+          cp /tmp/wifiyar-tests/*.log review-artifacts/test-logs/ 2>/dev/null || true
+          python --version > review-artifacts/python-version.txt
+          git rev-parse HEAD > review-artifacts/tested-commit.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpha-2.4-full-review-results
+          path: review-artifacts/
+
+  fuzz-routes:
+    name: API route fuzzing
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: review/alpha-2.4-ci
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Fuzz API, admin, portal and payment routes
+        run: |
+          set -o pipefail
+          python tools/fuzz_routes.py | tee fuzz-routes.log
+          grep -q "0 routes with 5xx" fuzz-routes.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpha-2.4-fuzz-routes
+          path: fuzz-routes.log
+
+  fuzz-reservations:
+    name: Reservation and payment state fuzzing
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: review/alpha-2.4-ci
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run 100 deterministic reservation seeds
+        run: |
+          set -o pipefail
+          python tools/fuzz_reservations.py 1 100 | tee fuzz-reservations.log
+          grep -Eq "0 failures$" fuzz-reservations.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpha-2.4-fuzz-reservations
+          path: fuzz-reservations.log
+
+  fuzz-food-payments:
+    name: Cafe food payment state fuzzing
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: review/alpha-2.4-ci
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run 100 deterministic food payment seeds
+        run: |
+          set -o pipefail
+          python tools/fuzz_food_payments.py 1 100 | tee fuzz-food-payments.log
+          grep -Eq "0 failures$" fuzz-food-payments.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpha-2.4-fuzz-food-payments
+          path: fuzz-food-payments.log
+
+  fuzz-wallet:
+    name: Wallet and cashier ledger state fuzzing
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: review/alpha-2.4-ci
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run 100 deterministic wallet seeds
+        run: |
+          set -o pipefail
+          python tools/fuzz_wallet.py 1 100 | tee fuzz-wallet.log
+          grep -Eq "0 failures$" fuzz-wallet.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpha-2.4-fuzz-wallet
+          path: fuzz-wallet.log
