@@ -147,9 +147,28 @@ jobs:
           mkdir -p "$BACKUP_DIR"
           gunicorn -w 1 --threads 2 -b 127.0.0.1:8000 wsgi:app > "$RUNNER_TEMP/gunicorn.log" 2>&1 &
           web_pid=$!
+          trap 'kill "$web_pid" "${worker_pid:-}" 2>/dev/null || true' EXIT
+          # Let the web process finish its one-time database migration before the worker opens the DB.
+          web_ready=0
+          for i in $(seq 1 30); do
+            code=$(curl --silent --output "$RUNNER_TEMP/health.json" --write-out '%{http_code}' http://127.0.0.1:8000/health || true)
+            if [ "$code" = "200" ] || [ "$code" = "503" ]; then
+              web_ready=1
+              break
+            fi
+            if ! kill -0 "$web_pid" 2>/dev/null; then
+              cat "$RUNNER_TEMP/gunicorn.log"
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$web_ready" -ne 1 ]; then
+            echo "Web app did not start listening; last HTTP status: $code"
+            cat "$RUNNER_TEMP/gunicorn.log"
+            exit 1
+          fi
           python -m wifiyar.cli worker > "$RUNNER_TEMP/worker.log" 2>&1 &
           worker_pid=$!
-          trap 'kill "$web_pid" "$worker_pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 45); do
             code=$(curl --silent --output "$RUNNER_TEMP/health.json" --write-out '%{http_code}' http://127.0.0.1:8000/health || true)
             if [ "$code" = "200" ]; then
