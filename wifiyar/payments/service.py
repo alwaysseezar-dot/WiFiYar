@@ -116,10 +116,10 @@ def _start(conn, cfg, gw, col, subject, description, mobile):
         cur = conn.execute(f"SELECT status FROM {table} WHERE id=?", (subject["id"],)).fetchone()          # re-read inside the lock: the caller's row may be stale
         if not cur or cur["status"] != "awaiting_payment":
             raise PaymentError("order is not awaiting payment")
-        conn.execute(
-            f"DELETE FROM payments WHERE {col}=? AND status='initiated' AND authority LIKE 'pending:%' AND created_at<?",
-            (subject["id"], util.add_seconds(now, -_claim_ttl(gw)))
-        )
+        # Never reclaim an expired placeholder automatically. The gateway may have accepted the
+        # request while its response was lost, or the original worker may still be in flight.
+        # Replacing it could create two live bank authorities for one subject. Ambiguous claims
+        # require reconciliation/manual review instead of an unsafe second initiation.
         live = conn.execute(
             f"SELECT * FROM payments WHERE {col}=? AND status IN ('initiated','verify_pending','verifying') ORDER BY id DESC",
             (subject["id"],)
@@ -139,10 +139,20 @@ def _start(conn, cfg, gw, col, subject, description, mobile):
             f"{cfg.PUBLIC_BASE_URL}/payment/callback/{gw.name}",
             mobile
         )
-    except BaseException:
-        # release the claim so the customer can retry
+    except GatewayRejected:
+        # A definitive rejection means the gateway did not create an authority.
         with tx(conn):
             conn.execute("DELETE FROM payments WHERE authority=? AND status='initiated'", (claim,))
+        raise
+    except BaseException as exc:
+        # A timeout/disconnect is ambiguous: the gateway may already have created a transaction.
+        # Keep the claim so a retry cannot create a second charge; flag it for operator reconciliation.
+        with tx(conn):
+            conn.execute(
+                "UPDATE payments SET needs_review=1,review_reason=?,last_error=?,next_check_at=?,updated_at=? "
+                "WHERE authority=? AND status='initiated'",
+                ("gateway initiation outcome unknown", str(exc)[:500], _later(hours=REVIEW_RETRY_H), util.iso(), claim)
+            )
         raise
     with tx(conn):
         n = conn.execute(
