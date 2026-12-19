@@ -1,0 +1,75 @@
+name: WiFiYar Alpha 2.4 - cross-origin rate-limit probe
+
+on:
+  push:
+    branches:
+      - review/alpha-2.4-cors-rate
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cors-rate-limit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: review/alpha-2.4-cors-rate
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install dependencies and Chromium
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Probe anonymous device rate limit from the actual cross-origin browser
+        run: |
+          python - <<'PY'
+          import json, sys
+          from tests.test_site_browser import TestSiteInBrowser
+
+          report = {}
+          T = TestSiteInBrowser("test_calendar_grid_and_prices_come_from_the_café_system")
+          TestSiteInBrowser.setUpClass()
+          try:
+              T.setUp()
+              try:
+                  T.open(T.tomorrow())
+                  statuses = T.page.evaluate("""async () => {
+                    const out = [];
+                    for (let i = 0; i < 130; i++) {
+                      const r = await fetch(window.CAFE_CONFIG.API_BASE + '/public/config');
+                      out.push(r.status);
+                    }
+                    return out;
+                  }""")
+                  cookies = T.page.context.cookies(T.api_base)
+                  report = {
+                    "origin": T.origin,
+                    "api_base": T.api_base,
+                    "requests": len(statuses),
+                    "status_counts": {str(s): statuses.count(s) for s in sorted(set(statuses))},
+                    "api_cookie_count": len(cookies),
+                    "api_cookie_names": [c["name"] for c in cookies],
+                    "429_count": statuses.count(429),
+                    "result": "PASS" if statuses.count(429) > 0 and cookies else "FINDING: per-device cookie not persisted on cross-origin fetch; only the per-IP ceiling remains"
+                  }
+                  print(json.dumps(report, ensure_ascii=False, indent=2))
+                  with open("cors-rate-limit-probe.json", "w", encoding="utf-8") as f:
+                      json.dump(report, f, ensure_ascii=False, indent=2)
+                  if report["result"].startswith("FINDING"):
+                      sys.exit(2)
+              finally:
+                  T.tearDown()
+          finally:
+              TestSiteInBrowser.tearDownClass()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpha-2.4-cross-origin-rate-probe
+          path: cors-rate-limit-probe.json
