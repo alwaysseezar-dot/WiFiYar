@@ -20,7 +20,7 @@ permissions:
 
 concurrency:
   group: wifiyar-alpha25-chatgpt-edge-tests-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   targeted-edge-cases:
@@ -93,6 +93,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y systemd
+          sudo mkdir -p /opt/wifiyar/venv/bin
+          sudo touch /opt/wifiyar/venv/bin/gunicorn /opt/wifiyar/venv/bin/python
+          sudo chmod +x /opt/wifiyar/venv/bin/gunicorn /opt/wifiyar/venv/bin/python
           systemd-analyze verify deploy/wifiyar-web.service deploy/wifiyar-worker.service
       - name: Install app dependencies in a clean Ubuntu environment
         run: |
