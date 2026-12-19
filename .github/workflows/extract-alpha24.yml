@@ -1,0 +1,64 @@
+name: Extract WiFiYar Alpha 2.4 source
+
+on:
+  push:
+    paths:
+      - "wifiyar-alpha-2.4.zip"
+      - ".github/workflows/extract-alpha24.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout alpha-2.4 branch
+        uses: actions/checkout@v4
+        with:
+          ref: alpha-2.4
+          fetch-depth: 0
+
+      - name: Validate and extract Alpha 2.4 archive
+        run: |
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          archive = Path("wifiyar-alpha-2.4.zip")
+          if not archive.is_file():
+              raise SystemExit("wifiyar-alpha-2.4.zip not found")
+
+          with zipfile.ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt ZIP member: {bad}")
+              for name in z.namelist():
+                  p = PurePosixPath(name)
+                  if p.is_absolute() or ".." in p.parts:
+                      raise SystemExit(f"Unsafe archive path: {name}")
+                  parts = p.parts
+                  if parts and parts[0].lower() == "wifiyar4":
+                      parts = parts[1:]
+                  if not parts:
+                      continue
+                  target = Path(*parts)
+                  if name.endswith("/"):
+                      target.mkdir(parents=True, exist_ok=True)
+                  else:
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      target.write_bytes(z.read(name))
+          PY
+
+      - name: Commit extracted Alpha 2.4 source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Extract WiFiYar Alpha 2.4 source"
+            git push origin HEAD:alpha-2.4
+          else
+            echo "No extracted source changes to commit."
+          fi
