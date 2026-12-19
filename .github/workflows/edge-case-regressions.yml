@@ -61,6 +61,7 @@ jobs:
               - 'tests/test_site_browser.py'
               - 'requirements.txt'
             vps:
+              - '.github/workflows/edge-case-regressions.yml'
               - 'wifiyar/**'
               - 'deploy/**'
               - 'wsgi.py'
