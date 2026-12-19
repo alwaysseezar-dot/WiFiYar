@@ -6,6 +6,7 @@ race windows deterministic; no sleeps are used to manufacture concurrency.
 """
 import threading
 import unittest
+from contextlib import contextmanager
 from unittest.mock import patch
 
 from tests.test_food_orders import Base as FoodBase
@@ -45,15 +46,18 @@ class TestAmbiguousGatewayInitiation(FoodBase):
 
         self.assertEqual(len(self.e.gw.txs) - before, 1, "the fake bank accepted exactly one initiation")
         # A retry must reconcile/reuse the unknown initiation, not blindly create a second authority.
-        try:
+        with self.assertRaises(payments.PaymentError):
             payments.start_food(self.e.conn, self.e.cfg, gateway, self.fo())
-        except payments.PaymentError:
-            pass  # a safe implementation may require reconciliation before allowing another attempt
+        payment = self.e.conn.execute("SELECT * FROM payments WHERE food_order_id=?", (self.fo()["id"],)).fetchone()
+        self.assertEqual(payment["needs_review"], 1)
+        self.assertIn("outcome unknown", payment["review_reason"])
         self.assertEqual(
             len(self.e.gw.txs) - before,
             1,
             "retry created a second bank transaction after an ambiguous first response"
         )
+        with self.assertRaises(payments.PaymentError):
+            payments.review_resolve(self.e.conn, self.e.cfg, gateway, payment["id"], "retry", "")
 
 
 class TestExpiredGatewayClaimRace(FoodBase):
@@ -124,6 +128,14 @@ class TestExpiredGatewayClaimRace(FoodBase):
             live, 1,
             f"one subject must never have two live authorities; outcomes={outcomes!r}"
         )
+        self.assertEqual(calls["n"], 1, "the second caller must not create another gateway transaction")
+        self.assertEqual(len([x for x in outcomes if x[0] == "second-error"]), 1)
+        row = self.e.conn.execute(
+            "SELECT authority,needs_review FROM payments WHERE food_order_id=? AND status='initiated'",
+            (food_order["id"],)
+        ).fetchone()
+        self.assertFalse(row["authority"].startswith("pending:"))
+        self.assertEqual(row["needs_review"], 0, "a successful late response should settle its own stale claim")
 
 
 class TestConcurrentExternalAccountCreation(unittest.TestCase):
@@ -223,21 +235,17 @@ class TestReservationPolicyRace(ReservationBase):
 
         entered = threading.Event()
         release = threading.Event()
-        guard = threading.Lock()
-        paused = {"done": False}
-        original_get_all = reservations.settings.get_all
         result = []
+        real_tx = db.tx
 
-        def pause_first_read(conn):
-            policy = original_get_all(conn)
-            with guard:
-                should_pause = not paused["done"]
-                paused["done"] = True
-            if should_pause:
-                entered.set()
-                if not release.wait(5):
-                    raise AssertionError("policy race test was not released")
-            return policy
+        @contextmanager
+        def pause_before_write_lock(conn):
+            # Pause before BEGIN IMMEDIATE, allowing the manager to commit the new policy first.
+            entered.set()
+            if not release.wait(5):
+                raise AssertionError("policy race test was not released")
+            with real_tx(conn):
+                yield conn
 
         def create_second():
             cn = connection_for(self.e)
@@ -258,10 +266,10 @@ class TestReservationPolicyRace(ReservationBase):
             finally:
                 cn.close()
 
-        with patch.object(reservations.settings, "get_all", side_effect=pause_first_read):
+        with patch.object(reservations, "tx", side_effect=pause_before_write_lock):
             thread = threading.Thread(target=create_second)
             thread.start()
-            self.assertTrue(entered.wait(5), "reservation did not reach policy snapshot")
+            self.assertTrue(entered.wait(5), "reservation did not reach transaction boundary")
             try:
                 self.settings(max_active_reservations=1)
             finally:
@@ -288,13 +296,7 @@ class TestConcurrentGuestClaim(GuestBase):
         self.assertIsNone(row["claimed_at"])
 
         barrier = threading.Barrier(2)
-        original_login = guest.accounts.voucher_login
         outcomes = []
-
-        def synchronized_login(conn, cfg, code):
-            result = original_login(conn, cfg, code)
-            barrier.wait(timeout=5)
-            return result
 
         def claim():
             cn = connection_for(self.e)
@@ -302,6 +304,7 @@ class TestConcurrentGuestClaim(GuestBase):
                 current = cn.execute(
                     "SELECT * FROM guest_orders WHERE order_id=?", (row["order_id"],)
                 ).fetchone()
+                barrier.wait(timeout=5)  # release both callers together; the service serializes the critical section
                 account = guest.claim(cn, self.e.cfg, current)
                 outcomes.append(("ok", account["id"]))
             except Exception as exc:
@@ -309,12 +312,11 @@ class TestConcurrentGuestClaim(GuestBase):
             finally:
                 cn.close()
 
-        with patch.object(guest.accounts, "voucher_login", side_effect=synchronized_login):
-            threads = [threading.Thread(target=claim) for _ in range(2)]
-            for thread in threads:
-                thread.start()
-            for thread in threads:
-                thread.join(10)
+        threads = [threading.Thread(target=claim) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(10)
 
         self.assertTrue(all(not thread.is_alive() for thread in threads), "guest claim race hung")
         self.assertEqual(
