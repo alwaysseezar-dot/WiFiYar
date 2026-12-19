@@ -1,0 +1,46 @@
+name: WiFiYar Alpha 2.4 - Windows PowerShell validation
+
+on:
+  push:
+    branches:
+      - review/alpha-2.4-windows
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-powershell:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: review/alpha-2.4-windows
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Parse all PowerShell scripts with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $files = Get-ChildItem -Path . -Filter *.ps1 -Recurse
+          if (-not $files) { throw "No PowerShell scripts found" }
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              $file.FullName, [ref]$tokens, [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error "$($file.FullName): $($_.Message)" }
+              throw "PowerShell parse failed"
+            }
+            Write-Host "PASS $($file.FullName)"
+          }
+      - name: Run Windows script regression tests
+        run: python -m unittest tests.test_windows_scripts tests.test_documented_commands
