@@ -135,6 +135,14 @@ def _start(conn, cfg, gw, col, subject, description, mobile):
                 {"claim": old_claim["authority"], "age_exceeded": True}
             )
 
+        unresolved = conn.execute(
+            f"SELECT * FROM payments WHERE {col}=? AND authority LIKE 'pending:%' "
+            "AND needs_review=1 ORDER BY id DESC LIMIT 1",
+            (subject["id"],)
+        ).fetchone()
+        if unresolved:
+            raise PaymentError("وضعیت شروع پرداخت نامشخص است؛ ابتدا باید مدیر آن را در صف بررسی پرداخت‌ها تعیین تکلیف کند.")
+
         pending = conn.execute(
             f"SELECT * FROM payments WHERE {col}=? AND status IN ('initiated','verify_pending','verifying') "
             "AND authority LIKE 'pending:%' ORDER BY id DESC LIMIT 1",
@@ -672,8 +680,10 @@ def reconcile(conn, cfg, gw):
                 (_later(hours=REVIEW_RETRY_H), p["id"])
             )
         out["verified" if state == "success" else "failed" if state == "failed" else "retry"] += 1
-    expired = conn.execute("""SELECT * FROM payments WHERE gateway=? AND status='failed' AND last_error=? AND next_check_at IS NOT NULL AND next_check_at<=?
-                              AND (needs_review=1 OR created_at>?)""", (gw.name, EXPIRED_UNPAID, util.iso(now), util.iso(now - timedelta(hours=24)))).fetchall()
+    expired = conn.execute("""SELECT * FROM payments WHERE gateway=? AND status='failed' AND authority NOT LIKE 'pending:%'
+                              AND last_error=? AND next_check_at IS NOT NULL AND next_check_at<=?
+                              AND (needs_review=1 OR created_at>?)""",
+                              (gw.name, EXPIRED_UNPAID, util.iso(now), util.iso(now - timedelta(hours=24)))).fetchall()
     for p in expired:
         try:
             state, o, did = _recheck_expired(conn, cfg, gw, p, scheduled=True)
