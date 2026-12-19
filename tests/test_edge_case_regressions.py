@@ -189,6 +189,37 @@ class TestConcurrentExternalAccountCreation(unittest.TestCase):
             1
         )
 
+    def test_concurrent_walkin_creation_returns_the_same_account(self):
+        barrier = threading.Barrier(2)
+        results = []
+        failures = []
+
+        def create():
+            cn = connection_for(self.e)
+            try:
+                barrier.wait(timeout=5)
+                results.append(accounts.create_walkin(cn, "Walk-in", "09124445566"))
+            except Exception as exc:
+                failures.append(exc)
+            finally:
+                cn.close()
+
+        threads = [threading.Thread(target=create) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(10)
+
+        self.assertTrue(all(not thread.is_alive() for thread in threads), "walk-in race hung")
+        self.assertEqual(failures, [])
+        self.assertEqual(len(results), 2)
+        self.assertEqual(results[0][0], results[1][0])
+        self.assertEqual(sum(1 for _ in results if _[1]), 1, "only one caller may create the account")
+        self.assertEqual(
+            self.e.conn.execute("SELECT COUNT(*) n FROM accounts WHERE phone='09124445566'").fetchone()["n"],
+            1
+        )
+
 
 class TestCustomerPasswordSessionRevocation(unittest.TestCase):
     def setUp(self):
