@@ -2,7 +2,7 @@ name: WiFiYar Alpha 2.4 Edge-case regression tests
 
 on:
   push:
-    branches: [alpha-2.4]
+    branches: [alpha-2.4, chatgpt-alpha-2.5]
     paths:
       - "wifiyar/**"
       - "tests/**"
