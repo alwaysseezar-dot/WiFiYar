@@ -10,7 +10,6 @@ on:
       - "!tests/test_site_browser.py"
       - "tools/run_tests.py"
       - "requirements.txt"
-      - ".github/workflows/edge-case-regressions.yml"
   pull_request:
     branches: [alpha-2.5-chatgpt]
     paths:
