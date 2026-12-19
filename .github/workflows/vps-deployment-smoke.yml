@@ -1,0 +1,106 @@
+name: WiFiYar Alpha 2.5 ChatGPT VPS Deployment Smoke Test
+
+on:
+  push:
+    branches: [alpha-2.5-chatgpt]
+    paths:
+      - "wifiyar/**"
+      - "deploy/**"
+      - "wsgi.py"
+      - "requirements.txt"
+      - ".github/workflows/vps-deployment-smoke.yml"
+  pull_request:
+    branches: [alpha-2.5-chatgpt]
+    paths:
+      - "wifiyar/**"
+      - "deploy/**"
+      - "wsgi.py"
+      - "requirements.txt"
+      - ".github/workflows/vps-deployment-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wifiyar-alpha25-chatgpt-vps-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ubuntu-vps-smoke:
+    name: Ubuntu VPS deployment smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Validate installer shell syntax
+        run: bash -n deploy/install-server.sh
+      - name: Validate systemd unit files
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y systemd
+          sudo mkdir -p /opt/wifiyar/venv/bin
+          sudo touch /opt/wifiyar/venv/bin/gunicorn /opt/wifiyar/venv/bin/python
+          sudo chmod +x /opt/wifiyar/venv/bin/gunicorn /opt/wifiyar/venv/bin/python
+          systemd-analyze verify deploy/wifiyar-web.service deploy/wifiyar-worker.service
+      - name: Install app dependencies in a clean Ubuntu environment
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Start web app and worker, then check health endpoint
+        run: |
+          export APP_ENV=test
+          export SECRET_KEY=ci-test-secret-key
+          export MASTER_KEY=MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
+          export DB_PATH="$RUNNER_TEMP/wifiyar-vps-smoke.db"
+          export BACKUP_DIR="$RUNNER_TEMP/wifiyar-backups"
+          export PUBLIC_BASE_URL=http://127.0.0.1:8000
+          export COOKIE_SECURE=0
+          export TIMEZONE=Asia/Tehran
+          mkdir -p "$BACKUP_DIR"
+          gunicorn -w 1 --threads 2 -b 127.0.0.1:8000 wsgi:app > "$RUNNER_TEMP/gunicorn.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$web_pid" "${worker_pid:-}" 2>/dev/null || true' EXIT
+          # Let the web process finish its one-time database migration before the worker opens the DB.
+          web_ready=0
+          for i in $(seq 1 30); do
+            code=$(curl --silent --output "$RUNNER_TEMP/health.json" --write-out '%{http_code}' http://127.0.0.1:8000/health || true)
+            if [ "$code" = "200" ] || [ "$code" = "503" ]; then
+              web_ready=1
+              break
+            fi
+            if ! kill -0 "$web_pid" 2>/dev/null; then
+              cat "$RUNNER_TEMP/gunicorn.log"
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$web_ready" -ne 1 ]; then
+            echo "Web app did not start listening; last HTTP status: $code"
+            cat "$RUNNER_TEMP/gunicorn.log"
+            exit 1
+          fi
+          python -m wifiyar.cli worker > "$RUNNER_TEMP/worker.log" 2>&1 &
+          worker_pid=$!
+          for i in $(seq 1 45); do
+            code=$(curl --silent --output "$RUNNER_TEMP/health.json" --write-out '%{http_code}' http://127.0.0.1:8000/health || true)
+            if [ "$code" = "200" ]; then
+              cat "$RUNNER_TEMP/health.json"
+              exit 0
+            fi
+            if ! kill -0 "$web_pid" 2>/dev/null; then
+              cat "$RUNNER_TEMP/gunicorn.log"
+              exit 1
+            fi
+            if ! kill -0 "$worker_pid" 2>/dev/null; then
+              cat "$RUNNER_TEMP/worker.log"
+              exit 1
+            fi
+            sleep 1
+          done
+          echo "Health endpoint did not become ready; last HTTP status: $code"
+          cat "$RUNNER_TEMP/health.json" || true
+          cat "$RUNNER_TEMP/gunicorn.log"
+          cat "$RUNNER_TEMP/worker.log"
+          exit 1
