@@ -212,12 +212,15 @@
   function trackOne(id, phone, target) {
     return call("/public/reservations/" + encodeURIComponent(id) + "?phone=" + encodeURIComponent(phone)).then(function (r) { target.innerHTML = r.ok ? (LIVE[r.data.status] && target.id === "trackResult" ? (TK[r.data.public_id] = r.data, ticketHtml(r.data, phone, false)) : oneRow(r.data, phone, false)) : '<p class="err">' + esc(r.status === 404 ? "رزروی با این کد و شماره پیدا نشد." : r.error) + "</p>"; return r; });
   }
+  var mineGeneration = 0;
   function renderMine() {
-    var box = $("mine");
-    if (S.token) {
+    var box = $("mine"), generation = ++mineGeneration, tokenSnapshot = S.token;
+    if (tokenSnapshot) {
+      var phoneSnapshot = S.customer && S.customer.phone;
       call("/customer/reservations", { auth: true }).then(function (r) {
+        if (generation !== mineGeneration || tokenSnapshot !== S.token) return;
         if (r.status === 401) { logout(); return; } if (!r.ok) { box.innerHTML = '<p class="err">' + esc(r.error) + "</p>"; return; }
-        box.innerHTML = r.data.length ? "<h3>رزروهای حساب شما</h3>" + r.data.map(function (d) { return oneRow(d, S.customer.phone, true); }).join("") : "<p class='muted'>هنوز رزروی ندارید.</p>";
+        box.innerHTML = r.data.length ? "<h3>رزروهای حساب شما</h3>" + r.data.map(function (d) { return oneRow(d, phoneSnapshot, true); }).join("") : "<p class='muted'>هنوز رزروی ندارید.</p>";
       }); return;
     }
     var l = mineLoad(); if (!l.length) { box.innerHTML = ""; return; } box.innerHTML = "<h3>درخواست‌های اخیر در این دستگاه</h3>" + l.map(function (x, i) { return '<div id="mine' + i + '"></div>'; }).join("");
@@ -240,25 +243,42 @@
   }
 
   /* ---------- account ---------- */
-  function loadWallet() { if (!S.token) { S.wallet = null; return; } S.wallet = null; call("/customer/wallet", { auth: true }).then(function (r) { S.wallet = r.ok ? r.data : null; syncPayHow(); }); }
+  function loadWallet() {
+    var tokenSnapshot = S.token;
+    if (!tokenSnapshot) { S.wallet = null; return; }
+    S.wallet = null;
+    call("/customer/wallet", { auth: true }).then(function (r) {
+      if (tokenSnapshot !== S.token) return;
+      S.wallet = r.ok ? r.data : null; syncPayHow();
+    });
+  }
   function setCustomer(tok, c) { S.wallet = undefined; S.token = tok; S.customer = c; lsSet("piCafeToken", tok); lsSet("piCafeCustomer", c ? JSON.stringify(c) : null); renderWho(); renderMine(); }
   function logout() { setCustomer(null, null); }
   function renderWho() {
     if (S.token && S.wallet === undefined) loadWallet();
     $("whoName").textContent = S.customer ? S.customer.name : ""; $("accountBtn").textContent = S.customer ? "خروج" : "ورود / ثبت‌نام";
     if (!S.token) { $("acct").textContent = ""; return; }
+    var tokenSnapshot = S.token;
     call("/customer/credit", { auth: true }).then(function (r) {
+      if (tokenSnapshot !== S.token) return;
       if (r.status === 401) { logout(); return; } if (!r.ok) return; var c = r.data.credit || {}, t = c.time_unlimited ? "نامحدود" : fa(Math.floor((c.time_left_s || 0) / 60)) + " دقیقه";
       $("acct").textContent = "اعتبار اینترنت: " + (c.usable ? t : "ندارید") + (r.data.balance_due ? " · بدهی کافه: " + money(r.data.balance_due) : "");
     });
   }
   var acctMode = "login";
   function setAcctMode(m) { acctMode = m; $("tabLogin").classList.toggle("on", m === "login"); $("tabReg").classList.toggle("on", m === "register"); $("nameBox").hidden = m === "login"; $("acctSubmit").textContent = m === "login" ? "ورود" : "ساخت حساب"; $("aPass").autocomplete = m === "login" ? "current-password" : "new-password"; }
+  var accountSubmitBusy = false;
   function submitAccount(e) {
-    e.preventDefault(); var t = $("acctToast"); t.style.display = "block"; t.className = "toast"; t.textContent = "…";
+    e.preventDefault(); if (accountSubmitBusy) return;
+    accountSubmitBusy = true; $("acctSubmit").disabled = true;
+    var t = $("acctToast"); t.style.display = "block"; t.className = "toast"; t.textContent = "در حال ارسال…";
     var body = { phone: $("aPhone").value.trim(), password: $("aPass").value }; if (acctMode === "register") { body.name = $("aName").value.trim(); body.website = $("aWebsite").value; }
     call(acctMode === "login" ? "/public/login" : "/public/register", { body: body }).then(function (r) {
+      accountSubmitBusy = false; $("acctSubmit").disabled = false;
       if (!r.ok) { t.className = "toast err"; t.textContent = r.error; return; } $("acctModal").style.display = "none"; setCustomer(r.data.access_token, r.data.customer);
+    }, function () {
+      accountSubmitBusy = false; $("acctSubmit").disabled = false;
+      t.className = "toast err"; t.textContent = "ارتباط برقرار نشد؛ وضعیت حساب را بررسی و دوباره تلاش کنید.";
     });
   }
 
