@@ -9,9 +9,18 @@ performance benchmark.
 import argparse
 import concurrent.futures
 import os
+from pathlib import Path
 import statistics
+import sys
 import tempfile
 import time
+
+# Running this file directly sets sys.path[0] to tools/, not the repository
+# root. Add the project root so the local wifiyar package is importable both
+# from a checkout and from the GitHub Actions workflow.
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 from wifiyar import db
 
