@@ -93,7 +93,9 @@ class TestOneLiveTransactionPerSubject(FoodBase):
         with self.assertRaises(Exception):
             pay.start_food(c, self.e.cfg, self.e.gateway, fo)
         row = c.execute("SELECT * FROM payments").fetchone()
-        self.assertIsNotNone(row, "an HTTP/network failure may happen after the gateway created a transaction")
+        self.assertIsNotNone(
+            row, "an HTTP/network failure may happen after the gateway created a transaction"
+        )
         self.assertEqual(row["status"], "initiated")
         self.assertEqual(row["needs_review"], 1)
         with self.assertRaises(pay.PaymentError):
