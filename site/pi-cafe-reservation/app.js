@@ -267,6 +267,7 @@
   }
   var acctMode = "login";
   function setAcctMode(m) { acctMode = m; $("tabLogin").classList.toggle("on", m === "login"); $("tabReg").classList.toggle("on", m === "register"); $("nameBox").hidden = m === "login"; $("acctSubmit").textContent = m === "login" ? "ورود" : "ساخت حساب"; $("aPass").autocomplete = m === "login" ? "current-password" : "new-password"; }
+  // Prevent duplicate login/register submissions and stale account responses after identity changes.
   var accountSubmitBusy = false;
   function submitAccount(e) {
     e.preventDefault(); if (accountSubmitBusy) return;
