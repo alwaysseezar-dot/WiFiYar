@@ -207,18 +207,19 @@ def register_customer(conn, cfg, name, phone, password, branch_id=None):
     return cur.lastrowid
 
 def create_walkin(conn, name, phone, branch_id=None):
-    """Cashier-created customer without a password (customer can set one later via 'forgot password' at the cashier)."""
+    """Cashier-created customer without a password; lookup + insert are serialized by one write lock."""
     phone = util.norm_phone(phone)
     if not util.valid_phone(phone):
         raise AccountError("شماره تلفن معتبر نیست.")
-    ex = conn.execute("SELECT id FROM accounts WHERE phone=?", (phone,)).fetchone()
-    if ex:
-        return ex["id"], False
-    cur = conn.execute(
-        "INSERT INTO accounts(kind,phone,name,branch_id,created_at) VALUES('registered',?,?,?,?)",
-        ((phone), (name or phone)[:100], branch_id, util.iso())
-    )
-    return cur.lastrowid, True
+    with tx(conn):
+        ex = conn.execute("SELECT id FROM accounts WHERE phone=?", (phone,)).fetchone()
+        if ex:
+            return ex["id"], False
+        cur = conn.execute(
+            "INSERT INTO accounts(kind,phone,name,branch_id,created_at) VALUES('registered',?,?,?,?)",
+            (phone, (name or phone)[:100], branch_id, util.iso())
+        )
+        return cur.lastrowid, True
 
 def customer_login(conn, cfg, phone, password):
     """Check a customer's phone and password; returns (result, row), the row only when the result is 'ok'."""
@@ -295,11 +296,14 @@ def change_customer_password(conn, cfg, account_id, old, new):
     p = security.password_problem(new, cfg.CUSTOMER_MIN_PASSWORD)
     if p:
         raise AccountError(p)
+    if old == new:
+        raise AccountError("رمز جدید باید با رمز فعلی متفاوت باشد.")
     with tx(conn):
         conn.execute(
             "UPDATE accounts SET password_hash=?,pw_reset_pending=0 WHERE id=?",
             (security.hash_password(new), account_id)
         )
+        security.revoke_subject_sessions(conn, "customer", account_id)
         audit.log(conn, "customer.password_changed", "account", account_id)
 
 def adjust_credit(conn, account_id, snap, note, staff_id=None):
@@ -323,16 +327,18 @@ def upsert_external(conn, cfg, name, phone, password=None, source="site", branch
     phone = util.norm_phone(phone)
     if not util.valid_phone(phone):
         raise AccountError("شماره تلفن معتبر نیست.")
-    ex = conn.execute("SELECT id FROM accounts WHERE phone=?", (phone,)).fetchone()
-    if ex:
-        return ex["id"], False
     ph = None
     if password:
         p = security.password_problem(password, cfg.CUSTOMER_MIN_PASSWORD)
         if p:
             raise AccountError(p)
         ph = security.hash_password(password)
+    # The unique-phone lookup must happen under the same write lock as INSERT. Hashing stays outside
+    # the lock so an expensive password hash does not hold SQLite's writer reservation.
     with tx(conn):
+        ex = conn.execute("SELECT id FROM accounts WHERE phone=?", (phone,)).fetchone()
+        if ex:
+            return ex["id"], False
         cur = conn.execute(
             "INSERT INTO accounts(kind,phone,name,password_hash,branch_id,source,ext_ref,created_at) VALUES('registered',?,?,?,?,?,?,?)",
             (phone, (name or phone).strip()[:100], ph, branch_id, source, ext_ref, util.iso())
