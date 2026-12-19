@@ -13,7 +13,7 @@ from tests.test_food_orders import Base as FoodBase
 from tests.test_reservation_payment import Base as ReservationBase
 from tests.test_guest_internet import Base as GuestBase
 from tests.support.web import WebEnv
-from wifiyar import db
+from wifiyar import db, util
 from wifiyar.payments import service as payments
 from wifiyar.payments.base import GatewayUnavailable
 from wifiyar.services import accounts, guest
@@ -64,7 +64,7 @@ class TestExpiredGatewayClaimRace(FoodBase):
     def test_worker_does_not_expire_an_unresolved_gateway_start_placeholder(self):
         self.order()
         food_order = self.fo()
-        now = __import__("wifiyar.util", fromlist=["iso"]).iso()
+        now = util.iso()
         self.e.conn.execute(
             "INSERT INTO payments(food_order_id,gateway,authority,amount,gateway_amount,status,created_at,updated_at) "
             "VALUES(?,?,?,?,?,'initiated',?,?)",
