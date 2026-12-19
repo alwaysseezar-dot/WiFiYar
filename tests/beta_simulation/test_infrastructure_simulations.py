@@ -35,7 +35,12 @@ class BetaSimulationTests(unittest.TestCase):
         with mock.patch("socket.getaddrinfo", side_effect=socket.gaierror("simulated DNS outage")):
             with self.assertRaises(socket.gaierror):
                 socket.getaddrinfo("wifiyar.invalid", 80)
-        with mock.patch("socket.getaddrinfo", return_value=[(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 80))]):
+        with mock.patch(
+            "socket.getaddrinfo",
+            return_value=[
+                (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 80))
+            ],
+        ):
             self.assertEqual(socket.getaddrinfo("wifiyar.invalid", 80)[0][4][0], "127.0.0.1")
 
     def test_internet_path_disconnect_and_reconnect(self):
@@ -167,8 +172,10 @@ class BetaSimulationTests(unittest.TestCase):
                 errors.append(str(exc))
         clients = [threading.Thread(target=request) for _ in range(70)]
         try:
-            for client in clients: client.start()
-            for client in clients: client.join(timeout=3)
+            for client in clients:
+                client.start()
+            for client in clients:
+                client.join(timeout=3)
             self.assertFalse(errors, errors[:3])
         finally:
             server.shutdown()
