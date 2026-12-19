@@ -1,0 +1,283 @@
+name: WiFiYar Alpha 2.3 full verification
+
+on:
+  push:
+    branches:
+      - qa/alpha23-full-test-20261218
+  pull_request:
+    branches:
+      - qa/alpha23-full-test-20261218
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+  workflow_dispatch:
+
+# Cancel obsolete runs for the same branch/PR when a newer commit arrives.
+concurrency:
+  group: wifiyar-alpha23-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  full-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact Alpha 2.3 source
+        uses: actions/checkout@v5
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install project dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip check
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Prepare test report directory
+        run: mkdir -p test-results
+      - name: Report test environment
+        run: python tools/run_tests.py --check-env
+      - name: Run complete test suite including browser tests
+        shell: bash
+        run: |
+          set -o pipefail
+          # The hosted runner reports 2 CPUs. Keep test-file parallelism at 2 so
+          # timing-sensitive local load tests are not distorted by CPU oversubscription.
+          python tools/run_tests.py --all -j 2 -t 180 2>&1 | tee test-results/full-suite.log
+      - name: Static code and SQL validation
+        shell: bash
+        run: |
+          set -o pipefail
+          python tools/check_code.py 2>&1 | tee test-results/static-sql-check.log
+      - name: Source formatting check
+        shell: bash
+        run: |
+          set -o pipefail
+          python tools/reflow.py --check 2>&1 | tee test-results/format-check.log
+      - name: Route fuzz test
+        shell: bash
+        run: |
+          set -o pipefail
+          python tools/fuzz_routes.py 2>&1 | tee test-results/route-fuzz.log
+      - name: Wallet and ledger randomized test
+        shell: bash
+        run: |
+          set -o pipefail
+          python tools/fuzz_wallet.py 1 100 2>&1 | tee test-results/wallet-fuzz.log
+      - name: Reservation payment randomized test
+        shell: bash
+        run: |
+          set -o pipefail
+          python tools/fuzz_reservations.py 1 100 2>&1 | tee test-results/reservation-fuzz.log
+      - name: Café order payment randomized test
+        shell: bash
+        run: |
+          set -o pipefail
+          python tools/fuzz_food_payments.py 1 100 2>&1 | tee test-results/food-payment-fuzz.log
+      - name: Collect per-test logs
+        if: always()
+        run: |
+          mkdir -p test-results/per-test
+          if [ -d /tmp/wifiyar-tests ]; then cp -a /tmp/wifiyar-tests/. test-results/per-test/; fi
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wifiyar-alpha23-test-reports-${{ github.run_id }}
+          path: test-results/
+          if-no-files-found: warn
+          retention-days: 14
+
+  vps-linux-simulation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact Alpha 2.3 source
+        uses: actions/checkout@v5
+      - name: Set up Python runtime
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install Linux server dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Boot app and worker with VPS-like production settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          export APP_ENV=production
+          export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          export MASTER_KEY="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+          export DB_PATH="$RUNNER_TEMP/wifiyar-vps/db.sqlite"
+          export BACKUP_DIR="$RUNNER_TEMP/wifiyar-vps/backups"
+          export COOKIE_SECURE=0
+          export TRUSTED_PROXY_HOPS=0
+          export INTERNET_PROBES=""
+          export PORT=8080
+          mkdir -p "$(dirname "$DB_PATH")" "$BACKUP_DIR"
+          python -m wifiyar.cli migrate
+          python -m wifiyar.cli init --branch-code main --branch-name Main
+          python -m wifiyar.cli init --branch-code vpscheck --branch-name "VPS persistence check"
+          gunicorn --workers 1 --worker-class gthread --threads 4 --bind 127.0.0.1:$PORT wsgi:app >"$RUNNER_TEMP/wifiyar-web.log" 2>&1 &
+          WEB_PID=$!
+          python -m wifiyar.cli worker >"$RUNNER_TEMP/wifiyar-worker.log" 2>&1 &
+          WORKER_PID=$!
+          cleanup() {
+            kill "$WEB_PID" "$WORKER_PID" 2>/dev/null || true
+            wait "$WEB_PID" "$WORKER_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          for i in $(seq 1 40); do
+            if curl --silent --fail http://127.0.0.1:$PORT/health >/dev/null; then break; fi
+            if ! kill -0 "$WEB_PID" 2>/dev/null; then cat "$RUNNER_TEMP/wifiyar-web.log"; exit 1; fi
+            sleep 2
+          done
+          curl --silent --show-error --fail http://127.0.0.1:$PORT/health
+          curl --silent --show-error --fail --output /dev/null http://127.0.0.1:$PORT/portal/
+          echo "Initial HTTP checks passed."
+          cleanup
+          trap - EXIT
+          gunicorn --workers 1 --worker-class gthread --threads 4 --bind 127.0.0.1:$PORT wsgi:app >"$RUNNER_TEMP/wifiyar-web-restart.log" 2>&1 &
+          WEB_PID=$!
+          trap 'kill "$WEB_PID" 2>/dev/null || true; wait "$WEB_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:$PORT/health >/dev/null; then break; fi
+            if ! kill -0 "$WEB_PID" 2>/dev/null; then cat "$RUNNER_TEMP/wifiyar-web-restart.log"; exit 1; fi
+            sleep 2
+          done
+          curl --silent --show-error --fail http://127.0.0.1:$PORT/portal/ >/dev/null
+          python - <<'PY'
+          import os, sqlite3
+          db = sqlite3.connect(os.environ["DB_PATH"])
+          row = db.execute("SELECT code, name FROM branches WHERE code='vpscheck'").fetchone()
+          assert row == ("vpscheck", "VPS persistence check"), row
+          assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+          print("PASS: SQLite data persisted across web/worker restart; integrity_check=ok")
+          PY
+          echo "PASS: Linux runtime, WSGI startup, worker startup, HTTP portal/health, restart and DB persistence."
+
+  container-nginx-simulation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact Alpha 2.3 source
+        uses: actions/checkout@v5
+      - name: Install reverse proxy and TLS test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nginx openssl curl
+      - name: Build temporary TLS certificate and validate production Nginx config
+        run: |
+          set -euo pipefail
+          sudo openssl req -x509 -nodes -newkey rsa:2048 -days 1 \
+            -keyout /etc/ssl/private/wifiyar-ci.key \
+            -out /etc/ssl/certs/wifiyar-ci.crt \
+            -subj "/CN=portal.example.com"
+          sudo sed \
+            -e 's#/etc/letsencrypt/live/portal.example.com/fullchain.pem#/etc/ssl/certs/wifiyar-ci.crt#' \
+            -e 's#/etc/letsencrypt/live/portal.example.com/privkey.pem#/etc/ssl/private/wifiyar-ci.key#' \
+            deploy/nginx.conf | sudo tee /etc/nginx/conf.d/wifiyar-ci.conf >/dev/null
+          sudo tee /etc/nginx/nginx.conf >/dev/null <<'NGINX'
+          user www-data;
+          worker_processes auto;
+          pid /run/nginx.pid;
+          events { worker_connections 256; }
+          http {
+            include /etc/nginx/mime.types;
+            default_type application/octet-stream;
+            include /etc/nginx/conf.d/*.conf;
+          }
+          NGINX
+          sudo nginx -t
+      - name: Run WiFiYar in a Docker container with persistent mounted data
+        run: |
+          set -euo pipefail
+          docker pull python:3.13-slim
+          mkdir -p "$RUNNER_TEMP/wifiyar-container-data"
+          SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          MASTER_KEY="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+          docker run -d --name wifiyar-ci \
+            -p 127.0.0.1:8000:8000 \
+            -v "$GITHUB_WORKSPACE:/app:ro" \
+            -v "$RUNNER_TEMP/wifiyar-container-data:/data" \
+            -w /app \
+            -e APP_ENV=production \
+            -e SECRET_KEY="$SECRET_KEY" \
+            -e MASTER_KEY="$MASTER_KEY" \
+            -e DB_PATH=/data/wifiyar.db \
+            -e BACKUP_DIR=/data/backups \
+            -e COOKIE_SECURE=0 \
+            -e TRUSTED_PROXY_HOPS=1 \
+            -e INTERNET_PROBES="" \
+            python:3.13-slim bash -lc '
+              set -e
+              python -m pip install --no-cache-dir -r requirements.txt
+              python -m wifiyar.cli migrate
+              python -m wifiyar.cli init --branch-code main --branch-name Main
+              python -m wifiyar.cli init --branch-code dockertest --branch-name "Docker persistence test"
+              gunicorn --workers 1 --worker-class gthread --threads 4 --bind 0.0.0.0:8000 wsgi:app &
+              WEB_PID=$!
+              python -m wifiyar.cli worker &
+              WORKER_PID=$!
+              trap "kill $WEB_PID $WORKER_PID 2>/dev/null || true" EXIT
+              wait -n $WEB_PID $WORKER_PID
+            '
+          for i in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:8000/health >/dev/null; then break; fi
+            if [ "$(docker inspect -f '{{.State.Running}}' wifiyar-ci)" != "true" ]; then
+              docker logs wifiyar-ci
+              exit 1
+            fi
+            sleep 2
+          done
+          curl --silent --show-error --fail http://127.0.0.1:8000/health
+          docker logs wifiyar-ci
+      - name: Start Nginx reverse proxy and test HTTPS routes and safe access logging
+        run: |
+          set -euo pipefail
+          sudo nginx
+          for i in $(seq 1 20); do
+            if curl -k --silent --fail -H 'Host: portal.example.com' https://127.0.0.1/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -k --silent --show-error --fail -H 'Host: portal.example.com' https://127.0.0.1/health
+          curl -k --silent --show-error --fail --output /dev/null -H 'Host: portal.example.com' https://127.0.0.1/portal/
+          curl -k --silent --show-error --fail --output /dev/null -H 'Host: portal.example.com' 'https://127.0.0.1/health?phone=CI-PRIVATE-QUERY'
+          sleep 1
+          if sudo grep -F 'CI-PRIVATE-QUERY' /var/log/nginx/wifiyar.access.log; then
+            echo "FAIL: query string leaked into Nginx access log"
+            exit 1
+          fi
+          echo "PASS: HTTPS reverse proxy, health/portal routing, and query-string redaction."
+      - name: Restart container and verify persistent database
+        run: |
+          set -euo pipefail
+          docker restart wifiyar-ci
+          for i in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:8000/health >/dev/null; then break; fi
+            sleep 2
+          done
+          python - <<'PY'
+          import sqlite3, os
+          db_path = os.path.join(os.environ["RUNNER_TEMP"], "wifiyar-container-data", "wifiyar.db")
+          db = sqlite3.connect(db_path)
+          row = db.execute("SELECT code, name FROM branches WHERE code='dockertest'").fetchone()
+          assert row == ("dockertest", "Docker persistence test"), row
+          assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+          print("PASS: Docker-mounted SQLite data persisted across container restart; integrity_check=ok")
+          PY
+          docker stop wifiyar-ci
+          docker rm wifiyar-ci

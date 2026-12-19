@@ -122,12 +122,16 @@ if __name__ == "__main__":
     n = int(sys.argv[2])
     t0 = time.time()
     bad = []
+    completed = 0
     for s in range(start, start + n):
+        completed += 1
         out = one(s)
         if out:
             bad.append(out)
             print("SEED", out[0], out[1], out[2], flush=True)
         if time.time() - t0 > 240:
-            print("time budget hit at seed", s)
+            print("time budget reached at seed", s)
             break
-    print("done to", s, ";", len(bad), "failures")
+    print(f"done {completed}/{n} seeds; {len(bad)} failures")
+    # Incomplete seed coverage is not a pass.
+    sys.exit(1 if bad or completed != n else 0)
