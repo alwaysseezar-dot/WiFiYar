@@ -72,34 +72,45 @@ def row_for_order(conn, order_id):
     return conn.execute("SELECT * FROM guest_orders WHERE order_id=?", (order_id,)).fetchone()
 
 def claim(conn, cfg, row):
-    """Redeem the purchase for the paying device. Returns the voucher account. Same rules as signing in with a paper token; repeating it just signs in again."""
-    try:
-        code = secrets_store.resolve(cfg.MASTER_KEY, row["code_enc"])
-    except secrets_store.SecretError:
-        raise GuestError("کد این خرید دیگر در دسترس نیست؛ با صندوق تماس بگیرید.")
-    st, acc = accounts.voucher_login(conn, cfg, code)
-    if st != "ok":
-        if st == "suspended":
-            raise GuestError("حساب شما مسدود است.")
-        try:
-            aid, _ = orders.redeem_token(conn, cfg, code)
-        except orders.OrderError as e:
-            raise GuestError(
-                {
-                    "busy": "تلاش‌های ناموفق زیاد بوده؛ چند دقیقه بعد دوباره امتحان کنید.",
-                    "used": "این خرید قبلاً استفاده شده است.",
-                    "expired": "مهلت استفاده پایان یافته است.",
-                    "revoked": "این خرید باطل شده است."
-                }.get(str(e), "خرید معتبر نیست.")
-            )
-        acc = conn.execute("SELECT * FROM accounts WHERE id=?", (aid,)).fetchone()
+    """Redeem a guest purchase atomically. Concurrent/repeated claims resolve to the same voucher account."""
     with tx(conn):
+        # Re-read the current row while holding the write lock; callers may have fetched it before
+        # another tab/device completed the claim.
+        current = conn.execute(
+            "SELECT * FROM guest_orders WHERE order_id=?", (row["order_id"],)
+        ).fetchone()
+        if not current or not current["code_enc"]:
+            raise GuestError("کد این خرید دیگر در دسترس نیست؛ با صندوق تماس بگیرید.")
+        try:
+            code = secrets_store.resolve(cfg.MASTER_KEY, current["code_enc"])
+        except secrets_store.SecretError:
+            raise GuestError("کد این خرید دیگر در دسترس نیست؛ با صندوق تماس بگیرید.")
+
+        # The outer write transaction serializes voucher_login + redeem_token. A second claimant
+        # therefore sees the account created by the first, instead of racing into token status='used'.
+        st, acc = accounts.voucher_login(conn, cfg, code)
+        if st != "ok":
+            if st == "suspended":
+                raise GuestError("حساب شما مسدود است.")
+            try:
+                aid, _ = orders.redeem_token(conn, cfg, code)
+            except orders.OrderError as e:
+                raise GuestError(
+                    {
+                        "busy": "تلاش‌های ناموفق زیاد بوده؛ چند دقیقه بعد دوباره امتحان کنید.",
+                        "used": "این خرید قبلاً استفاده شده است.",
+                        "expired": "مهلت استفاده پایان یافته است.",
+                        "revoked": "این خرید باطل شده است."
+                    }.get(str(e), "خرید معتبر نیست.")
+                )
+            acc = conn.execute("SELECT * FROM accounts WHERE id=?", (aid,)).fetchone()
+
         conn.execute(
             "UPDATE guest_orders SET claimed_at=COALESCE(claimed_at,?) WHERE order_id=?",
             (util.iso(), row["order_id"])
         )
         audit.log(conn, "guest.claimed", "order", row["order_id"], {"account_id": acc["id"]})
-    return acc
+        return acc
 
 def code_for_account(conn, cfg, account_id):
     """The sign-in code of a guest purchase, for showing to the person who is signed in with it (so they can come back on another device)."""
