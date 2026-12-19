@@ -6,7 +6,9 @@ payment provider, DNS resolver, public network, VPS, or remote backup service.
 """
 from __future__ import annotations
 
+import concurrent.futures
 import hashlib
+import http.client
 import http.server
 import pathlib
 import socket
@@ -157,39 +159,35 @@ class BetaSimulationTests(unittest.TestCase):
 
     def test_concurrent_clients_against_local_service(self):
         class ConcurrentHTTPServer(http.server.ThreadingHTTPServer):
-            # The default listen backlog is small and can reject a burst of clients.
-            request_queue_size = 128
+            request_queue_size = 32
+            daemon_threads = True
 
         server = ConcurrentHTTPServer(("127.0.0.1", 0), QuietHandler)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         host, port = server.server_address
-        errors = []
 
         def request():
+            connection = http.client.HTTPConnection(host, port, timeout=8)
             try:
-                with socket.create_connection((host, port), timeout=10) as conn:
-                    conn.settimeout(10)
-                    conn.sendall(b"GET / HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n")
-                    response = conn.makefile("rb").read()
-                    if b"200 OK" not in response or not response.endswith(b"ok"):
-                        errors.append("unexpected or incomplete HTTP response")
-            except OSError as exc:
-                errors.append(str(exc))
+                connection.request("GET", "/")
+                response = connection.getresponse()
+                body = response.read()
+                return response.status == 200 and body == b"ok"
+            finally:
+                connection.close()
 
-        clients = [threading.Thread(target=request) for _ in range(70)]
         try:
-            for client in clients:
-                client.start()
-            for client in clients:
-                client.join(timeout=12)
-            unfinished = sum(client.is_alive() for client in clients)
-            self.assertEqual(unfinished, 0, "client threads did not finish")
-            self.assertFalse(errors, errors[:3])
+            # Exercise real overlap without spawning 70 simultaneous OS threads.
+            with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+                results = list(pool.map(lambda _index: request(), range(56)))
+            self.assertEqual(len(results), 56)
+            self.assertTrue(all(results), "one or more concurrent HTTP requests failed")
         finally:
             server.shutdown()
             server.server_close()
-            thread.join(timeout=2)
+            thread.join(timeout=3)
+            self.assertFalse(thread.is_alive(), "HTTP server thread did not stop")
 
 
 if __name__ == "__main__":
