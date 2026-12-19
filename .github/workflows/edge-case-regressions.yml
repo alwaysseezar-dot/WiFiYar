@@ -1,0 +1,64 @@
+name: WiFiYar Alpha 2.4 Edge-case regression tests
+
+on:
+  push:
+    branches: [alpha-2.4]
+    paths:
+      - "wifiyar/**"
+      - "tests/**"
+      - "tools/run_tests.py"
+      - "requirements.txt"
+      - ".github/workflows/edge-case-regressions.yml"
+  pull_request:
+    branches: [alpha-2.4]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wifiyar-alpha24-edge-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  targeted-edge-cases:
+    name: Adversarial edge-case tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install project test dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Run deterministic edge-case tests
+        run: python -m unittest tests.test_edge_case_regressions -v
+
+  full-regression-suite:
+    name: Full non-browser regression suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install project test dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Run full non-browser suite with per-file timeouts
+        run: python tools/run_tests.py -t 150 -j 4
