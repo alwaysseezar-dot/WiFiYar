@@ -156,26 +156,35 @@ class BetaSimulationTests(unittest.TestCase):
         self.assertGreater(simulated_drift, allowed_seconds)
 
     def test_concurrent_clients_against_local_service(self):
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+        class ConcurrentHTTPServer(http.server.ThreadingHTTPServer):
+            # The default listen backlog is small and can reject a burst of clients.
+            request_queue_size = 128
+
+        server = ConcurrentHTTPServer(("127.0.0.1", 0), QuietHandler)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         host, port = server.server_address
         errors = []
+
         def request():
             try:
-                with socket.create_connection((host, port), timeout=2) as conn:
-                    conn.sendall(b"GET / HTTP/1.0\r\nHost: localhost\r\n\r\n")
-                    response = conn.recv(1024)
-                    if b"200 OK" not in response:
-                        errors.append("unexpected response")
+                with socket.create_connection((host, port), timeout=10) as conn:
+                    conn.settimeout(10)
+                    conn.sendall(b"GET / HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n")
+                    response = conn.makefile("rb").read()
+                    if b"200 OK" not in response or not response.endswith(b"ok"):
+                        errors.append("unexpected or incomplete HTTP response")
             except OSError as exc:
                 errors.append(str(exc))
+
         clients = [threading.Thread(target=request) for _ in range(70)]
         try:
             for client in clients:
                 client.start()
             for client in clients:
-                client.join(timeout=3)
+                client.join(timeout=12)
+            unfinished = sum(client.is_alive() for client in clients)
+            self.assertEqual(unfinished, 0, "client threads did not finish")
             self.assertFalse(errors, errors[:3])
         finally:
             server.shutdown()
