@@ -123,8 +123,9 @@ def _start(conn, cfg, gw, col, subject, description, mobile):
 
         stale_before = util.add_seconds(now, -_claim_ttl(gw))
         stale = conn.execute(
-            f"SELECT * FROM payments WHERE {col}=? AND status='initiated' "
-            "AND authority LIKE 'pending:%' AND created_at<? AND needs_review=0",
+            f"SELECT * FROM payments WHERE {col}=? AND status IN ('initiated','failed') "
+            "AND authority LIKE 'pending:%' AND created_at<? AND needs_review=0 "
+            "AND COALESCE(last_error,'') NOT LIKE 'manual:%'",
             (subject["id"], stale_before)
         ).fetchall()
         for old_claim in stale:
@@ -708,7 +709,8 @@ def reconcile(conn, cfg, gw):
             (ttl,)
         )
         conn.execute(
-            "UPDATE payments SET status='failed',last_error=?,updated_at=?,next_check_at=? WHERE status IN ('initiated','callback_failed') AND created_at<?",
+            "UPDATE payments SET status='failed',last_error=?,updated_at=?,next_check_at=? "
+            "WHERE status IN ('initiated','callback_failed') AND authority NOT LIKE 'pending:%' AND created_at<?",
             (EXPIRED_UNPAID, util.iso(), _later(minutes=RECHECK_EVERY_MIN), ttl)
         )
     try:
