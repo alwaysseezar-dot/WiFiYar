@@ -35,7 +35,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: wifiyar-alpha-2-8-ci-v2-${{ github.ref }}
+  group: wifiyar-alpha-2-8-ci-v3-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
