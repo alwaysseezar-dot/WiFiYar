@@ -62,7 +62,7 @@ jobs:
           python -c 'from pathlib import Path; files=list(Path(".").rglob("*.sh")); changed=[p for p in files if bytes((13,10)) in p.read_bytes()]; [p.write_bytes(p.read_bytes().replace(bytes((13,10)), bytes((10,)))) for p in changed]; print("Normalized", len(changed), "shell files")'
       - name: Run Windows smoke suite
         if: matrix.suite == 'smoke'
-        run: python -m unittest tests.test_code_style tests.test_db_connection tests.test_rate_limits_batch tests.test_run_tests_tool tests.test_api_input_checks tests.test_windows_scripts tests.test_selftest_vps
+        run: python -m unittest tests.test_code_style tests.test_db_connection tests.test_rate_limits_batch tests.test_reservation_occupancy tests.test_run_tests_tool tests.test_api_input_checks tests.test_windows_scripts tests.test_selftest_vps
       - name: Install Chromium for browser regression tests
         if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.12'
         run: |
@@ -77,6 +77,9 @@ jobs:
       - name: Run concurrent rate-limit microbenchmark
         if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.12'
         run: python tools/benchmark_rate_limits.py --requests 800 --workers 8
+      - name: Reservation occupancy sweep microbenchmark
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.12'
+        run: python tools/benchmark_occupancy.py --intervals 2500 --slots 64 --repeats 5
       - name: Portal load acceptance (50 concurrent clients)
         if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.12'
         run: python tools/benchmark_portal.py --devices 50 --rounds 1

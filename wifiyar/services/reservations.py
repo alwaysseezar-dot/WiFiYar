@@ -104,13 +104,14 @@ def is_free(conn, r, s, e, people, slot):
     """True when `people` fit in the space for every slot between s and e; a whole-unit space needs its
     entire capacity free."""
     rows = _concurrent(conn, r["id"], s, e)
+    instants = []
     t = s
-    people = r["capacity"] if r["whole_only"] else people
     while t < e:
-        if _used_at(rows, t) + people > r["capacity"]:
-            return False
+        instants.append(t)
         t += timedelta(minutes=slot)
-    return True
+    used = _usage_by_slots(rows, instants)
+    people = r["capacity"] if r["whole_only"] else people
+    return all(count + people <= r["capacity"] for count in used)
 
 def quote(conn, cfg, ident, start, minutes=None, hours=None, people=1):
     """What the website shows BEFORE booking: valid?, reason, amount (server-side, peak-aware), availability. Never writes."""
@@ -153,20 +154,22 @@ def day_summary(conn, cfg, day):
         conn, ids, lo, hi, seat_block_minutes=pol["seat_block_minutes"]
     )
     now = util.now()
+    slot_instants = []
+    cur = t0
+    while cur < t1:
+        slot_instants.append(cur.astimezone(timezone.utc))
+        cur += timedelta(minutes=pol["slot_minutes"])
     out = []
     for r in resources:
         need = r["capacity"] if r["whole_only"] else 1
         free_slots = total_slots = 0
-        rows = occupancy[r["id"]]
-        cur = t0
-        while cur < t1:
-            instant = cur.astimezone(timezone.utc)
+        used_by_slot = _usage_by_slots(occupancy[r["id"]], slot_instants)
+        for instant, used in zip(slot_instants, used_by_slot):
             if instant > now:
                 total_slots += 1
-                free = max(0, r["capacity"] - _used_at(rows, instant))
+                free = max(0, r["capacity"] - used)
                 if free >= need:
                     free_slots += 1
-            cur += timedelta(minutes=pol["slot_minutes"])
         out.append(
             {
                 "id": r["id"],
@@ -250,9 +253,29 @@ def _concurrent_many(conn, resource_ids, start, end, seats=True, seat_block_minu
 def _used_at(rows, t):
     """People already using the space at time `t`."""
     return sum(p for s, e, p in rows if s <= t < e)
-def _used_at(rows, t):
-    """People already using the space at time `t`."""
-    return sum(p for s, e, p in rows if s <= t < e)
+
+
+def _usage_by_slots(rows, instants):
+    """Return occupied capacity at sorted instants in O(n log n + slots), respecting [start, end)."""
+    instants = tuple(instants)
+    if not instants:
+        return []
+    if not rows:
+        return [0] * len(instants)
+    events = []
+    for start, end, people in rows:
+        if people:
+            events.append((start, people))
+            events.append((end, -people))
+    events.sort(key=lambda item: item[0])
+    usage = []
+    active = position = 0
+    for instant in instants:
+        while position < len(events) and events[position][0] <= instant:
+            active += events[position][1]
+            position += 1
+        usage.append(active)
+    return usage
 
 def availability(conn, cfg, resource_id, day):
     """Free seats for every slot of a local date (YYYY-MM-DD) - for the website's calendar."""
@@ -268,20 +291,23 @@ def availability(conn, cfg, resource_id, day):
     t1 = datetime(d.year, d.month, d.day, tzinfo=tz) + timedelta(minutes=_t(pol["close_time"]))
     lo, hi = t0.astimezone(timezone.utc), t1.astimezone(timezone.utc)
     rows = _concurrent(conn, resource_id, lo, hi)
-    out = []
+    slot_times = []
     cur = t0
-    now = util.now()
     while cur < t1:
-        a = cur.astimezone(timezone.utc)
-        free = max(0, r["capacity"] - _used_at(rows, a))
+        slot_times.append((cur, cur.astimezone(timezone.utc)))
+        cur += timedelta(minutes=pol["slot_minutes"])
+    used_by_slot = _usage_by_slots(rows, [instant for _, instant in slot_times])
+    out = []
+    now = util.now()
+    for (local_time, instant), used in zip(slot_times, used_by_slot):
+        free = max(0, r["capacity"] - used)
         out.append(
             {
-                "start": a.isoformat().replace("+00:00", "Z"),
-                "local": cur.strftime("%H:%M"),
-                "free": free if a > now else 0
+                "start": instant.isoformat().replace("+00:00", "Z"),
+                "local": local_time.strftime("%H:%M"),
+                "free": free if instant > now else 0
             }
         )
-        cur += timedelta(minutes=pol["slot_minutes"])
     return {
         "resource_id": resource_id,
         "date": day,
@@ -650,21 +676,26 @@ def day_grid(conn, cfg, day):
     lo, hi = t0.astimezone(timezone.utc), t1.astimezone(timezone.utc)
     occupancy = _concurrent_many(conn, ids, lo, hi, seat_block_minutes=pol["seat_block_minutes"])
     rules_by_resource = pricing.load_many(conn, ids)
+    slot_times = []
+    cur = t0
+    while cur < t1:
+        slot_times.append((cur, cur.astimezone(timezone.utc)))
+        cur += timedelta(minutes=slot)
+    instants = [instant for _, instant in slot_times]
     for r in resources:
         rows = occupancy[r["id"]]
         rules = rules_by_resource[r["id"]]
         need = r["capacity"] if r["whole_only"] else 1
+        used_by_slot = _usage_by_slots(rows, instants)
         slots = []
-        cur = t0
-        while cur < t1:
-            a = cur.astimezone(timezone.utc)
-            free = max(0, r["capacity"] - _used_at(rows, a))
-            rate, rule = pricing.rate_at(rules, r["price_per_hour"], cur)
-            state = "past" if a <= now else ("free" if free >= need else "taken")
+        for (local_time, instant), used in zip(slot_times, used_by_slot):
+            free = max(0, r["capacity"] - used)
+            rate, rule = pricing.rate_at(rules, r["price_per_hour"], local_time)
+            state = "past" if instant <= now else ("free" if free >= need else "taken")
             slots.append(
                 {
-                    "start": a.isoformat().replace("+00:00", "Z"),
-                    "local": cur.strftime("%H:%M"),
+                    "start": instant.isoformat().replace("+00:00", "Z"),
+                    "local": local_time.strftime("%H:%M"),
                     "state": state,
                     "free": free if state == "free" else 0,
                     "rate": rate,
@@ -672,7 +703,6 @@ def day_grid(conn, cfg, day):
                     "rule": (rule["name"] or "") if rule is not None else None
                 }
             )
-            cur += timedelta(minutes=slot)
         out.append({"id": r["id"], "code": r["code"], "name": r["name"], "kind": r["kind"],
             "capacity": r["capacity"], "whole_only": r["whole_only"], "needs_approval": r["needs_approval"],
             "per_person": r["per_person"],
