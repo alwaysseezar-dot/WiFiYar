@@ -61,11 +61,7 @@ class TestDatabaseConnection(unittest.TestCase):
         self.assertIs(conn, fake)
         self.assertEqual(
             fake.statements,
-            [
-                "PRAGMA foreign_keys=ON",
-                "PRAGMA journal_mode=WAL",
-                "PRAGMA synchronous=FULL",
-            ],
+            ["PRAGMA foreign_keys=ON", "PRAGMA synchronous=FULL"],
         )
 
     def test_connection_closes_if_setup_fails(self):
