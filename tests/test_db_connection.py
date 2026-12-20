@@ -1,4 +1,6 @@
 """Regression tests for SQLite connection setup and per-request durability settings."""
+import os
+import tempfile
 import unittest
 from unittest import mock
 
@@ -63,6 +65,23 @@ class TestDatabaseConnection(unittest.TestCase):
             fake.statements,
             ["PRAGMA foreign_keys=ON", "PRAGMA synchronous=FULL"],
         )
+
+    def test_request_connection_reuses_persistent_wal_mode(self):
+        """A request connection must see WAL initialized by the application startup connection."""
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "app.db")
+            startup = db.connect(path)
+            startup.close()
+            request_conn = db.connect(path, ensure_wal=False)
+            try:
+                self.assertEqual(
+                    str(request_conn.execute("PRAGMA journal_mode").fetchone()[0]).lower(),
+                    "wal",
+                )
+                self.assertEqual(request_conn.execute("PRAGMA foreign_keys").fetchone()[0], 1)
+                self.assertEqual(request_conn.execute("PRAGMA synchronous").fetchone()[0], 2)
+            finally:
+                request_conn.close()
 
     def test_connection_closes_if_setup_fails(self):
         """A PRAGMA failure must not leak the newly opened connection."""
