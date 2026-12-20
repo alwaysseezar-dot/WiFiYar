@@ -67,15 +67,46 @@ def main():
         or not security.rate_limit(g.conn, f"en:ip:{client_ip()}", 1800, 600)
     ):
         abort(429)
+    ip = request.args.get("ip", "")
+    ctx = {"router": code, "mac": mac, "ip": ip if len(ip) < 46 else "",
+        "login_url": _hotspot_login_url(request.args.get("link-login-only"), r),
+           "orig": _http_url(request.args.get("link-orig")), "at": util.iso()}
+    cfg = wy().cfg
+    if g.portal_sess and g.cust_token:
+        # the hotspot redirects the browser again: still the same sign-in
+        if g.customer and (g.portal or {}).get("via"):
+            ctx["via"] = g.portal["via"]
+        security.update_session(g.conn, g.cust_token, data=ctx)
+    else:
+        # nobody is signed in yet: this row only carries the hotspot context, so it lives hours, not days
+        set_session("customer", None, cfg.PORTAL_ANON_SESSION_HOURS * 3600, ctx)
+    g.portal = ctx
 '''
-    new_entry = '''    if not security.rate_limits(
-        g.conn,
-        (
-            (f"en:m:{mac or client_ip()}", 60, 600),
-            (f"en:ip:{client_ip()}", 1800, 600),
-        ),
-    ):
+    new_entry = '''    ip = request.args.get("ip", "")
+    ctx = {"router": code, "mac": mac, "ip": ip if len(ip) < 46 else "",
+        "login_url": _hotspot_login_url(request.args.get("link-login-only"), r),
+           "orig": _http_url(request.args.get("link-orig")), "at": util.iso()}
+    cfg = wy().cfg
+    with tx(g.conn):
+        allowed = security.rate_limits(
+            g.conn,
+            (
+                (f"en:m:{mac or client_ip()}", 60, 600),
+                (f"en:ip:{client_ip()}", 1800, 600),
+            ),
+        )
+        if allowed:
+            if g.portal_sess and g.cust_token:
+                # the hotspot redirects the browser again: still the same sign-in
+                if g.customer and (g.portal or {}).get("via"):
+                    ctx["via"] = g.portal["via"]
+                security.update_session(g.conn, g.cust_token, data=ctx)
+            else:
+                # nobody is signed in yet: this row only carries the hotspot context, so it lives hours, not days
+                set_session("customer", None, cfg.PORTAL_ANON_SESSION_HOURS * 3600, ctx)
+    if not allowed:
         abort(429)
+    g.portal = ctx
 '''
     portal = replace_once(portal, old_entry, new_entry, "portal.entry")
     portal_path.write_text(portal, encoding="utf-8")
