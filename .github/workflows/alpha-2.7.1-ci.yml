@@ -11,6 +11,7 @@ on:
       - "wifiyar/db.py"
       - "wifiyar/web/__init__.py"
       - "tools/benchmark_sqlite.py"
+      - "tools/benchmark_portal.py"
       - ".github/workflows/alpha-2.7.1-ci.yml"
   workflow_dispatch:
 
@@ -95,9 +96,14 @@ jobs:
         run: cd "$PROJECT_DIR" && python -m compileall -q wifiyar tests tools
       - name: Static checks
         run: cd "$PROJECT_DIR" && python tools/check_code.py
-      - name: Add reproducible benchmark harness
-        run: cp tools/benchmark_sqlite.py "$PROJECT_DIR/tools/benchmark_sqlite.py"
+      - name: Add reproducible benchmark harnesses
+        run: |
+          cp tools/benchmark_sqlite.py "$PROJECT_DIR/tools/benchmark_sqlite.py"
+          cp tools/benchmark_portal.py "$PROJECT_DIR/tools/benchmark_portal.py"
       - name: Measure SQLite connection setup
         run: cd "$PROJECT_DIR" && python tools/benchmark_sqlite.py --iterations 1000 --workers 8
+      - name: Measure 100 concurrent portal journeys
+        if: matrix.python-version == '3.13'
+        run: cd "$PROJECT_DIR" && python tools/benchmark_portal.py --devices 100 --rounds 1
       - name: Full test suite (including browser tests)
         run: cd "$PROJECT_DIR" && python tools/run_tests.py --all -t 240 -j 4
