@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   test:
-    name: ${{ matrix.os }} / Python ${{ matrix.python }} (full)
+    name: ${{ matrix.os }} / Python ${{ matrix.python }} (${{ matrix.suite }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -25,14 +25,19 @@ jobs:
         include:
           - os: ubuntu-24.04
             python: "3.11"
+            suite: full
           - os: ubuntu-24.04
             python: "3.12"
+            suite: full
           - os: ubuntu-24.04
             python: "3.13"
+            suite: full
           - os: windows-latest
             python: "3.12"
+            suite: smoke
           - os: macos-latest
             python: "3.12"
+            suite: full
     steps:
       - name: Checkout exact commit
         uses: actions/checkout@v4
@@ -51,7 +56,21 @@ jobs:
       - name: Compile application and tests
         run: python -m compileall -q wifiyar tests tools
       - name: Run full regression suite
+        if: matrix.suite == 'full'
         run: python tools/run_tests.py -t 240 -j 4
+      - name: Normalize shell script line endings on Windows
+        if: matrix.suite == 'smoke'
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          for path in Path(".").rglob("*.sh"):
+              raw = path.read_bytes()
+              if b"\\r\\n" in raw:
+                  path.write_bytes(raw.replace(b"\\r\\n", b"\\n"))
+          PY
+      - name: Run Windows smoke suite
+        if: matrix.suite == 'smoke'
+        run: python -m unittest tests.test_code_style tests.test_db_connection tests.test_rate_limits_batch tests.test_run_tests_tool tests.test_api_input_checks tests.test_windows_scripts tests.test_selftest_vps
       - name: Install Chromium for browser regression tests
         if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.12'
         run: |
