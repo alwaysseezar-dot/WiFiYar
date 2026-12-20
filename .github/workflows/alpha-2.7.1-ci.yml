@@ -7,6 +7,9 @@ on:
     paths:
       - "WiFiYar-alpha-2.7.1-payment-fix (1).zip"
       - "tests/test_code_style.py"
+      - "tests/test_db_connection.py"
+      - "wifiyar/db.py"
+      - "wifiyar/web/__init__.py"
       - "tools/benchmark_sqlite.py"
       - ".github/workflows/alpha-2.7.1-ci.yml"
   workflow_dispatch:
@@ -71,8 +74,12 @@ jobs:
           print(f"Extracted {archive} to {target}")
           print(f"Project files: {sum(1 for p in target.rglob('*') if p.is_file())}")
           PY
-      - name: Apply Python 3.11-compatible style test
-        run: cp tests/test_code_style.py "$PROJECT_DIR/tests/test_code_style.py"
+      - name: Apply reviewed Alpha 2.7.1 source changes
+        run: |
+          cp tests/test_code_style.py "$PROJECT_DIR/tests/test_code_style.py"
+          cp tests/test_db_connection.py "$PROJECT_DIR/tests/test_db_connection.py"
+          cp wifiyar/db.py "$PROJECT_DIR/wifiyar/db.py"
+          cp wifiyar/web/__init__.py "$PROJECT_DIR/wifiyar/web/__init__.py"
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
