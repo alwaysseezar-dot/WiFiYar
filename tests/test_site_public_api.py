@@ -55,6 +55,12 @@ class Base(unittest.TestCase):
         return self.site.jpost("/api/v1/public/reservations", b, csrf=False, headers=kw.pop("headers", None))
     def rows(self):
         return self.e.conn.execute("SELECT * FROM reservations ORDER BY id").fetchall()
+    def _acct(self, phone="09121110000"):
+        return self.site.jpost(
+            "/api/v1/customers/register",
+            {"name": "x", "phone": phone},
+            headers=self.H
+        ).get_json()["data"]["id"]
 
 class TestPricing(Base):
     def test_bulk_calendar_reads_match_single_resource_reads(self):
