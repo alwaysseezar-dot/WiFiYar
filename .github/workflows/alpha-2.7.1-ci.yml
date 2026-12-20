@@ -88,6 +88,8 @@ jobs:
           cp wifiyar/web/__init__.py "$PROJECT_DIR/wifiyar/web/__init__.py"
           cp tools/apply_perf_patches.py "$PROJECT_DIR/tools/apply_perf_patches.py"
           cd "$PROJECT_DIR" && python tools/apply_perf_patches.py
+      - name: Format patched files with the project reflow tool
+        run: cd "$PROJECT_DIR" && python tools/reflow.py
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
