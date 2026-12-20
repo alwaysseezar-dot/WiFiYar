@@ -190,11 +190,3 @@ def c_order():
     except (GatewayRejected, GatewayUnavailable):
         return err(502, "gateway_error", "Payment gateway unavailable")
     return ok({"order": order_dict(o), "payment_url": url}, 201)
-
-# ================================================================== v5: website integration, tab,
-# reservations, policies, accounting links
-from .. import settings as settings_mod, telegram as tg
-from ..services import reservations as resv, tab as tab_svc, wallet as wallet_svc
-import hashlib as _hl
-
-__all__ = [name for name in globals() if not name.startswith('__')]

@@ -10,6 +10,10 @@ from ..payments.base import GatewayRejected, GatewayUnavailable
 from ..sync import queue, reconcile
 from .auth import api, client_ip, set_session
 from . import wy
+from .. import settings as settings_mod, telegram as tg
+from ..services import reservations as resv, tab as tab_svc, wallet as wallet_svc
+from ..services import prepay, pricing as pricing_svc
+import hashlib as _hl
 
 def ok(data=None, status=200, **extra):
     """JSON success envelope {data, ...} with the given HTTP status."""
