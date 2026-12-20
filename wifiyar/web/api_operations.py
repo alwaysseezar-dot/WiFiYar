@@ -2,6 +2,7 @@
 from .api import bp
 from .api_common import *
 
+# ------------------------------------------------------------------ routers / health / audit / ops
 @bp.get("/routers")
 @api(perm="routers.view")
 def routers_list():
@@ -119,6 +120,7 @@ def backups_list():
 
 # ------------------------------------------------------------------ customer API (mobile app / website)
 
+# ---- policies: the manager (panel) and the website (API key) edit the SAME rows
 @bp.get("/settings")
 @api(perm="settings.manage", scope="settings:read")
 def settings_get():
@@ -175,9 +177,8 @@ def resources_update(iid):
     """Update the permitted fields of a resource."""
     return _ru(iid)
 
-# ---- site accounts: the website registers/finds customers HERE; one account serves internet, tab and
-# reservations
-
+# ---- accounting: link customers/orders to the accounting system's own ids, acknowledge the journal,
+# reconcile
 @bp.put("/links/<system>/<entity>/<int:eid>")
 @api(perm="accounting.manage", scope="accounting:write")
 def link_put(system, entity, eid):

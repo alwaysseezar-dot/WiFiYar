@@ -10,6 +10,7 @@ def staff_2fa_reset(sid):
     flash("ورود دو مرحله‌ای این کاربر بازنشانی شد.", "success")
     return redirect(url_for("admin.staff_page_view"))
 
+# ---------------- infrastructure ----------------
 @bp.route("/routers", methods=["GET", "POST"])
 @staff_page("routers.view")
 def routers_page():

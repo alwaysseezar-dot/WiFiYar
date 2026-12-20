@@ -2,6 +2,7 @@
 from .admin import bp
 from .admin_common import *
 
+# ---------------- POS / cashier ----------------
 @bp.route("/pos", methods=["GET", "POST"])
 @staff_page("sales.create")
 def pos():
@@ -147,8 +148,7 @@ def shift_force_close(sid):
         flash(str(e), "error")
     return redirect(url_for("admin.shifts_page"))
 
-# ---------------- customers ----------------
-
+# ---------------- plans ----------------
 @bp.route("/plans", methods=["GET", "POST"])
 @staff_page("plans.view")
 def plans_page():
@@ -222,7 +222,6 @@ def discount_create():
     return redirect(url_for("admin.plans_page"))
 
 # ---------------- orders / tokens ----------------
-
 @bp.get("/orders")
 @staff_page("sales.view")
 def orders_page():
@@ -385,7 +384,6 @@ def token_revoke(tid):
     return redirect(url_for("admin.tokens_page"))
 
 # ---------------- reports ----------------
-
 @bp.get("/reports")
 @staff_page("reports.view")
 def reports_page():
@@ -429,8 +427,6 @@ def reports_csv():
         mimetype="text/csv",
         headers={"Content-Disposition": f"attachment; filename=sales-{s['start']}-{s['end']}.csv"}
     )
-
-# ---------------- infrastructure ----------------
 
 @bp.get("/payments/review")
 @staff_page("payments.review")

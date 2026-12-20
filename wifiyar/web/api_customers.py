@@ -114,8 +114,6 @@ def device_block(did):
         network.kick(g.conn, wy().cfg, wy().pool, d["account_id"], mac=d["mac"], reason="device_blocked")
     return ok({"id": did, "blocked": blocked})
 
-# ------------------------------------------------------------------ sales / orders / tokens / refunds
-
 @bp.post("/api-keys")
 @api(perm="api_keys.manage")
 def keys_create():
@@ -212,6 +210,8 @@ def staff_active(sid):
     accounts.set_staff_active(g.conn, sid, active)
     return ok({"id": sid})
 
+# ---- site accounts: the website registers/finds customers HERE; one account serves internet, tab and
+# reservations
 @bp.post("/customers/register")
 @api(perm="customers.manage", scope="customers:write")
 def customers_register():
@@ -233,7 +233,6 @@ def customers_register():
     return ok({"id": aid, "created": new}, 201 if new else 200)
 
 # ---- tab (café purchases on the customer's account)
-
 @bp.get("/customers/<int:aid>/tab")
 @api(perm="tab.manage", scope="tab:read")
 def tab_get(aid):

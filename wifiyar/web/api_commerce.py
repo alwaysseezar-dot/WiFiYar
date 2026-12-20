@@ -2,6 +2,7 @@
 from .api import bp
 from .api_common import *
 
+# ------------------------------------------------------------------ sales / orders / tokens / refunds
 @bp.post("/sales")
 @api(perm="sales.create", scope="orders:write")
 def sales_create():
@@ -276,8 +277,6 @@ def wh_list():
         ]
     )
 
-# ------------------------------------------------------------------ routers / health / audit / ops
-
 @bp.post("/charges/<int:cid>/void")
 @api(perm="tab.void")
 def tab_void(cid):
@@ -296,8 +295,6 @@ def receivables():
         [dict(r) for r in tab_svc.receivables(g.conn)],
         total=sum(r["due"] for r in tab_svc.receivables(g.conn, 100000))
     )
-
-# ---- reservations
 
 @bp.get("/accounting/reconcile")
 @api(perm="accounting.view", scope="accounting:read")

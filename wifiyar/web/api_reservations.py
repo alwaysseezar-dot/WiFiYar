@@ -2,6 +2,8 @@
 from .api import bp
 from .api_common import *
 
+# ---- public, read-only (for the website): rules + prices + availability. ETag = config version, so caches
+# stay consistent
 @bp.get("/public/config")
 @api(public=True)
 def public_config():
@@ -171,8 +173,7 @@ def public_reservation_cancel(public_id):
     except resv.ResError as e:
         return err(422, "cancel_failed", str(e))
 
-# ---- policies: the manager (panel) and the website (API key) edit the SAME rows
-
+# ---- reservations
 @bp.get("/reservations")
 @api(perm="reservations.view", scope="reservations:read")
 def reservations_list():
@@ -252,7 +253,6 @@ def reservations_action(rid, action):
     return ok(res_dict(row))
 
 # ---- the customer's own view (website / mobile app with a customer bearer token)
-
 @bp.get("/customer/tab")
 @api(customer=True)
 def c_tab():
@@ -365,9 +365,6 @@ def c_res_cancel(public_id):
     except resv.ResError as e:
         return err(422, "cancel_failed", str(e))
 
-# ---- accounting: link customers/orders to the accounting system's own ids, acknowledge the journal,
-# reconcile
-
 @bp.get("/price-rules")
 @api(perm="resources.manage", scope="resources:write")
 def rules_list():
@@ -432,10 +429,8 @@ def price_preview():
         )
     )
 
-
 # ---- refund queue: money to give back (cancelled paid reservations). The money itself is returned from the
 # gateway panel; this records it.
-
 @bp.get("/reservation-refunds")
 @api(perm="sales.refund", scope="accounting:read")
 def rrefunds_list():

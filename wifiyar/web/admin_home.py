@@ -19,8 +19,7 @@ def dashboard():
     st, comps = health.overall(g.conn, wy().cfg) if rbac.can(g.staff["role"], "health.view") else (None, {})
     return render_template("admin/dashboard.html", d=d, hstatus=st)
 
-# ---------------- POS / cashier ----------------
-
+# ---------------- customers ----------------
 @bp.get("/customers")
 @staff_page("customers.view")
 def customers():
@@ -127,7 +126,5 @@ def sessions():
         "SELECT s.*,a.name,a.phone,r.code rc FROM sessions s JOIN accounts a ON a.id=s.account_id JOIN routers r ON r.id=s.router_id WHERE s.ended_at IS NULL ORDER BY s.started_at DESC"
     ).fetchall()
     return render_template("admin/sessions.html", rows=rows)
-
-# ---------------- plans ----------------
 
 __all__ = [name for name in globals() if not name.startswith('__')]

@@ -2,6 +2,7 @@
 from .api import bp
 from .api_common import *
 
+# ------------------------------------------------------------------ auth
 @bp.get("/csrf")
 @api(public=True)
 def csrf():
@@ -84,9 +85,13 @@ def me():
 def c_login():
     """Customer login; returns a bearer token."""
     return _do_customer_login()
+
 @bp.post("/public/login")
 @api(public=True)
 # same thing under /public: CSRF-exempt + CORS for a static website
+def public_login():
+    """Customer login for the public website; same handler as /customer/login."""
+    return _do_customer_login()
 
 @bp.post("/public/register")
 @api(public=True)

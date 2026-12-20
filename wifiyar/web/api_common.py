@@ -87,8 +87,6 @@ def order_dict(o):
             "branch_id": o["branch_id"], "created_at": o["created_at"], "paid_at": o["paid_at"],
             "payments": [dict(p) for p in pays]}
 
-# ------------------------------------------------------------------ auth
-
 def plan_dict(p):
     """A plan row as a plain dict."""
     return {k: p[k] for k in p.keys()}
@@ -166,10 +164,6 @@ def _do_customer_login():
         }
     )
 
-def public_login():
-    """Customer login for the public website; same handler as /customer/login."""
-    return _do_customer_login()
-
 def _staff_or_owner():
     """The signed-in staff member, or the first active owner when the call comes from an API key or a
     customer."""
@@ -210,9 +204,6 @@ def res_dict(r):
               "pay_by": r["pay_by"], "unpaid_amount": max(0, r["amount"] - r["paid_amount"]),
               "paid_from": r["paid_from"]})
     return p
-
-# ---- public, read-only (for the website): rules + prices + availability. ETag = config version, so caches
-# stay consistent
 
 def _return_url(u):
     """Only send the customer back to OUR website (an origin listed in SITE_ORIGINS) - never to an arbitrary address."""
