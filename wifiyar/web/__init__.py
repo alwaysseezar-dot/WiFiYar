@@ -85,7 +85,7 @@ def create_app(overrides=None, adapter_factory=None, gateway=None, env=None):
         or customer bearer token, else the staff and customer cookie sessions), then apply the Origin
         check for the public API and CSRF for unsafe methods."""
         g.request_id = uuid.uuid4().hex[:12]
-        g.conn = db.connect(cfg.DB_PATH)
+        g.conn = db.connect(cfg.DB_PATH, ensure_wal=False)
         g.cookies = []
         g.csp_form = ""
         g.staff = g.customer = g.api_key = g.portal_sess = None
