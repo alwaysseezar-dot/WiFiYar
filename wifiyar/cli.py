@@ -1,6 +1,6 @@
 """Operations CLI:  python -m wifiyar.cli <command>   (run `--help`)."""
 import argparse, getpass, json, os, sqlite3, sys
-from . import db, util, audit, backup, routers, secrets_store
+from . import db, util, audit, backup, routers, secrets_store, security
 from .config import Config
 from .services import accounts, plans
 
@@ -77,6 +77,10 @@ def main(argv=None):
         "--cleanup", action="store_true", help="only remove leftover zz_selftest_* users from the router"
     )
     s = sub.add_parser("backup")
+    s = sub.add_parser(
+        "accept-key", help="after changing SECRET_KEY on purpose: stop the health warning (needs --yes)"
+    )
+    s.add_argument("--yes", action="store_true")
     s = sub.add_parser("restore")
     s.add_argument("file")
     s.add_argument("--yes", action="store_true")
@@ -208,6 +212,15 @@ def main(argv=None):
                 print("skip", d["code"], e)
     elif a.cmd == "backup":
         print(json.dumps(backup.create(cfg, "manual", c), indent=2))
+    elif a.cmd == "accept-key":
+        if not a.yes:
+            sys.exit("refusing without --yes. This tells the system the new SECRET_KEY is intended: unused tokens and "
+                     "login codes made with the old key stay unusable (reissue them); nothing else changes.")
+        changed = security.accept_key_fingerprint(c, cfg.SECRET_KEY)
+        audit.log(c, "system.secret_key_accepted", "system", None, {"changed": changed})
+        print(
+            "the current SECRET_KEY is now the accepted one" if changed else "already the accepted key; nothing changed"
+        )
     elif a.cmd == "verify-audit":
         ok, info = audit.verify_chain(c)
         print("INTACT rows=%s" % info if ok else "TAMPERED at id=%s" % info)

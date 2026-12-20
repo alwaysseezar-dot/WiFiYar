@@ -104,13 +104,14 @@ def is_free(conn, r, s, e, people, slot):
     """True when `people` fit in the space for every slot between s and e; a whole-unit space needs its
     entire capacity free."""
     rows = _concurrent(conn, r["id"], s, e)
+    instants = []
     t = s
-    people = r["capacity"] if r["whole_only"] else people
     while t < e:
-        if _used_at(rows, t) + people > r["capacity"]:
-            return False
+        instants.append(t)
         t += timedelta(minutes=slot)
-    return True
+    used = _usage_by_slots(rows, instants)
+    people = r["capacity"] if r["whole_only"] else people
+    return all(count + people <= r["capacity"] for count in used)
 
 def quote(conn, cfg, ident, start, minutes=None, hours=None, people=1):
     """What the website shows BEFORE booking: valid?, reason, amount (server-side, peak-aware), availability. Never writes."""
@@ -131,29 +132,53 @@ def quote(conn, cfg, ident, start, minutes=None, hours=None, people=1):
             "needs_approval": bool(r["needs_approval"]) or not pol["auto_confirm"]}
 
 def day_summary(conn, cfg, day):
-    """For the map: per space, how many of the day's slots still have room."""
-    out = []
-    for r in conn.execute(
+    """For the map: availability for every space, using one shared occupancy read."""
+    pol = settings.get_all(conn)
+    resources = conn.execute(
         "SELECT * FROM resources WHERE active=1 AND walkin_only=0 ORDER BY sort_order,id"
-    ).fetchall():
-        a = availability(conn, cfg, r["id"], day)
+    ).fetchall()
+    # Preserve the empty-floor behavior: no resources means an empty summary, even for an unused date.
+    if not resources:
+        return []
+    tz = _tz(cfg)
+    try:
+        d = datetime.strptime(day, "%Y-%m-%d").date()
+    except ValueError:
+        raise ResError("تاریخ نامعتبر است.")
+    base = datetime(d.year, d.month, d.day, tzinfo=tz)
+    t0 = base + timedelta(minutes=_t(pol["open_time"]))
+    t1 = base + timedelta(minutes=_t(pol["close_time"]))
+    lo, hi = t0.astimezone(timezone.utc), t1.astimezone(timezone.utc)
+    ids = [r["id"] for r in resources]
+    occupancy = _concurrent_many(
+        conn, ids, lo, hi, seat_block_minutes=pol["seat_block_minutes"]
+    )
+    now = util.now()
+    slot_instants = []
+    cur = t0
+    while cur < t1:
+        slot_instants.append(cur.astimezone(timezone.utc))
+        cur += timedelta(minutes=pol["slot_minutes"])
+    out = []
+    for r in resources:
         need = r["capacity"] if r["whole_only"] else 1
-        usable = [x for x in a["slots"] if x["start"] and x["free"] >= need]
-        total = [x for x in a["slots"]]
-        past = sum(
-            1 for x in total if x["free"] == 0
-            and util.parse(x["start"].replace("Z", "").split(".")[0] + "Z") <= util.now()
-        )
-        counted = len(total) - past
+        free_slots = total_slots = 0
+        used_by_slot = _usage_by_slots(occupancy[r["id"]], slot_instants)
+        for instant, used in zip(slot_instants, used_by_slot):
+            if instant > now:
+                total_slots += 1
+                free = max(0, r["capacity"] - used)
+                if free >= need:
+                    free_slots += 1
         out.append(
             {
                 "id": r["id"],
                 "code": r["code"],
                 "name": r["name"],
-                "free_slots": len(usable),
-                "total_slots": counted,
-                "status": "full" if counted
-                and not usable else ("free" if len(usable) == counted else "partial")
+                "free_slots": free_slots,
+                "total_slots": total_slots,
+                "status": "full" if total_slots and not free_slots
+                else ("free" if free_slots == total_slots else "partial")
             }
         )
     return out
@@ -180,9 +205,78 @@ def _concurrent(conn, resource_id, start, end, exclude=None, seats=True):
                 if s0 < end and s1 > start:
                     out.append((s0, s1, s["capacity"] if s["whole_only"] else s["people"]))
     return out
+def _concurrent_many(conn, resource_ids, start, end, seats=True, seat_block_minutes=None):
+    """Fetch occupancy for many resources using one reservation query and at most one seat query."""
+    ids = tuple(dict.fromkeys(int(rid) for rid in resource_ids))
+    out = {rid: [] for rid in ids}
+    if not ids:
+        return out
+    marks = ",".join("?" for _ in ids)
+    params = (*ids, util.iso(end), util.iso(start))
+    rows = conn.execute(
+        f"""SELECT r.resource_id,r.starts_at,r.ends_at,
+                   CASE WHEN s.whole_only=1 THEN s.capacity ELSE r.people END people
+            FROM reservations r JOIN resources s ON s.id=r.resource_id
+            WHERE r.resource_id IN ({marks})
+              AND r.status IN ('pending','confirmed','checked_in')
+              AND r.starts_at<? AND r.ends_at>?""",
+        params
+    ).fetchall()
+    for row in rows:
+        out[row["resource_id"]].append(
+            (util.parse(row["starts_at"]), util.parse(row["ends_at"]), row["people"])
+        )
+    if seats:
+        block = (
+            settings.get(conn, "seat_block_minutes")
+            if seat_block_minutes is None else int(seat_block_minutes)
+        )
+        if block > 0:
+            now = util.now()
+            seat_rows = conn.execute(
+                f"""SELECT s.resource_id,s.started_at,s.people,r.whole_only,r.capacity
+                    FROM seat_sessions s JOIN resources r ON r.id=s.resource_id
+                    WHERE s.resource_id IN ({marks})
+                      AND s.status='active' AND r.walkin_only=0""",
+                ids
+            ).fetchall()
+            for row in seat_rows:
+                started = util.parse(row["started_at"])
+                ends = max(now, started) + timedelta(minutes=block)
+                if started < end and ends > start:
+                    out[row["resource_id"]].append(
+                        (started, ends, row["capacity"] if row["whole_only"] else row["people"])
+                    )
+    return out
+
+
 def _used_at(rows, t):
     """People already using the space at time `t`."""
     return sum(p for s, e, p in rows if s <= t < e)
+
+
+def _usage_by_slots(rows, instants):
+    """Return occupied capacity at each instant (any order) in O(n log n + slots), respecting [start, end)."""
+    instants = tuple(instants)
+    if not instants:
+        return []
+    if not rows:
+        return [0] * len(instants)
+    timeline = []
+    for start, end, people in rows:
+        if people:
+            timeline.append((start, people))
+            timeline.append((end, -people))
+    timeline.sort(key=lambda item: item[0])
+    usage = [0] * len(instants)
+    active = position = 0
+    # walk the instants in time order whatever order the caller gave them; the result keeps the caller's order
+    for index in sorted(range(len(instants)), key=instants.__getitem__):
+        while position < len(timeline) and timeline[position][0] <= instants[index]:
+            active += timeline[position][1]
+            position += 1
+        usage[index] = active
+    return usage
 
 def availability(conn, cfg, resource_id, day):
     """Free seats for every slot of a local date (YYYY-MM-DD) - for the website's calendar."""
@@ -198,20 +292,23 @@ def availability(conn, cfg, resource_id, day):
     t1 = datetime(d.year, d.month, d.day, tzinfo=tz) + timedelta(minutes=_t(pol["close_time"]))
     lo, hi = t0.astimezone(timezone.utc), t1.astimezone(timezone.utc)
     rows = _concurrent(conn, resource_id, lo, hi)
-    out = []
+    slot_times = []
     cur = t0
-    now = util.now()
     while cur < t1:
-        a = cur.astimezone(timezone.utc)
-        free = max(0, r["capacity"] - _used_at(rows, a))
+        slot_times.append((cur, cur.astimezone(timezone.utc)))
+        cur += timedelta(minutes=pol["slot_minutes"])
+    used_by_slot = _usage_by_slots(rows, [instant for _, instant in slot_times])
+    out = []
+    now = util.now()
+    for (local_time, instant), used in zip(slot_times, used_by_slot):
+        free = max(0, r["capacity"] - used)
         out.append(
             {
-                "start": a.isoformat().replace("+00:00", "Z"),
-                "local": cur.strftime("%H:%M"),
-                "free": free if a > now else 0
+                "start": instant.isoformat().replace("+00:00", "Z"),
+                "local": local_time.strftime("%H:%M"),
+                "free": free if instant > now else 0
             }
         )
-        cur += timedelta(minutes=pol["slot_minutes"])
     return {
         "resource_id": resource_id,
         "date": day,
@@ -250,6 +347,11 @@ def create(
     people = check_rules(conn, cfg, pol, r0, s, minutes, people)
     h = json.dumps([account_id, r0["id"], util.iso(s), minutes, people, source], sort_keys=True)
     with tx(conn):
+        # Policies are read again under the write lock. A request may have waited while
+        # an administrator changed the reservation limits; never commit against a stale snapshot.
+        pol = settings.get_all(conn)
+        slot = pol["slot_minutes"]
+        people = check_rules(conn, cfg, pol, r0, s, minutes, people)
         if idem_key:
             old = conn.execute(
                 "SELECT * FROM reservations WHERE idem_scope=? AND idem_key=?", (idem_scope, idem_key)
@@ -568,23 +670,33 @@ def day_grid(conn, cfg, day):
     now = util.now()
     slot = pol["slot_minutes"]
     out = []
-    for r in conn.execute(
+    resources = conn.execute(
         "SELECT * FROM resources WHERE active=1 AND walkin_only=0 ORDER BY sort_order,id"
-    ).fetchall():
-        rows = _concurrent(conn, r["id"], t0.astimezone(timezone.utc), t1.astimezone(timezone.utc))
-        rules = pricing.load(conn, r["id"])
+    ).fetchall()
+    ids = [r["id"] for r in resources]
+    lo, hi = t0.astimezone(timezone.utc), t1.astimezone(timezone.utc)
+    occupancy = _concurrent_many(conn, ids, lo, hi, seat_block_minutes=pol["seat_block_minutes"])
+    rules_by_resource = pricing.load_many(conn, ids)
+    slot_times = []
+    cur = t0
+    while cur < t1:
+        slot_times.append((cur, cur.astimezone(timezone.utc)))
+        cur += timedelta(minutes=slot)
+    instants = [instant for _, instant in slot_times]
+    for r in resources:
+        rows = occupancy[r["id"]]
+        rules = rules_by_resource[r["id"]]
         need = r["capacity"] if r["whole_only"] else 1
+        used_by_slot = _usage_by_slots(rows, instants)
         slots = []
-        cur = t0
-        while cur < t1:
-            a = cur.astimezone(timezone.utc)
-            free = max(0, r["capacity"] - _used_at(rows, a))
-            rate, rule = pricing.rate_at(rules, r["price_per_hour"], cur)
-            state = "past" if a <= now else ("free" if free >= need else "taken")
+        for (local_time, instant), used in zip(slot_times, used_by_slot):
+            free = max(0, r["capacity"] - used)
+            rate, rule = pricing.rate_at(rules, r["price_per_hour"], local_time)
+            state = "past" if instant <= now else ("free" if free >= need else "taken")
             slots.append(
                 {
-                    "start": a.isoformat().replace("+00:00", "Z"),
-                    "local": cur.strftime("%H:%M"),
+                    "start": instant.isoformat().replace("+00:00", "Z"),
+                    "local": local_time.strftime("%H:%M"),
                     "state": state,
                     "free": free if state == "free" else 0,
                     "rate": rate,
@@ -592,7 +704,6 @@ def day_grid(conn, cfg, day):
                     "rule": (rule["name"] or "") if rule is not None else None
                 }
             )
-            cur += timedelta(minutes=slot)
         out.append({"id": r["id"], "code": r["code"], "name": r["name"], "kind": r["kind"],
             "capacity": r["capacity"], "whole_only": r["whole_only"], "needs_approval": r["needs_approval"],
             "per_person": r["per_person"],

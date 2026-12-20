@@ -1,6 +1,6 @@
 """SQLite access layer: connections, nested write transactions (BEGIN IMMEDIATE plus savepoints) and
 migration bookkeeping."""
-import hashlib, os, sqlite3, glob
+import functools, glob, hashlib, os, sqlite3
 from contextlib import contextmanager
 from . import util
 
@@ -14,20 +14,25 @@ def _read(path):
 class Conn(sqlite3.Connection):
     depth = 0
 
-def connect(path, readonly=False):
-    """Open a SQLite connection: row factory, foreign keys, WAL, 20 s busy timeout and synchronous=FULL
-    (money must survive a power cut)."""
+def connect(path, readonly=False, ensure_wal=True):
+    """Open SQLite with row objects, foreign keys, optional WAL setup, a 20 s timeout and FULL sync."""
     if path != ":memory:":
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     c = sqlite3.connect(path, factory=Conn, timeout=20, isolation_level=None)
     c.row_factory = sqlite3.Row
-    c.execute("PRAGMA foreign_keys=ON")
-    c.execute("PRAGMA busy_timeout=20000")
-    c.execute("PRAGMA journal_mode=WAL")
-    # money + ledger: a power cut must not lose a transaction that was already acknowledged (NORMAL can, in
-    # WAL mode)
-    c.execute("PRAGMA synchronous=FULL")
-    return c
+    try:
+        c.execute("PRAGMA foreign_keys=ON")
+        if ensure_wal and path != ":memory:":
+            # WAL persists in the database file. App startup enables it once; request connections can skip
+            # this setup because the factory connection has already initialized the database.
+            c.execute("PRAGMA journal_mode=WAL")
+        # sqlite3.connect(timeout=20) already configures the 20 s busy timeout.
+        # FULL is connection-local and protects acknowledged money/ledger writes after power loss.
+        c.execute("PRAGMA synchronous=FULL")
+        return c
+    except BaseException:
+        c.close()
+        raise
 
 @contextmanager
 def tx(conn):
@@ -58,6 +63,16 @@ def tx(conn):
             conn.execute(f"RELEASE {name}")
         finally:
             conn.depth -= 1
+
+def atomic(fn):
+    """Run the whole function in one write transaction. Money that is taken at the counter must check the open shift and
+    write its rows under the same lock: otherwise a shift closed in between leaves the money in no shift at all."""
+    @functools.wraps(fn)
+    def run(conn, *args, **kwargs):
+        """Open the transaction, then call the wrapped function with the same arguments."""
+        with tx(conn):
+            return fn(conn, *args, **kwargs)
+    return run
 
 def _files(extra_dir=None):
     """Migration files (built-in plus any in `extra_dir`) sorted by file name."""

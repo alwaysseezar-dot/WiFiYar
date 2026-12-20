@@ -260,7 +260,7 @@ class TestInstallerUnderStrictMode(unittest.TestCase):
             src=$(sed -n '/^SERVER_TUN_IP=/p;/^ADMIN_ALLOW=/p' deploy/install-server.sh); eval "$src"
             die() {{ echo "$*" >&2; exit 1; }}
             {env}
-            fn=$(sed -n '/^write_nginx()/,/^enable_nginx()/p' deploy/install-server.sh | head -n -1); eval "$fn"
+            fn=$(sed -n '/^write_nginx()/,/^enable_nginx()/p' deploy/install-server.sh | sed '$d'); eval "$fn"
             T=$(mktemp -d); NGINX_AVAIL=$T/a; NGINX_ENABLED=$T/e; APP_DIR=/opt/x; PORTAL=p.example.ir; SITE=
             write_nginx; cat $T/a/wifiyar''')
         return subprocess.run(["bash", "-c", script], capture_output=True, text=True)

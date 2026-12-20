@@ -4,7 +4,7 @@ check-in applies it to the visit's charge, a late cancellation / no-show keeps t
 import math
 from datetime import timedelta
 from .. import util, audit, settings
-from ..db import tx
+from ..db import tx, atomic
 from . import ledger, tab, events, shifts
 
 class PrepayError(ValueError):
@@ -43,10 +43,6 @@ def remaining_due(conn, cfg, gw, r):
     return max(0, p["due"] - r["paid_amount"]) if p["mode"] else 0
 
 PLACEHOLDER = "pending:"          # authority of a start that is still talking to the gateway (same convention as payments.service)
-def _claim_ttl(gw):
-    """Seconds a payment claim stays valid: twice the gateway timeout (default 12 s) plus 30."""
-    return int(2 * float(getattr(gw, "timeout", 12) or 12)) + 30
-
 def start(conn, cfg, gw, r, amount, return_url=None, mobile=None):
     """Same as start_ex, returning only the URL."""
     return start_ex(conn, cfg, gw, r, amount, return_url, mobile)[0]
@@ -66,20 +62,18 @@ def start_ex(conn, cfg, gw, r, amount, return_url=None, mobile=None):
             raise PrepayError("این رزرو دیگر فعال نیست.")
         if amount <= 0 or amount > r["amount"] - r["paid_amount"]:
             raise PrepayError("مبلغ پرداخت نامعتبر است.")
-        conn.execute(
-            "DELETE FROM payments WHERE reservation_id=? AND status='initiated' AND authority LIKE 'pending:%' AND created_at<?",
-            (r["id"], util.add_seconds(now, -_claim_ttl(gw)))
-        )
+        # An abandoned claim ('pending:' and older than the gateway timeout) is not taken over here:
+        # reconcile() turns it into a flagged failed record, exactly like for orders, and only then is the
+        # way free again.
         # One live transaction per reservation, independent of the amount. No age window: a gateway
         # transaction stays payable far longer than any fixed number of minutes (initiated: until the
-        # reconcile TTL closes it;
-        # verify_pending: until it is settled). Whatever is still live is reused, exactly like orders and café
-        # orders - a second Authority beside it
-        # would be payable too and turn into a manual refund.
+        # reconcile TTL closes it; verify_pending: until it is settled). Whatever is still live is reused,
+        # exactly like orders and café orders - a second Authority beside it would be payable too and turn
+        # into a manual refund.
         live = conn.execute("SELECT * FROM payments WHERE reservation_id=? AND status IN ('initiated','verify_pending','verifying') ORDER BY id DESC",
-                            # whatever its amount: fulfil() turns a smaller one into a partial payment and a
-                            # larger one into a refund, a second payable Authority would only add a manual
-                            # refund
+                            # whatever its amount: fulfil() turns a smaller one into a partial
+                            # payment and a larger one into a refund, a second payable Authority
+                            # would only add a manual refund
                             (r["id"],)).fetchone()
         if live:                                                      # double click / refresh: one live transaction per reservation
             if live["authority"].startswith(PLACEHOLDER):
@@ -115,10 +109,16 @@ def start_ex(conn, cfg, gw, r, amount, return_url=None, mobile=None):
             f"{cfg.PUBLIC_BASE_URL}/payment/callback/{gw.name}",
             mobile
         )
-    except BaseException:
-        # release the claim so the customer can retry
-        with tx(conn):
-            conn.execute("DELETE FROM payments WHERE authority=? AND status='initiated'", (claim,))
+    except BaseException as exc:
+        from ..payments import base as _gwbase, service as _pay
+        if isinstance(exc, _gwbase.GatewayRejected):
+            # a definitive refusal: the gateway created nothing, so the claim is simply released
+            with tx(conn):
+                conn.execute("DELETE FROM payments WHERE authority=? AND status='initiated'", (claim,))
+        else:
+            # timeout / dropped connection: the gateway may hold a transaction nobody was given the
+            # address of. Keep a flagged record (same rule as orders), let the customer try again.
+            _pay.mark_unknown_initiation(conn, claim, str(exc) or type(exc).__name__)
         raise
     with tx(conn):
         n = conn.execute(
@@ -351,6 +351,7 @@ def _refund(conn, cfg, r, amount, reason):
 
 REFUND_METHODS = ("cash", "pos", "transfer", "gateway", "wallet")        # in person (cash / card reader / transfer) or through the gateway panel
 
+@atomic
 def refund_done(conn, refund_id, staff, method="gateway", cfg=None):
     """Mark a queued refund as returned (reference and note) and post it in the ledger."""
     if method not in REFUND_METHODS:

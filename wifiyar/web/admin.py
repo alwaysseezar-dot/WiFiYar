@@ -29,13 +29,18 @@ def login():
         name = request.form.get("username", "")
         if security.login_blocked(g.conn, cfg, client_ip(), name):
             abort(429)
-        st, row = accounts.staff_login(
-            g.conn,
-            cfg,
-            request.form.get("username", ""),
-            request.form.get("password", ""),
-            request.form.get("totp", "")
-        )
+        flooded = security.login_flooded(g.conn, cfg, client_ip(), name)
+        if flooded:
+            security.flooded_login_delay()          # a flood of made-up names: no hashing, same answer and timing
+            st, row = "bad", None
+        else:
+            st, row = accounts.staff_login(
+                g.conn,
+                cfg,
+                request.form.get("username", ""),
+                request.form.get("password", ""),
+                request.form.get("totp", "")
+            )
         if st == "ok":
             set_session("staff", row["id"], cfg.STAFF_ABSOLUTE_H * 3600, replace_token=g.staff_token)
             audit.log(
@@ -48,13 +53,14 @@ def login():
             )
             return redirect(url_for("admin.dashboard"))
         security.login_failed(g.conn, cfg, client_ip(), name)
-        audit.log(
-            g.conn,
-            "staff.login_failed",
-            "staff",
-            None,
-            {"username": request.form.get("username", "")[:40], "reason": st}
-        )
+        if not flooded:                              # a flood must not also fill the audit log
+            audit.log(
+                g.conn,
+                "staff.login_failed",
+                "staff",
+                None,
+                {"username": request.form.get("username", "")[:40], "reason": st}
+            )
         flash("نام کاربری یا رمز عبور نادرست است." if st != "locked" else "حساب موقتاً قفل شده است.", "error")
     return render_template("admin/login.html")
 
@@ -590,7 +596,8 @@ def order_correct(oid):
 @staff_page("wallet.payout")
 def withdrawals_page():
     """Customers' requests to take money out of their credit, with the three steps for the clerk."""
-    return render_template("admin/withdrawals.html", rows=withdrawals.open_requests(g.conn))
+    return render_template("admin/withdrawals.html", rows=withdrawals.open_requests(g.conn),
+                           done_rows=withdrawals.history(g.conn), status_fa=withdrawals.STATUS_FA)
 
 @bp.post("/withdrawals/<int:wid>/<step>")
 @staff_page("wallet.payout")

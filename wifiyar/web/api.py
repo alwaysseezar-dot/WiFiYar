@@ -98,18 +98,24 @@ def login():
     name = str(b.get("username", ""))
     if security.login_blocked(g.conn, cfg, client_ip(), name):
         return err(429, "rate_limited", "Too many attempts")
-    st, row = accounts.staff_login(
-        g.conn, cfg, str(b.get("username", "")), str(b.get("password", "")), str(b.get("totp", ""))
-    )
+    flooded = security.login_flooded(g.conn, cfg, client_ip(), name)
+    if flooded:
+        security.flooded_login_delay()              # a flood of made-up names: no hashing, same answer and timing
+        st, row = "bad", None
+    else:
+        st, row = accounts.staff_login(
+            g.conn, cfg, str(b.get("username", "")), str(b.get("password", "")), str(b.get("totp", ""))
+        )
     if st != "ok":
         security.login_failed(g.conn, cfg, client_ip(), name)
-        audit.log(
-            g.conn,
-            "staff.login_failed",
-            "staff",
-            None,
-            {"username": str(b.get("username", ""))[:40], "reason": st}
-        )
+        if not flooded:                              # a flood must not also fill the audit log
+            audit.log(
+                g.conn,
+                "staff.login_failed",
+                "staff",
+                None,
+                {"username": str(b.get("username", ""))[:40], "reason": st}
+            )
         return err(401, "invalid_credentials", "Invalid username or password")
     set_session("staff", row["id"], cfg.STAFF_ABSOLUTE_H * 3600, replace_token=g.staff_token)
     audit.log(
@@ -437,8 +443,16 @@ def orders_get(oid):
 def orders_correct(oid):
     """Correct a completely unused sale (reason, optional new_plan_id for a pass without an account); 422 when refused."""
     b = body()
+    new_plan = b.get("new_plan_id")
+    if new_plan is not None:
+        if (
+            isinstance(new_plan, bool)
+            or not (isinstance(new_plan, int) or (isinstance(new_plan, str) and new_plan.strip().isdigit()))
+        ):
+            return err(422, "invalid", "new_plan_id must be a whole number")
+        new_plan = int(new_plan)
     try:
-        out = orders.correct_sale(g.conn, wy().cfg, oid, b.get("reason", ""), g.staff, b.get("new_plan_id"))
+        out = orders.correct_sale(g.conn, wy().cfg, oid, b.get("reason", ""), g.staff, new_plan)
     except orders.OrderError as e:
         return err(422, "correct_failed", str(e))
     for a in out["accounts"]:
@@ -899,6 +913,14 @@ def c_credit():
     if not g.customer:
         return err(403, "forbidden", "customer token required")
     return ok(customer_dict(g.customer, True))
+@bp.post("/customer/logout")
+@api(customer=True)
+def c_logout():
+    """Sign this website session out on the server (the site's sign-out button). Other devices stay signed in."""
+    if not g.customer:
+        return err(403, "forbidden", "customer token required")
+    security.destroy_session(g.conn, request.headers.get("Authorization", "")[7:].strip())
+    return ok({"logged_out": True})
 @bp.post("/customer/redeem")
 @api(customer=True)
 def c_redeem():
@@ -987,8 +1009,8 @@ def res_dict(r):
 @bp.get("/public/config")
 @api(public=True)
 def public_config():
-    """Public site configuration with an ETag (304 when unchanged); rate-limited per IP."""
-    if not security.rate_limit(g.conn, f"pc:{client_ip()}", 120, 60):
+    """Public site configuration with an ETag (304 when unchanged); per-device limit, generous per-address flood ceiling."""
+    if nat_limited("pc", (120, 60)):
         return err(429, "rate_limited", "Too many requests")
     cfgd = settings_mod.public_config(g.conn, wy().cfg)
     cfgd["payments_enabled"] = wy().gateway is not None
@@ -1004,8 +1026,8 @@ def public_config():
 @bp.get("/public/availability")
 @api(public=True)
 def public_availability():
-    """Room and table availability for the public booking calendar; rate-limited per IP."""
-    if not security.rate_limit(g.conn, f"pa:{client_ip()}", 120, 60):
+    """Room and table availability for the public booking calendar; per-device limit, generous per-address flood ceiling."""
+    if nat_limited("pa", (120, 60)):
         return err(429, "rate_limited", "Too many requests")
     try:
         return ok(
@@ -1022,7 +1044,7 @@ def public_availability():
 @api(public=True)
 def public_availability_summary():
     """One call for the whole floor plan: per space free/partial/full for a date (colours the map pins)."""
-    if not security.rate_limit(g.conn, f"pa:{client_ip()}", 120, 60):
+    if nat_limited("pa", (120, 60)):
         return err(429, "rate_limited", "Too many requests")
     try:
         return ok(resv.day_summary(g.conn, wy().cfg, request.args.get("date", "")))
@@ -1032,7 +1054,7 @@ def public_availability_summary():
 @api(public=True)
 def public_day():
     """The cinema-style screen in one call: a date -> every space with each slot's state (free/taken/past) and price."""
-    if not security.rate_limit(g.conn, f"pa:{client_ip()}", 120, 60):
+    if nat_limited("pa", (120, 60)):
         return err(429, "rate_limited", "Too many requests")
     try:
         return ok(resv.day_grid(g.conn, wy().cfg, request.args.get("date", "")))
@@ -1042,7 +1064,7 @@ def public_day():
 @api(public=True)
 def public_quote():
     """The price the customer will pay, computed by the server (peak-aware) - the website never re-implements pricing."""
-    if not security.rate_limit(g.conn, f"pq:{client_ip()}", 240, 60):
+    if nat_limited("pq", (240, 60)):
         return err(429, "rate_limited", "Too many requests")
     a = request.args
     return ok(

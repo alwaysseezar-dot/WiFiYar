@@ -1,7 +1,7 @@
 """Orders = the single source of sales truth (online + cashier). Fulfilment is exactly-once via a compare-and-set on order status."""
 import hashlib, json, secrets
 from .. import util, audit, security
-from ..db import tx
+from ..db import tx, atomic
 from .. import rbac
 from . import credits, ledger, plans, events, shifts
 
@@ -147,6 +147,7 @@ def _new_token(conn, cfg, o, snap, batch, delivered, price_each, redeem_days=Non
                 raise
     raise OrderError("token generation failed")
 
+@atomic
 def sell_at_cashier(
     conn,
     cfg,
@@ -392,6 +393,7 @@ def refund_order(conn, order_id, amount, reason, method, staff, revoke_credit=Tr
 
 ORDER_REFUND_METHODS = ("gateway", "cash", "pos", "transfer")        # the gateway panel, or handed over in person
 
+@atomic
 def refund_done(conn, refund_id, staff, method="gateway", cfg=None):
     """Record that a due refund of an internet sale was paid out with `method` and post it in the ledger;
     refuses an unknown method, a refund that is not due, and cash paid out without an open shift."""

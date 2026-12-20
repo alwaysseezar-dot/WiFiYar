@@ -13,7 +13,10 @@ Life of one row in `payments` (the `status` column):
                   top-up) is fulfilled in the same write transaction, exactly once.
   failed          a definitive "not paid" answer, a staff rejection ('manual: ...') or our own timer
                   (last_error = 'expired unpaid'). An expired payment is still re-asked a few times,
-                  because a customer may pay a minute before the page expires.
+                  because a customer may pay a minute before the page expires. A start whose gateway answer was
+                  lost is also 'failed' (last_error = UNKNOWN_INITIATION), flagged and kept, never deleted: the
+                  customer was never given that transaction's address, so nobody can pay it, and reconcile()
+                  watches the gateway's paid-but-unverified list for it.
 
 Rules that explain the code below:
   * The browser's Status=OK/NOK is only a hint. Only the gateway's verify answer moves money states,
@@ -37,14 +40,20 @@ log = logging.getLogger("wifiyar.payments")
 class PaymentError(Exception):
     pass
 DEFINITIVE_REFUSALS = {-51, -54}           # payment failed / invalid authority: the money did not arrive for this order
-# the bank holds a payment whose amount differs from ours: money MAY have moved - never "failed", always a
-# human
+# the bank holds a payment whose amount differs from ours: money MAY have moved - never "failed",
+# always a human decides
 AMOUNT_MISMATCH = -50
 
 _SUBJECTS = {"order_id": "orders", "food_order_id": "food_orders", "wallet_topup_id": "wallet_topups"}   # fixed whitelist: used to build SQL identifiers
 LIVE = ("initiated", "verify_pending", "verifying")
 PLACEHOLDER = "pending:"          # authority of a start that is still talking to the gateway
 EXPIRED_UNPAID = "expired unpaid"
+# A start whose gateway answer never came back (timeout, dropped connection, worker stopped). The gateway
+# MAY hold a transaction we never saw, but the customer was never given its address, so nobody can pay
+# it. The row is kept (never deleted) as a failed, flagged record; it does not block a new attempt.
+UNKNOWN_INITIATION = "gateway outcome unknown at start"
+UNVERIFIED_LIST_LIMIT = 100        # the gateway returns at most the last 100 unverified payments: a full list may be cut off
+UNKNOWN_CLOSE_AFTER_H = 6          # a flagged unknown start is closed after this long when the gateway's unverified list stays clean
 BANK_SAID_UNPAID = "bank said unpaid (NOK callback while a check was running)"      # left on a payment that was being verified when the customer came back from the bank unpaid
 # reconcile re-asks the gateway about an expired payment this many times (RECHECK_EVERY_MIN apart); a
 # customer's own late callback always asks
@@ -104,6 +113,30 @@ def _later(minutes=0, hours=0):
     """ISO timestamp `minutes` plus `hours` from now."""
     return util.iso(util.now() + timedelta(minutes=minutes, hours=hours))
 
+def mark_unknown_initiation(conn, claim, why):
+    """The start claim `claim` never learned what the gateway did. Keep the row as a failed, flagged record
+    (never delete it, so a human and reconcile() can still look) and free the subject for a new attempt."""
+    with tx(conn):
+        pay = conn.execute(
+            "SELECT * FROM payments WHERE authority=? AND status='initiated'", (claim,)
+        ).fetchone()
+        if not pay:
+            return False
+        now = util.iso()
+        reason = f"{UNKNOWN_INITIATION}: {why}"[:300]
+        conn.execute(
+            "UPDATE payments SET status='failed',last_error=?,needs_review=1,review_reason=?,review_since=?,next_check_at=?,updated_at=? WHERE id=? AND status='initiated'",
+            (UNKNOWN_INITIATION, reason, now, _later(minutes=RECHECK_EVERY_MIN), now, pay["id"])
+        )
+        try:
+            audit.log(
+                conn, "payment.initiation_unknown", _kind(pay), _subject(conn, pay)["id"], {"reason": reason}
+            )
+        except Exception:
+            log.exception("could not audit the unknown start of payment %s", pay["id"])
+        log.error("payment %s: %s", pay["id"], reason)
+    return True
+
 def _start(conn, cfg, gw, col, subject, description, mobile):
     """Atomic start. Under ONE write transaction we either find the live transaction of this subject or claim the subject with a placeholder
     payment row; only the claim holder talks to the gateway. Two concurrent requests can therefore never open two gateway transactions."""
@@ -116,10 +149,9 @@ def _start(conn, cfg, gw, col, subject, description, mobile):
         cur = conn.execute(f"SELECT status FROM {table} WHERE id=?", (subject["id"],)).fetchone()          # re-read inside the lock: the caller's row may be stale
         if not cur or cur["status"] != "awaiting_payment":
             raise PaymentError("order is not awaiting payment")
-        conn.execute(
-            f"DELETE FROM payments WHERE {col}=? AND status='initiated' AND authority LIKE 'pending:%' AND created_at<?",
-            (subject["id"], util.add_seconds(now, -_claim_ttl(gw)))
-        )
+        # A claim that is still 'initiated' belongs to a worker that may still be talking to the gateway:
+        # never take it over (two live authorities for one subject). reconcile() turns an abandoned claim
+        # into a flagged failed record, which no longer blocks a new attempt.
         live = conn.execute(
             f"SELECT * FROM payments WHERE {col}=? AND status IN ('initiated','verify_pending','verifying') ORDER BY id DESC",
             (subject["id"],)
@@ -139,10 +171,16 @@ def _start(conn, cfg, gw, col, subject, description, mobile):
             f"{cfg.PUBLIC_BASE_URL}/payment/callback/{gw.name}",
             mobile
         )
-    except BaseException:
-        # release the claim so the customer can retry
+    except GatewayRejected:
+        # A definitive rejection means the gateway did not create an authority.
         with tx(conn):
             conn.execute("DELETE FROM payments WHERE authority=? AND status='initiated'", (claim,))
+        raise
+    except BaseException as exc:
+        # A timeout/disconnect is ambiguous: the gateway may already hold a transaction. The customer was
+        # never given its address, so it cannot be paid. Keep a flagged record (reconcile() watches the
+        # gateway's list of paid-but-unverified payments for it) and let the customer try again.
+        mark_unknown_initiation(conn, claim, str(exc) or type(exc).__name__)
         raise
     with tx(conn):
         n = conn.execute(
@@ -199,8 +237,8 @@ def _fail_subject(conn, pay, cfg=None, release_reservation=False):
             return
         # Same shape as a TTL expiry (note 'expired_payment'): if the bank later proves "paid", prepay.fulfil
         # reinstates it when the slot is still free.
-        # Not while another payment of this booking is still in play (a second attempt, or money already
-        # verified).
+        # Not while another payment of this booking is still in play (a second attempt, or money
+        # already verified).
         r = conn.execute(
             "SELECT id,status,awaiting_payment FROM reservations WHERE id=?", (pay["reservation_id"],)
         ).fetchone()
@@ -546,10 +584,13 @@ def reconcile(conn, cfg, gw):
     now = util.now()
     out = {"verified": 0, "failed": 0, "retry": 0, "needs_review": 0}
     stale_verifying = util.iso(now - timedelta(seconds=STALE_VERIFYING_S))
-    conn.execute(
-        "DELETE FROM payments WHERE status='initiated' AND authority LIKE 'pending:%' AND created_at<?",
-        (util.iso(now - timedelta(seconds=_claim_ttl(gw))),)
-    )
+    for stale in conn.execute(
+        "SELECT authority FROM payments WHERE gateway=? AND status='initiated' AND authority LIKE 'pending:%' AND created_at<?",
+        (gw.name, util.iso(now - timedelta(seconds=_claim_ttl(gw))))
+    ).fetchall():
+        mark_unknown_initiation(
+            conn, stale["authority"], "the start was abandoned before the gateway answered"
+        )
     # out of automatic attempts: keep it OUT of silence - flag it (health shows it, the order is not expired
     # while the money is in doubt)
     with tx(conn):
@@ -596,6 +637,7 @@ def reconcile(conn, cfg, gw):
                 (_later(hours=REVIEW_RETRY_H), p["id"])
             )
         out["verified" if state == "success" else "failed" if state == "failed" else "retry"] += 1
+    _check_unknown_initiations(conn, cfg, gw, now)
     expired = conn.execute("""SELECT * FROM payments WHERE gateway=? AND status='failed' AND last_error=? AND next_check_at IS NOT NULL AND next_check_at<=?
                               AND (needs_review=1 OR created_at>?)""", (gw.name, EXPIRED_UNPAID, util.iso(now), util.iso(now - timedelta(hours=24)))).fetchall()
     for p in expired:
@@ -631,6 +673,95 @@ def reconcile(conn, cfg, gw):
         log.exception("could not expire the unpaid reservations")
     return out
 
+def _check_unknown_initiations(conn, cfg, gw, now):
+    """Safety net for starts whose answer was lost. Ask the gateway for its paid-but-unverified payments:
+      * an authority we have no row for, with exactly one open unknown start of the same amount and OUR callback URL,
+        is that start: the row takes the authority and the normal late-payment check verifies and fulfils it;
+      * any other unknown paid authority that could be one of our starts is handed to a human (never guessed);
+      * an unknown start that stays clean for UNKNOWN_CLOSE_AFTER_H hours is closed (nothing can ever pay it).
+    The list is only fetched while an unknown start is waiting, and an unreachable gateway never closes anything."""
+    due = conn.execute(
+        "SELECT * FROM payments WHERE gateway=? AND status='failed' AND last_error=? AND needs_review=1 AND next_check_at IS NOT NULL AND next_check_at<=?",
+        (gw.name, UNKNOWN_INITIATION, util.iso(now))
+    ).fetchall()
+    if not due:
+        return
+    try:
+        listed = gw.unverified()
+    except GatewayUnavailable:
+        listed = False                         # cannot look: ask again soon, close nothing
+    except Exception:
+        log.exception("could not read the gateway's unverified payments")
+        listed = False
+    if listed is False:
+        with tx(conn):
+            for p in due:
+                conn.execute(
+                    "UPDATE payments SET next_check_at=? WHERE id=?",
+                    (_later(minutes=RECHECK_EVERY_MIN), p["id"])
+                )
+        return
+    handled = set()
+    callback = f"{cfg.PUBLIC_BASE_URL}/payment/callback/{gw.name}".rstrip("/")
+    for item in listed or []:
+        authority = item.get("authority")
+        if not authority or conn.execute("SELECT 1 FROM payments WHERE authority=?", (authority,)).fetchone():
+            continue
+        same_amount = [p for p in due if p["gateway_amount"] == item.get("amount")]
+        if not same_amount:
+            log.warning(
+                "unverified gateway payment %s matches no unknown start (not ours, or already settled)",
+                authority
+            )
+            continue
+        if len(same_amount) == 1 and (item.get("callback_url") or "").rstrip("/") == callback:
+            p = same_amount[0]
+            with tx(conn):
+                n = conn.execute(
+                    "UPDATE payments SET authority=?,last_error=?,review_reason=?,next_check_at=?,updated_at=? WHERE id=? AND status='failed' AND last_error=? AND authority=?",
+                    (authority, EXPIRED_UNPAID, "a paid authority was found for a start whose answer was lost: verifying",
+                     util.iso(now), util.iso(), p["id"], UNKNOWN_INITIATION, p["authority"])
+                ).rowcount
+                if n:
+                    audit.log(
+                        conn,
+                        "payment.initiation_found",
+                        _kind(p),
+                        _subject(conn, p)["id"],
+                        {"authority": authority, "payment_id": p["id"]}
+                    )
+                    log.error(
+                        "payment %s: its lost start was found at the gateway as %s, paid", p["id"], authority
+                    )
+            handled.add(p["id"])
+        else:
+            for p in same_amount:
+                _flag_review(
+                    conn,
+                    p,
+                    f"the gateway lists a paid, unverified payment {authority} of this amount; it may belong to this lost start: check the bank panel",
+                    {"unknown_authority": authority}
+                )
+                handled.add(p["id"])
+    with tx(conn):
+        for p in due:
+            if p["id"] in handled:
+                continue
+            age = now - util.parse(p["created_at"])
+            if age >= timedelta(hours=UNKNOWN_CLOSE_AFTER_H) and len(listed or []) < UNVERIFIED_LIST_LIMIT:
+                conn.execute(
+                    "UPDATE payments SET needs_review=0,review_reason=NULL,review_since=NULL,next_check_at=NULL,updated_at=? WHERE id=? AND last_error=?",
+                    (util.iso(), p["id"], UNKNOWN_INITIATION)
+                )
+                audit.log(
+                    conn, "payment.initiation_closed", _kind(p), _subject(conn, p)["id"], {"payment_id": p["id"]}
+                )
+            else:
+                conn.execute(
+                    "UPDATE payments SET next_check_at=? WHERE id=?",
+                    (_later(minutes=RECHECK_EVERY_MIN), p["id"])
+                )
+
 def _recheck_expired(conn, cfg, gw, pay, scheduled=False):
     """A payment we marked failed only because the page expired. Ask the gateway again: if the customer did pay (late), revive the payment and its
     subject and fulfil. Only the worker's scheduled checks touch the retry bookkeeping (a customer's own callback must not burn attempts); after
@@ -649,8 +780,8 @@ def _recheck_expired(conn, cfg, gw, pay, scheduled=False):
             conn.execute("SELECT * FROM payments WHERE id=?", (pay["id"],)).fetchone(),
             proof=vr
         )
-    # the bank holds a payment of a different amount for this authority: money may have moved - a human
-    # decides
+    # the bank holds a payment of a different amount for this authority: money may have moved,
+    # so a human decides
     if kind == "mismatch":
         _flag_review(
             conn,
@@ -785,6 +916,20 @@ def review_resolve(conn, cfg, gw, pid, action, note):
         if gw is None:
             raise PaymentError("online payment is not configured")
         order = _subject(conn, pay)
+        if pay["status"] == "failed" and pay["last_error"] == UNKNOWN_INITIATION:
+            # A lost start has no gateway authority to verify (its 'pending:' claim was never a real
+            # one): ask the gateway's unverified list right now and keep the record scheduled, so the
+            # automatic check goes on.
+            with tx(conn):
+                conn.execute(
+                    "UPDATE payments SET next_check_at=? WHERE id=? AND status='failed' AND last_error=?",
+                    (util.iso(), pid, UNKNOWN_INITIATION)
+                )
+                audit.log(
+                    conn, "payment.review_retry", _kind(pay), order["id"], {"payment_id": pid, "note": note}
+                )
+            _check_unknown_initiations(conn, cfg, gw, util.now())
+            return "pending"
         with tx(conn):
             conn.execute("UPDATE payments SET next_check_at=NULL WHERE id=?", (pid,))
             # 'verifying' that nobody has touched for a while = its worker died mid-call: put it back so the

@@ -135,7 +135,8 @@ class Config:
         self.CUSTOMER_MIN_PASSWORD = int(g("CUSTOMER_MIN_PASSWORD", 8))
         self.LOGIN_RATE = (int(g("LOGIN_RATE_MAX", 10)), 300)    # failed attempts / seconds per user name
         # customers share the cafe's public IP, so the per-address brake is much wider than the per-name one
-        self.LOGIN_IP_RATE = (int(g("LOGIN_IP_RATE_MAX", 100)), 300)
+        self.LOGIN_IP_RATE = (int(g("LOGIN_IP_RATE_MAX", 100)), 300)          # failures against REAL staff names per address
+        self.LOGIN_UNKNOWN_RATE = (int(g("LOGIN_UNKNOWN_RATE_MAX", 300)), 300)   # made-up names per address, then no more hashing
         self.TOKEN_RATE = (int(g("TOKEN_RATE_MAX", 10)), 600)
         self.API_DEFAULT_PER_MIN = 120
         self.REQUIRE_2FA_ROLES = [r.strip() for r in g("REQUIRE_2FA_ROLES", "").split(",") if r.strip()]   # e.g. "owner,manager"

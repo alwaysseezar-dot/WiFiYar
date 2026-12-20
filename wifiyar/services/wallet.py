@@ -1,7 +1,7 @@
 """Customer credit (wallet): money the café holds for a customer. It goes UP by counter top-ups, online top-ups and refunds-given-as-credit, and DOWN when the
 customer pays a tab or a café order with it. The balance is the SUM of append-only entries; it can never go below zero. Ledger: liability account 2120."""
 from .. import util, audit, settings
-from ..db import tx
+from ..db import tx, atomic
 from . import ledger, events, shifts
 
 class WalletError(ValueError):
@@ -67,6 +67,7 @@ def _check_topup(conn, cfg, account_id, amount):
         )
     return amount
 
+@atomic
 def topup_counter(conn, cfg, *, account_id, amount, method, staff):
     """The customer hands money to the cashier. It enters the drawer / card reader / bank account and becomes the customer's credit."""
     if method not in COUNTER:

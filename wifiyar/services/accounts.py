@@ -1,5 +1,6 @@
 """Staff and customer account management + authentication primitives (lockout, timing-safe checks)."""
 from datetime import timedelta
+import sqlite3
 from .. import util, security, audit, rbac
 from ..db import tx
 
@@ -243,7 +244,8 @@ def voucher_login(conn, cfg, code):
         return "bad", None
     if row["status"] != "active":
         return "suspended", None
-    conn.execute("UPDATE accounts SET last_login_at=? WHERE id=?", (util.iso(), row["id"]))
+    # Keep voucher authentication read-only. Updating last_login_at here can hold a
+    # SQLite write lock while another concurrent claimant is authenticating the same code.
     return "ok", row
 
 def set_customer_status(conn, account_id, status):
@@ -264,7 +266,7 @@ def set_customer_status(conn, account_id, status):
                 credits.resume_clock(conn, account_id)
         conn.execute("UPDATE accounts SET status=? WHERE id=?", (status, account_id))
         if status == "suspended":
-            security.revoke_subject_sessions(conn, "customer", account_id)
+            security.revoke_customer_sessions(conn, account_id)
         audit.log(conn, f"customer.{status}", "account", account_id)
 
 def reset_customer_password(conn, cfg, account_id, new_password):
@@ -280,11 +282,12 @@ def reset_customer_password(conn, cfg, account_id, new_password):
             "UPDATE accounts SET password_hash=?,failed_attempts=0,locked_until=NULL,pw_reset_pending=1 WHERE id=?",
             (security.hash_password(new_password), account_id)
         )
-        security.revoke_subject_sessions(conn, "customer", account_id)
+        security.revoke_customer_sessions(conn, account_id)
         audit.log(conn, "customer.password_reset", "account", account_id)
 
-def change_customer_password(conn, cfg, account_id, old, new):
-    """Change a registered customer's own password after checking the old one and the policy."""
+def change_customer_password(conn, cfg, account_id, old, new, keep_session_token=None):
+    """Change a registered customer's own password after checking the old one and the policy. Every other device
+    is signed out; the session in `keep_session_token` (the one making the change) stays."""
     row = conn.execute("SELECT * FROM accounts WHERE id=?", (account_id,)).fetchone()
     if (
         row["kind"] != "registered"
@@ -300,6 +303,8 @@ def change_customer_password(conn, cfg, account_id, old, new):
             "UPDATE accounts SET password_hash=?,pw_reset_pending=0 WHERE id=?",
             (security.hash_password(new), account_id)
         )
+        # A password change signs out every OTHER browser/API session; the one making the change stays.
+        security.revoke_customer_sessions(conn, account_id, keep_token=keep_session_token)
         audit.log(conn, "customer.password_changed", "account", account_id)
 
 def adjust_credit(conn, account_id, snap, note, staff_id=None):
@@ -332,15 +337,23 @@ def upsert_external(conn, cfg, name, phone, password=None, source="site", branch
         if p:
             raise AccountError(p)
         ph = security.hash_password(password)
-    with tx(conn):
-        cur = conn.execute(
-            "INSERT INTO accounts(kind,phone,name,password_hash,branch_id,source,ext_ref,created_at) VALUES('registered',?,?,?,?,?,?,?)",
-            (phone, (name or phone).strip()[:100], ph, branch_id, source, ext_ref, util.iso())
-        )
-        audit.log(conn, "customer.created", "account", cur.lastrowid, {"source": source})
-        events.emit(
-            conn,
-            "customer.created",
-            {"account_id": cur.lastrowid, "phone": phone, "name": name, "source": source}
-        )
-    return cur.lastrowid, True
+    try:
+        with tx(conn):
+            cur = conn.execute(
+                "INSERT INTO accounts(kind,phone,name,password_hash,branch_id,source,ext_ref,created_at) VALUES('registered',?,?,?,?,?,?,?)",
+                (phone, (name or phone).strip()[:100], ph, branch_id, source, ext_ref, util.iso())
+            )
+            audit.log(conn, "customer.created", "account", cur.lastrowid, {"source": source})
+            events.emit(
+                conn,
+                "customer.created",
+                {"account_id": cur.lastrowid, "phone": phone, "name": name, "source": source}
+            )
+        return cur.lastrowid, True
+    except sqlite3.IntegrityError:
+        # A concurrent request may have inserted the same normalized phone after our first SELECT.
+        # Resolve the unique-key race as an ordinary "existing account" result.
+        existing = conn.execute("SELECT id FROM accounts WHERE phone=?", (phone,)).fetchone()
+        if existing:
+            return existing["id"], False
+        raise

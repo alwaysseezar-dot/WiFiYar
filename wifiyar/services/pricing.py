@@ -101,6 +101,25 @@ def load(conn, resource_id):
         "SELECT * FROM price_rules WHERE active=1 AND (resource_id IS NULL OR resource_id=?)", (resource_id,)
     ).fetchall()
 
+
+def load_many(conn, resource_ids):
+    """Load active global and resource-specific rules for many resources in one query."""
+    ids = tuple(dict.fromkeys(int(rid) for rid in resource_ids))
+    if not ids:
+        return {}
+    marks = ",".join("?" for _ in ids)
+    rows = conn.execute(
+        f"SELECT * FROM price_rules WHERE active=1 AND (resource_id IS NULL OR resource_id IN ({marks})) ORDER BY id",
+        ids
+    ).fetchall()
+    shared = [row for row in rows if row["resource_id"] is None]
+    specific = {rid: [] for rid in ids}
+    for row in rows:
+        rid = row["resource_id"]
+        if rid is not None:
+            specific[rid].append(row)
+    return {rid: shared + specific[rid] for rid in ids}
+
 def _applies(rule, local):
     """Does `rule` cover the slot starting at `local` (aware datetime in the café's timezone)? A window that wraps past midnight belongs to the day it STARTED on."""
     a, b = _m(rule["from_time"]), _m(rule["to_time"])

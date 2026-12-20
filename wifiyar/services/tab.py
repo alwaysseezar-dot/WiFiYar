@@ -2,7 +2,7 @@
 Every movement is posted to the ledger (DR receivables / CR café revenue; collection DR cash|pos|bank / CR receivables)."""
 import json
 from .. import util, audit, settings
-from ..db import tx
+from ..db import tx, atomic
 from . import ledger, events, shifts
 
 class TabError(ValueError):
@@ -103,6 +103,7 @@ def create_charge(
         )
     return ch, True
 
+@atomic
 def collect(conn, cfg, *, account_id, amount, method, staff):
     """Take money against the customer's open charges, oldest first. Partial payments allowed; paying more than owed is refused."""
     if method not in ("cash", "pos", "transfer", "wallet"):

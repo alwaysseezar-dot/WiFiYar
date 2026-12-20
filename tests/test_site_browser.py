@@ -327,6 +327,102 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertIsNone(p.evaluate("localStorage.getItem('piCafeToken')"))
         self.e.conn.execute("DELETE FROM settings WHERE key='prepay_mode'")
 
+    def ui_login(self, p, phone):
+        """Sign in through the account window, like a visitor."""
+        p.click("#accountBtn")
+        p.fill("#aPhone", phone)
+        p.fill("#aPass", "customer-pass-1")
+        p.click("#acctSubmit")
+        p.wait_for_function("document.getElementById('whoName').textContent==='Ali'")
+
+    def test_late_answer_for_the_previous_account_is_never_shown(self):      # sorts after the Telegram-counting payment test
+        """E-10: account A's slow 'my reservations' answer arrives after the visitor switched to account B."""
+        d = self.tomorrow()
+        a_phone, b_phone = self.phone(), self.phone()
+        a = self.e.customer(a_phone)
+        self.e.customer(b_phone)
+        from wifiyar.services import reservations as resv
+        resv.create(
+            self.e.conn, self.e.cfg, account_id=a, resource_id="s5", start=f"{d}T12:00", hours=1, source="cashier"
+        )
+        p = self.open(d)
+        self.ui_login(p, a_phone)
+        p.wait_for_selector("#mine .badge")
+        held = []
+        p.route("**/customer/reservations", lambda route: held.append(route))       # hold A's next answer
+        p.reload()
+        for _ in range(40):
+            if held:
+                break
+            p.wait_for_timeout(100)
+        self.assertEqual(len(held), 1, "the page asked for account A's list and the answer is held")
+        p.wait_for_function("document.getElementById('whoName').textContent==='Ali'")
+        p.click("#accountBtn")                                                        # sign out
+        p.unroute("**/customer/reservations")
+        self.ui_login(p, b_phone)                                                     # now account B
+        p.wait_for_function("document.getElementById('mine').textContent.includes('هنوز رزروی ندارید')")
+        held[0].continue_()                                                           # A's stale answer arrives now
+        p.wait_for_timeout(800)
+        self.assertIn("هنوز رزروی ندارید", p.inner_text("#mine"))
+        self.assertNotIn(
+            "رزروهای حساب شما", p.inner_text("#mine"), "account A's reservations must not appear for B"
+        )
+        self.tg.calls.clear()                                  # the cashier booking above notified the (fake) staff chat
+
+    def test_pressing_login_twice_sends_one_request(self):
+        """E-01: a second press while the login is in flight must not send a second request."""
+        phone = self.phone()
+        self.e.customer(phone)
+        p = self.open(self.tomorrow())
+        seen = []
+        p.route("**/public/login", lambda route: seen.append(route))
+        p.click("#accountBtn")
+        p.fill("#aPhone", phone)
+        p.fill("#aPass", "customer-pass-1")
+        p.evaluate("()=>{var f=document.getElementById('acctForm');f.requestSubmit();f.requestSubmit();}")
+        p.wait_for_timeout(600)
+        self.assertEqual(len(seen), 1, "the second press must send nothing")
+        seen[0].continue_()
+        p.wait_for_function("document.getElementById('whoName').textContent==='Ali'")
+
+    def test_signing_out_ends_the_session_on_the_server_too_and_works_without_network(self):
+        """R-402: the sign-out button revokes the Bearer session; a failing request never keeps the visitor signed in."""
+        phone = self.phone()
+        self.e.customer(phone)
+        p = self.open(self.tomorrow())
+        self.ui_login(p, phone)
+        p.wait_for_function("document.getElementById('whoName').textContent==='Ali'")
+        token = p.evaluate("()=>localStorage.getItem('piCafeToken')")
+        self.assertTrue(token)
+        seen = []
+        p.route(
+            "**/customer/logout",
+            lambda route: (seen.append(route.request.headers.get("authorization")), route.continue_())
+        )
+        p.click("#accountBtn")
+        p.wait_for_function("document.getElementById('whoName').textContent===''")
+        for _ in range(30):
+            if seen:
+                break
+            p.wait_for_timeout(100)
+        self.assertEqual(seen, ["Bearer " + token], "the server is told which session to end")
+        self.assertEqual(p.evaluate("()=>localStorage.getItem('piCafeToken')"), None)
+        # the server really ended it
+        from wifiyar.security import load_session
+        for _ in range(30):                      # the request was seen; give the server a moment to answer it
+            if load_session(self.e.conn, token, "customer_api") is None:
+                break
+            p.wait_for_timeout(100)
+        self.assertIsNone(load_session(self.e.conn, token, "customer_api"))
+        # second visit with the network down for the sign-out call: the visitor is still signed out locally
+        self.ui_login(p, phone)
+        p.wait_for_function("document.getElementById('whoName').textContent==='Ali'")
+        p.unroute("**/customer/logout")
+        p.route("**/customer/logout", lambda route: route.abort())
+        p.click("#accountBtn")
+        p.wait_for_function("document.getElementById('whoName').textContent===''")
+        self.assertEqual(p.evaluate("()=>localStorage.getItem('piCafeToken')"), None)
+
     def test_pay_a_booking_from_the_credit_then_cancel_and_get_it_back(self):
         from wifiyar.services import wallet
         phone = "09125550123"

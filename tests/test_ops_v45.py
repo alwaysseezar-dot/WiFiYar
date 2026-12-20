@@ -1,4 +1,5 @@
 """v4.5: router calls cache, preflight, alerts/off-site backup, auto-connect, 2FA, shifts, receipts, usage history."""
+import os
 import unittest
 from tests.support.web import WebEnv
 from tests.support.env import Env
@@ -243,6 +244,7 @@ class TestOffsiteBackup(unittest.TestCase):
         self.d = tempfile.mkdtemp()
     def tearDown(self):
         shutil.rmtree(self.d, ignore_errors=True)
+    @unittest.skipIf(os.name == "nt", "this integration case uses the POSIX cp command")
     def test_copy_dir_and_command_and_failure_visible_in_health(self):
         from wifiyar import backup, health
         e = Env(

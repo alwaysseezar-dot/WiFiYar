@@ -1,7 +1,7 @@
 """Cash-out of customer credit: the money is held when asked for, staff approve, transfer it by hand and mark it
 done. Gift credit (positive manual adjustments) is spent first and can never be withdrawn."""
 from .. import util, audit, telegram
-from ..db import tx
+from ..db import tx, atomic
 from . import ledger, shifts, wallet
 
 
@@ -64,6 +64,28 @@ def open_requests(conn):
         "WHERE w.status IN ('requested','approved') ORDER BY w.id").fetchall()
 
 
+STATUS_FA = {
+    "requested": "در انتظار بررسی",
+    "approved": "دیده شد؛ منتظر واریز",
+    "done": "واریز شد",
+    "rejected": "رد شد"
+}
+
+
+def recent(conn, account_id, limit=3):
+    """The customer's latest requests, newest first (a rejected one carries its reason)."""
+    return conn.execute("SELECT * FROM wallet_withdrawals WHERE account_id=? ORDER BY id DESC LIMIT ?",
+                        (account_id, limit)).fetchall()
+
+
+def history(conn, limit=30):
+    """The latest finished requests (paid or refused) with the customer's name and phone, newest first."""
+    return conn.execute(
+        "SELECT w.*,a.name,a.phone FROM wallet_withdrawals w JOIN accounts a ON a.id=w.account_id "
+        "WHERE w.status IN ('done','rejected') ORDER BY COALESCE(w.done_at,w.rejected_at) DESC, w.id DESC LIMIT ?",
+        (limit,)).fetchall()
+
+
 def request(conn, cfg, account, amount):
     """Hold `amount` of the customer's credit and alert the staff; returns the request."""
     with tx(conn):
@@ -104,6 +126,7 @@ def approve(conn, withdrawal_id, staff):
               (util.iso(), staff["id"]))
 
 
+@atomic
 def done(conn, cfg, withdrawal_id, staff):
     """The clerk has transferred the money: post it out of the bank account and count it in the shift."""
     shifts.require_open(conn, cfg, staff, "transfer", WithdrawalError)
