@@ -1,0 +1,291 @@
+name: WiFiYar Alpha 2.8 CI
+
+on:
+  push:
+    branches:
+      - alpha-2.8
+    paths:
+      - "wifiyar/**"
+      - "tests/**"
+      - "tools/**"
+      - "site/**"
+      - "mikrotik/**"
+      - "windows/**"
+      - "deploy/**"
+      - ".github/workflows/**"
+      - "requirements*.txt"
+      - "wsgi.py"
+      - "*.bat"
+      - "*.ps1"
+      - ".env.example"
+      - "pyproject.toml"
+      - "setup.cfg"
+      - "tox.ini"
+  pull_request:
+    branches:
+      - alpha-2.8
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: wifiyar-alpha-2-8-ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  static-validation:
+    name: Ubuntu / Python 3.12 (format, compile, static checks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Verify source formatting without modifying files
+        run: python tools/reflow.py --check
+      - name: Compile application, tests, and tools
+        run: python -m compileall -q wifiyar tests tools
+      - name: Run project name and SQL static checks
+        run: python tools/check_code.py
+
+  linux-regression:
+    name: Ubuntu 24.04 / Python ${{ matrix.python }} (full regression)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Run complete non-browser regression suite
+        run: python tools/run_tests.py -t 240 -j 4
+
+  windows-smoke:
+    name: Windows / Python 3.12 (smoke regression)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Compile application, tests, and tools
+        run: python -m compileall -q wifiyar tests tools
+      - name: Normalize shell script line endings
+        shell: bash
+        run: |
+          python -c 'from pathlib import Path; files=list(Path(".").rglob("*.sh")); changed=[p for p in files if bytes((13,10)) in p.read_bytes()]; [p.write_bytes(p.read_bytes().replace(bytes((13,10)), bytes((10,)))) for p in changed]; print("Normalized", len(changed), "shell files")'
+      - name: Run Windows smoke suite
+        run: python -m unittest tests.test_code_style tests.test_db_connection tests.test_rate_limits_batch tests.test_reservation_occupancy tests.test_run_tests_tool tests.test_api_input_checks tests.test_windows_scripts tests.test_selftest_vps
+
+  macos-regression:
+    name: macOS / Python 3.12 (full regression)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Verify source formatting without modifying files
+        run: python tools/reflow.py --check
+      - name: Compile application, tests, and tools
+        run: python -m compileall -q wifiyar tests tools
+      - name: Run complete non-browser regression suite
+        run: python tools/run_tests.py -t 240 -j 4
+
+  retry-unstarted-macos:
+    name: Retry macOS only when GitHub assigned no runner
+    runs-on: ubuntu-latest
+    needs: macos-regression
+    if: >-
+      always() &&
+      needs.macos-regression.result == 'cancelled' &&
+      github.run_attempt < 3 &&
+      github.event_name != 'pull_request'
+    steps:
+      - name: Retry only an infrastructure-cancelled macOS job
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          jobs_json="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100")"
+          job_id="$(printf '%s' "$jobs_json" | jq -r '
+            [.jobs[]
+              | select(.name == "macOS / Python 3.12 (full regression)")
+              | select(.conclusion == "cancelled")
+              | select(.runner_id == 0)
+              | select((.steps | length) == 0)
+              | .id][0] // empty
+          ')"
+          if [[ -z "$job_id" ]]; then
+            echo "No runner-allocation-only cancellation found; no retry."
+            exit 0
+          fi
+          echo "Retrying macOS job $job_id: runner_id=0 and zero steps."
+          gh api --method POST "repos/$GH_REPO/actions/jobs/$job_id/rerun"
+
+  browser-regression:
+    name: Ubuntu / Python 3.12 (Playwright browser regression)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install runtime and browser-test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install playwright
+      - name: Install Chromium and OS dependencies
+        run: python -m playwright install --with-deps chromium
+      - name: Run all browser regression tests
+        run: python tools/run_tests.py --all browser -t 300 -j 2
+
+  sqlite-benchmark:
+    name: Ubuntu / Python 3.12 (SQLite connection benchmark)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Set up Python and dependencies
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Benchmark SQLite connection setup
+        run: python tools/benchmark_sqlite.py --iterations 1000 --workers 8
+
+  rate-limit-benchmark:
+    name: Ubuntu / Python 3.12 (concurrent rate-limit benchmark)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Set up Python and dependencies
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Benchmark concurrent rate limiting
+        run: python tools/benchmark_rate_limits.py --requests 800 --workers 8
+
+  occupancy-benchmark:
+    name: Ubuntu / Python 3.12 (reservation occupancy benchmark)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Set up Python and dependencies
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Benchmark occupancy sweep
+        run: python tools/benchmark_occupancy.py --intervals 2500 --slots 64 --repeats 5
+
+  portal-load-50:
+    name: Ubuntu / Python 3.12 (portal load - 50 virtual clients)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Set up Python and dependencies
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Run portal load acceptance
+        run: python tools/benchmark_portal.py --devices 50 --rounds 1
+
+  portal-load-100:
+    name: Ubuntu / Python 3.12 (portal load - 100 virtual clients)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Set up Python and dependencies
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Run portal stress observation
+        run: python tools/benchmark_portal.py --devices 100 --rounds 1
