@@ -1,6 +1,6 @@
 """Credentials and web security helpers: password hashing, server-side sessions, CSRF tokens, DB-backed
 rate limits, API keys and TOTP."""
-import base64, hashlib, hmac, json, secrets
+import base64, hashlib, hmac, json, secrets, sqlite3
 from datetime import timedelta
 from . import util
 from .db import tx
@@ -127,35 +127,44 @@ def csrf_ok(secret_key, anon, session_token, supplied):
     )
 
 # ---------- DB-backed fixed-window rate limiter (works across processes) ----------
+# SQLite 3.35 added RETURNING: use it to avoid a second SELECT while holding the write lock.
+_SQLITE_HAS_RETURNING = sqlite3.sqlite_version_info >= (3, 35, 0)
+
+def _increment_rate_limit(conn, key, window_start):
+    """Atomically increment one fixed-window counter and return its new value."""
+    if _SQLITE_HAS_RETURNING:
+        row = conn.execute(
+            "INSERT INTO rate_limits(key,window_start,count) VALUES(?,?,1) "
+            "ON CONFLICT(key,window_start) DO UPDATE SET count=count+1 RETURNING count",
+            (key, window_start)
+        ).fetchone()
+        return row["count"]
+    # Compatibility for older SQLite builds without RETURNING.
+    conn.execute(
+        "INSERT INTO rate_limits(key,window_start,count) VALUES(?,?,1) "
+        "ON CONFLICT(key,window_start) DO UPDATE SET count=count+1",
+        (key, window_start)
+    )
+    return conn.execute(
+        "SELECT count FROM rate_limits WHERE key=? AND window_start=?", (key, window_start)
+    ).fetchone()["count"]
+
 def rate_limit(conn, key, limit, window_s):
     """True if the call is allowed (and counted)."""
     # Fixed windows kept in the database, so every gunicorn process shares one counter. A burst across a
     # window edge can reach twice the limit; that is accepted in exchange for the simplicity.
     ws = int(util.now().timestamp()) // window_s * window_s
     with tx(conn):
-        conn.execute(
-            "INSERT INTO rate_limits(key,window_start,count) VALUES(?,?,1) ON CONFLICT(key,window_start) DO UPDATE SET count=count+1",
-            (key, ws)
-        )
-        c = conn.execute(
-            "SELECT count FROM rate_limits WHERE key=? AND window_start=?", (key, ws)
-        ).fetchone()["count"]
-    return c <= limit
+        count = _increment_rate_limit(conn, key, ws)
+    return count <= limit
+
 def rate_limits(conn, checks):
     """Count several fixed-window limits under one write lock; stop at the first rejection."""
     now = int(util.now().timestamp())
     with tx(conn):
         for key, limit, window_s in checks:
             ws = now // window_s * window_s
-            conn.execute(
-                "INSERT INTO rate_limits(key,window_start,count) VALUES(?,?,1) "
-                "ON CONFLICT(key,window_start) DO UPDATE SET count=count+1",
-                (key, ws)
-            )
-            count = conn.execute(
-                "SELECT count FROM rate_limits WHERE key=? AND window_start=?", (key, ws)
-            ).fetchone()["count"]
-            if count > limit:
+            if _increment_rate_limit(conn, key, ws) > limit:
                 return False
     return True
 

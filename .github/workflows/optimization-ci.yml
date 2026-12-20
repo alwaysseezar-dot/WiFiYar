@@ -74,6 +74,9 @@ jobs:
       - name: Run SQLite connection microbenchmark
         if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.12'
         run: python tools/benchmark_sqlite.py --iterations 1000 --workers 8
+      - name: Run concurrent rate-limit microbenchmark
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.12'
+        run: python tools/benchmark_rate_limits.py --requests 800 --workers 8
       - name: Portal load acceptance (50 concurrent clients)
         if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.12'
         run: python tools/benchmark_portal.py --devices 50 --rounds 1

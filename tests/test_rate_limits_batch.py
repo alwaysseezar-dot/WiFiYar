@@ -1,5 +1,7 @@
 """Regression tests for batching the portal's fixed-window rate-limit writes."""
+import sqlite3
 import unittest
+from unittest import mock
 
 from wifiyar import db, security
 
@@ -41,6 +43,31 @@ class TestBatchedRateLimits(unittest.TestCase):
         self.assertEqual(self.count("device"), 2)
         self.assertEqual(self.count("phone"), 1)
         self.assertEqual(self.count("ip"), 1)
+
+    def test_single_rate_limit_counts_and_rejects_without_losing_the_increment(self):
+        """The single-key API preserves the fixed-window threshold and records rejected attempts."""
+        self.assertTrue(security.rate_limit(self.conn, "single", 1, 60))
+        self.assertFalse(security.rate_limit(self.conn, "single", 1, 60))
+        self.assertEqual(self.count("single"), 2)
+
+    def test_old_sqlite_fallback_preserves_short_circuit_and_single_limit(self):
+        """The compatibility path keeps identical behavior when RETURNING is unavailable."""
+        with mock.patch.object(security, "_SQLITE_HAS_RETURNING", False):
+            self.assertTrue(security.rate_limit(self.conn, "legacy-single", 1, 60))
+            self.assertFalse(security.rate_limit(self.conn, "legacy-single", 1, 60))
+            checks = [("legacy-device", 1, 60), ("legacy-phone", 5, 60)]
+            self.assertTrue(security.rate_limits(self.conn, checks))
+            self.assertFalse(security.rate_limits(self.conn, checks))
+        self.assertEqual(self.count("legacy-single"), 2)
+        self.assertEqual(self.count("legacy-device"), 2)
+        self.assertEqual(self.count("legacy-phone"), 1)
+
+    def test_sqlite_returning_feature_detection_matches_runtime(self):
+        """Never emit RETURNING SQL on SQLite builds that do not support it."""
+        self.assertEqual(
+            security._SQLITE_HAS_RETURNING,
+            sqlite3.sqlite_version_info >= (3, 35, 0),
+        )
 
     def test_empty_check_list_is_allowed(self):
         """No configured checks means the request is allowed."""
