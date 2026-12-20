@@ -31,11 +31,11 @@ def _limited(key, rate, ident=None):
     hotspot redirect) and per identifier (phone), while the per-IP budget is only a generous flood ceiling (30x)."""
     n, w = rate
     who = g.portal.get("mac") or client_ip()
-    if not security.rate_limit(g.conn, f"{key}:c:{who}", n, w):
-        return True
-    if ident and not security.rate_limit(g.conn, f"{key}:i:{ident}", n, w):
-        return True
-    return not security.rate_limit(g.conn, f"{key}:ip:{client_ip()}", n * 30, w)
+    checks = [(f"{key}:c:{who}", n, w)]
+    if ident:
+        checks.append((f"{key}:i:{ident}", n, w))
+    checks.append((f"{key}:ip:{client_ip()}", n * 30, w))
+    return not security.rate_limits(g.conn, checks)
 
 def _login_allow(router):
     """{host or host:port} the hotspot login form of THIS router may be posted to: the router's own host, its configured login origins, and the global list."""
@@ -91,24 +91,30 @@ def entry(code):
     mac = util.norm_mac(request.args.get("mac", ""))
     # every hit may write a session row: strict per device, generous per address (a whole café shares one
     # public IP)
-    if (
-        not security.rate_limit(g.conn, f"en:m:{mac or client_ip()}", 60, 600)
-        or not security.rate_limit(g.conn, f"en:ip:{client_ip()}", 1800, 600)
-    ):
-        abort(429)
     ip = request.args.get("ip", "")
     ctx = {"router": code, "mac": mac, "ip": ip if len(ip) < 46 else "",
         "login_url": _hotspot_login_url(request.args.get("link-login-only"), r),
            "orig": _http_url(request.args.get("link-orig")), "at": util.iso()}
     cfg = wy().cfg
-    if g.portal_sess and g.cust_token:
-        # the hotspot redirects the browser again: still the same sign-in
-        if g.customer and (g.portal or {}).get("via"):
-            ctx["via"] = g.portal["via"]
-        security.update_session(g.conn, g.cust_token, data=ctx)
-    else:
-        # nobody is signed in yet: this row only carries the hotspot context, so it lives hours, not days
-        set_session("customer", None, cfg.PORTAL_ANON_SESSION_HOURS * 3600, ctx)
+    with tx(g.conn):
+        allowed = security.rate_limits(
+            g.conn,
+            (
+                (f"en:m:{mac or client_ip()}", 60, 600),
+                (f"en:ip:{client_ip()}", 1800, 600),
+            ),
+        )
+        if allowed:
+            if g.portal_sess and g.cust_token:
+                # the hotspot redirects the browser again: still the same sign-in
+                if g.customer and (g.portal or {}).get("via"):
+                    ctx["via"] = g.portal["via"]
+                security.update_session(g.conn, g.cust_token, data=ctx)
+            else:
+                # nobody is signed in yet: this row only carries the hotspot context, so it lives hours, not days
+                set_session("customer", None, cfg.PORTAL_ANON_SESSION_HOURS * 3600, ctx)
+    if not allowed:
+        abort(429)
     g.portal = ctx
     if g.customer:
         # Returning customer with a valid login cookie: connect without any click. Trust comes from the secret
