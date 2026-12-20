@@ -1,0 +1,1 @@
+Focused verification request: run the isolated local portal load acceptance at 50 concurrent clients and the 100-client stress observation on Linux with Python 3.12. This is not a request to rerun the general test matrix or create a ZIP/release.
