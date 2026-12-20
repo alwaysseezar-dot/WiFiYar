@@ -138,7 +138,7 @@ deploy_code() {
 setup_venv() {
   [[ -x $APP_DIR/venv/bin/python ]] || runuser -u "$SVC_USER" -- env HOME="$APP_DIR" python3 -m venv "$APP_DIR/venv"
   if ! runuser -u "$SVC_USER" -- env HOME="$APP_DIR" "$APP_DIR/venv/bin/pip" install -q --upgrade pip; then warn "pip upgrade failed (continuing)"; fi
-  runuser -u "$SVC_USER" -- env HOME="$APP_DIR" "$APP_DIR/venv/bin/pip" install -q -r "$APP_DIR/requirements.txt" ||
+  runuser -u "$SVC_USER" -- env HOME="$APP_DIR" "$APP_DIR/venv/bin/pip" install -q -r "$APP_DIR/requirements-lock.txt" ||
     die "pip could not install the requirements. If PyPI is unreachable from this server, set PIP_INDEX_URL to a mirror and run the script again."
 }
 

@@ -1,0 +1,479 @@
+"""API routes: reservations domain."""
+from .api import bp
+from .api_common import *
+
+@bp.get("/public/config")
+@api(public=True)
+def public_config():
+    """Public site configuration with an ETag (304 when unchanged); per-device limit, generous per-address flood ceiling."""
+    if nat_limited("pc", (120, 60)):
+        return err(429, "rate_limited", "Too many requests")
+    cfgd = settings_mod.public_config(g.conn, wy().cfg)
+    cfgd["payments_enabled"] = wy().gateway is not None
+    etag = f'"{cfgd["version"]}"'
+    if request.headers.get("If-None-Match") == etag:
+        r = current_app.response_class(status=304)
+        r.headers["ETag"] = etag
+        return r
+    r = ok(cfgd)
+    r.headers["ETag"] = etag
+    r.headers["Cache-Control"] = "public, max-age=30"
+    return r
+
+@bp.get("/public/availability")
+@api(public=True)
+def public_availability():
+    """Room and table availability for the public booking calendar; per-device limit, generous per-address flood ceiling."""
+    if nat_limited("pa", (120, 60)):
+        return err(429, "rate_limited", "Too many requests")
+    try:
+        return ok(
+            resv.availability(
+                g.conn,
+                wy().cfg,
+                request.args.get("resource") or request.args.get("resource_id") or "",
+                request.args.get("date", "")
+            )
+        )
+    except resv.ResError as e:
+        return err(422, "invalid", str(e))
+
+@bp.get("/public/availability/summary")
+@api(public=True)
+def public_availability_summary():
+    """One call for the whole floor plan: per space free/partial/full for a date (colours the map pins)."""
+    if nat_limited("pa", (120, 60)):
+        return err(429, "rate_limited", "Too many requests")
+    try:
+        return ok(resv.day_summary(g.conn, wy().cfg, request.args.get("date", "")))
+    except resv.ResError as e:
+        return err(422, "invalid", str(e))
+
+@bp.get("/public/day")
+@api(public=True)
+def public_day():
+    """The cinema-style screen in one call: a date -> every space with each slot's state (free/taken/past) and price."""
+    if nat_limited("pa", (120, 60)):
+        return err(429, "rate_limited", "Too many requests")
+    try:
+        return ok(resv.day_grid(g.conn, wy().cfg, request.args.get("date", "")))
+    except resv.ResError as e:
+        return err(422, "invalid", str(e))
+
+@bp.get("/public/quote")
+@api(public=True)
+def public_quote():
+    """The price the customer will pay, computed by the server (peak-aware) - the website never re-implements pricing."""
+    if nat_limited("pq", (240, 60)):
+        return err(429, "rate_limited", "Too many requests")
+    a = request.args
+    return ok(
+        resv.quote(
+            g.conn,
+            wy().cfg,
+            a.get("resource") or a.get("resource_id"),
+            a.get("start"),
+            minutes=a.get("minutes", type=int),
+            hours=a.get("hours", type=float),
+            people=a.get("people", 1, type=int)
+        )
+    )
+from ..services import prepay
+from ..payments.base import GatewayRejected, GatewayUnavailable
+
+@bp.post("/public/reservations")
+@api(public=True)
+def public_reserve():
+    """Guest reservation REQUEST from the website (no login). It always waits for the cashier (Telegram/panel); abuse is limited by rate limits per IP and per phone,
+    a honeypot field, and a cap on open requests per phone."""
+    b = body()
+    cfg = wy().cfg
+    # honeypot: real visitors never fill it
+    if b.get("website"):
+        return err(422, "invalid", "درخواست نامعتبر است.")
+    # generous: many visitors can share one café/NAT address
+    if not security.rate_limit(g.conn, f"gr:ip:{client_ip()}", 60, 3600):
+        return err(429, "rate_limited", "تعداد درخواست‌ها زیاد است؛ کمی بعد تلاش کنید.")
+    phone = util.norm_phone(str(b.get("phone", "")))
+    name = str(b.get("name", "")).strip()
+    if not util.valid_phone(phone) or not name or len(name) > 100:
+        return err(422, "invalid_customer", "نام و شمارهٔ تماس معتبر لازم است.")
+    recent = g.conn.execute(
+        "SELECT COUNT(*) n FROM reservations r JOIN accounts a ON a.id=r.account_id WHERE a.phone=? AND r.source='site' AND r.created_at>?",
+        (phone, util.iso(util.now() - __import__("datetime").timedelta(hours=1)))
+    ).fetchone()["n"]
+    # only successful requests count, honest typos never lock anyone out
+    if recent >= 4:
+        return err(429, "rate_limited", "برای این شماره در یک ساعت گذشته درخواست‌های زیادی ثبت شده است.")
+    open_n = g.conn.execute(
+        "SELECT COUNT(*) n FROM reservations r JOIN accounts a ON a.id=r.account_id WHERE a.phone=? AND r.status='pending'",
+        (phone,)
+    ).fetchone()["n"]
+    if open_n >= 3:
+        return err(429, "too_many_open", "شما چند درخواست در انتظار تأیید دارید؛ منتظر تأیید کافه باشید.")
+    key = request.headers.get("Idempotency-Key", "").strip()[:64] or None
+    try:
+        aid, _ = accounts.upsert_external(g.conn, cfg, name, phone, None, source="site")
+        row, created, pay = _create_with_payment(
+            aid, b, "site", f"guest:{client_ip()}" if key else None, key, force_pending=True, mobile=phone
+        )
+    except (resv.ResError, accounts.AccountError, ValueError, TypeError) as e:
+        return err(422, "reservation_failed", str(e))
+    msg = "برای قطعی‌شدن رزرو، پرداخت را تکمیل کنید." if pay and pay[
+        "required"
+    ] else "درخواست شما ثبت شد؛ پس از تأیید کافه با شما تماس گرفته می‌شود."
+    if settings_mod.get(g.conn, "rsv_internet_enabled"):
+        msg += " اینترنت در ساعت رزرو: به وای‌فای کافه وصل شوید و با شمارهٔ موبایل و کد رزرو وارد پورتال شوید."
+    return ok({"public_id": row["public_id"], "status": row["status"], "amount": row["amount"],
+        "starts_at": row["starts_at"], "ends_at": row["ends_at"], "replayed": not created, "payment": pay,
+               "awaiting_payment": bool(row["awaiting_payment"]), "message": msg}, 201 if created else 200)
+
+@bp.get("/public/reservations/<public_id>")
+@api(public=True)
+def public_reservation_status(public_id):
+    """Guest tracking of one booking (needs the booking's phone): status, amount, and what is still payable."""
+    if not security.rate_limit(g.conn, f"gs:{client_ip()}", 60, 3600):
+        return err(429, "rate_limited", "Too many requests")
+    r = _guest_row(public_id, request.args.get("phone"))
+    if not r:
+        return err(404, "not_found", "رزرو پیدا نشد.")
+    d = res_dict(r)
+    due = prepay.remaining_due(g.conn, wy().cfg, wy().gateway, r)
+    return ok(
+        {k: d[k] for k in ("public_id", "status", "resource", "starts_at", "ends_at", "people", "amount",
+                           "paid_amount", "awaiting_payment", "pay_by", "unpaid_amount")}
+        | {"status_label": ("منتظر پرداخت" if r["awaiting_payment"] and r["status"] == "pending"
+                            else resv.LABEL[r["status"]]),
+           "can_pay": due > 0, "amount_due": due}
+    )
+
+@bp.post("/public/reservations/<public_id>/pay")
+@api(public=True)
+def public_reservation_pay(public_id):
+    """A guest pays a reservation online, identified by public id and phone; rate-limited per IP."""
+    if not security.rate_limit(g.conn, f"gp:{client_ip()}", 30, 3600):
+        return err(429, "rate_limited", "Too many requests")
+    b = body()
+    r = _guest_row(public_id, b.get("phone"))
+    return _pay_link(r, b, r["phone"]) if r else err(404, "not_found", "رزرو پیدا نشد.")
+
+@bp.post("/public/reservations/<public_id>/cancel")
+@api(public=True)
+def public_reservation_cancel(public_id):
+    """A guest cancels a reservation, identified by public id and phone; rate-limited per IP."""
+    if not security.rate_limit(g.conn, f"gs:{client_ip()}", 60, 3600):
+        return err(429, "rate_limited", "Too many requests")
+    r = _guest_row(public_id, body().get("phone"))
+    if not r:
+        return err(404, "not_found", "رزرو پیدا نشد.")
+    try:
+        return ok({"status": resv.cancel_by_customer(g.conn, wy().cfg, public_id, r["account_id"])["status"]})
+    except resv.ResError as e:
+        return err(422, "cancel_failed", str(e))
+
+# ---- policies: the manager (panel) and the website (API key) edit the SAME rows
+
+@bp.get("/reservations")
+@api(perm="reservations.view", scope="reservations:read")
+def reservations_list():
+    """Reservations, filterable by status and date."""
+    sql = "SELECT * FROM reservations WHERE 1=1"
+    p = []
+    if request.args.get("status"):
+        sql += " AND status=?"
+        p.append(request.args["status"])
+    if request.args.get("date"):
+        try:
+            lo, hi, _, _ = reports.day_range(wy().cfg, request.args["date"], request.args["date"])
+        except ValueError:
+            return err(422, "invalid", "invalid date")
+        sql += " AND starts_at>=? AND starts_at<?"
+        p += [lo, hi]
+    after, limit = page_args()
+    rows = g.conn.execute(sql + " AND id>? ORDER BY id LIMIT ?", (*p, after, limit)).fetchall()
+    return ok([res_dict(r) for r in rows], next_after_id=rows[-1]["id"] if rows else after)
+
+@bp.post("/reservations")
+@api(perm="reservations.manage", scope="reservations:write")
+def reservations_create():
+    """Create a booking for a customer (or an external guest by name and phone); idempotent, replays are flagged."""
+    b = body()
+    scope, key = _idem("rv:")
+    try:
+        aid = b.get("account_id")
+        if not aid:
+            aid, _ = accounts.upsert_external(
+                g.conn,
+                wy().cfg,
+                b.get("name"),
+                b.get("phone"),
+                None,
+                source="cashier" if g.staff else "api",
+                branch_id=branch_scope()
+            )
+        row, created = resv.create(g.conn, wy().cfg, account_id=int(aid),
+            resource_id=b.get("resource_id") or b.get("resource"), start=b.get("start"),
+            minutes=b.get("minutes"), hours=b.get("hours"), people=b.get("people", 1),
+                                   source="cashier" if g.staff else "api", staff=g.staff,
+                                   note=b.get("note", ""), idem_scope=scope, idem_key=key)
+    except (resv.ResError, accounts.AccountError, ValueError, TypeError) as e:
+        return err(422, "reservation_failed", str(e))
+    return ok(res_dict(row) | {"replayed": not created}, 201 if created else 200)
+_ACTIONS = {
+    "confirm": "confirm",
+    "reject": "reject",
+    "check-in": "check_in",
+    "complete": "complete",
+    "no-show": "no_show",
+    "cancel": "cancel"
+}
+
+@bp.post("/reservations/<int:rid>/<action>")
+@api(perm="reservations.manage", scope="reservations:write")
+def reservations_action(rid, action):
+    """Apply a staff decision (one of the known actions) to a reservation; an unknown action is a 404."""
+    if action not in _ACTIONS:
+        return err(404, "not_found", "unknown action")
+    try:
+        row, changed = resv.decide(
+            g.conn,
+            wy().cfg,
+            rid,
+            _ACTIONS[action],
+            staff=g.staff,
+            via="panel" if g.staff else "api",
+            actor_name=g.staff["username"] if g.staff else f"api:{g.api_key['name']}",
+            note=body().get("note", "")
+        )
+    except resv.ResError as e:
+        return err(422, "reservation_failed", str(e))
+    if not changed:
+        return err(409, "invalid_state", f"reservation is already {row['status']}")
+    return ok(res_dict(row))
+
+# ---- the customer's own view (website / mobile app with a customer bearer token)
+
+@bp.get("/customer/tab")
+@api(customer=True)
+def c_tab():
+    """The signed-in customer's tab."""
+    if not g.customer:
+        return err(403, "forbidden", "customer token required")
+    return ok(
+        {
+            "balance_due": tab_svc.balance(g.conn, g.customer["id"]),
+            "charges": [charge_dict(c) for c in tab_svc.list_charges(g.conn, g.customer["id"])]
+        }
+    )
+
+@bp.get("/customer/reservations")
+@api(customer=True)
+def c_res_list():
+    """The logged-in customer's bookings with the same pay fields (can_pay, amount_due, status_label) as guest tracking."""
+    if not g.customer:
+        return err(403, "forbidden", "customer token required")
+    cfg, gw = wy().cfg, wy().gateway
+    out = []
+    for r in g.conn.execute(
+        "SELECT * FROM reservations WHERE account_id=? ORDER BY id DESC LIMIT 50", (g.customer["id"],)
+    ).fetchall():
+        # same numbers as the guest tracking API: the site decides the "pay" button from these, not from
+        # awaiting_payment
+        due = prepay.remaining_due(g.conn, cfg, gw, r)
+        out.append(
+            res_dict(r) | {
+                "can_pay": due > 0,
+                "amount_due": due,
+                "status_label": "منتظر پرداخت" if r["awaiting_payment"]
+                and r["status"] == "pending" else resv.LABEL[r["status"]]
+            }
+        )
+    return ok(out)
+
+@bp.post("/customer/reservations")
+@api(customer=True)
+def c_res_create():
+    """The logged-in customer books a slot; rate-limited, idempotent, and starts the online payment when one is required."""
+    if not g.customer:
+        return err(403, "forbidden", "customer token required")
+    if not security.rate_limit(g.conn, f"cr:{g.customer['id']}", 20, 3600):
+        return err(429, "rate_limited", "Too many reservations")
+    b = body()
+    scope, key = _idem("rv:")
+    try:
+        row, created, pay = _create_with_payment(
+            g.customer["id"],
+            b,
+            "site",
+            scope,
+            key,
+            mobile=g.customer["phone"],
+            skip_gateway=b.get("pay_with") == "wallet" and wallet_svc.enabled(g.conn)
+        )
+    except (resv.ResError, ValueError, TypeError) as e:
+        return err(422, "reservation_failed", str(e))
+    return ok(res_dict(row) | {"replayed": not created, "payment": pay}, 201 if created else 200)
+
+@bp.get("/customer/wallet")
+@api(customer=True)
+def c_wallet():
+    """The signed-in customer's credit balance and whether credit is switched on."""
+    if not g.customer:
+        return err(403, "forbidden", "customer token required")
+    return ok(
+        {"enabled": wallet_svc.enabled(g.conn), "balance": wallet_svc.balance(g.conn, g.customer["id"])}
+    )
+
+@bp.post("/customer/reservations/<public_id>/pay-wallet")
+@api(customer=True)
+def c_res_pay_wallet(public_id):
+    """Pay the booking from the customer's credit. Customer tokens only come from signing in with the password, so this is a password-authenticated spend."""
+    if not g.customer:
+        return err(403, "forbidden", "customer token required")
+    if not security.rate_limit(g.conn, f"cw:{g.customer['id']}", 30, 3600):
+        return err(429, "rate_limited", "Too many attempts")
+    r = g.conn.execute(
+        "SELECT * FROM reservations WHERE public_id=? AND account_id=?", (public_id, g.customer["id"])
+    ).fetchone()
+    if not r:
+        return err(404, "not_found", "رزرو پیدا نشد.")
+    try:
+        row = prepay.pay_with_wallet(g.conn, wy().cfg, r, g.customer["id"])
+    except prepay.PrepayError as e:
+        return err(422, "wallet_failed", str(e))
+    return ok(res_dict(row) | {"wallet_balance": wallet_svc.balance(g.conn, g.customer["id"])})
+
+@bp.post("/customer/reservations/<public_id>/pay")
+@api(customer=True)
+def c_res_pay(public_id):
+    """The signed-in customer pays one of their reservations online."""
+    if not g.customer:
+        return err(403, "forbidden", "customer token required")
+    r = g.conn.execute(
+        "SELECT * FROM reservations WHERE public_id=? AND account_id=?", (public_id, g.customer["id"])
+    ).fetchone()
+    return _pay_link(r, body(), g.customer["phone"]) if r else err(404, "not_found", "رزرو پیدا نشد.")
+
+@bp.post("/customer/reservations/<public_id>/cancel")
+@api(customer=True)
+def c_res_cancel(public_id):
+    """The signed-in customer cancels one of their reservations."""
+    if not g.customer:
+        return err(403, "forbidden", "customer token required")
+    try:
+        return ok(res_dict(resv.cancel_by_customer(g.conn, wy().cfg, public_id, g.customer["id"])))
+    except resv.ResError as e:
+        return err(422, "cancel_failed", str(e))
+
+# ---- accounting: link customers/orders to the accounting system's own ids, acknowledge the journal,
+# reconcile
+
+@bp.get("/price-rules")
+@api(perm="resources.manage", scope="resources:write")
+def rules_list():
+    """All price rules; rules that apply to every resource come first."""
+    names = {r["id"]: r["name"] for r in g.conn.execute("SELECT id,name FROM resources")}
+    return ok(
+        [
+            rule_dict(q, names) for q in g.conn.execute(
+                "SELECT * FROM price_rules ORDER BY resource_id IS NOT NULL, id"
+            )
+        ]
+    )
+
+@bp.post("/price-rules")
+@api(perm="resources.manage", scope="resources:write")
+def rules_create():
+    """Create a price rule (audited); an invalid rule gives 422."""
+    try:
+        rid = pricing_svc.save(g.conn, body())
+        audit.log(g.conn, "price_rule.created", "price_rule", rid, body())
+    except pricing_svc.PricingError as e:
+        return err(422, "invalid_rule", str(e))
+    return ok({"id": rid}, 201)
+
+@bp.patch("/price-rules/<int:rid>")
+@api(perm="resources.manage", scope="resources:write")
+def rules_update(rid):
+    """Change a price rule (audited): the stored rule merged with the request body."""
+    cur = g.conn.execute("SELECT * FROM price_rules WHERE id=?", (rid,)).fetchone()
+    if not cur:
+        return err(404, "not_found", "rule not found")
+    try:
+        pricing_svc.save(g.conn, {**dict(cur), **body()}, rid)
+        audit.log(g.conn, "price_rule.updated", "price_rule", rid, body())
+    except pricing_svc.PricingError as e:
+        return err(422, "invalid_rule", str(e))
+    return ok({"id": rid})
+
+@bp.delete("/price-rules/<int:rid>")
+@api(perm="resources.manage", scope="resources:write")
+def rules_delete(rid):
+    """Delete a price rule (audited); 404 when it does not exist."""
+    with tx(g.conn):
+        n = g.conn.execute("DELETE FROM price_rules WHERE id=?", (rid,)).rowcount
+        audit.log(g.conn, "price_rule.deleted", "price_rule", rid)
+    return ok({"deleted": bool(n)}) if n else err(404, "not_found", "rule not found")
+
+@bp.get("/price-preview")
+@api(perm="reservations.view", scope="reservations:read")
+def price_preview():
+    """'Why this price?' - the same calculation as a real booking, with the rule that applied to every slot."""
+    a = request.args
+    return ok(
+        resv.quote(
+            g.conn,
+            wy().cfg,
+            a.get("resource") or a.get("resource_id"),
+            a.get("start"),
+            minutes=a.get("minutes", type=int),
+            hours=a.get("hours", type=float),
+            people=a.get("people", 1, type=int)
+        )
+    )
+
+
+# ---- refund queue: money to give back (cancelled paid reservations). The money itself is returned from the
+# gateway panel; this records it.
+
+@bp.get("/reservation-refunds")
+@api(perm="sales.refund", scope="accounting:read")
+def rrefunds_list():
+    """Reservation refunds with the booking and customer, optionally filtered by status (due / done)."""
+    rows = g.conn.execute("""SELECT f.*,r.public_id,a.name,a.phone FROM reservation_refunds f JOIN reservations r ON r.id=f.reservation_id JOIN accounts a ON a.id=r.account_id WHERE (?='' OR f.status=?) ORDER BY f.id DESC LIMIT 200""",
+                          (request.args.get("status", ""), request.args.get("status", ""))).fetchall()
+    return ok(
+        [
+            {
+                k: x[k] for k in (
+                    "id",
+                    "reservation_id",
+                    "public_id",
+                    "amount",
+                    "reason",
+                    "status",
+                    "method",
+                    "created_at",
+                    "done_at",
+                    "name",
+                    "phone"
+                )
+            } for x in rows
+        ]
+    )
+
+@bp.post("/reservation-refunds/<int:fid>/done")
+@api(perm="sales.refund", scope="accounting:write")
+def rrefunds_done(fid):
+    """Record that a reservation refund was paid out with `method`; 422 for an unknown method, 409 when the
+    refund is not payable."""
+    m = (body() or {}).get("method", "gateway")
+    if m not in prepay.REFUND_METHODS:
+        return err(422, "invalid_method", "method must be one of: " + ", ".join(prepay.REFUND_METHODS))
+    try:
+        prepay.refund_done(g.conn, fid, g.staff, m, cfg=wy().cfg)
+    except prepay.PrepayError as e:
+        return err(409, "invalid_state", str(e))
+    return ok({"id": fid, "status": "done", "method": m})
+
+__all__ = [name for name in globals() if not name.startswith('__')]

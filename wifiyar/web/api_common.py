@@ -1,0 +1,428 @@
+"""Central JSON API v1 - the single backend for the admin UI, website, mobile app and accounting software.
+Auth: staff session cookie (+X-CSRF-Token), API key (Authorization: Bearer wyk_...), or customer bearer token."""
+import json, re
+from flask import Blueprint, g, jsonify, request, current_app
+from .. import util, security, audit, rbac, backup, health, webhooks, routers as routers_mod
+from ..db import tx
+from ..services import accounts, credits, ledger, network, orders, plans, reports, shifts
+from ..payments import service as pay
+from ..payments.base import GatewayRejected, GatewayUnavailable
+from ..sync import queue, reconcile
+from .auth import api, client_ip, set_session
+from . import wy
+
+def ok(data=None, status=200, **extra):
+    """JSON success envelope {data, ...} with the given HTTP status."""
+    r = jsonify({"data": data, **extra})
+    r.status_code = status
+    return r
+
+def err(code, ecode, msg, **extra):
+    """JSON error answer: HTTP status `code`, machine-readable `ecode` and a human message."""
+    return current_app.json_err(code, ecode, msg)
+
+def body():
+    """The JSON request body as a dict; invalid JSON or a non-object gives an empty dict."""
+    d = request.get_json(silent=True)
+    return d if isinstance(d, dict) else {}
+_TRUE, _FALSE = {"true", "1", "yes", "on"}, {"false", "0", "no", "off", ""}
+
+class BadFlag(ValueError):
+    pass
+
+def flag(b, key, default=False):
+    """Strict boolean from a JSON body. A missing key gives the default; an explicit null is rejected. Accepts true/false, 0/1 and the strings true/false/1/0/yes/no/on/off; anything else is rejected (bool("false") would be True)."""
+    if key not in b:
+        return default
+    v = b[key]
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, int) and v in (0, 1):
+        return bool(v)
+    if isinstance(v, str):
+        t = v.strip().lower()
+        if t in _TRUE:
+            return True
+        if t in _FALSE:
+            return False
+    raise BadFlag(f"'{key}' must be true or false")
+
+def nat_limited(key, rate, ident=None):
+    """True when this request is over budget. NAT-safe: in a cafe every customer reaches the API through the SAME public IP, so the strict budget is per device
+    (anonymous cookie) and per identifier (phone / customer id); the per-IP budget is only a generous flood ceiling (30x). Same idea as portal._limited."""
+    n, w = rate
+    if not security.rate_limit(g.conn, f"{key}:d:{g.anon}", n, w):
+        return True
+    if ident and not security.rate_limit(g.conn, f"{key}:i:{ident}", n, w):
+        return True
+    return not security.rate_limit(g.conn, f"{key}:ip:{client_ip()}", n * 30, w)
+
+def branch_scope():
+    """Branch id of the signed-in staff member; None for all branches and for non-staff callers."""
+    return g.staff["branch_id"] if g.staff else None
+
+def page_args(default=100):
+    """Read after_id and limit (1 to 500) from the query string for cursor paging; unreadable numbers give
+    the defaults."""
+    try:
+        return max(0, int(request.args.get("after_id", 0))), max(
+            1, min(500, int(request.args.get("limit", default)))
+        )
+    except ValueError:
+        return 0, default
+
+def order_dict(o):
+    """JSON shape of an order together with its payments."""
+    pays = g.conn.execute(
+        "SELECT gateway,authority,status,transaction_id,card_pan FROM payments WHERE order_id=? ORDER BY id",
+        (o["id"],)
+    ).fetchall()
+    return {"id": o["id"], "public_id": o["public_id"], "account_id": o["account_id"],
+        "channel": o["channel"], "kind": o["kind"], "status": o["status"],
+            "plan": json.loads(o["plan_snapshot"])["name"], "plan_id": o["plan_id"],
+            "quantity": o["quantity"], "list_amount": o["list_amount"],
+            "discount_amount": o["discount_amount"],
+            "amount": o["amount"], "refunded_amount": o["refunded_amount"], "currency": o["currency"],
+            "payment_method": o["payment_method"], "staff_id": o["staff_id"],
+            "branch_id": o["branch_id"], "created_at": o["created_at"], "paid_at": o["paid_at"],
+            "payments": [dict(p) for p in pays]}
+
+# ------------------------------------------------------------------ auth
+
+def plan_dict(p):
+    """A plan row as a plain dict."""
+    return {k: p[k] for k in p.keys()}
+
+def customer_dict(a, detail=False):
+    """A customer as the API shows it, with credit and open balance; detail=True adds grants, devices, sessions and orders."""
+    d = {
+        "id": a["id"],
+        "kind": a["kind"],
+        "name": a["name"],
+        "phone": a["phone"],
+        "status": a["status"],
+        "branch_id": a["branch_id"],
+        "created_at": a["created_at"],
+        "ext_ref": a["ext_ref"]
+    }
+    d["credit"] = credits.summary(g.conn, a["id"])
+    d["balance_due"] = g.conn.execute(
+        "SELECT COALESCE(SUM(amount-paid_amount),0) b FROM charges WHERE account_id=? AND status='open'",
+        (a["id"],)
+    ).fetchone()["b"]
+    if detail:
+        d["grants"] = [
+            dict(x) for x in g.conn.execute(
+                "SELECT * FROM credit_grants WHERE account_id=? ORDER BY id DESC LIMIT 50", (a["id"],)
+            )
+        ]
+        d["devices"] = [dict(x) for x in network.account_devices(g.conn, a["id"])]
+        d["sessions"] = [
+            dict(x) for x in g.conn.execute(
+                "SELECT * FROM sessions WHERE account_id=? ORDER BY id DESC LIMIT 30", (a["id"],)
+            )
+        ]
+        d["orders"] = [
+            order_dict(o) for o in g.conn.execute(
+                "SELECT * FROM orders WHERE account_id=? ORDER BY id DESC LIMIT 30", (a["id"],)
+            )
+        ]
+    return d
+
+def _rep(fn):
+    """Run a report function for the start/end query range; a bad range is a 422."""
+    try:
+        return ok(fn(g.conn, wy().cfg, request.args.get("start"), request.args.get("end"), branch_scope()))
+    except ValueError as e:
+        return err(422, "invalid_range", str(e))
+
+def _customer_token(acc):
+    """Create a bearer-token session of kind customer_api for a customer and return the token."""
+    cfg = wy().cfg
+    return security.create_session(
+        g.conn,
+        "customer_api",
+        acc["id"],
+        client_ip(),
+        request.user_agent.string,
+        cfg.CUSTOMER_SESSION_DAYS * 86400
+    )
+
+def _do_customer_login():
+    """Customer login by phone and password, rate-limited per IP and per phone; returns a Bearer token."""
+    cfg = wy().cfg
+    b = body()
+    if nat_limited("cl", cfg.LOGIN_RATE, util.norm_phone(str(b.get("phone", "")))[:20]):
+        return err(429, "rate_limited", "Too many attempts")
+    st, acc = accounts.customer_login(g.conn, cfg, str(b.get("phone", "")), str(b.get("password", "")))
+    if st != "ok":
+        return err(401, "invalid_credentials", "شماره یا رمز عبور نادرست است.")
+    return ok(
+        {
+            "access_token": _customer_token(acc),
+            "token_type": "Bearer",
+            "expires_in": cfg.CUSTOMER_SESSION_DAYS * 86400,
+            "customer": {"id": acc["id"], "name": acc["name"], "phone": acc["phone"]}
+        }
+    )
+
+def public_login():
+    """Customer login for the public website; same handler as /customer/login."""
+    return _do_customer_login()
+
+def _staff_or_owner():
+    """The signed-in staff member, or the first active owner when the call comes from an API key or a
+    customer."""
+    return g.staff or g.conn.execute(
+        "SELECT * FROM staff WHERE role='owner' AND active=1 ORDER BY id LIMIT 1"
+    ).fetchone()
+
+def _idem(scope_prefix=""):
+    """The request's Idempotency-Key scoped to the caller: (scope, key), or (None, None) without a key."""
+    k = request.headers.get("Idempotency-Key", "").strip()[:64]
+    return (
+        f"{scope_prefix}{g.api_key['id'] if g.api_key else 's' + str(g.staff['id']) if g.staff else 'c' + str(g.customer['id'])}",
+        k
+    ) if k else (None, None)
+
+def charge_dict(c):
+    """A tab charge as a plain dict with its public fields."""
+    return {
+        k: c[k] for k in (
+            "id",
+            "public_id",
+            "account_id",
+            "kind",
+            "description",
+            "amount",
+            "paid_amount",
+            "status",
+            "created_at"
+        )
+    } | {"items": json.loads(c["items"])}
+
+def res_dict(r):
+    """A reservation as JSON, with its payment state and the amount still unpaid."""
+    p = resv._payload(g.conn, wy().cfg, r)
+    p.update({"ends_at": r["ends_at"], "note": r["note"], "decided_via": r["decided_via"],
+        "decided_at": r["decided_at"], "created_at": r["created_at"],
+              "paid_amount": r["paid_amount"], "awaiting_payment": bool(r["awaiting_payment"]),
+              "pay_by": r["pay_by"], "unpaid_amount": max(0, r["amount"] - r["paid_amount"]),
+              "paid_from": r["paid_from"]})
+    return p
+
+# ---- public, read-only (for the website): rules + prices + availability. ETag = config version, so caches
+# stay consistent
+
+def _return_url(u):
+    """Only send the customer back to OUR website (an origin listed in SITE_ORIGINS) - never to an arbitrary address."""
+    u = str(u or "").strip()
+    return u if u and any(
+        u == o or u.startswith(o + "/") for o in wy().cfg.SITE_ORIGINS + [wy().cfg.PUBLIC_BASE_URL]
+    ) else None
+
+def _create_with_payment(
+    account_id, b, source, scope, key, staff=None, force_pending=False, mobile=None, skip_gateway=False
+):
+    """Create a reservation and, when online payment applies, the gateway transaction. Returns (row, created, payment_dict|None)."""
+    cfg, gw = wy().cfg, wy().gateway
+    res = b.get("resource") or b.get("resource_id")
+    q = resv.quote(
+        g.conn,
+        cfg,
+        res,
+        b.get("start"),
+        minutes=b.get("minutes"),
+        hours=b.get("hours"),
+        people=b.get("people", 1)
+    )
+    plan = prepay.plan(g.conn, cfg, gw, q["amount"]) if q.get("valid") else {
+        "mode": 0, "required": False, "due": 0
+    }
+    row, created = resv.create(g.conn, cfg, account_id=account_id, resource_id=res, start=b.get("start"),
+        minutes=b.get("minutes"), hours=b.get("hours"), people=b.get("people", 1), source=source,
+        staff=staff,
+                               note=str(b.get("note", ""))[:300], idem_scope=scope, idem_key=key,
+                               force_pending=force_pending, awaiting_payment=plan["required"],
+                               required_amount=plan["due"] if plan["required"] else 0)
+    pay = None
+    ret = _return_url(b.get("return_url"))
+    if plan["mode"] and (created or row["awaiting_payment"]) and row["status"] in prepay.ACTIVE:
+        due = prepay.remaining_due(g.conn, cfg, gw, row)        # from the amount the booking owed when it was made, not from today's percentage
+        if due and plan["required"] and row["awaiting_payment"] and not skip_gateway:                # skip_gateway: the customer pays from their credit in the next call
+            # `due` becomes the amount of the transaction the customer is really sent to
+            try:
+                url, due = prepay.start_ex(g.conn, cfg, gw, row, due, ret, mobile)
+            except prepay.PrepayBusy:
+                raise resv.ResError("پرداخت در حال آغاز است؛ چند لحظه بعد دوباره امتحان کنید.")
+            except (GatewayRejected, GatewayUnavailable, prepay.PrepayError):
+                if created:
+                    resv.decide(
+                        g.conn,
+                        cfg,
+                        row["id"],
+                        "cancel",
+                        via="system",
+                        actor_name="سیستم (درگاه پرداخت در دسترس نبود)",
+                        note="gateway_error"
+                    )
+                raise resv.ResError("درگاه پرداخت در حال حاضر در دسترس نیست؛ کمی بعد تلاش کنید.")
+            pay = {"required": True, "url": url, "amount": due, "pay_by": row["pay_by"]}
+        elif due:
+            pay = {"required": False, "available": True, "amount": due}
+    return g.conn.execute("SELECT * FROM reservations WHERE id=?", (row["id"],)).fetchone(), created, pay
+
+def _pay_link(r, b, mobile=None):
+    """Start (or continue) an online payment for a reservation and return the bank URL; 422 when nothing is
+    due."""
+    cfg, gw = wy().cfg, wy().gateway
+    due = prepay.remaining_due(g.conn, cfg, gw, r)
+    if due <= 0:
+        return err(422, "nothing_to_pay", "برای این رزرو پرداخت آنلاین لازم/ممکن نیست.")
+    # report the amount of the transaction that is really opened
+    try:
+        url, due = prepay.start_ex(g.conn, cfg, gw, r, due, _return_url(b.get("return_url")), mobile)
+    except prepay.PrepayBusy:
+        return err(409, "payment_starting", "پرداخت در حال آغاز است؛ چند لحظه بعد دوباره امتحان کنید.")
+    except (GatewayRejected, GatewayUnavailable, prepay.PrepayError):
+        return err(502, "gateway_error", "درگاه پرداخت در حال حاضر در دسترس نیست.")
+    return ok({"payment": {"url": url, "amount": due}})
+
+def _guest_row(public_id, phone):
+    """Find a reservation by public id and the phone it was booked with; None when the phone is missing or
+    wrong."""
+    phone = util.norm_phone(str(phone or ""))
+    return g.conn.execute(
+        "SELECT r.*,a.phone FROM reservations r JOIN accounts a ON a.id=r.account_id WHERE r.public_id=? AND a.phone=?",
+        (public_id, phone)
+    ).fetchone() if phone else None
+
+def _whole(key, v, lo):
+    """A whole number from JSON: an int, a float with no fraction, or digits in a string (never a bool)."""
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    elif isinstance(v, str) and re.fullmatch(r"-?\d{1,15}", v.strip()):
+        v = int(v.strip())
+    if isinstance(v, bool) or not isinstance(v, int):
+        raise ValueError(f"{key} must be a whole number")
+    if (lo is not None and v < lo) or abs(v) > _INT_MAX:
+        raise ValueError(f"{key} is out of range")
+    return v
+
+def _clean_fields(raw, fields):
+    """The whitelisted fields of a posted body with their types checked and normalised (numbers to int,
+    flags to 0/1); ValueError with a fixed message for anything else, so a wrong value is never stored."""
+    out = {}
+    for k in fields:
+        if k not in raw:
+            continue
+        v = raw[k]
+        if k in _INT_MIN:
+            out[k] = _whole(k, v, _INT_MIN[k])
+        elif k in _FLAG_FIELDS:
+            out[k] = 1 if flag(raw, k) else 0
+        elif k in _PCT_FIELDS:
+            if v is not None and (
+                isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 100
+            ):
+                raise ValueError(f"{k} must be a number from 0 to 100")
+            out[k] = v
+        elif k in _TEXT_LEN:
+            lo, hi = _TEXT_LEN[k]
+            if v is None and k == "code":
+                out[k] = None
+                continue
+            if not isinstance(v, str) or not lo <= len(v.strip()) <= hi:
+                raise ValueError(f"{k} must be text of {lo} to {hi} characters")
+            out[k] = v.strip()
+        else:
+            out[k] = v
+    return out
+
+def _simple_crud(table, fields, cols):
+    """Build the create/update pair for a plain table: only whitelisted fields, every value type-checked,
+    negative prices refused, every change audited. The caller never sees database error text."""
+    def create():
+        """Insert a row from the posted fields; 422 on missing or invalid fields."""
+        try:
+            b = _clean_fields(body(), fields)
+            cols_ = list(cols) + [k for k in fields if k in b and k not in cols]
+            vals = [b[k] for k in cols_]
+            now = util.iso()
+            with tx(g.conn):
+                cur = g.conn.execute(
+                    f"INSERT INTO {table}({','.join(cols_)},created_at,updated_at) VALUES({','.join('?' * len(cols_))},?,?)",
+                    (*vals, now, now)
+                )
+                audit.log(g.conn, f"{table}.created", table, cur.lastrowid, b)
+        except (KeyError, ValueError, TypeError) as e:
+            return err(422, "invalid", f"invalid fields: {e}")
+        except Exception as e:
+            # the real cause goes to the log only: database error text must not reach the caller
+            current_app.logger.warning("%s create failed: %s", table, type(e).__name__)
+            return err(422, "invalid", "could not save")
+        return ok({"id": cur.lastrowid}, 201)
+    def update(iid):
+        """Update the permitted fields of one row; 404 when it does not exist, 422 when there is nothing to
+        update or a value is invalid."""
+        try:
+            b = _clean_fields(body(), fields)
+        except ValueError as e:
+            return err(422, "invalid", f"invalid fields: {e}")
+        if not b:
+            return err(422, "invalid", "nothing to update")
+        try:
+            with tx(g.conn):
+                if not g.conn.execute(f"SELECT 1 FROM {table} WHERE id=?", (iid,)).fetchone():
+                    return err(404, "not_found", "not found")
+                g.conn.execute(
+                    f"UPDATE {table} SET {','.join(k + '=?' for k in b)},updated_at=? WHERE id=?",
+                    (*b.values(), util.iso(), iid)
+                )
+                audit.log(g.conn, f"{table}.updated", table, iid, b)
+        except Exception as e:
+            current_app.logger.warning("%s update failed: %s", table, type(e).__name__)
+            return err(422, "invalid", "could not save")
+        return ok({"id": iid})
+    return create, update
+_mc, _mu = _simple_crud(
+    "menu_items", ("name", "category", "price", "active", "sort_order"), ("name", "price")
+)
+RES_FIELDS = (
+    "name",
+    "kind",
+    "capacity",
+    "price_per_hour",
+    "per_person",
+    "active",
+    "sort_order",
+    "description",
+    "code",
+    "whole_only",
+    "needs_approval",
+    "map_x",
+    "map_y",
+    "walkin_only"
+)
+_rc, _ru = _simple_crud("resources", RES_FIELDS, ("name", "capacity", "price_per_hour"))
+
+def rule_dict(q, names):
+    """A price rule as JSON, with the name of its resource."""
+    return {
+        k: q[k] for k in (
+            "id",
+            "name",
+            "resource_id",
+            "days",
+            "from_time",
+            "to_time",
+            "date_from",
+            "date_to",
+            "mode",
+            "value",
+            "priority",
+            "active"
+        )
+    } | {"text": pricing_svc.describe(q, names)}
+
+__all__ = [name for name in globals() if not name.startswith('__')]
