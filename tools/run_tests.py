@@ -59,14 +59,20 @@ def run(name, timeout):
     started = time.time()
     log = os.path.join(LOGDIR, name + ".log")
     try:
+        child_env = os.environ.copy()
+        child_env["PYTHONUTF8"] = "1"
+        child_env["PYTHONIOENCODING"] = "utf-8"
         proc = subprocess.run(
             [sys.executable, "-W", "ignore", "-m", "unittest", f"tests.{name}"],
             cwd=ROOT,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
+            env=child_env,
         )
-        output, code = proc.stdout + proc.stderr, proc.returncode
+        output, code = (proc.stdout or "") + (proc.stderr or ""), proc.returncode
     except subprocess.TimeoutExpired as exc:
         output = (
             (exc.stdout or b"").decode(errors="replace")
@@ -81,6 +87,9 @@ def run(name, timeout):
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser()
     parser.add_argument("words", nargs="*")
     parser.add_argument("--all", action="store_true")
