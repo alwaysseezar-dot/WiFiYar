@@ -31,12 +31,8 @@ def baseline_connect(path):
 
 
 def candidate_connect(path):
-    """Reuse the persistent WAL mode and retain all per-connection safeguards."""
-    conn = sqlite3.connect(path, factory=db.Conn, timeout=20, isolation_level=None)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys=ON")
-    conn.execute("PRAGMA synchronous=FULL")
-    return conn
+    """Use the exact optimized request-connection path from the application."""
+    return db.connect(path, ensure_wal=False)
 
 
 def validate_connection(connect, path):
