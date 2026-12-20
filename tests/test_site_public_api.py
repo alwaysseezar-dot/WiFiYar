@@ -4,7 +4,8 @@ from datetime import timedelta
 from zoneinfo import ZoneInfo
 from tests.support.web import WebEnv
 from tests.support.fake_telegram import FakeTelegram
-from wifiyar import util, cli
+from wifiyar import util, cli, settings
+from wifiyar.services import pricing, reservations as resv
 
 ORIGIN = "https://cafepi.example"
 class Base(unittest.TestCase):
@@ -56,6 +57,66 @@ class Base(unittest.TestCase):
         return self.e.conn.execute("SELECT * FROM reservations ORDER BY id").fetchall()
 
 class TestPricing(Base):
+    def test_bulk_calendar_reads_match_single_resource_reads(self):
+        aid = self._acct()
+        start = self.at(10)
+        created = self.site.jpost(
+            "/api/v1/reservations",
+            {"account_id": aid, "resource_id": "s6", "start": start, "hours": 1},
+            headers=self.H
+        )
+        self.assertEqual(created.status_code, 201, created.get_json())
+        settings.set_many(self.e.conn, {"seat_block_minutes": 30})
+        rid = self.e.conn.execute("SELECT id FROM resources WHERE code='s1'").fetchone()["id"]
+        self.e.conn.execute(
+            "INSERT INTO seat_sessions(public_id,resource_id,people,status,started_at,created_at) "
+            "VALUES(?,?,1,'active',?,?)",
+            ("seat-batch-test", rid, util.iso(util.now()), util.iso())
+        )
+        resources = self.e.conn.execute(
+            "SELECT id FROM resources WHERE active=1 AND walkin_only=0 ORDER BY sort_order,id"
+        ).fetchall()
+        ids = [row["id"] for row in resources]
+        lo = resv.parse_start(self.e.cfg, start)
+        hi = lo + timedelta(hours=1)
+        expected = {
+            resource_id: resv._concurrent(self.e.conn, resource_id, lo, hi)
+            for resource_id in ids
+        }
+        actual = resv._concurrent_many(self.e.conn, ids, lo, hi)
+        self.assertEqual(actual, expected)
+        bulk_rules = pricing.load_many(self.e.conn, ids)
+        for resource_id in ids:
+            self.assertEqual(
+                [dict(row) for row in bulk_rules[resource_id]],
+                [dict(row) for row in pricing.load(self.e.conn, resource_id)]
+            )
+
+    def test_day_grid_uses_batched_occupancy_and_pricing_queries(self):
+        day = self.at(10).split("T")[0]
+        statements = []
+        self.e.conn.set_trace_callback(statements.append)
+        try:
+            grid = resv.day_grid(self.e.conn, self.e.cfg, day)
+        finally:
+            self.e.conn.set_trace_callback(None)
+        self.assertEqual(len(grid["resources"]), 7)
+        self.assertEqual(
+            sum("FROM reservations r JOIN resources s" in sql for sql in statements),
+            1,
+            "all reservation occupancy is fetched in one query"
+        )
+        self.assertEqual(
+            sum("FROM seat_sessions s JOIN resources r" in sql for sql in statements),
+            1,
+            "all active seated customers are fetched in one query"
+        )
+        self.assertEqual(
+            sum("FROM price_rules" in sql for sql in statements),
+            1,
+            "all pricing rules are fetched in one query"
+        )
+
     def test_peak_pricing_per_slot_and_per_space(self):
         self.assertEqual(self.quote("s6", self.at(17), 2)["amount"], 250000 + 350000)
         self.assertEqual(self.quote("s6", self.at(18), 2)["amount"], 700000)

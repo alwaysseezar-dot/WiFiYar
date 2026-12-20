@@ -180,6 +180,51 @@ def _concurrent(conn, resource_id, start, end, exclude=None, seats=True):
                 if s0 < end and s1 > start:
                     out.append((s0, s1, s["capacity"] if s["whole_only"] else s["people"]))
     return out
+def _concurrent_many(conn, resource_ids, start, end, seats=True):
+    """Fetch occupancy for many resources using one reservation query and at most one seat query."""
+    ids = tuple(dict.fromkeys(int(rid) for rid in resource_ids))
+    out = {rid: [] for rid in ids}
+    if not ids:
+        return out
+    marks = ",".join("?" for _ in ids)
+    params = (*ids, util.iso(end), util.iso(start))
+    rows = conn.execute(
+        f"""SELECT r.resource_id,r.starts_at,r.ends_at,
+                   CASE WHEN s.whole_only=1 THEN s.capacity ELSE r.people END people
+            FROM reservations r JOIN resources s ON s.id=r.resource_id
+            WHERE r.resource_id IN ({marks})
+              AND r.status IN ('pending','confirmed','checked_in')
+              AND r.starts_at<? AND r.ends_at>?""",
+        params
+    ).fetchall()
+    for row in rows:
+        out[row["resource_id"]].append(
+            (util.parse(row["starts_at"]), util.parse(row["ends_at"]), row["people"])
+        )
+    if seats:
+        block = settings.get(conn, "seat_block_minutes")
+        if block > 0:
+            now = util.now()
+            seat_rows = conn.execute(
+                f"""SELECT s.resource_id,s.started_at,s.people,r.whole_only,r.capacity
+                    FROM seat_sessions s JOIN resources r ON r.id=s.resource_id
+                    WHERE s.resource_id IN ({marks})
+                      AND s.status='active' AND r.walkin_only=0""",
+                ids
+            ).fetchall()
+            for row in seat_rows:
+                started = util.parse(row["started_at"])
+                ends = max(now, started) + timedelta(minutes=block)
+                if started < end and ends > start:
+                    out[row["resource_id"]].append(
+                        (started, ends, row["capacity"] if row["whole_only"] else row["people"])
+                    )
+    return out
+
+
+def _used_at(rows, t):
+    """People already using the space at time `t`."""
+    return sum(p for s, e, p in rows if s <= t < e)
 def _used_at(rows, t):
     """People already using the space at time `t`."""
     return sum(p for s, e, p in rows if s <= t < e)
@@ -573,11 +618,16 @@ def day_grid(conn, cfg, day):
     now = util.now()
     slot = pol["slot_minutes"]
     out = []
-    for r in conn.execute(
+    resources = conn.execute(
         "SELECT * FROM resources WHERE active=1 AND walkin_only=0 ORDER BY sort_order,id"
-    ).fetchall():
-        rows = _concurrent(conn, r["id"], t0.astimezone(timezone.utc), t1.astimezone(timezone.utc))
-        rules = pricing.load(conn, r["id"])
+    ).fetchall()
+    ids = [r["id"] for r in resources]
+    lo, hi = t0.astimezone(timezone.utc), t1.astimezone(timezone.utc)
+    occupancy = _concurrent_many(conn, ids, lo, hi)
+    rules_by_resource = pricing.load_many(conn, ids)
+    for r in resources:
+        rows = occupancy[r["id"]]
+        rules = rules_by_resource[r["id"]]
         need = r["capacity"] if r["whole_only"] else 1
         slots = []
         cur = t0
