@@ -1,0 +1,42 @@
+name: WiFiYar macOS regression
+
+on:
+  push:
+    branches: [optimization]
+  pull_request:
+    branches: [optimization]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Keep macOS runs independent from the Linux/Windows matrix and never cancel
+# an in-progress macOS run because a newer commit arrived.
+concurrency:
+  group: wifiyar-macos-regression-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  macos:
+    name: macOS / Python 3.12 (full)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Apply project source formatting
+        run: python tools/reflow.py
+      - name: Compile application and tests
+        run: python -m compileall -q wifiyar tests tools
+      - name: Run full regression suite
+        run: python tools/run_tests.py -t 240 -j 4
