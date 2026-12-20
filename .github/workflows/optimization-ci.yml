@@ -3,8 +3,40 @@ name: WiFiYar optimization CI
 on:
   push:
     branches: [optimization]
+    paths:
+      - "wifiyar/**"
+      - "tests/**"
+      - "tools/**"
+      - "site/**"
+      - "mikrotik/**"
+      - "windows/**"
+      - "deploy/**"
+      - "requirements*.txt"
+      - "wsgi.py"
+      - "*.bat"
+      - "*.ps1"
+      - ".env.example"
+      - "pyproject.toml"
+      - "setup.cfg"
+      - "tox.ini"
   pull_request:
     branches: [optimization]
+    paths:
+      - "wifiyar/**"
+      - "tests/**"
+      - "tools/**"
+      - "site/**"
+      - "mikrotik/**"
+      - "windows/**"
+      - "deploy/**"
+      - "requirements*.txt"
+      - "wsgi.py"
+      - "*.bat"
+      - "*.ps1"
+      - ".env.example"
+      - "pyproject.toml"
+      - "setup.cfg"
+      - "tox.ini"
   workflow_dispatch:
 
 permissions:
@@ -87,21 +119,3 @@ jobs:
         if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.12'
         continue-on-error: true
         run: python tools/benchmark_portal.py --devices 100 --rounds 1
-
-  package:
-    name: Package optimized source archive
-    runs-on: ubuntu-24.04
-    needs: test
-    if: success()
-    steps:
-      - name: Checkout tested commit
-        uses: actions/checkout@v4
-      - name: Create source archive from tracked files
-        run: git archive --format=zip --prefix=WiFiYar-optimization/ HEAD -o WiFiYar-optimization.zip
-      - name: Upload optimized source archive
-        uses: actions/upload-artifact@v4
-        with:
-          name: WiFiYar-optimization-source
-          path: WiFiYar-optimization.zip
-          if-no-files-found: error
-          retention-days: 7
