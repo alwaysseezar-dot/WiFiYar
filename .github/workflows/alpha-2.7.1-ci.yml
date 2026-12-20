@@ -5,11 +5,7 @@ on:
     branches:
       - optimization-alpha-2.7.1
     paths:
-      - "wifiyar/**"
-      - "tests/**"
-      - "tools/**"
-      - "site/**"
-      - "requirements.txt"
+      - "WiFiYar-alpha-2.7.1-payment-fix (1).zip"
       - ".github/workflows/alpha-2.7.1-ci.yml"
   workflow_dispatch:
 
@@ -24,7 +20,7 @@ jobs:
   tests:
     name: Python ${{ matrix.python-version }} full suite
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -32,22 +28,61 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Extract the exact Alpha 2.7.1 archive
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          archive = Path("WiFiYar-alpha-2.7.1-payment-fix (1).zip")
+          if not archive.is_file():
+              raise SystemExit(f"Missing exact source archive: {archive}")
+          target = Path(os.environ["RUNNER_TEMP"]) / "wifiyar-alpha-2.7.1"
+          target.mkdir(parents=True, exist_ok=True)
+          with zipfile.ZipFile(archive) as z:
+              names = [n for n in z.namelist() if not n.endswith("/")]
+              reqs = [n for n in names if n.endswith("requirements.txt")]
+              prefixes = [n[:-len("requirements.txt")] for n in reqs
+                          if n[:-len("requirements.txt")] + "wifiyar/__init__.py" in names]
+              if len(prefixes) != 1:
+                  raise SystemExit(f"Could not identify one project root: {prefixes}")
+              prefix = prefixes[0]
+              for name in names:
+                  if not name.startswith(prefix):
+                      continue
+                  rel = PurePosixPath(name[len(prefix):])
+                  if rel.is_absolute() or ".." in rel.parts:
+                      raise SystemExit(f"Unsafe archive path: {name}")
+                  if not rel.parts:
+                      continue
+                  out = target.joinpath(*rel.parts)
+                  out.parent.mkdir(parents=True, exist_ok=True)
+                  out.write_bytes(z.read(name))
+          if not (target / "wifiyar" / "__init__.py").is_file():
+              raise SystemExit("Extracted project is missing wifiyar/__init__.py")
+          if not (target / "tests").is_dir():
+              raise SystemExit("Extracted project is missing tests/")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              env.write(f"PROJECT_DIR={target}\n")
+          print(f"Extracted {archive} to {target}")
+          print(f"Project files: {sum(1 for p in target.rglob('*') if p.is_file())}")
+          PY
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-          cache: pip
-          cache-dependency-path: requirements.txt
-      - name: Install project dependencies
+      - name: Install exact project dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
+          python -m pip install -r "$PROJECT_DIR/requirements.txt"
           python -m pip install playwright
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
-      - name: Compile Python sources
-        run: python -m compileall -q wifiyar tests tools
+      - name: Compile Alpha 2.7.1 sources
+        run: cd "$PROJECT_DIR" && python -m compileall -q wifiyar tests tools
       - name: Static checks
-        run: python tools/check_code.py
+        run: cd "$PROJECT_DIR" && python tools/check_code.py
       - name: Full test suite (including browser tests)
-        run: python tools/run_tests.py --all -t 240 -j 4
+        run: cd "$PROJECT_DIR" && python tools/run_tests.py --all -t 240 -j 4
