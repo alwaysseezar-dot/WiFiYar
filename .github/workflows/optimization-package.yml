@@ -1,0 +1,37 @@
+name: WiFiYar optimization package
+
+on:
+  push:
+    branches: [optimization]
+    paths:
+      - "PACKAGE_OPTIMIZATION_REQUEST.txt"
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "Branch, tag, or commit SHA to package"
+        required: false
+        default: "optimization"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build source ZIP (separate from tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout requested source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.source_ref || github.sha }}
+      - name: Create source archive
+        run: git archive --format=zip --prefix=WiFiYar-optimization/ HEAD -o WiFiYar-optimization.zip
+      - name: Upload source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: WiFiYar-optimization-source
+          path: WiFiYar-optimization.zip
+          if-no-files-found: error
+          retention-days: 7
