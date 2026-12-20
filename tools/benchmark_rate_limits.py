@@ -91,8 +91,13 @@ def main(argv=None):
     with tempfile.TemporaryDirectory(prefix="wifiyar-ratelimit-") as tmp:
         baseline_path = os.path.join(tmp, "baseline.sqlite3")
         optimized_path = os.path.join(tmp, "optimized.sqlite3")
-        db.connect(baseline_path).close()
-        db.connect(optimized_path).close()
+        # Build each temporary database from the real project schema before benchmarking.
+        for path in (baseline_path, optimized_path):
+            conn = db.connect(path, ensure_wal=True)
+            try:
+                db.migrate(conn)
+            finally:
+                conn.close()
         baseline = measure(baseline_path, legacy_rate_limits, args.requests, args.workers)
         optimized = measure(optimized_path, security.rate_limits, args.requests, args.workers)
 
