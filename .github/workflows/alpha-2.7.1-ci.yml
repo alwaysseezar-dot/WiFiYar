@@ -7,6 +7,7 @@ on:
     paths:
       - "WiFiYar-alpha-2.7.1-payment-fix (1).zip"
       - "tests/test_code_style.py"
+      - "tools/benchmark_sqlite.py"
       - ".github/workflows/alpha-2.7.1-ci.yml"
   workflow_dispatch:
 
@@ -87,5 +88,9 @@ jobs:
         run: cd "$PROJECT_DIR" && python -m compileall -q wifiyar tests tools
       - name: Static checks
         run: cd "$PROJECT_DIR" && python tools/check_code.py
+      - name: Add reproducible benchmark harness
+        run: cp tools/benchmark_sqlite.py "$PROJECT_DIR/tools/benchmark_sqlite.py"
+      - name: Measure SQLite connection setup
+        run: cd "$PROJECT_DIR" && python tools/benchmark_sqlite.py --iterations 1000 --workers 8
       - name: Full test suite (including browser tests)
         run: cd "$PROJECT_DIR" && python tools/run_tests.py --all -t 240 -j 4
