@@ -6,6 +6,7 @@ on:
       - optimization-alpha-2.7.1
     paths:
       - "WiFiYar-alpha-2.7.1-payment-fix (1).zip"
+      - "tests/test_code_style.py"
       - ".github/workflows/alpha-2.7.1-ci.yml"
   workflow_dispatch:
 
@@ -69,6 +70,8 @@ jobs:
           print(f"Extracted {archive} to {target}")
           print(f"Project files: {sum(1 for p in target.rglob('*') if p.is_file())}")
           PY
+      - name: Apply Python 3.11-compatible style test
+        run: cp tests/test_code_style.py "$PROJECT_DIR/tests/test_code_style.py"
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
