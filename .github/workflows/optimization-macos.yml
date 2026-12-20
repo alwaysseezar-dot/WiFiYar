@@ -3,8 +3,40 @@ name: WiFiYar macOS regression
 on:
   push:
     branches: [optimization]
+    paths:
+      - "wifiyar/**"
+      - "tests/**"
+      - "tools/**"
+      - "site/**"
+      - "mikrotik/**"
+      - "windows/**"
+      - "deploy/**"
+      - "requirements*.txt"
+      - "wsgi.py"
+      - "*.bat"
+      - "*.ps1"
+      - ".env.example"
+      - "pyproject.toml"
+      - "setup.cfg"
+      - "tox.ini"
   pull_request:
     branches: [optimization]
+    paths:
+      - "wifiyar/**"
+      - "tests/**"
+      - "tools/**"
+      - "site/**"
+      - "mikrotik/**"
+      - "windows/**"
+      - "deploy/**"
+      - "requirements*.txt"
+      - "wsgi.py"
+      - "*.bat"
+      - "*.ps1"
+      - ".env.example"
+      - "pyproject.toml"
+      - "setup.cfg"
+      - "tox.ini"
   workflow_dispatch:
 
 permissions:
