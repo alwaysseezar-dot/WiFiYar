@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 # Keep macOS runs independent from the Linux/Windows matrix and never cancel
 # an in-progress macOS run because a newer commit arrived.
@@ -40,3 +41,44 @@ jobs:
         run: python -m compileall -q wifiyar tests tools
       - name: Run full regression suite
         run: python tools/run_tests.py -t 240 -j 4
+
+  # macOS hosted runners can be unavailable for ~15 minutes. GitHub then
+  # cancels the job before assigning a runner (runner_id=0, steps=[]).
+  # Retry ONLY that infrastructure case, never a test/build failure.
+  retry_unstarted_macos:
+    name: Retry macOS only when no runner was assigned
+    runs-on: ubuntu-latest
+    needs: macos
+    if: >-
+      always() &&
+      needs.macos.result == 'cancelled' &&
+      github.run_attempt < 3 &&
+      github.event_name != 'pull_request'
+    steps:
+      - name: Retry only an unstarted macOS job (maximum 3 total attempts)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          jobs_json="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100")"
+          job_id="$(printf '%s' "$jobs_json" | jq -r '
+            [.jobs[]
+              | select(.name == "macOS / Python 3.12 (full)")
+              | select(.conclusion == "cancelled")
+              | select(.runner_id == 0)
+              | select((.steps | length) == 0)
+              | .id][0] // empty
+          ')"
+
+          if [[ -z "$job_id" ]]; then
+            echo "No unstarted macOS runner-allocation cancellation found; no retry."
+            exit 0
+          fi
+
+          echo "Confirmed infrastructure-only cancellation: job $job_id had runner_id=0 and zero steps."
+          echo "Requesting retry of this macOS job only (attempt $((GITHUB_RUN_ATTEMPT + 1)) of 3)."
+          gh api --method POST "repos/$GH_REPO/actions/jobs/$job_id/rerun"
