@@ -131,29 +131,51 @@ def quote(conn, cfg, ident, start, minutes=None, hours=None, people=1):
             "needs_approval": bool(r["needs_approval"]) or not pol["auto_confirm"]}
 
 def day_summary(conn, cfg, day):
-    """For the map: per space, how many of the day's slots still have room."""
-    out = []
-    for r in conn.execute(
+    """For the map: availability for every space, using one shared occupancy read."""
+    pol = settings.get_all(conn)
+    resources = conn.execute(
         "SELECT * FROM resources WHERE active=1 AND walkin_only=0 ORDER BY sort_order,id"
-    ).fetchall():
-        a = availability(conn, cfg, r["id"], day)
+    ).fetchall()
+    # Preserve the empty-floor behavior: no resources means an empty summary, even for an unused date.
+    if not resources:
+        return []
+    tz = _tz(cfg)
+    try:
+        d = datetime.strptime(day, "%Y-%m-%d").date()
+    except ValueError:
+        raise ResError("تاریخ نامعتبر است.")
+    base = datetime(d.year, d.month, d.day, tzinfo=tz)
+    t0 = base + timedelta(minutes=_t(pol["open_time"]))
+    t1 = base + timedelta(minutes=_t(pol["close_time"]))
+    lo, hi = t0.astimezone(timezone.utc), t1.astimezone(timezone.utc)
+    ids = [r["id"] for r in resources]
+    occupancy = _concurrent_many(
+        conn, ids, lo, hi, seat_block_minutes=pol["seat_block_minutes"]
+    )
+    now = util.now()
+    out = []
+    for r in resources:
         need = r["capacity"] if r["whole_only"] else 1
-        usable = [x for x in a["slots"] if x["start"] and x["free"] >= need]
-        total = [x for x in a["slots"]]
-        past = sum(
-            1 for x in total if x["free"] == 0
-            and util.parse(x["start"].replace("Z", "").split(".")[0] + "Z") <= util.now()
-        )
-        counted = len(total) - past
+        free_slots = total_slots = 0
+        rows = occupancy[r["id"]]
+        cur = t0
+        while cur < t1:
+            instant = cur.astimezone(timezone.utc)
+            if instant > now:
+                total_slots += 1
+                free = max(0, r["capacity"] - _used_at(rows, instant))
+                if free >= need:
+                    free_slots += 1
+            cur += timedelta(minutes=pol["slot_minutes"])
         out.append(
             {
                 "id": r["id"],
                 "code": r["code"],
                 "name": r["name"],
-                "free_slots": len(usable),
-                "total_slots": counted,
-                "status": "full" if counted
-                and not usable else ("free" if len(usable) == counted else "partial")
+                "free_slots": free_slots,
+                "total_slots": total_slots,
+                "status": "full" if total_slots and not free_slots
+                else ("free" if free_slots == total_slots else "partial")
             }
         )
     return out
@@ -180,7 +202,7 @@ def _concurrent(conn, resource_id, start, end, exclude=None, seats=True):
                 if s0 < end and s1 > start:
                     out.append((s0, s1, s["capacity"] if s["whole_only"] else s["people"]))
     return out
-def _concurrent_many(conn, resource_ids, start, end, seats=True):
+def _concurrent_many(conn, resource_ids, start, end, seats=True, seat_block_minutes=None):
     """Fetch occupancy for many resources using one reservation query and at most one seat query."""
     ids = tuple(dict.fromkeys(int(rid) for rid in resource_ids))
     out = {rid: [] for rid in ids}
@@ -202,7 +224,10 @@ def _concurrent_many(conn, resource_ids, start, end, seats=True):
             (util.parse(row["starts_at"]), util.parse(row["ends_at"]), row["people"])
         )
     if seats:
-        block = settings.get(conn, "seat_block_minutes")
+        block = (
+            settings.get(conn, "seat_block_minutes")
+            if seat_block_minutes is None else int(seat_block_minutes)
+        )
         if block > 0:
             now = util.now()
             seat_rows = conn.execute(
@@ -623,7 +648,7 @@ def day_grid(conn, cfg, day):
     ).fetchall()
     ids = [r["id"] for r in resources]
     lo, hi = t0.astimezone(timezone.utc), t1.astimezone(timezone.utc)
-    occupancy = _concurrent_many(conn, ids, lo, hi)
+    occupancy = _concurrent_many(conn, ids, lo, hi, seat_block_minutes=pol["seat_block_minutes"])
     rules_by_resource = pricing.load_many(conn, ids)
     for r in resources:
         rows = occupancy[r["id"]]

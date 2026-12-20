@@ -92,6 +92,58 @@ class TestPricing(Base):
                 [dict(row) for row in pricing.load(self.e.conn, resource_id)]
             )
 
+    def test_day_summary_matches_single_space_availability_and_batches_reads(self):
+        day = self.at(10).split("T")[0]
+        aid = self._acct()
+        for code, hour in (("s4", 10), ("s1", 12)):
+            response = self.site.jpost(
+                "/api/v1/reservations",
+                {"account_id": aid, "resource_id": code, "start": self.at(hour), "hours": 1},
+                headers=self.H
+            )
+            self.assertEqual(response.status_code, 201, response.get_json())
+        settings.set_many(self.e.conn, {"seat_block_minutes": 30})
+        resources = self.e.conn.execute(
+            "SELECT * FROM resources WHERE active=1 AND walkin_only=0 ORDER BY sort_order,id"
+        ).fetchall()
+        expected = []
+        for resource in resources:
+            data = resv.availability(self.e.conn, self.e.cfg, resource["id"], day)
+            need = resource["capacity"] if resource["whole_only"] else 1
+            usable = [slot for slot in data["slots"] if slot["start"] and slot["free"] >= need]
+            total = data["slots"]
+            past = sum(
+                1 for slot in total if slot["free"] == 0
+                and util.parse(slot["start"].replace("Z", "").split(".")[0] + "Z") <= util.now()
+            )
+            counted = len(total) - past
+            expected.append({
+                "id": resource["id"],
+                "code": resource["code"],
+                "name": resource["name"],
+                "free_slots": len(usable),
+                "total_slots": counted,
+                "status": "full" if counted and not usable
+                else ("free" if len(usable) == counted else "partial")
+            })
+        statements = []
+        self.e.conn.set_trace_callback(statements.append)
+        try:
+            actual = resv.day_summary(self.e.conn, self.e.cfg, day)
+        finally:
+            self.e.conn.set_trace_callback(None)
+        self.assertEqual(actual, expected)
+        self.assertEqual(
+            sum("FROM reservations r JOIN resources s" in sql for sql in statements),
+            1,
+            "all reservation occupancy is fetched once"
+        )
+        self.assertEqual(
+            sum("FROM seat_sessions s JOIN resources r" in sql for sql in statements),
+            1,
+            "all active seated customers are fetched once"
+        )
+
     def test_day_grid_uses_batched_occupancy_and_pricing_queries(self):
         day = self.at(10).split("T")[0]
         statements = []
