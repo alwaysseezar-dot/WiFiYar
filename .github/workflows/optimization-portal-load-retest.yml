@@ -1,0 +1,39 @@
+name: WiFiYar portal load retest
+
+on:
+  push:
+    branches: [optimization]
+    paths:
+      - "PORTAL_LOAD_RETEST.txt"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wifiyar-portal-load-retest
+  cancel-in-progress: true
+
+jobs:
+  portal_load:
+    name: Linux / Python 3.12 / portal load only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout requested source
+        uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install runtime dependencies
+        id: dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Portal load acceptance (50 concurrent clients)
+        run: python tools/benchmark_portal.py --devices 50 --rounds 1
+      - name: Portal stress observation (100 concurrent clients)
+        if: ${{ always() && steps.dependencies.outcome == 'success' }}
+        run: python tools/benchmark_portal.py --devices 100 --rounds 1
