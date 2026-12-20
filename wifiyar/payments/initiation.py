@@ -1,5 +1,6 @@
 """Transaction initiation and idempotent start claims."""
 from .common import *
+from .common import PaymentError
 
 def mark_unknown_initiation(conn, claim, why):
     """The start claim `claim` never learned what the gateway did. Keep the row as a failed, flagged record

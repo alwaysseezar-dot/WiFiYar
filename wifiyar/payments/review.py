@@ -1,5 +1,6 @@
 """Human review queue and manual payment resolution."""
 from .common import *
+from .common import PaymentError
 from .verification import _verify_and_fulfil, _finish_paid, _recheck_expired
 from .reconciliation import _check_unknown_initiations
 

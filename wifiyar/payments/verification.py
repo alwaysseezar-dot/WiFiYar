@@ -1,5 +1,6 @@
 """Gateway callbacks, verification and fulfilment."""
 from .common import *
+from .common import PaymentError
 
 def handle_callback(conn, cfg, gw, args):
     """Idempotent. Returns (state, order_row|None, newly_fulfilled) with state in success|failed|pending|unknown."""
