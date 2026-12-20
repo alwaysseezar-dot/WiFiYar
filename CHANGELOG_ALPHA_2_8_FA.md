@@ -2,6 +2,8 @@
 
 
 ## بازآرایی ساختاری — شاخهٔ refactor/alpha-2.8-structure
+- سازگاری hook داخلی `payments.service._ask` با ماژول verification حفظ شد تا آزمون‌های race و ابزارهای تشخیصی قدیمی بدون تغییر قرارداد به کار ادامه دهند.
+- تست route registry تعداد واقعی ۸۴ rule پنل را نیز کنترل می‌کند (۶۶ تابع view، بعضی با چند decorator HTTP).
 
 - API و پنل مدیریت به فایل‌های دامنه‌ای کوچک‌تر تقسیم شدند؛ blueprint اصلی و نام مسیرها/endpointها حفظ می‌شوند.
 - زیرسیستم پرداخت به initiation، verification، reconciliation و review تقسیم شد؛ payments.service به‌عنوان facade سازگار باقی ماند.

@@ -2,6 +2,12 @@
 from .common import *
 from .common import PaymentError
 
+def _ask_current(gw, pay):
+    """Use the facade hook so existing callers can instrument payment verification."""
+    from . import service
+    return service._ask(gw, pay)
+
+
 def handle_callback(conn, cfg, gw, args):
     """Idempotent. Returns (state, order_row|None, newly_fulfilled) with state in success|failed|pending|unknown."""
     authority, flag = gw.parse_callback(args)
@@ -21,7 +27,7 @@ def handle_callback(conn, cfg, gw, args):
         if (pay["last_error"] or "").startswith("manual:"):
             # a human said "not paid". If the BANK now proves "paid" the proof wins (a wrongly rejected -50 or
             # a reject that raced the money); anything else stays rejected.
-            kind, vr = _ask(gw, pay)
+            kind, vr = _ask_current(gw, pay)
             if kind == "paid":
                 return _verify_and_fulfil(conn, cfg, gw, pay, proof=vr)
         return "failed", order, False
@@ -36,7 +42,7 @@ def handle_callback(conn, cfg, gw, args):
             pay["id"],
             args.get("Status")
         )
-        kind, _vr = _ask(gw, pay)
+        kind, _vr = _ask_current(gw, pay)
         # the answer we already hold IS the verification: no second ask, no window for a racing reject
         if kind == "paid":
             return _verify_and_fulfil(conn, cfg, gw, pay, proof=_vr)
@@ -220,7 +226,7 @@ def _recheck_expired(conn, cfg, gw, pay, scheduled=False):
     """A payment we marked failed only because the page expired. Ask the gateway again: if the customer did pay (late), revive the payment and its
     subject and fulfil. Only the worker's scheduled checks touch the retry bookkeeping (a customer's own callback must not burn attempts); after
     EXPIRED_RECHECKS answers that were not a definitive "unpaid" the payment is flagged for a human (needs_review) and re-asked every REVIEW_RETRY_H."""
-    kind, vr = _ask(gw, pay)
+    kind, vr = _ask_current(gw, pay)
     if kind == "paid":
         with tx(conn):
             n = conn.execute("UPDATE payments SET status='verify_pending',last_error='late payment found after expiry',needs_review=0,review_since=NULL,next_check_at=NULL,updated_at=? WHERE id=? AND status='failed' AND last_error=?",
@@ -302,7 +308,7 @@ def _recheck_expired(conn, cfg, gw, pay, scheduled=False):
 def _verify_and_fulfil_soft(conn, cfg, gw, pay, scheduled=False):
     """Like _verify_and_fulfil, but a gateway refusal on an *initiated* (maybe never paid) payment is not final yet."""
     if pay["status"] in ("initiated", "callback_failed"):
-        kind, vr = _ask(gw, pay)
+        kind, vr = _ask_current(gw, pay)
         if kind == "mismatch":
             # same as the customer-callback path: out of 'initiated' so the TTL sweep cannot fail it nor
             # expire its order, and the review queue keeps re-asking
