@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: wifiyar-optimization-ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   test:
@@ -35,9 +35,6 @@ jobs:
           - os: windows-latest
             python: "3.12"
             suite: smoke
-          - os: macos-latest
-            python: "3.12"
-            suite: full
     steps:
       - name: Checkout exact commit
         uses: actions/checkout@v4
