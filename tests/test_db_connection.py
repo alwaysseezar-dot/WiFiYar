@@ -30,7 +30,7 @@ class TestDatabaseConnection(unittest.TestCase):
         """The request path must retain foreign keys and FULL sync without setting journal mode."""
         fake = FakeConnection()
         with mock.patch.object(db.sqlite3, "connect", return_value=fake):
-            conn = db.connect(":memory:", ensure_wal=False)
+            conn = db.connect("/tmp/wifiyar-request-test.db", ensure_wal=False)
         self.assertIs(conn, fake)
         self.assertEqual(
             fake.statements,
@@ -42,18 +42,22 @@ class TestDatabaseConnection(unittest.TestCase):
         """The default startup path must initialize WAL for a file-backed database."""
         fake = FakeConnection()
         with mock.patch.object(db.sqlite3, "connect", return_value=fake):
-            conn = db.connect(":memory:", ensure_wal=True)
+            conn = db.connect("/tmp/wifiyar-startup-test.db", ensure_wal=True)
         self.assertIs(conn, fake)
         self.assertEqual(
             fake.statements,
-            ["PRAGMA foreign_keys=ON", "PRAGMA synchronous=FULL"],
+            [
+                "PRAGMA foreign_keys=ON",
+                "PRAGMA journal_mode=WAL",
+                "PRAGMA synchronous=FULL",
+            ],
         )
 
-    def test_file_connection_runs_wal_setup_when_requested(self):
-        """Explicit WAL initialization must remain available for startup and migration paths."""
+    def test_memory_database_never_runs_wal_setup(self):
+        """In-memory SQLite must not be switched into WAL mode."""
         fake = FakeConnection()
         with mock.patch.object(db.sqlite3, "connect", return_value=fake):
-            conn = db.connect("/tmp/wifiyar-test.db", ensure_wal=True)
+            conn = db.connect(":memory:", ensure_wal=True)
         self.assertIs(conn, fake)
         self.assertEqual(
             fake.statements,
