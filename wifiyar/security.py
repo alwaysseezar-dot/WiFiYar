@@ -141,6 +141,25 @@ def rate_limit(conn, key, limit, window_s):
             "SELECT count FROM rate_limits WHERE key=? AND window_start=?", (key, ws)
         ).fetchone()["count"]
     return c <= limit
+def rate_limits(conn, checks):
+    """Count several fixed-window limits under one write lock; stop at the first rejection."""
+    now = int(util.now().timestamp())
+    with tx(conn):
+        for key, limit, window_s in checks:
+            ws = now // window_s * window_s
+            conn.execute(
+                "INSERT INTO rate_limits(key,window_start,count) VALUES(?,?,1) "
+                "ON CONFLICT(key,window_start) DO UPDATE SET count=count+1",
+                (key, ws)
+            )
+            count = conn.execute(
+                "SELECT count FROM rate_limits WHERE key=? AND window_start=?", (key, ws)
+            ).fetchone()["count"]
+            if count > limit:
+                return False
+    return True
+
+
 def rate_blocked(conn, key, limit, window_s):
     """True if the budget of the current window is already used up. Reads only; does not count."""
     ws = int(util.now().timestamp()) // window_s * window_s
