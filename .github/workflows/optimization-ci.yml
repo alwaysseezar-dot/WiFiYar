@@ -60,6 +60,7 @@ jobs:
         run: python tools/run_tests.py -t 240 -j 4
       - name: Normalize shell script line endings on Windows
         if: matrix.suite == 'smoke'
+        shell: bash
         run: |
           python - <<'PY'
           from pathlib import Path
