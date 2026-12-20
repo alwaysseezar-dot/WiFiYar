@@ -8,6 +8,10 @@ on:
       - "WiFiYar-alpha-2.7.1-payment-fix (1).zip"
       - "tests/test_code_style.py"
       - "tests/test_db_connection.py"
+      - "tests/test_rate_limits_batch.py"
+      - "tools/apply_perf_patches.py"
+      - "wifiyar/security.py"
+      - "wifiyar/web/portal.py"
       - "wifiyar/db.py"
       - "wifiyar/web/__init__.py"
       - "tools/benchmark_sqlite.py"
@@ -79,8 +83,11 @@ jobs:
         run: |
           cp tests/test_code_style.py "$PROJECT_DIR/tests/test_code_style.py"
           cp tests/test_db_connection.py "$PROJECT_DIR/tests/test_db_connection.py"
+          cp tests/test_rate_limits_batch.py "$PROJECT_DIR/tests/test_rate_limits_batch.py"
           cp wifiyar/db.py "$PROJECT_DIR/wifiyar/db.py"
           cp wifiyar/web/__init__.py "$PROJECT_DIR/wifiyar/web/__init__.py"
+          cp tools/apply_perf_patches.py "$PROJECT_DIR/tools/apply_perf_patches.py"
+          cd "$PROJECT_DIR" && python tools/apply_perf_patches.py
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
