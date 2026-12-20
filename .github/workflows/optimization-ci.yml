@@ -50,6 +50,18 @@ jobs:
           python -m pip install -r requirements.txt
       - name: Apply project source formatting
         run: python tools/reflow.py
+      - name: Package optimized source archive
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.12'
+        run: |
+          python -c "import shutil; shutil.make_archive('WiFiYar-optimization', 'zip', '.', logger=None)"
+      - name: Upload optimized source archive
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: WiFiYar-optimization-source
+          path: WiFiYar-optimization.zip
+          if-no-files-found: error
+          retention-days: 7
       - name: Compile application and tests
         run: python -m compileall -q wifiyar tests tools
       - name: Run full regression suite
