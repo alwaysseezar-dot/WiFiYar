@@ -1,6 +1,7 @@
 """Scheduled reconciliation of pending and ambiguous payments."""
 from .common import *
-from .verification import _verify_and_fulfil, _verify_and_fulfil_soft
+from .initiation import mark_unknown_initiation
+from .verification import _verify_and_fulfil, _verify_and_fulfil_soft, _recheck_expired
 
 def reconcile(conn, cfg, gw):
     """Re-verify payments stuck in verifying/verify_pending, and old 'initiated' ones whose callback never arrived (verify is idempotent
