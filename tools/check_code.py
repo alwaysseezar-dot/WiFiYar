@@ -54,7 +54,11 @@ def star_exports(tree, names):
             isinstance(target, ast.Name) and target.id == "__all__" for target in node.targets
         ):
             all_value = node.value
-        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.target.id == "__all__":
+        elif (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == "__all__"
+        ):
             all_value = node.value
     if isinstance(all_value, (ast.List, ast.Tuple, ast.Set)):
         return {
