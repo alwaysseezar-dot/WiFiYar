@@ -292,6 +292,14 @@ def _guest_row(public_id, phone):
         (public_id, phone)
     ).fetchone() if phone else None
 
+_INT_MIN = {"price": 0, "price_per_hour": 0, "capacity": 1, "sort_order": None}     # smallest allowed value
+_FLAG_FIELDS = ("active", "per_person", "whole_only", "needs_approval", "walkin_only")
+_TEXT_LEN = {
+    "name": (1, 200), "kind": (1, 40), "category": (0, 100), "description": (0, 500), "code": (0, 40)
+}
+_PCT_FIELDS = ("map_x", "map_y")
+_INT_MAX = 10 ** 12
+
 def _whole(key, v, lo):
     """A whole number from JSON: an int, a float with no fraction, or digits in a string (never a bool)."""
     if isinstance(v, float) and v.is_integer():
