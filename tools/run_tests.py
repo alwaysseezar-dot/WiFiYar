@@ -135,7 +135,10 @@ def main():
                 failed.append(name)
                 print("\n".join("        " + line for line in output.strip().splitlines()[-12:]), flush=True)
                 if status == "TIMEOUT":
-                    print(f"        (per-file timeout: {args.timeout}s)", flush=True)
+                    print(
+                        f"        (per-file timeout: {args.timeout}s; slow machines may need -t 150)",
+                        flush=True,
+                    )
 
     print(
         f"\n{len(names) - len(failed)}/{len(names)} files passed in {time.time() - started:.0f}s"
