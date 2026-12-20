@@ -8,7 +8,8 @@ os.chdir(ROOT)
 sys.path.insert(0, ROOT)
 
 def modname(path):
-    return path[:-3].replace("/", ".").replace(".__init__", "")
+    """Convert either POSIX or Windows file paths to a dotted Python module name."""
+    return path.replace("\\", "/")[:-3].replace("/", ".").replace(".__init__", "")
 
 def toplevel(tree):
     names = set()
