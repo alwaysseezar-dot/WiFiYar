@@ -262,17 +262,17 @@ def _usage_by_slots(rows, instants):
         return []
     if not rows:
         return [0] * len(instants)
-    events = []
+    timeline = []
     for start, end, people in rows:
         if people:
-            events.append((start, people))
-            events.append((end, -people))
-    events.sort(key=lambda item: item[0])
+            timeline.append((start, people))
+            timeline.append((end, -people))
+    timeline.sort(key=lambda item: item[0])
     usage = []
     active = position = 0
     for instant in instants:
-        while position < len(events) and events[position][0] <= instant:
-            active += events[position][1]
+        while position < len(timeline) and timeline[position][0] <= instant:
+            active += timeline[position][1]
             position += 1
         usage.append(active)
     return usage
