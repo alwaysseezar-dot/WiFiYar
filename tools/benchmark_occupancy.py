@@ -5,9 +5,15 @@ This is a deterministic CPU-only microbenchmark, not an end-to-end performance c
 """
 import argparse
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 import random
 import statistics
+import sys
 import time
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from wifiyar.services.reservations import _usage_by_slots
 
