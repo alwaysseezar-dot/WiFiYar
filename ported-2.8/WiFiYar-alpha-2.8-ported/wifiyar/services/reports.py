@@ -139,7 +139,8 @@ def liability(conn, cfg, branch_id=None):
         tv += (o["amount"] // o["quantity"]) * o["un"]
     dep_sql = (
         "SELECT COALESCE(SUM(b.paid_amount+b.excess_amount-b.applied_amount-b.fee_amount-b.refunded_amount),0) d "
-        "FROM reservations b JOIN resources r ON r.id=b.resource_id"
+        "FROM reservations b JOIN resources r ON r.id=b.resource_id "
+        "JOIN accounts a ON a.id=b.account_id"
     )
     refund_res_sql = (
         "SELECT COALESCE(SUM(f.amount),0) d FROM reservation_refunds f "
@@ -159,10 +160,16 @@ def liability(conn, cfg, branch_id=None):
     refund_order_params = []
     refund_food_params = []
     if branch_id is not None:
-        dep_sql += " WHERE r.branch_id IS NULL OR r.branch_id=?"
-        dep_params.append(branch_id)
-        refund_res_sql += " AND (r.branch_id IS NULL OR r.branch_id=?)"
-        refund_res_params.append(branch_id)
+        dep_sql += (
+            " WHERE (r.branch_id IS NULL OR r.branch_id=?) "
+            "AND (a.branch_id IS NULL OR a.branch_id=?)"
+        )
+        dep_params.extend((branch_id, branch_id))
+        refund_res_sql += (
+            " AND (r.branch_id IS NULL OR r.branch_id=?) "
+            "AND (a.branch_id IS NULL OR a.branch_id=?)"
+        )
+        refund_res_params.extend((branch_id, branch_id))
         refund_order_sql += " AND (o.branch_id IS NULL OR o.branch_id=?)"
         refund_order_params.append(branch_id)
         refund_food_sql += " AND (o.branch_id IS NULL OR o.branch_id=?)"
