@@ -170,9 +170,17 @@ def plans_page():
         try:
             with tx(g.conn):
                 if f.get("id"):
-                    plans.update(g.conn, int(f["id"]), {k: v for k, v in d.items() if k != "code"})
+                    plan_id = int(f["id"])
+                    existing = g.conn.execute(
+                        "SELECT branch_id FROM plans WHERE id=?", (plan_id,)
+                    ).fetchone()
+                    if not existing or (_bs() is not None and existing["branch_id"] != _bs()):
+                        abort(404)
+                    plans.update(g.conn, plan_id, {k: v for k, v in d.items() if k != "code"})
                     audit.log(g.conn, "plan.updated", "plan", f["id"], d)
                 else:
+                    if _bs() is not None:
+                        d["branch_id"] = _bs()
                     pid = plans.create(g.conn, d)
                     audit.log(g.conn, "plan.created", "plan", pid, d)
             flash("ذخیره شد.", "success")
@@ -182,17 +190,31 @@ def plans_page():
     edit = g.conn.execute(
         "SELECT * FROM plans WHERE id=?", (request.args.get("edit", 0, type=int),)
     ).fetchone() if request.args.get("edit") else None
+    if edit and _bs() is not None and edit["branch_id"] != _bs():
+        abort(404)
+    plan_sql = "SELECT * FROM plans"
+    discount_sql = "SELECT d.* FROM discounts d LEFT JOIN plans p ON p.id=d.plan_id"
+    params = []
+    if _bs() is not None:
+        plan_sql += " WHERE branch_id IS NULL OR branch_id=?"
+        discount_sql += " WHERE d.plan_id IS NULL OR p.branch_id IS NULL OR p.branch_id=?"
+        params.append(_bs())
+    plan_sql += " ORDER BY active DESC,sort_order,id"
+    discount_sql += " ORDER BY d.id DESC"
     return render_template(
         "admin/plans.html",
         edit=edit,
-        rows=g.conn.execute("SELECT * FROM plans ORDER BY active DESC,sort_order,id").fetchall(),
-        discounts=g.conn.execute("SELECT * FROM discounts ORDER BY id DESC").fetchall()
+        rows=g.conn.execute(plan_sql, (_bs(),) if _bs() is not None else ()).fetchall(),
+        discounts=g.conn.execute(discount_sql, params).fetchall()
     )
 
 @bp.post("/plans/<int:pid>/toggle")
 @staff_page("plans.manage")
 def plan_toggle(pid):
     """Switch a plan between active and inactive (audited)."""
+    plan = g.conn.execute("SELECT branch_id FROM plans WHERE id=?", (pid,)).fetchone()
+    if not plan or (_bs() is not None and plan["branch_id"] != _bs()):
+        abort(404)
     with tx(g.conn):
         g.conn.execute("UPDATE plans SET active=1-active,updated_at=? WHERE id=?", (util.iso(), pid))
         audit.log(g.conn, "plan.toggled", "plan", pid)
@@ -204,6 +226,13 @@ def discount_create():
     """Create a discount code from the form."""
     f = request.form
     try:
+        if _bs() is not None:
+            plan_id = _int(f.get("plan_id"))
+            plan = g.conn.execute(
+                "SELECT branch_id FROM plans WHERE id=?", (plan_id,)
+            ).fetchone() if plan_id else None
+            if not plan or plan["branch_id"] != _bs():
+                abort(404)
         with tx(g.conn):
             did = plans.create_discount(
                 g.conn,
@@ -236,10 +265,15 @@ def orders_page():
         p.append(_bs())
     due = []
     if rbac.can(g.staff["role"], "sales.refund"):
-        due = g.conn.execute(
+        refund_sql = (
             "SELECT f.*,o.public_id,a.phone FROM refunds f JOIN orders o ON o.id=f.order_id "
-            "LEFT JOIN accounts a ON a.id=o.account_id WHERE f.status='due' ORDER BY f.id"
-        ).fetchall()
+            "LEFT JOIN accounts a ON a.id=o.account_id WHERE f.status='due'"
+        )
+        refund_params = []
+        if _bs() is not None:
+            refund_sql += " AND o.branch_id=?"
+            refund_params.append(_bs())
+        due = g.conn.execute(refund_sql + " ORDER BY f.id", refund_params).fetchall()
     return render_template(
         "admin/orders.html",
         rows=g.conn.execute(sql + " ORDER BY o.id DESC LIMIT 200", p).fetchall(),
@@ -330,8 +364,12 @@ def order_correct(oid):
 @staff_page("wallet.payout")
 def withdrawals_page():
     """Customers' requests to take money out of their credit, with the three steps for the clerk."""
-    return render_template("admin/withdrawals.html", rows=withdrawals.open_requests(g.conn),
-                           done_rows=withdrawals.history(g.conn), status_fa=withdrawals.STATUS_FA)
+    return render_template(
+        "admin/withdrawals.html",
+        rows=withdrawals.open_requests(g.conn, _bs()),
+        done_rows=withdrawals.history(g.conn, branch_id=_bs()),
+        status_fa=withdrawals.STATUS_FA
+    )
 
 @bp.post("/withdrawals/<int:wid>/<step>")
 @staff_page("wallet.payout")
@@ -368,7 +406,10 @@ def tokens_page():
     return render_template(
         "admin/tokens.html",
         rows=g.conn.execute(
-            "SELECT t.*,a.phone FROM tokens t LEFT JOIN accounts a ON a.id=t.account_id ORDER BY t.id DESC LIMIT 300"
+            "SELECT t.*,a.phone FROM tokens t LEFT JOIN accounts a ON a.id=t.account_id "
+            + ("WHERE t.branch_id=? " if _bs() is not None else "")
+            + "ORDER BY t.id DESC LIMIT 300",
+            (_bs(),) if _bs() is not None else ()
         ).fetchall()
     )
 
@@ -402,7 +443,11 @@ def reports_page():
         s=s,
         u=u,
         liab=reports.liability(g.conn, wy().cfg, _bs()),
-        tb=ledger.trial_balance(g.conn, *reports.day_range(wy().cfg, s["start"], s["end"])[:2])
+        tb=ledger.trial_balance(
+            g.conn,
+            *reports.day_range(wy().cfg, s["start"], s["end"])[:2],
+            branch_id=_bs()
+        )
     )
 
 @bp.get("/reports/export.csv")
@@ -433,6 +478,8 @@ def reports_csv():
 def payments_review_page():
     """List the payments that wait for a manager's decision."""
     from ..payments import service as pay_svc
+    if _bs() is not None:
+        abort(403)
     return render_template("admin/payments_review.html", rows=pay_svc.review_list(g.conn))
 
 @bp.post("/payments/<int:pid>/resolve")
@@ -440,6 +487,8 @@ def payments_review_page():
 def payments_review_resolve(pid):
     """Apply a manager's decision (action and note) to a payment under review."""
     from ..payments import service as pay_svc
+    if _bs() is not None:
+        abort(403)
     try:
         res = pay_svc.review_resolve(
             g.conn, wy().cfg, wy().gateway, pid, request.form.get("action", ""), request.form.get("note", "")
