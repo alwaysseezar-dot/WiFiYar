@@ -214,14 +214,14 @@ def list_charges(conn, account_id, limit=50, branch_id=None):
     return conn.execute(sql, params).fetchall()
 
 def receivables(conn, limit=200, branch_id=None):
-    """Customers who owe, optionally limited to one branch and shared charges."""
+    """Customers who owe, limited to one branch when one is selected."""
     sql = (
         "SELECT a.id,a.name,a.phone,SUM(c.amount-c.paid_amount) due,MIN(c.created_at) oldest "
         "FROM charges c JOIN accounts a ON a.id=c.account_id WHERE c.status='open'"
     )
     params = []
     if branch_id is not None:
-        sql += " AND (c.branch_id IS NULL OR c.branch_id=?)"
+        sql += " AND c.branch_id=?"
         params.append(branch_id)
     sql += " GROUP BY a.id HAVING due>0 ORDER BY due DESC LIMIT ?"
     params.append(limit)
