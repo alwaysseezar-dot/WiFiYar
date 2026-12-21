@@ -303,7 +303,19 @@ class BranchIsolation(unittest.TestCase):
                 self.owner_client_a.get(path).status_code, 403, path
             )
 
-    def test_orders_reject_account_and_plan_from_different_branches(self):
+    def test_orders_derive_plan_branch_and_reject_account_plan_mismatch(self):
+        order, created = orders.create_order(
+            self.conn,
+            self.e.cfg,
+            channel="cashier",
+            plan_id=self.plan_b,
+            account_id=self.shared_account,
+            payment_method="cash",
+            staff=self.manager_b
+        )
+        self.assertTrue(created)
+        self.assertEqual(order["branch_id"], self.branch_b)
+
         with self.assertRaises(orders.OrderError):
             orders.create_order(
                 self.conn,
@@ -380,7 +392,20 @@ class BranchIsolation(unittest.TestCase):
         ).fetchone()
         self.assertIsNone(cross_session["ended_at"])
 
-    def test_seat_session_rejects_customer_from_another_branch(self):
+    def test_seat_session_derives_resource_branch_and_rejects_mismatch(self):
+        session, created = seats.start(
+            self.conn,
+            self.e.cfg,
+            resource_id=self.resource_b,
+            people=1,
+            name="Shared Customer",
+            phone="09120001003",
+            note="shared account in branch B",
+            staff=self.manager_b
+        )
+        self.assertTrue(created)
+        self.assertEqual(session["branch_id"], self.branch_b)
+
         with self.assertRaises(seats.SeatError):
             seats.start(
                 self.conn,
