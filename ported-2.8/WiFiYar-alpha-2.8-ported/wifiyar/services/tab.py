@@ -32,9 +32,11 @@ def create_charge(
     allow_over_limit=False
 ):
     """items: [{'menu_id': n, 'qty': k}] priced from the CURRENT menu and snapshotted, or a custom amount + description. Returns (charge_row, created)."""
-    acc = conn.execute("SELECT id,status FROM accounts WHERE id=?", (account_id,)).fetchone()
+    acc = conn.execute("SELECT id,status,branch_id FROM accounts WHERE id=?", (account_id,)).fetchone()
     if not acc:
         raise TabError("مشتری پیدا نشد.")
+    if staff and staff["branch_id"] is not None and acc["branch_id"] not in (None, staff["branch_id"]):
+        raise TabError("مشتری در شعبهٔ دیگری است.")
     lines = []
     total = 0
     for it in items or []:
@@ -44,6 +46,8 @@ def create_charge(
         m = conn.execute("SELECT * FROM menu_items WHERE id=? AND active=1", (it.get("menu_id"),)).fetchone()
         if not m:
             raise TabError("یکی از اقلام منو پیدا نشد یا غیرفعال است.")
+        if staff and staff["branch_id"] is not None and m["branch_id"] not in (None, staff["branch_id"]):
+            raise TabError("یکی از اقلام منو متعلق به شعبهٔ دیگری است.")
         lines.append({"menu_id": m["id"], "name": m["name"], "price": m["price"], "qty": q})
         total += m["price"] * q
     if amount:
@@ -109,6 +113,11 @@ def collect(conn, cfg, *, account_id, amount, method, staff):
     if method not in ("cash", "pos", "transfer", "wallet"):
         raise TabError("روش دریافت نامعتبر است.")
     shifts.require_open(conn, cfg, staff, method, TabError)
+    acc = conn.execute("SELECT branch_id FROM accounts WHERE id=?", (account_id,)).fetchone()
+    if not acc:
+        raise TabError("مشتری پیدا نشد.")
+    if staff and staff["branch_id"] is not None and acc["branch_id"] not in (None, staff["branch_id"]):
+        raise TabError("مشتری در شعبهٔ دیگری است.")
     amount = int(amount)
     if amount <= 0:
         raise TabError("مبلغ باید بیشتر از صفر باشد.")
@@ -191,7 +200,16 @@ def list_charges(conn, account_id, limit=50):
         "SELECT * FROM charges WHERE account_id=? ORDER BY id DESC LIMIT ?", (account_id, limit)
     ).fetchall()
 
-def receivables(conn, limit=200):
-    """Customers who owe, with the total due and their oldest open charge, largest debt first."""
-    return conn.execute("""SELECT a.id,a.name,a.phone,SUM(c.amount-c.paid_amount) due,MIN(c.created_at) oldest FROM charges c JOIN accounts a ON a.id=c.account_id
-        WHERE c.status='open' GROUP BY a.id HAVING due>0 ORDER BY due DESC LIMIT ?""", (limit,)).fetchall()
+def receivables(conn, limit=200, branch_id=None):
+    """Customers who owe, optionally limited to one branch and shared charges."""
+    sql = (
+        "SELECT a.id,a.name,a.phone,SUM(c.amount-c.paid_amount) due,MIN(c.created_at) oldest "
+        "FROM charges c JOIN accounts a ON a.id=c.account_id WHERE c.status='open'"
+    )
+    params = []
+    if branch_id is not None:
+        sql += " AND (c.branch_id IS NULL OR c.branch_id=?)"
+        params.append(branch_id)
+    sql += " GROUP BY a.id HAVING due>0 ORDER BY due DESC LIMIT ?"
+    params.append(limit)
+    return conn.execute(sql, params).fetchall()
