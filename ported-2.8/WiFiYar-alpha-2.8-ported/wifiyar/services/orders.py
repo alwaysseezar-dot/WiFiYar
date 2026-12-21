@@ -279,9 +279,12 @@ def pay_from_wallet(conn, cfg, account, *, plan_id, quantity=1, discount_code=No
     if not wallet.enabled(conn):
         raise OrderError("اعتبار پولی فعلاً فعال نیست.")
     with tx(conn):
-        order, created = create_order(conn, cfg, channel="online", plan_id=plan_id,
+        order, created = create_order(
+            conn, cfg, channel="online", plan_id=plan_id,
             account_id=account["id"], quantity=quantity, payment_method="gateway",
-                                      discount_code=discount_code, idem_scope=f"wallet:{account['id']}", idem_key=idem_key)
+            discount_code=discount_code, idem_scope=f"wallet:{account['id']}",
+            idem_key=idem_key, branch_id=account["branch_id"]
+        )
         # double tap / refresh: never charge twice
         if not created or order["status"] != "awaiting_payment":
             return order, None, False
@@ -294,7 +297,8 @@ def pay_from_wallet(conn, cfg, account, *, plan_id, quantity=1, discount_code=No
                     "spend_plan",
                     "order",
                     order["id"],
-                    note=order["public_id"]
+                    note=order["public_id"],
+                    branch_id=order["branch_id"]
                 )
             except wallet.WalletError as e:
                 raise OrderError(str(e))
@@ -347,7 +351,10 @@ def refund_order(conn, order_id, amount, reason, method, staff, revoke_credit=Tr
             ledger.post_refund(conn, o, rid, amount, m)
         if m == "wallet" and o["account_id"]:
             from . import wallet
-            wallet.credit_refund(conn, o["account_id"], amount, "refund", rid, note=f"order {o['public_id']}")
+            wallet.credit_refund(
+                conn, o["account_id"], amount, "refund", rid,
+                note=f"order {o['public_id']}", branch_id=o["branch_id"]
+            )
         accts = set()
         if revoke_credit and total >= o["amount"]:   # credit is only revoked on a full refund
             for g in conn.execute(
