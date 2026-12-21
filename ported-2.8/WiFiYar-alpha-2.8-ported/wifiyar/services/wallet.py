@@ -188,8 +188,8 @@ def ledger_matches(conn, branch_id=None):
     wallet_sql = "SELECT COALESCE(SUM(amount),0) s FROM wallet_entries"
     params = []
     if branch_id is not None:
-        ledger_sql += " AND (t.branch_id IS NULL OR t.branch_id=?)"
-        wallet_sql += " WHERE branch_id IS NULL OR branch_id=?"
+        ledger_sql += " AND t.branch_id=?"
+        wallet_sql += " WHERE branch_id=?"
         params.append(branch_id)
     ledger_value = conn.execute(ledger_sql, params).fetchone()["v"]
     wallet_value = conn.execute(wallet_sql, params).fetchone()["s"]
