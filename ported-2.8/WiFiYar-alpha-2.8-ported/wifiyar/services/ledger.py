@@ -80,7 +80,7 @@ def journal(conn, after_id=0, limit=500, branch_id=None):
     sql = "SELECT * FROM ledger_transactions WHERE id>?"
     params = [after_id]
     if branch_id is not None:
-        sql += " AND (branch_id IS NULL OR branch_id=?)"
+        sql += " AND branch_id=?"
         params.append(branch_id)
     sql += " ORDER BY id LIMIT ?"
     params.append(min(limit, 1000))
@@ -102,7 +102,7 @@ def trial_balance(conn, start=None, end=None, branch_id=None):
     q = "SELECT l.account_code a, SUM(l.debit) d, SUM(l.credit) c FROM ledger_lines l JOIN ledger_transactions t ON t.id=l.txn_id WHERE 1=1"
     p = []
     if branch_id is not None:
-        q += " AND (t.branch_id IS NULL OR t.branch_id=?)"
+        q += " AND t.branch_id=?"
         p.append(branch_id)
     if start:
         q += " AND t.occurred_at>=?"
@@ -159,7 +159,10 @@ def _cur(conn):
 def _reservation_branch(conn, reservation):
     """The accounting branch for a reservation is the branch that owns its resource."""
     row = conn.execute(
-        "SELECT branch_id FROM resources WHERE id=?", (reservation["resource_id"],)
+        "SELECT COALESCE(r.branch_id,a.branch_id) branch_id "
+        "FROM reservations b JOIN resources r ON r.id=b.resource_id "
+        "JOIN accounts a ON a.id=b.account_id WHERE b.id=?",
+        (reservation["id"],)
     ).fetchone()
     return row["branch_id"] if row else None
 
