@@ -1,7 +1,9 @@
 """RouterAdapter: the only code that knows RouterOS command names. Everything above talks to this interface."""
 import logging, threading, time
 from ..util import ros_duration, parse_ros_duration, to_int
-from .api import RouterOSClient, RouterOSTrap, RouterOSConnectionError, RouterOSError
+from .api import (
+    RouterOSClient, RouterOSTrap, RouterOSConnectionError, RouterOSOutcomeUnknown, RouterOSError
+)
 
 log = logging.getLogger("wifiyar.router")
 HS_USER = "/ip/hotspot/user"
@@ -61,13 +63,27 @@ class RouterOSAdapter:
             self._prof_ok.clear()
         return self._c
     def _talk(self, *a, **kw):
-        """Send a command under the lock; on a connection error reconnect once and retry."""
+        """Retry reads only; a lost mutation response has an unknown outcome and must not be replayed."""
+        path = a[0] if a else kw.get("path", "<unknown>")
         with self._lock:
             try:
-                return self._client().talk(*a, **kw)
+                client = self._client()
             except RouterOSConnectionError:
+                # The command has not been sent yet, so reconnecting is safe.
                 self.close()
-                return self._client().talk(*a, **kw)
+                client = self._client()
+            try:
+                return client.talk(*a, **kw)
+            except RouterOSConnectionError as error:
+                self.close()
+                if isinstance(path, str) and path.endswith("/print"):
+                    # Replaying a read-only print cannot duplicate an external side effect.
+                    try:
+                        return self._client().talk(*a, **kw)
+                    except RouterOSConnectionError:
+                        self.close()
+                        raise
+                raise RouterOSOutcomeUnknown(path) from error
     def close(self):
         """Close the connection."""
         with self._lock:
