@@ -8,12 +8,12 @@ from . import ledger, events, shifts
 class TabError(ValueError):
     pass
 
-def balance(conn, account_id, branch_id=None):
-    """What a customer still owes, optionally limited to a branch plus shared charges."""
+def balance(conn, account_id, branch_id=None, include_shared=True):
+    """What a customer still owes, optionally limited to a branch and shared charges."""
     sql = "SELECT COALESCE(SUM(amount-paid_amount),0) b FROM charges WHERE account_id=? AND status='open'"
     params = [account_id]
     if branch_id is not None:
-        sql += " AND (branch_id IS NULL OR branch_id=?)"
+        sql += " AND (branch_id IS NULL OR branch_id=?)" if include_shared else " AND branch_id=?"
         params.append(branch_id)
     return conn.execute(sql, params).fetchone()["b"]
 
@@ -124,7 +124,8 @@ def collect(conn, cfg, *, account_id, amount, method, staff):
     if amount <= 0:
         raise TabError("مبلغ باید بیشتر از صفر باشد.")
     with tx(conn):
-        owed = balance(conn, account_id, staff["branch_id"] if staff else None)
+        branch_id = staff["branch_id"] if staff else None
+        owed = balance(conn, account_id, branch_id, include_shared=branch_id is None)
         if amount > owed:
             raise TabError(f"این مشتری فقط {owed:,} {cfg.CURRENCY_LABEL} بدهی دارد.")
         left = amount
@@ -132,9 +133,9 @@ def collect(conn, cfg, *, account_id, amount, method, staff):
         applied = []
         charge_sql = "SELECT * FROM charges WHERE account_id=? AND status='open'"
         charge_params = [account_id]
-        if staff and staff["branch_id"] is not None:
-            charge_sql += " AND (branch_id IS NULL OR branch_id=?)"
-            charge_params.append(staff["branch_id"])
+        if branch_id is not None:
+            charge_sql += " AND branch_id=?"
+            charge_params.append(branch_id)
         for ch in conn.execute(charge_sql + " ORDER BY id", charge_params).fetchall():
             if left <= 0:
                 break
@@ -187,7 +188,7 @@ def void(conn, charge_id, reason, staff):
         ch = conn.execute("SELECT * FROM charges WHERE id=?", (charge_id,)).fetchone()
         if not ch or ch["status"] != "open" or ch["paid_amount"] > 0:
             raise TabError("فقط بدهی‌ای که هیچ پرداختی روی آن نشده قابل ابطال است.")
-        if staff and staff["branch_id"] is not None and ch["branch_id"] not in (None, staff["branch_id"]):
+        if staff and staff["branch_id"] is not None and ch["branch_id"] != staff["branch_id"]:
             raise TabError("این بدهی متعلق به شعبهٔ دیگری است.")
         conn.execute(
             "UPDATE charges SET status='void',voided_at=?,void_reason=? WHERE id=?",
