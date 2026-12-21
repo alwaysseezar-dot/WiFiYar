@@ -145,6 +145,8 @@ def device_block(did):
 @api(perm="api_keys.manage")
 def keys_create():
     """Create an API key with a non-empty set of scopes; the key itself is shown once."""
+    if branch_scope() is not None:
+        return err(403, "global_scope_required", "This operation is available only to an unscoped owner or global API key")
     b = body()
     sc = set(b.get("scopes", []))
     if not sc or not sc <= rbac.SCOPES:
@@ -171,6 +173,8 @@ def keys_create():
 @api(perm="api_keys.manage")
 def keys_list():
     """API keys without their secrets."""
+    if branch_scope() is not None:
+        return err(403, "global_scope_required", "This operation is available only to an unscoped owner or global API key")
     return ok(
         [
             {
@@ -185,6 +189,8 @@ def keys_list():
 @api(perm="api_keys.manage")
 def keys_revoke(kid):
     """Revoke an API key (audited)."""
+    if branch_scope() is not None:
+        return err(403, "global_scope_required", "This operation is available only to an unscoped owner or global API key")
     g.conn.execute("UPDATE api_keys SET revoked_at=? WHERE id=? AND revoked_at IS NULL", (util.iso(), kid))
     audit.log(g.conn, "api_key.revoked", "api_key", kid)
     return ok({"revoked": True})
