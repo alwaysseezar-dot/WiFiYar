@@ -274,7 +274,13 @@ def _cut():
 
 def account_devices(conn, account_id, all_=False, branch_id=None):
     """Devices for a customer, optionally limited to those seen on a router in one branch."""
-    sql = f"SELECT d.*, {_ONLINE} online FROM devices d WHERE d.account_id=:acc"
+    online_sql = _ONLINE
+    if branch_id is not None:
+        online_sql = (
+            "(SELECT COUNT(*) FROM sessions s JOIN routers r ON r.id=s.router_id "
+            "WHERE s.device_id=d.id AND s.ended_at IS NULL AND r.branch_id=:branch)"
+        )
+    sql = f"SELECT d.*, {online_sql} online FROM devices d WHERE d.account_id=:acc"
     params = {"acc": account_id}
     if branch_id is not None:
         sql += (
