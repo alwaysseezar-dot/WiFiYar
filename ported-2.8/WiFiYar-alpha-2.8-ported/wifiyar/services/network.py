@@ -272,11 +272,37 @@ def _cut():
     """ISO cutoff for 'recently seen' devices: DEVICE_RECENT_DAYS days ago."""
     return util.iso(util.now() - timedelta(days=DEVICE_RECENT_DAYS))
 
-def account_devices(conn, account_id, all_=False):
-    """A phone with a rotating "private Wi-Fi address" leaves one row per address. The list shows devices seen in the last 30 days, plus any that is
-    online or blocked right now (a blocked one must stay visible so it can be unblocked). all_=True shows everything. Filtering is done by SQL."""
-    return conn.execute(DEVICES_SQL, {"acc": account_id, "all": 1 if all_ else 0, "cut": _cut()}).fetchall()
+def account_devices(conn, account_id, all_=False, branch_id=None):
+    """Devices for a customer, optionally limited to those seen on a router in one branch."""
+    sql = f"SELECT d.*, {_ONLINE} online FROM devices d WHERE d.account_id=:acc"
+    params = {"acc": account_id}
+    if branch_id is not None:
+        sql += (
+            " AND EXISTS (SELECT 1 FROM sessions s JOIN routers r ON r.id=s.router_id "
+            "WHERE s.device_id=d.id AND r.branch_id=:branch)"
+        )
+        params["branch"] = branch_id
+    sql += (
+        " AND (:all=1 OR d.last_seen_at>=:cut OR d.blocked=1 "
+        "OR EXISTS(SELECT 1 FROM sessions s WHERE s.device_id=d.id AND s.ended_at IS NULL)) "
+        "ORDER BY d.last_seen_at DESC"
+    )
+    params.update({"all": 1 if all_ else 0, "cut": _cut()})
+    return conn.execute(sql, params).fetchall()
 
-def hidden_device_count(conn, account_id):
-    """How many old idle devices the device list hides (not seen recently, not blocked, not online)."""
-    return conn.execute(HIDDEN_SQL, {"acc": account_id, "cut": _cut()}).fetchone()["n"]
+
+def hidden_device_count(conn, account_id, branch_id=None):
+    """Old idle devices hidden from a customer/branch device list."""
+    sql = (
+        "SELECT COUNT(*) n FROM devices d WHERE d.account_id=:acc AND d.last_seen_at<:cut "
+        "AND d.blocked=0 AND NOT EXISTS (SELECT 1 FROM sessions s "
+        "WHERE s.device_id=d.id AND s.ended_at IS NULL)"
+    )
+    params = {"acc": account_id, "cut": _cut()}
+    if branch_id is not None:
+        sql += (
+            " AND EXISTS (SELECT 1 FROM sessions s JOIN routers r ON r.id=s.router_id "
+            "WHERE s.device_id=d.id AND r.branch_id=:branch)"
+        )
+        params["branch"] = branch_id
+    return conn.execute(sql, params).fetchone()["n"]
