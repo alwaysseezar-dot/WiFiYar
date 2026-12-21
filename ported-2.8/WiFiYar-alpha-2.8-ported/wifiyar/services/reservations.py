@@ -362,9 +362,16 @@ def create(
                 return old, False
         # re-read inside the lock
         r = resolve_resource(conn, r0["id"])
-        acc = conn.execute("SELECT status FROM accounts WHERE id=?", (account_id,)).fetchone()
+        acc = conn.execute(
+            "SELECT status,branch_id FROM accounts WHERE id=?", (account_id,)
+        ).fetchone()
         if not acc:
             raise ResError("مشتری پیدا نشد.")
+        if staff and staff["branch_id"] is not None:
+            if r["branch_id"] not in (None, staff["branch_id"]):
+                raise ResError("این فضا متعلق به شعبهٔ دیگری است.")
+            if acc["branch_id"] not in (None, staff["branch_id"]):
+                raise ResError("این مشتری متعلق به شعبهٔ دیگری است.")
         if acc["status"] != "active":
             raise ResError("حساب مشتری مسدود است.")
         cap = pol["max_active_reservations"]
@@ -477,11 +484,19 @@ def decide(conn, cfg, rid, action, *, staff=None, via="panel", actor_name=None, 
     pol = settings.get_all(conn)
     with tx(conn):
         r = conn.execute(
-            "SELECT * FROM reservations WHERE id=? OR public_id=?",
+            "SELECT b.*,x.branch_id AS resource_branch,a.branch_id AS account_branch "
+            "FROM reservations b JOIN resources x ON x.id=b.resource_id "
+            "JOIN accounts a ON a.id=b.account_id WHERE b.id=? OR b.public_id=?",
             (rid if isinstance(rid, int) else -1, str(rid))
         ).fetchone()
         if not r:
             raise ResError("رزرو پیدا نشد.")
+        if staff and staff["branch_id"] is not None:
+            branch_id = staff["branch_id"]
+            if r["resource_branch"] not in (None, branch_id):
+                raise ResError("این رزرو متعلق به شعبهٔ دیگری است.")
+            if r["account_branch"] not in (None, branch_id):
+                raise ResError("این مشتری متعلق به شعبهٔ دیگری است.")
         if action in TRANS:
             frm, to = TRANS[action]
             allowed = (frm,)
