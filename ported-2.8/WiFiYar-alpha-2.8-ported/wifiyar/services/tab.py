@@ -187,6 +187,8 @@ def void(conn, charge_id, reason, staff):
         ch = conn.execute("SELECT * FROM charges WHERE id=?", (charge_id,)).fetchone()
         if not ch or ch["status"] != "open" or ch["paid_amount"] > 0:
             raise TabError("فقط بدهی‌ای که هیچ پرداختی روی آن نشده قابل ابطال است.")
+        if staff and staff["branch_id"] is not None and ch["branch_id"] not in (None, staff["branch_id"]):
+            raise TabError("این بدهی متعلق به شعبهٔ دیگری است.")
         conn.execute(
             "UPDATE charges SET status='void',voided_at=?,void_reason=? WHERE id=?",
             (util.iso(), reason.strip(), charge_id)
