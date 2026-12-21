@@ -419,6 +419,11 @@ def _simple_crud(table, fields, cols):
             b = _clean_fields(body(), fields)
             cols_ = list(cols) + [k for k in fields if k in b and k not in cols]
             vals = [b[k] for k in cols_]
+            if branch_scope() is not None and "branch_id" in {
+                row["name"] for row in g.conn.execute(f"PRAGMA table_info({table})")
+            }:
+                cols_.append("branch_id")
+                vals.append(branch_scope())
             now = util.iso()
             with tx(g.conn):
                 cur = g.conn.execute(
@@ -445,6 +450,10 @@ def _simple_crud(table, fields, cols):
         try:
             with tx(g.conn):
                 if not g.conn.execute(f"SELECT 1 FROM {table} WHERE id=?", (iid,)).fetchone():
+                    return err(404, "not_found", "not found")
+                if table in ("menu_items", "resources") and not branch_access(
+                    "menu_item" if table == "menu_items" else "resource", iid, allow_global=False
+                ):
                     return err(404, "not_found", "not found")
                 g.conn.execute(
                     f"UPDATE {table} SET {','.join(k + '=?' for k in b)},updated_at=? WHERE id=?",
