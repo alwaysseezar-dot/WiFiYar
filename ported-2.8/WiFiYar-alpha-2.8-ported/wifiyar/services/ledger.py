@@ -155,6 +155,14 @@ def _cur(conn):
     r = conn.execute("SELECT currency FROM orders ORDER BY id DESC LIMIT 1").fetchone()
     return r["currency"] if r else "IRT"
 
+
+def _reservation_branch(conn, reservation):
+    """The accounting branch for a reservation is the branch that owns its resource."""
+    row = conn.execute(
+        "SELECT branch_id FROM resources WHERE id=?", (reservation["resource_id"],)
+    ).fetchone()
+    return row["branch_id"] if row else None
+
 # money arrived before the service is delivered: online (gateway clearing) or taken from the customer's credit
 # (2120)
 def post_deposit(conn, res, payment_id, amount, via="gateway"):
@@ -167,7 +175,7 @@ def post_deposit(conn, res, payment_id, amount, via="gateway"):
             "wallet_entry",
             payment_id,
             [("2120", amount, 0), ("2100", 0, amount)],
-            None,
+            _reservation_branch(conn, res),
             f"Deposit for reservation {res['public_id']} (credit)",
             _cur(conn)
         )
@@ -177,7 +185,7 @@ def post_deposit(conn, res, payment_id, amount, via="gateway"):
         "payment",
         payment_id,
         [("1200", amount, 0), ("2100", 0, amount)],
-        None,
+        _reservation_branch(conn, res),
         f"Deposit for reservation {res['public_id']}",
         _cur(conn)
     )
@@ -190,7 +198,7 @@ def post_deposit_fee(conn, res, amount):                              # part of 
         "reservation",
         res["id"],
         [("2100", amount, 0), ("4020", 0, amount)],
-        None,
+        _reservation_branch(conn, res),
         f"Fee kept from deposit of {res['public_id']}",
         _cur(conn)
     )
@@ -203,7 +211,7 @@ def post_refund_due(conn, res, refund_id, amount):                    # decided 
         "reservation_refund",
         refund_id,
         [("2100", amount, 0), ("2110", 0, amount)],
-        None,
+        _reservation_branch(conn, res),
         f"Refund due for {res['public_id']}",
         _cur(conn)
     )
@@ -216,7 +224,7 @@ def post_refund_done(conn, res, refund_id, amount, method="gateway"):  # money a
         "reservation_refund",
         refund_id,
         [("2110", amount, 0), (METHOD_ACCOUNT[method], 0, amount)],
-        None,
+        _reservation_branch(conn, res),
         f"Refund paid for {res['public_id']}",
         _cur(conn)
     )
