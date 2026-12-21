@@ -1,0 +1,321 @@
+"""Cross-branch authorization regressions for WiFiYar Alpha 2.8 (R-02/R-07)."""
+import unittest
+from datetime import timedelta
+
+from tests.support.web import WebEnv
+from wifiyar import audit, security, util, routers
+from wifiyar.sync import reconcile
+from wifiyar.services import accounts, orders, reservations, tab, network
+
+
+class BranchIsolation(unittest.TestCase):
+    def setUp(self):
+        self.e = WebEnv(gateway=False)
+        self.conn = self.e.conn
+        self.branch_a = 1
+        self.branch_b = self.conn.execute(
+            "INSERT INTO branches(code,name,created_at) VALUES('branch-b','Branch B',?)",
+            (util.iso(),)
+        ).lastrowid
+
+        self.manager_a_id = self.e.add_staff("manager-a", "manager", self.branch_a)
+        self.manager_b_id = self.e.add_staff("manager-b", "manager", self.branch_b)
+        self.owner_a_id = self.e.add_staff("owner-a", "owner", self.branch_a)
+        self.global_owner_id = self.e.add_staff("global-owner", "owner", None)
+        self.manager_a = self.conn.execute(
+            "SELECT * FROM staff WHERE id=?", (self.manager_a_id,)
+        ).fetchone()
+        self.manager_b = self.conn.execute(
+            "SELECT * FROM staff WHERE id=?", (self.manager_b_id,)
+        ).fetchone()
+
+        self.client_a = self.e.client()
+        self.client_b = self.e.client()
+        self.owner_client_a = self.e.client()
+        self.client_a.staff_login("manager-a")
+        self.client_b.staff_login("manager-b")
+        self.owner_client_a.staff_login("owner-a")
+
+        self.account_a = accounts.register_customer(
+            self.conn, self.e.cfg, "Customer A", "09120001001",
+            "customer-pass-1", branch_id=self.branch_a
+        )
+        self.account_b = accounts.register_customer(
+            self.conn, self.e.cfg, "Customer B", "09120001002",
+            "customer-pass-1", branch_id=self.branch_b
+        )
+        self.shared_account = accounts.register_customer(
+            self.conn, self.e.cfg, "Shared Customer", "09120001003",
+            "customer-pass-1", branch_id=None
+        )
+
+        self.plan_a = self.e.plan(code="branch-a-plan", branch_id=self.branch_a)
+        self.plan_b = self.e.plan(code="branch-b-plan", branch_id=self.branch_b)
+        self.order_a, _, _ = orders.sell_at_cashier(
+            self.conn, self.e.cfg, self.manager_a, plan_id=self.plan_a,
+            payment_method="cash", account_id=self.account_a
+        )
+        self.order_b, _, _ = orders.sell_at_cashier(
+            self.conn, self.e.cfg, self.manager_b, plan_id=self.plan_b,
+            payment_method="cash", account_id=self.account_b
+        )
+        self.token_order_b, delivered_b, _ = orders.sell_at_cashier(
+            self.conn, self.e.cfg, self.manager_b, plan_id=self.plan_b,
+            payment_method="cash", kind="token", quantity=1
+        )
+        self.token_b = delivered_b["tokens"][0]
+        self.order_refund_b, self.refund_accounts_b = orders.refund_order(
+            self.conn, self.order_b["id"], None, "branch B refund", "gateway",
+            self.manager_b, cfg=self.e.cfg
+        )
+
+        self.router_a = dict(self.e.routerrow())
+        self.router_b_id = routers.create_router(
+            self.conn, self.e.cfg, branch_id=self.branch_b, code="router-b",
+            name="Router B", host="127.0.0.1", port=self.e.router.port,
+            use_tls=False, username="api", password="s3cret"
+        )
+        self.router_b = dict(self.conn.execute(
+            "SELECT * FROM routers WHERE id=?", (self.router_b_id,)
+        ).fetchone())
+
+        self.resource_a = self._resource("Room A", self.branch_a)
+        self.resource_b = self._resource("Room B", self.branch_b)
+        start = util.iso(util.now() + timedelta(days=3, hours=2))
+        self.reservation_a, _ = reservations.create(
+            self.conn, self.e.cfg, account_id=self.account_a,
+            resource_id=self.resource_a, start=start, minutes=60, people=1,
+            source="cashier", staff=self.manager_a
+        )
+        self.reservation_b, _ = reservations.create(
+            self.conn, self.e.cfg, account_id=self.account_b,
+            resource_id=self.resource_b, start=start, minutes=60, people=1,
+            source="cashier", staff=self.manager_b
+        )
+
+        self.charge_a, _ = tab.create_charge(
+            self.conn, self.e.cfg, account_id=self.shared_account,
+            amount=1000, description="Branch A tab", staff=self.manager_a
+        )
+        self.charge_b, _ = tab.create_charge(
+            self.conn, self.e.cfg, account_id=self.shared_account,
+            amount=2000, description="Branch B tab", staff=self.manager_b
+        )
+        self.session_a = self._session(self.router_a, "AA:BB:CC:00:00:0A", "10.5.0.10")
+        self.session_b = self._session(self.router_b, "AA:BB:CC:00:00:0B", "10.5.0.11")
+
+    def tearDown(self):
+        self.e.close()
+
+    def _resource(self, name, branch_id):
+        now = util.iso()
+        cur = self.conn.execute(
+            "INSERT INTO resources(name,kind,capacity,price_per_hour,per_person,active,branch_id,"
+            "sort_order,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            (name, "room", 2, 10000, 0, 1, branch_id, 100, "", now, now)
+        )
+        return cur.lastrowid
+
+    def _session(self, router, mac, ip):
+        reconcile.ensure_ra(self.conn, router, self.shared_account)
+        ra = reconcile.get_ra(self.conn, router, self.shared_account)
+        device_id = reconcile.touch_device(self.conn, self.shared_account, mac, ip)
+        now = util.iso()
+        cur = self.conn.execute(
+            "INSERT INTO sessions(account_id,device_id,router_id,hs_user,router_session_id,mac,ip,"
+            "started_at,last_seen_at,bytes_in,bytes_out,uptime_s) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                self.shared_account, device_id, router["id"], ra["hs_user"],
+                "*branch-" + str(router["id"]), mac, ip, now, now, 10, 20, 30
+            )
+        )
+        return cur.lastrowid
+
+    def test_lists_and_customer_details_are_isolated_by_branch(self):
+        customers = self.client_a.get("/api/v1/customers").get_json()["data"]
+        customer_ids = {row["id"] for row in customers}
+        self.assertIn(self.account_a, customer_ids)
+        self.assertIn(self.shared_account, customer_ids)
+        self.assertNotIn(self.account_b, customer_ids)
+
+        orders_a = self.client_a.get("/api/v1/orders").get_json()["data"]
+        self.assertIn(self.order_a["id"], {row["id"] for row in orders_a})
+        self.assertNotIn(self.order_b["id"], {row["id"] for row in orders_a})
+
+        sessions_a = self.client_a.get("/api/v1/sessions").get_json()["data"]
+        self.assertIn(self.session_a, {row["id"] for row in sessions_a})
+        self.assertNotIn(self.session_b, {row["id"] for row in sessions_a})
+
+        reservations_a = self.client_a.get("/api/v1/reservations").get_json()["data"]
+        self.assertIn(self.reservation_a["id"], {row["id"] for row in reservations_a})
+        self.assertNotIn(self.reservation_b["id"], {row["id"] for row in reservations_a})
+
+        routers_a = self.client_a.get("/api/v1/routers").get_json()["data"]
+        self.assertIn(self.router_a["id"], {row["id"] for row in routers_a})
+        self.assertNotIn(self.router_b_id, {row["id"] for row in routers_a})
+
+        resources_a = self.client_a.get("/api/v1/resources").get_json()["data"]
+        self.assertIn(self.resource_a, {row["id"] for row in resources_a})
+        self.assertNotIn(self.resource_b, {row["id"] for row in resources_a})
+
+        plans_a = self.client_a.get("/api/v1/plans").get_json()["data"]
+        self.assertIn(self.plan_a, {row["id"] for row in plans_a})
+        self.assertNotIn(self.plan_b, {row["id"] for row in plans_a})
+
+        tokens_a = self.client_a.get("/api/v1/tokens").get_json()["data"]
+        self.assertNotIn(self.token_b["id"], {row["id"] for row in tokens_a})
+
+        refunds_a = self.client_a.get("/api/v1/order-refunds").get_json()["data"]
+        self.assertNotIn(self.order_refund_b, {row["id"] for row in refunds_a})
+
+        shared_detail = self.client_a.get(
+            f"/api/v1/customers/{self.shared_account}"
+        ).get_json()["data"]
+        detail_order_ids = {row["id"] for row in shared_detail["orders"]}
+        self.assertNotIn(self.order_b["id"], detail_order_ids)
+        detail_charge_ids = {row["id"] for row in shared_detail["charges"]}
+        self.assertIn(self.charge_a["id"], detail_charge_ids)
+        self.assertNotIn(self.charge_b["id"], detail_charge_ids)
+
+    def test_direct_id_reads_and_writes_cannot_cross_branches(self):
+        self.assertEqual(
+            self.client_a.get(f"/api/v1/customers/{self.account_b}").status_code, 404
+        )
+        self.assertEqual(
+            self.client_a.get(f"/api/v1/orders/{self.order_b['id']}").status_code, 404
+        )
+        self.assertEqual(
+            self.client_a.jpost(
+                f"/api/v1/customers/{self.account_b}/status", {"status": "suspended"}
+            ).status_code,
+            404
+        )
+        self.assertEqual(
+            self.client_a.jpost(
+                f"/api/v1/customers/{self.account_b}/password", {"password": "temporary-pass-1"}
+            ).status_code,
+            404
+        )
+        before = self.conn.execute("SELECT COUNT(*) n FROM orders").fetchone()["n"]
+        response = self.client_a.jpost(
+            "/api/v1/sales",
+            {
+                "account_id": self.account_b,
+                "plan_id": self.plan_a,
+                "payment_method": "cash",
+                "kind": "credit"
+            },
+            headers={"Idempotency-Key": "branch-cross-sale"}
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) n FROM orders").fetchone()["n"], before)
+
+        self.assertEqual(
+            self.client_a.jpost(
+                f"/api/v1/orders/{self.order_b['id']}/correct", {"reason": "cross branch"}
+            ).status_code,
+            404
+        )
+        self.assertEqual(
+            self.client_a.jpost(
+                f"/api/v1/reservations/{self.reservation_b['id']}/cancel", {}
+            ).status_code,
+            404
+        )
+        self.assertEqual(
+            self.client_a.jpost(
+                f"/api/v1/order-refunds/{self.order_refund_b}/done", {"method": "gateway"}
+            ).status_code,
+            404
+        )
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT status FROM refunds WHERE id=?", (self.order_refund_b,)
+            ).fetchone()["status"],
+            "due"
+        )
+
+    def test_shared_customer_tab_is_readable_but_collections_stay_branch_local(self):
+        tab_view = self.client_a.get(
+            f"/api/v1/customers/{self.shared_account}/tab"
+        ).get_json()["data"]
+        charge_ids = {row["id"] for row in tab_view["charges"]}
+        self.assertIn(self.charge_a["id"], charge_ids)
+        self.assertNotIn(self.charge_b["id"], charge_ids)
+        self.assertEqual(tab_view["balance_due"], 1000)
+
+        response = self.client_a.jpost(
+            f"/api/v1/customers/{self.shared_account}/collect",
+            {"amount": 1000, "method": "cash"}
+        )
+        self.assertEqual(response.status_code, 201, response.get_data(as_text=True))
+        state_a = self.conn.execute(
+            "SELECT status FROM charges WHERE id=?", (self.charge_a["id"],)
+        ).fetchone()["status"]
+        state_b = self.conn.execute(
+            "SELECT status FROM charges WHERE id=?", (self.charge_b["id"],)
+        ).fetchone()["status"]
+        self.assertEqual(state_a, "paid")
+        self.assertEqual(state_b, "open")
+        self.assertEqual(
+            self.client_a.jpost(
+                f"/api/v1/charges/{self.charge_b['id']}/void", {"reason": "cross branch"}
+            ).status_code,
+            404
+        )
+
+    def test_global_api_key_remains_global_but_branch_owner_cannot_use_global_admin_apis(self):
+        key = security.create_api_key(
+            self.conn, "global-read", {"customers:read"}, self.global_owner_id
+        )
+        global_client = self.e.client()
+        response = global_client.get(
+            "/api/v1/customers", headers={"Authorization": "Bearer " + key}
+        )
+        self.assertEqual(response.status_code, 200)
+        global_ids = {row["id"] for row in response.get_json()["data"]}
+        self.assertIn(self.account_a, global_ids)
+        self.assertIn(self.account_b, global_ids)
+
+        for path in (
+            "/api/v1/settings",
+            "/api/v1/health",
+            "/api/v1/audit",
+            "/api/v1/backups",
+            "/api/v1/api-keys",
+            "/api/v1/webhooks"
+        ):
+            self.assertEqual(
+                self.owner_client_a.get(path).status_code, 403, path
+            )
+
+    def test_branch_kick_never_disconnects_another_branch_router(self):
+        class FakePool:
+            def __init__(self):
+                self.router_ids = []
+            def get(self, router):
+                self.router_ids.append(router["id"])
+                return self
+            def kick(self, user=None, mac=None):
+                return True
+            def drop(self, router):
+                return None
+
+        pool = FakePool()
+        network.kick(
+            self.conn, self.e.cfg, pool, self.shared_account,
+            reason="branch-isolation-test", branch_id=self.branch_a
+        )
+        self.assertEqual(pool.router_ids, [self.router_a["id"]])
+        ended_a = self.conn.execute(
+            "SELECT ended_at FROM sessions WHERE id=?", (self.session_a,)
+        ).fetchone()["ended_at"]
+        ended_b = self.conn.execute(
+            "SELECT ended_at FROM sessions WHERE id=?", (self.session_b,)
+        ).fetchone()["ended_at"]
+        self.assertIsNotNone(ended_a)
+        self.assertIsNone(ended_b)
+
+
+if __name__ == "__main__":
+    unittest.main()
