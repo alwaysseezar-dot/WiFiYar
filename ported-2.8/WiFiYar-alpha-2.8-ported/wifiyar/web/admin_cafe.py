@@ -388,7 +388,12 @@ def price_check():
         f=request.form if request.method == "POST" else {
             "date": tomorrow, "time": "18:00", "hours": "2", "people": "1"
         },
-        resources=g.conn.execute("SELECT * FROM resources WHERE active=1 ORDER BY sort_order,id").fetchall()
+        resources=g.conn.execute(
+            "SELECT * FROM resources WHERE active=1 "
+            + ("AND (branch_id IS NULL OR branch_id=?) " if _bs() is not None else "")
+            + "ORDER BY sort_order,id",
+            (_bs(),) if _bs() is not None else ()
+        ).fetchall()
     )
 
 @bp.route("/settings", methods=["GET", "POST"])
