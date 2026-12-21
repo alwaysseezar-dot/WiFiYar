@@ -185,11 +185,19 @@ def keys_revoke(kid):
 @api(perm="staff.manage")
 def staff_list():
     """Staff accounts."""
+    sql = "SELECT * FROM staff"
+    params = []
+    if branch_scope() is not None:
+        sql += " WHERE branch_id=?"
+        params.append(branch_scope())
+    sql += " ORDER BY id"
     return ok(
         [
             {
-                k: r[k] for k in ("id", "username", "name", "role", "active", "branch_id", "last_login_at")
-            } for r in g.conn.execute("SELECT * FROM staff ORDER BY id")
+                k: row[k] for k in (
+                    "id", "username", "name", "role", "active", "branch_id", "last_login_at"
+                )
+            } for row in g.conn.execute(sql, params)
         ]
     )
 
@@ -198,6 +206,10 @@ def staff_list():
 def staff_create():
     """Create a staff account (audited); invalid input is rejected."""
     b = body()
+    own_branch = branch_scope()
+    if own_branch is not None and b.get("branch_id") not in (None, own_branch, str(own_branch)):
+        return err(404, "not_found", "branch not found")
+    assigned_branch = own_branch if own_branch is not None else b.get("branch_id")
     try:
         with tx(g.conn):
             sid = accounts.create_staff(
@@ -207,7 +219,7 @@ def staff_create():
                 b.get("name", ""),
                 b.get("role", ""),
                 b.get("password", ""),
-                b.get("branch_id")
+                assigned_branch
             )
             audit.log(
                 g.conn, "staff.created", "staff", sid, {"role": b.get("role"), "username": b.get("username")}
@@ -222,6 +234,8 @@ def staff_active(sid):
     """Activate or deactivate a staff account; nobody can deactivate themselves."""
     if sid == g.staff["id"]:
         return err(422, "invalid", "You cannot deactivate yourself")
+    if not branch_access("staff", sid, allow_global=False):
+        return err(404, "not_found", "staff not found")
     try:
         active = flag(body(), "active", False)
     except BadFlag as e:
@@ -264,8 +278,10 @@ def tab_get(aid):
         return err(404, "not_found", "customer not found")
     return ok(
         {
-            "balance_due": tab_svc.balance(g.conn, aid),
-            "charges": [charge_dict(c) for c in tab_svc.list_charges(g.conn, aid)]
+            "balance_due": tab_svc.balance(g.conn, aid, branch_scope()),
+            "charges": [
+                charge_dict(c) for c in tab_svc.list_charges(g.conn, aid, branch_id=branch_scope())
+            ]
         }
     )
 
@@ -288,7 +304,10 @@ def tab_charge(aid):
     except (tab_svc.TabError, ValueError, TypeError) as e:
         return err(422, "charge_failed", str(e))
     return ok(
-        charge_dict(ch) | {"replayed": not created, "balance_due": tab_svc.balance(g.conn, aid)},
+        charge_dict(ch) | {
+            "replayed": not created,
+            "balance_due": tab_svc.balance(g.conn, aid, branch_scope())
+        },
         201 if created else 200
     )
 
