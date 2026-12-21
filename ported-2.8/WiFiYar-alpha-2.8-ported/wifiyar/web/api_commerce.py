@@ -271,6 +271,8 @@ def acc_tb():
 @api(perm="webhooks.manage")
 def wh_create():
     """Create a webhook endpoint; invalid input gives 422."""
+    if branch_scope() is not None:
+        return err(403, "global_scope_required", "This operation is available only to an unscoped owner or global API key")
     b = body()
     try:
         with tx(g.conn):
@@ -285,6 +287,8 @@ def wh_create():
 @api(perm="webhooks.manage")
 def wh_list():
     """Webhook endpoints without their secrets."""
+    if branch_scope() is not None:
+        return err(403, "global_scope_required", "This operation is available only to an unscoped owner or global API key")
     return ok(
         [
             {
@@ -297,7 +301,7 @@ def wh_list():
 @api(perm="tab.void")
 def tab_void(cid):
     """Void a tab charge with a reason."""
-    if not branch_access("charge", cid):
+    if not branch_access("charge", cid, allow_global=False):
         return err(404, "not_found", "charge not found")
     try:
         tab_svc.void(g.conn, cid, body().get("reason", ""), g.staff)
