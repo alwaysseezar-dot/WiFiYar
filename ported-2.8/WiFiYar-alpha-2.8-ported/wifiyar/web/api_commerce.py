@@ -14,8 +14,11 @@ def sales_create():
     staff = g.staff
     if staff is None:
         staff = g.conn.execute(
-            "SELECT * FROM staff WHERE role='owner' AND active=1 ORDER BY id LIMIT 1"
+            "SELECT * FROM staff WHERE role='owner' AND active=1 AND branch_id IS NULL "
+            "ORDER BY id LIMIT 1"
         ).fetchone()
+        if staff is None:
+            return err(403, "global_owner_required", "A global owner is required for API-key sales")
     kind = b.get("kind", "credit")
     aid = b.get("account_id")
     try:
