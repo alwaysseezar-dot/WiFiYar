@@ -78,6 +78,7 @@ _BRANCH_LOOKUPS = {
     "plan": "SELECT branch_id FROM plans WHERE id=?",
     "menu_item": "SELECT branch_id FROM menu_items WHERE id=?",
     "staff": "SELECT branch_id FROM staff WHERE id=?",
+    "shift": "SELECT branch_id FROM cash_shifts WHERE id=?",
     "token": "SELECT branch_id FROM tokens WHERE id=?",
     "charge": "SELECT branch_id FROM charges WHERE id=?",
     "device": (
