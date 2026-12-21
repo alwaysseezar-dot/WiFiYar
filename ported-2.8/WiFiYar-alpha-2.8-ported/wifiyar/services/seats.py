@@ -102,10 +102,18 @@ def _clean(v, n):
     return " ".join(str(v or "").split())[:n]
 
 
-def _check_branch(session, staff):
-    """A branch-scoped staff member may act only on a seat session owned by that branch."""
+def _check_branch(conn, session, staff):
+    """A branch-scoped staff member may act only on a session and account owned by that branch."""
     branch_id = staff["branch_id"] if staff else None
-    if branch_id is not None and session["branch_id"] != branch_id:
+    if branch_id is None:
+        return
+    account = (
+        conn.execute("SELECT branch_id FROM accounts WHERE id=?", (session["account_id"],)).fetchone()
+        if session["account_id"] else None
+    )
+    if session["branch_id"] != branch_id or (
+        account and account["branch_id"] not in (None, branch_id)
+    ):
         raise SeatError("نشست پیدا نشد.")
 
 
@@ -139,7 +147,10 @@ def start(
     about conflicts unless `force`, and is safe against double taps through `idem_key`; returns
     (session, created)."""
     r = conn.execute("SELECT * FROM resources WHERE id=? AND active=1", (resource_id,)).fetchone()
-    if not r or (staff["branch_id"] is not None and r["branch_id"] not in (None, staff["branch_id"])):
+    if not r or (
+        staff["branch_id"] is not None
+        and r["branch_id"] not in (None, staff["branch_id"])
+    ):
         raise SeatError("جای نشستن پیدا نشد.")
     try:
         people = int(people or 1)
@@ -160,10 +171,19 @@ def start(
             "SELECT id,branch_id FROM accounts WHERE phone=?", (phone,)
         ).fetchone() if phone else None
         if (
+            acc and r["branch_id"] is not None and acc["branch_id"] is not None
+            and acc["branch_id"] != r["branch_id"]
+        ):
+            raise SeatError("مشتری و فضای نشستن متعلق به شعبه‌های متفاوت هستند.")
+        if (
             acc and staff["branch_id"] is not None
             and acc["branch_id"] not in (None, staff["branch_id"])
         ):
             raise SeatError("این مشتری متعلق به شعبهٔ دیگری است.")
+        effective_branch = (
+            r["branch_id"] if r["branch_id"] is not None
+            else acc["branch_id"] if acc else staff["branch_id"]
+        )
         if idem_key:
             ex = conn.execute("SELECT * FROM seat_sessions WHERE idem_key=?", (idem_key,)).fetchone()
             # double tap: the same session
@@ -175,7 +195,7 @@ def start(
         cur = conn.execute("INSERT INTO seat_sessions(public_id,resource_id,people,name,phone,account_id,note,status,started_at,started_by,branch_id,idem_key,created_at) VALUES(?,?,?,?,?,?,?,'active',?,?,?,?,?)",
                            (util.public_id("seat_"), r["id"], people, _clean(name, 40), phone,
                             acc["id"] if acc else None, _clean(note, 120), util.iso(started), staff["id"],
-                            staff["branch_id"], idem_key, util.iso()))
+                            effective_branch, idem_key, util.iso()))
         audit.log(
             conn,
             "seat.started",
@@ -198,7 +218,7 @@ def stop(conn, cfg, sid, staff, ended_hm=None):
         s = conn.execute("SELECT * FROM seat_sessions WHERE id=?", (sid,)).fetchone()
         if not s:
             raise SeatError("نشست پیدا نشد.")
-        _check_branch(s, staff)
+        _check_branch(conn, s, staff)
         # already closed by a colleague / double tap
         if s["status"] != "active":
             return s, False
@@ -233,7 +253,7 @@ def pay(conn, cfg, sid, staff, method, phone=None):
         s = conn.execute("SELECT * FROM seat_sessions WHERE id=?", (sid,)).fetchone()
         if not s:
             raise SeatError("نشست پیدا نشد.")
-        _check_branch(s, staff)
+        _check_branch(conn, s, staff)
         # replay: never charge twice
         if s["status"] == "paid":
             return s, False
@@ -294,7 +314,7 @@ def cancel(conn, sid, staff, reason, override=False):
         s = conn.execute("SELECT * FROM seat_sessions WHERE id=?", (sid,)).fetchone()
         if not s or s["status"] not in ("active", "ended"):
             raise SeatError("فقط نشست‌های هنوز پرداخت‌نشده قابل لغو هستند.")
-        _check_branch(s, staff)
+        _check_branch(conn, s, staff)
         free = settings.get(conn, "seat_free_minutes")
         elapsed = (util.now() - util.parse(s["started_at"])).total_seconds() / 60
         if not override and (s["status"] != "active" or elapsed > free):
@@ -329,7 +349,7 @@ def reprice(conn, cfg, sid, staff, ended_hm, reason, override=False):
         s = conn.execute("SELECT * FROM seat_sessions WHERE id=?", (sid,)).fetchone()
         if not s or s["status"] != "ended":
             raise SeatError("فقط نشستی که خروجش ثبت شده و هنوز پرداخت نشده قابل اصلاح است.")
-        _check_branch(s, staff)
+        _check_branch(conn, s, staff)
         if not _may_fix(s, override):
             raise SeatError("اصلاح ساعت خروج بعد از چند دقیقه فقط با مدیر است.")
         end = parse_hm(cfg, ended_hm, now)
@@ -364,7 +384,7 @@ def reopen(conn, sid, staff, reason, override=False):
         s = conn.execute("SELECT * FROM seat_sessions WHERE id=?", (sid,)).fetchone()
         if not s or s["status"] != "ended":
             raise SeatError("فقط نشستی که خروجش ثبت شده و هنوز پرداخت نشده قابل برگشت است.")
-        _check_branch(s, staff)
+        _check_branch(conn, s, staff)
         if not _may_fix(s, override):
             raise SeatError("برگرداندن نشست بعد از چند دقیقه فقط با مدیر است.")
         conn.execute(
@@ -392,7 +412,7 @@ def fix_method(conn, cfg, sid, staff, new_method, reason):
         s = conn.execute("SELECT * FROM seat_sessions WHERE id=?", (sid,)).fetchone()
         if not s or s["status"] != "paid" or s["paid_with"] not in COUNTER_METHODS:
             raise SeatError("فقط پرداخت‌شدهٔ نقد/کارتخوان/کارت‌به‌کارت قابل اصلاح روش است.")
-        _check_branch(s, staff)
+        _check_branch(conn, s, staff)
         if s["paid_with"] == new_method:
             raise SeatError("روش پرداخت همین است.")
         if s["shift_id"]:
