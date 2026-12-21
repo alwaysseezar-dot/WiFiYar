@@ -74,8 +74,6 @@ def public_quote():
         resource = resv.resolve_resource(g.conn, resource_id)
     except resv.ResError as error:
         return err(422, "invalid", str(error))
-    if not branch_access("resource", resource["id"]):
-        return err(404, "not_found", "resource not found")
     return ok(
         resv.quote(
             g.conn,
