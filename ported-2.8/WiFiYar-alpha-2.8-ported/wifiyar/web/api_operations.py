@@ -6,14 +6,28 @@ from .api_common import *
 @bp.get("/routers")
 @api(perm="routers.view")
 def routers_list():
-    """Routers in their public view (no secrets)."""
-    return ok([routers_mod.public_view(r) for r in g.conn.execute("SELECT * FROM routers ORDER BY id")])
+    """Routers in the caller's branch (no secrets)."""
+    sql = "SELECT * FROM routers"
+    params = []
+    if branch_scope() is not None:
+        sql += " WHERE branch_id=?"
+        params.append(branch_scope())
+    sql += " ORDER BY id"
+    return ok([routers_mod.public_view(row) for row in g.conn.execute(sql, params)])
 
 @bp.post("/routers")
 @api(perm="routers.manage")
 def routers_create():
     """Register a router. The password is stored encrypted and never echoed; env:/file: secret references are refused here."""
     b = body()
+    own_branch = branch_scope()
+    try:
+        requested_branch = int(b["branch_id"])
+    except (KeyError, TypeError, ValueError):
+        return err(422, "invalid_router", "branch_id is required")
+    if own_branch is not None and requested_branch != own_branch:
+        return err(404, "not_found", "branch not found")
+    assigned_branch = own_branch if own_branch is not None else requested_branch
     sref = b.get("secret_ref")
     # env:/file: references make the SERVER read its own environment or any file: only the command line may
     # set those
@@ -25,7 +39,7 @@ def routers_create():
         )
     try:
         with tx(g.conn):
-            rid = routers_mod.create_router(g.conn, wy().cfg, branch_id=int(b["branch_id"]), code=b["code"],
+            rid = routers_mod.create_router(g.conn, wy().cfg, branch_id=assigned_branch, code=b["code"],
                 name=b["name"], host=b["host"], username=b["username"], password=b.get("password"),
                 secret_ref=b.get("secret_ref"), port=int(b.get("port", 8729)),
                 use_tls=flag(b, "use_tls", True), tls_verify=flag(b, "tls_verify", True),
@@ -44,7 +58,7 @@ def routers_create():
 def routers_test(rid):
     """Check that the router answers: version, board, uptime and whether its hotspot server exists. Never raises."""
     r = g.conn.execute("SELECT * FROM routers WHERE id=?", (rid,)).fetchone()
-    if not r:
+    if not r or not branch_access("router", rid, allow_global=False):
         return err(404, "not_found", "router not found")
     try:
         a = wy().pool.get(r)
@@ -68,7 +82,7 @@ def routers_test(rid):
 @api(perm="routers.manage")
 def routers_sync(rid):
     """Queue a full sync of one router; 404 for an unknown router."""
-    if not g.conn.execute("SELECT 1 FROM routers WHERE id=?", (rid,)).fetchone():
+    if not branch_access("router", rid, allow_global=False):
         return err(404, "not_found", "router not found")
     queue.enqueue(g.conn, rid, "full_sync")
     audit.log(g.conn, "router.sync_requested", "router", rid)
@@ -155,7 +169,13 @@ def settings_put():
 @api(perm="reservations.view", scope="reservations:read")
 def resources_list():
     """Rooms and tables (resources), active ones first."""
-    return ok([dict(m) for m in g.conn.execute("SELECT * FROM resources ORDER BY active DESC,sort_order,id")])
+    sql = "SELECT * FROM resources"
+    params = []
+    if branch_scope() is not None:
+        sql += " WHERE branch_id IS NULL OR branch_id=?"
+        params.append(branch_scope())
+    sql += " ORDER BY active DESC,sort_order,id"
+    return ok([dict(row) for row in g.conn.execute(sql, params)])
 
 @bp.post("/resources")
 @api(perm="resources.manage", scope="resources:write")
@@ -181,7 +201,10 @@ def link_put(system, entity, eid):
             422, "invalid", "entity must be customer/order/charge/plan, system alphanumeric, ref required"
         )
     tbl = {"customer": "accounts", "order": "orders", "charge": "charges", "plan": "plans"}[entity]
+    scope_entity = {"customer": "account", "order": "order", "charge": "charge", "plan": "plan"}[entity]
     if not g.conn.execute(f"SELECT 1 FROM {tbl} WHERE id=?", (eid,)).fetchone():
+        return err(404, "not_found", f"{entity} not found")
+    if not branch_access(scope_entity, eid):
         return err(404, "not_found", f"{entity} not found")
     try:
         with tx(g.conn):
@@ -200,8 +223,23 @@ def link_put(system, entity, eid):
 @api(perm="accounting.view", scope="accounting:read")
 def link_lookup(system, entity):
     """Look up how our records map to an outside system's ids (system and entity, optionally ref or id)."""
+    if entity not in ("customer", "order", "charge", "plan"):
+        return err(422, "invalid", "unknown entity")
     q = "SELECT * FROM external_refs WHERE system=? AND entity=?"
     p = [system, entity]
+    branch_tables = {
+        "customer": "accounts",
+        "order": "orders",
+        "charge": "charges",
+        "plan": "plans"
+    }
+    if branch_scope() is not None:
+        table = branch_tables[entity]
+        q += (
+            f" AND entity_id IN (SELECT id FROM {table} "
+            "WHERE branch_id IS NULL OR branch_id=?)"
+        )
+        p.append(branch_scope())
     if request.args.get("ref"):
         q += " AND ref=?"
         p.append(request.args["ref"])
