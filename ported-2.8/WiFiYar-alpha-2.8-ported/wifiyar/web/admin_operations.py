@@ -31,7 +31,10 @@ def routers_page():
             abort(403)
         f = request.form
         try:
-            requested_branch = int(f.get("branch_id") or _bs())
+            raw_branch = f.get("branch_id")
+            if raw_branch in (None, "") and _bs() is None:
+                raise ValueError("branch_id is required for a global router")
+            requested_branch = int(raw_branch or _bs())
             if _bs() is not None and requested_branch != _bs():
                 abort(404)
             assigned_branch = _bs() if _bs() is not None else requested_branch
@@ -41,7 +44,7 @@ def routers_page():
                     port=int(f.get("port") or 8729), use_tls=f.get("use_tls") == "1",
                     tls_fingerprint=f.get("tls_fingerprint") or None, login_mode=f.get("login_mode", "api"))
             flash("روتر ثبت شد؛ رمز به‌صورت رمزنگاری‌شده فقط روی سرور نگهداری می‌شود.", "success")
-        except (ValueError, KeyError) as e:
+        except (ValueError, TypeError, KeyError) as e:
             flash(f"ثبت نشد: {e}", "error")
         except Exception as e:
             flash("کد روتر تکراری است." if "UNIQUE" in str(e) else "خطا", "error")
@@ -190,9 +193,12 @@ def staff_page_view():
         f = request.form
         try:
             with tx(g.conn):
-                requested_branch = (
-                    int(f["branch_id"]) if f.get("branch_id") else None
-                )
+                try:
+                    requested_branch = (
+                        int(f["branch_id"]) if f.get("branch_id") else None
+                    )
+                except (TypeError, ValueError):
+                    abort(422)
                 if _bs() is not None and requested_branch not in (None, _bs()):
                     abort(404)
                 assigned_branch = _bs() if _bs() is not None else requested_branch
@@ -238,6 +244,9 @@ def staff_toggle(sid):
     if sid == g.staff["id"]:
         flash("نمی‌توانید خودتان را غیرفعال کنید.", "error")
     else:
+        target = g.conn.execute("SELECT branch_id FROM staff WHERE id=?", (sid,)).fetchone()
+        if not target or (_bs() is not None and target["branch_id"] != _bs()):
+            abort(404)
         accounts.set_staff_active(
             g.conn, sid, request.form.get("active") == "1", branch_id=_bs()
         )
