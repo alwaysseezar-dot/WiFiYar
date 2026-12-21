@@ -71,7 +71,9 @@ _BRANCH_LOOKUPS = {
     "account": "SELECT branch_id FROM accounts WHERE id=?",
     "order": "SELECT branch_id FROM orders WHERE id=?",
     "reservation": (
-        "SELECT x.branch_id FROM reservations r JOIN resources x ON x.id=r.resource_id WHERE r.id=?"
+        "SELECT x.branch_id AS resource_branch,a.branch_id AS account_branch "
+        "FROM reservations r JOIN resources x ON x.id=r.resource_id "
+        "JOIN accounts a ON a.id=r.account_id WHERE r.id=?"
     ),
     "router": "SELECT branch_id FROM routers WHERE id=?",
     "resource": "SELECT branch_id FROM resources WHERE id=?",
@@ -97,9 +99,10 @@ _BRANCH_LOOKUPS = {
         "SELECT o.branch_id FROM refunds f JOIN orders o ON o.id=f.order_id WHERE f.id=?"
     ),
     "reservation_refund": (
-        "SELECT x.branch_id FROM reservation_refunds f "
-        "JOIN reservations r ON r.id=f.reservation_id "
-        "JOIN resources x ON x.id=r.resource_id WHERE f.id=?"
+        "SELECT x.branch_id AS resource_branch,a.branch_id AS account_branch "
+        "FROM reservation_refunds f JOIN reservations r ON r.id=f.reservation_id "
+        "JOIN resources x ON x.id=r.resource_id "
+        "JOIN accounts a ON a.id=r.account_id WHERE f.id=?"
     ),
     "ledger_transaction": "SELECT branch_id FROM ledger_transactions WHERE id=?",
 }
@@ -121,6 +124,9 @@ def branch_access(entity, row_id, allow_global=True):
     row = g.conn.execute(query, (row_id,)).fetchone()
     if row is None:
         return False
+    if entity in ("reservation", "reservation_refund"):
+        values = (row["resource_branch"], row["account_branch"])
+        return all(value == branch_id or (allow_global and value is None) for value in values)
     return row["branch_id"] == branch_id or (allow_global and row["branch_id"] is None)
 
 
