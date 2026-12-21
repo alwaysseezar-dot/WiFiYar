@@ -35,19 +35,30 @@ def enabled(conn):
 def _entry(conn, account_id, amount, kind, *, ref=None, note="", staff=None, branch_id=None):
     """The only writer. Runs inside the caller's transaction (savepoint when nested) and refuses to overdraw."""
     with tx(conn):
-        if balance(conn, account_id) + amount < 0:
+        entry_branch = branch_id if branch_id is not None else (
+            staff["branch_id"] if staff else None
+        )
+        if balance(conn, account_id, entry_branch) + amount < 0:
             raise WalletError("اعتبار کافی نیست.")
-        cur = conn.execute("INSERT INTO wallet_entries(account_id,amount,kind,ref_type,ref_id,note,staff_id,branch_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
-                           (account_id, amount, kind, ref[0] if ref else None, ref[1] if ref else None,
-                            (note or "")[:200], staff["id"] if staff else None,
-                            branch_id if branch_id is not None else (staff["branch_id"] if staff else None), util.iso()))
+        cur = conn.execute(
+            "INSERT INTO wallet_entries(account_id,amount,kind,ref_type,ref_id,note,staff_id,branch_id,created_at) "
+            "VALUES(?,?,?,?,?,?,?,?,?)",
+            (
+                account_id, amount, kind, ref[0] if ref else None, ref[1] if ref else None,
+                (note or "")[:200], staff["id"] if staff else None,
+                entry_branch, util.iso()
+            )
+        )
         audit.log(
             conn, f"wallet.{kind}", "account", account_id, {"amount": amount, "entry_id": cur.lastrowid}
         )
         events.emit(
             conn,
             "wallet.changed",
-            {"account_id": account_id, "amount": amount, "kind": kind, "balance": balance(conn, account_id)}
+            {
+                "account_id": account_id, "amount": amount, "kind": kind,
+                "balance": balance(conn, account_id, entry_branch)
+            }
         )
     return conn.execute("SELECT * FROM wallet_entries WHERE id=?", (cur.lastrowid,)).fetchone()
 
