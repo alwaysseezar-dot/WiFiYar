@@ -363,6 +363,22 @@ def refund_done(conn, refund_id, staff, method="gateway", cfg=None):
         if not rf or rf["status"] != "due":
             raise PrepayError("این برگشت وجه قبلاً انجام شده یا وجود ندارد.")
         r = conn.execute("SELECT * FROM reservations WHERE id=?", (rf["reservation_id"],)).fetchone()
+        if not r:
+            raise PrepayError("رزرو بازپرداخت پیدا نشد.")
+        if staff and staff["branch_id"] is not None:
+            owner = conn.execute(
+                "SELECT x.branch_id AS resource_branch,a.branch_id AS account_branch "
+                "FROM reservations b JOIN resources x ON x.id=b.resource_id "
+                "JOIN accounts a ON a.id=b.account_id WHERE b.id=?",
+                (r["id"],)
+            ).fetchone()
+            branch_id = staff["branch_id"]
+            if (
+                owner is None
+                or owner["resource_branch"] not in (None, branch_id)
+                or owner["account_branch"] not in (None, branch_id)
+            ):
+                raise PrepayError("این بازپرداخت متعلق به شعبهٔ دیگری است.")
         if method == "wallet":                                                  # given back as credit on the customer's own account instead of money
             from . import wallet
             wallet.credit_refund(
