@@ -7,8 +7,8 @@
 - Repository: `alwaysseezar-dot/WiFiYar`
 - Working branch: `fix/alpha-2.8-audit-r01-r07`
 - Base / parent commit: `feaa020bbd0b8c7a8b4c2ae60b2bca754965c77a`
-- آخرین HEAD تأییدشده: `c0f67bb342abb07ef160cffea7f6db195471e7cd`
-- مقایسهٔ GitHub: 25 commit جلوتر، 0 commit عقب‌تر از مبنا؛ دقیقاً 11 فایل تغییر کرده است.
+- آخرین HEAD تأییدشده: `66340866d0ebcb853a263bb5354edd50ef823ed0`
+- مقایسهٔ GitHub: 89 commit جلوتر، 0 commit عقب‌تر از مبنا؛ دقیقاً 28 فایل در source subtree تغییر کرده است.
 - Base branch برای PR: `review/alpha-2.8-ported-chatgpt`؛ در زمان آخرین بررسی دقیقاً روی commit مبنا بود.
 - Source subtree: `ported-2.8/WiFiYar-alpha-2.8-ported/`
 - این کار ادامهٔ ممیزی R-01 تا R-07 است. یافته‌ها و جست‌وجوهای قبلی تکرار نمی‌شوند.
@@ -30,12 +30,12 @@
 | شناسه | یافته | وضعیت |
 |---|---|---|
 | R-01 | رقابت در ثبت delta مصرف روتر | اصلاح و تست در regression کامل 3.11/3.12/3.13 موفق؛ هر سه اجرا 68/68 فایل پاس |
-| R-02 | کنترل محدودهٔ شعبه در مسیرهای مستقیم API/service | شروع نشده؛ مرحلهٔ بعدی نیازمند ماتریس endpoint/role/branch است |
+| R-02 | کنترل محدودهٔ شعبه در مسیرهای مستقیم API/service | route و service، تفکیک API key سراسری از staff شعبه‌ای، انتساب مالی شعبه و آزمون دو شعبه commit شده؛ CI این بسته هنوز اجرا/تأیید نشده است |
 | R-03 | retry کورکورانهٔ دستور RouterOS پس از قطع اتصال مبهم | اصلاح و regression کامل Linux/Python 3.11/3.12/3.13 موفق؛ Windows smoke، browser و static نیز موفق؛ macOS هنوز queued |
 | R-04 | استفاده از `server=all` به‌جای سرور HotSpot پیکربندی‌شده | تصمیم محصول باز است؛ تا تعیین سیاست تغییر رفتاری انجام نشود |
 | R-05 | بازیابی lease منقضی‌شده بدون افزایش attempts | اصلاح و تست در regression کامل 3.11/3.12/3.13 موفق؛ هر سه اجرا 68/68 فایل پاس |
 | R-06 | race در درج نشست‌های فعال تکراری | اصلاح تراکنش، fallback identity و migration 0033؛ تست در regression کامل 3.11/3.12/3.13 موفق |
-| R-07 | شکاف پوشش آزمون | تست‌های R-01/R-03/R-05/R-06 در regression کامل سه نسخهٔ Linux پاس شده؛ R-02 و ماتریس کامل هنوز باقی است |
+| R-07 | شکاف پوشش آزمون | تست‌های R-01/R-03/R-05/R-06 در سه نسخهٔ Linux پاس شده؛ ماتریس R-02 اضافه و اکنون منتظر CI است؛ ماتریس کامل سایر خطرها هنوز باید بازبینی شود |
 
 ## بستهٔ 01 — هم‌زمانی SQLite و بازیابی صف
 
@@ -121,20 +121,49 @@
 
 **وضعیت بستهٔ 02: committed / CI pending.** هیچ آزمون R-03 هنوز پاس‌شده اعلام نشده است.
 
+## بستهٔ 03 — ایزوله‌سازی شعبه در API و سرویس‌ها (R-02)
+
+### محدودهٔ تغییرات
+
+- Routeها: `api_common.py`, `api_customers.py`, `api_commerce.py`, `api_catalog.py`, `api_operations.py`, `api_reservations.py`.
+- سرویس‌ها: `accounts.py`, `orders.py`, `reservations.py`, `prepay.py`, `tab.py`, `network.py`, `reports.py`, `ledger.py`, `wallet.py`, `reconcile.py`, `food.py`.
+- تست جدید: `tests/test_branch_isolation.py` (دو شعبه، مالک شعبه‌ای، API key سراسری، مشتری مشترک، سفارش/رزرو/توکن/بازپرداخت/شارژ/نشست و kick).
+
+### قواعد اجرایی پیاده‌شده
+
+- staff شعبه‌ای فقط دادهٔ همان شعبه را می‌خواند/تغییر می‌دهد؛ برای lookupهای شناسه‌محور پاسخ 404 داده می‌شود تا وجود رکورد شعبهٔ دیگر افشا نشود.
+- دادهٔ مشترک `branch_id=NULL` در فهرست‌های مجاز قابل مشاهده است؛ اما staff شعبه‌ای نمی‌تواند تنظیمات سراسری، API key، audit log، backup یا webhook سراسری را بخواند/مدیریت کند.
+- API keyهای بدون staff context و owner بدون شعبه همچنان سراسری می‌مانند. API-key sale فقط از global owner به‌عنوان actor استفاده می‌کند.
+- رزرو با مالکیت resource و account کنترل می‌شود؛ session با مالکیت router و account کنترل می‌شود؛ sync روتر حساب متعلق به شعبهٔ دیگر را skip می‌کند.
+- collection و void بدهی فقط برای شارژ متعلق به شعبه مجاز است؛ بدهی مشترک در نمایش مشتری قابل مشاهده است اما یک شعبه نمی‌تواند آن را به‌جای شعبهٔ دیگر تسویه/ابطال کند.
+- انتساب دفترکل و کیف پول برای فروش، غذا، رزرو، بازپرداخت و وصول tab با شعبهٔ تراکنش هماهنگ شده؛ تراز مالی شعبه، ثبت‌های سراسری را چندباره نمی‌شمارد.
+- kick شبکه برای staff شعبه‌ای فقط روی routerهای همان شعبه اجرا می‌شود.
+
+### آزمون‌های در انتظار اجرا
+
+- `python -m unittest tests.test_branch_isolation`
+- `python -m unittest tests.test_audit_remediation`
+- `python tools/reflow.py --check`
+- `python -m compileall -q wifiyar tests tools`
+- `python tools/check_code.py`
+- سپس GitHub Actions کامل روی HEAD `66340866d0ebcb853a263bb5354edd50ef823ed0`؛ run ID، هر job و logهای خطا ثبت شود.
+
+**وضعیت بستهٔ 03: committed / tests not yet run on this head.** هیچ نتیجهٔ پاس‌شده‌ای برای R-02 اعلام نشده است.
+
 ## کنترل‌های حفاظتی
 
 - `wifiyar/selftest.py` در مبنا و HEAD هر دو blob SHA برابر `01dfe293d67dadb983cfba238a0af2c3d28f2091` دارد؛ **بدون تغییر**.
-- مقایسهٔ branch نشان می‌دهد 11 فایل مورد انتظار در دو بستهٔ اصلاحی تغییر کرده‌اند.
-- Draft PR شمارهٔ 4 به `review/alpha-2.8-ported-chatgpt` ایجاد شده است: https://github.com/alwaysseezar-dot/WiFiYar/pull/4 . آخرین HEAD ثبت‌شده `6c55490cc2c5320f01d9b3fdc72d540a853dcca9` است؛ Run #26 در حال اعتبارسنجی R-03 است.
+- مقایسهٔ branch نشان می‌دهد 28 فایل در source subtree تغییر کرده‌اند؛ این‌ها سه بستهٔ اصلاحی و مستندات مرتبط‌اند.
+- Draft PR شمارهٔ 4 به `review/alpha-2.8-ported-chatgpt` باز است: https://github.com/alwaysseezar-dot/WiFiYar/pull/4 . آخرین HEAD ثبت‌شده `66340866d0ebcb853a263bb5354edd50ef823ed0` است؛ CI بستهٔ R-02 باید روی همین SHA بررسی شود.
 - هیچ تغییری در `main`، شاخهٔ پایه یا محیط عملیاتی انجام نشده است.
 
 ## اقدام بعدی
 
 1. پروندهٔ بازیابی را پیش از PR با همین SHA و وضعیت به‌روز نگه دار.
 2. Draft PR از `fix/alpha-2.8-audit-r01-r07` به `review/alpha-2.8-ported-chatgpt` باز کن.
-3. Run #27 برای HEAD دقیق `6a8c8125cbb7442b5ad25b05a843695ec793e722` را ثبت کن؛ در حال حاضر فقط macOS runner queued است. بستهٔ بعدی R-02 را پس از همین وضعیت جداگانه تست کن.
+3. Run #27 برای R-03 تأیید شده است (Linux/Windows/browser/static؛ macOS queued). اکنون اجرای CI را برای HEAD دقیق `66340866d0ebcb853a263bb5354edd50ef823ed0` بررسی کن؛ R-02 فقط پس از پاس‌شدن این اجرا تکمیل اعلام شود.
 4. در صورت شکست، فقط همان علت را با patch کوچک اصلاح کن، تست مربوطه را دوباره اجرا کن و این پرونده را با commit/run جدید به‌روزرسانی کن.
-5. R-03 در سه نسخهٔ Linux و آزمون‌های اصلی CI تأیید شده است؛ از R-02 ادامه بده. R-04 تا تعیین سیاست مالک، فقط مستندسازی و تحلیل می‌شود.
+5. پس از تأیید R-02، کل route inventory و موارد R-07 را مرور کن. R-04 تا تعیین سیاست مالک، فقط مستندسازی و تحلیل می‌شود.
 
 ## موارد ممنوع و خارج از دامنه
 
