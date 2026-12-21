@@ -206,7 +206,8 @@ def pay_with_wallet(conn, cfg, fo):
                 "spend_food",
                 "food_order",
                 fo["id"],
-                note=fo["public_id"]
+                note=fo["public_id"],
+                branch_id=fo["branch_id"]
             )
         except wallet.WalletError as e:
             raise FoodError(str(e))
@@ -334,7 +335,8 @@ def refund_done(conn, rid, staff, method, cfg=None):
                 raise FoodError("این سفارش حساب مشتری ندارد؛ برگشت وجه را نقد یا کارتی بدهید.")
             from . import wallet
             wallet.credit_refund(
-                conn, fo["account_id"], r["amount"], "food_refund", rid, note=f"order {fo['public_id']}"
+                conn, fo["account_id"], r["amount"], "food_refund", rid,
+                note=f"order {fo['public_id']}", branch_id=fo["branch_id"]
             )
         conn.execute(
             "UPDATE food_refunds SET status='done',method=?,done_at=?,done_by=? WHERE id=?",
