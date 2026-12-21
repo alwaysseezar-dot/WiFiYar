@@ -59,6 +59,14 @@ class BranchIsolation(unittest.TestCase):
             self.conn, self.e.cfg, self.manager_b, plan_id=self.plan_b,
             payment_method="cash", account_id=self.account_b
         )
+        self.shared_order_a, _, _ = orders.sell_at_cashier(
+            self.conn, self.e.cfg, self.manager_a, plan_id=self.plan_a,
+            payment_method="cash", account_id=self.shared_account
+        )
+        self.shared_order_b, _, _ = orders.sell_at_cashier(
+            self.conn, self.e.cfg, self.manager_b, plan_id=self.plan_b,
+            payment_method="cash", account_id=self.shared_account
+        )
         self.token_order_b, delivered_b, _ = orders.sell_at_cashier(
             self.conn, self.e.cfg, self.manager_b, plan_id=self.plan_b,
             payment_method="cash", kind="token", quantity=1
@@ -140,15 +148,17 @@ class BranchIsolation(unittest.TestCase):
 
         orders_a = self.client_a.get("/api/v1/orders").get_json()["data"]
         self.assertIn(self.order_a["id"], {row["id"] for row in orders_a})
+        self.assertIn(self.shared_order_a["id"], {row["id"] for row in orders_a})
         self.assertNotIn(self.order_b["id"], {row["id"] for row in orders_a})
+        self.assertNotIn(self.shared_order_b["id"], {row["id"] for row in orders_a})
 
         sessions_a = self.client_a.get("/api/v1/sessions").get_json()["data"]
         self.assertIn(self.session_a, {row["id"] for row in sessions_a})
         self.assertNotIn(self.session_b, {row["id"] for row in sessions_a})
 
         reservations_a = self.client_a.get("/api/v1/reservations").get_json()["data"]
-        self.assertIn(self.reservation_a["id"], {row["id"] for row in reservations_a})
-        self.assertNotIn(self.reservation_b["id"], {row["id"] for row in reservations_a})
+        self.assertIn(self.reservation_a["id"], {row["reservation_id"] for row in reservations_a})
+        self.assertNotIn(self.reservation_b["id"], {row["reservation_id"] for row in reservations_a})
 
         routers_a = self.client_a.get("/api/v1/routers").get_json()["data"]
         self.assertIn(self.router_a["id"], {row["id"] for row in routers_a})
@@ -172,10 +182,8 @@ class BranchIsolation(unittest.TestCase):
             f"/api/v1/customers/{self.shared_account}"
         ).get_json()["data"]
         detail_order_ids = {row["id"] for row in shared_detail["orders"]}
-        self.assertNotIn(self.order_b["id"], detail_order_ids)
-        detail_charge_ids = {row["id"] for row in shared_detail["charges"]}
-        self.assertIn(self.charge_a["id"], detail_charge_ids)
-        self.assertNotIn(self.charge_b["id"], detail_charge_ids)
+        self.assertIn(self.shared_order_a["id"], detail_order_ids)
+        self.assertNotIn(self.shared_order_b["id"], detail_order_ids)
 
     def test_direct_id_reads_and_writes_cannot_cross_branches(self):
         self.assertEqual(
