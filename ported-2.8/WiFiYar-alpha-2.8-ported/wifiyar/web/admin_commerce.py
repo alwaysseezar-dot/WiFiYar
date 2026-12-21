@@ -380,7 +380,14 @@ def withdrawals_page():
 @bp.post("/withdrawals/<int:wid>/<step>")
 @staff_page("wallet.payout")
 def withdrawal_step(wid, step):
-    """approve | done | reject one request; a refused step shows its reason."""
+    """approve | done | reject one branch-owned request; hide foreign request ids."""
+    target = g.conn.execute(
+        "SELECT a.branch_id AS account_branch FROM wallet_withdrawals w "
+        "JOIN accounts a ON a.id=w.account_id WHERE w.id=?",
+        (wid,)
+    ).fetchone()
+    if not target or (_bs() is not None and target["account_branch"] != _bs()):
+        abort(404)
     try:
         if step == "approve":
             withdrawals.approve(g.conn, wid, g.staff)
@@ -397,7 +404,13 @@ def withdrawal_step(wid, step):
 @bp.post("/order-refunds/<int:fid>/done")
 @staff_page("sales.refund")
 def order_refund_done(fid):
-    """Record that a due refund of an internet sale was paid out, with the method used."""
+    """Record payment of a due refund only when its order belongs to this branch."""
+    target = g.conn.execute(
+        "SELECT o.branch_id FROM refunds f JOIN orders o ON o.id=f.order_id WHERE f.id=?",
+        (fid,)
+    ).fetchone()
+    if not target or (_bs() is not None and target["branch_id"] != _bs()):
+        abort(404)
     try:
         orders.refund_done(g.conn, fid, g.staff, request.form.get("method", "gateway"), cfg=wy().cfg)
         flash("برگشت وجه ثبت شد.", "success")
@@ -422,7 +435,10 @@ def tokens_page():
 @bp.post("/tokens/<int:tid>/revoke")
 @staff_page("tokens.revoke")
 def token_revoke(tid):
-    """Revoke a token with a reason."""
+    """Revoke a token only when it belongs to the caller's branch."""
+    target = g.conn.execute("SELECT branch_id FROM tokens WHERE id=?", (tid,)).fetchone()
+    if not target or (_bs() is not None and target["branch_id"] != _bs()):
+        abort(404)
     try:
         orders.revoke_token(g.conn, tid, request.form.get("reason", "revoked by staff"), g.staff)
         flash("توکن باطل شد.", "success")

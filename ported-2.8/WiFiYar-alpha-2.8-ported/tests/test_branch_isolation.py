@@ -318,6 +318,114 @@ class BranchIsolation(unittest.TestCase):
         ).fetchone()["status"]
         self.assertEqual(own_status, "void")
 
+    def test_html_withdrawal_refund_and_token_actions_hide_foreign_branch_rows(self):
+        # A known foreign token id must be indistinguishable from a missing token.
+        token_before = self.conn.execute(
+            "SELECT status FROM tokens WHERE id=?", (self.token_b["id"],)
+        ).fetchone()["status"]
+        self.assertEqual(token_before, "unused")
+        foreign_token = self.owner_client_a.post(
+            f"/admin/tokens/{self.token_b['id']}/revoke",
+            {"reason": "cross-branch test"},
+            page="/admin/tokens"
+        )
+        self.assertEqual(foreign_token.status_code, 404)
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT status FROM tokens WHERE id=?", (self.token_b["id"],)
+            ).fetchone()["status"],
+            "unused"
+        )
+
+        _, delivered_a, _ = orders.sell_at_cashier(
+            self.conn, self.e.cfg, self.manager_a, plan_id=self.plan_a,
+            payment_method="cash", kind="token", quantity=1
+        )
+        token_a = delivered_a["tokens"][0]
+        own_token = self.owner_client_a.post(
+            f"/admin/tokens/{token_a['id']}/revoke",
+            {"reason": "same-branch test"},
+            page="/admin/tokens"
+        )
+        self.assertEqual(own_token.status_code, 302)
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT status FROM tokens WHERE id=?", (token_a["id"],)
+            ).fetchone()["status"],
+            "revoked"
+        )
+
+        # A refund id from Branch B must not disclose its existence or change its status.
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT status FROM refunds WHERE id=?", (self.order_refund_b,)
+            ).fetchone()["status"],
+            "due"
+        )
+        foreign_refund = self.owner_client_a.post(
+            f"/admin/order-refunds/{self.order_refund_b}/done",
+            {"method": "gateway"},
+            page="/admin/orders"
+        )
+        self.assertEqual(foreign_refund.status_code, 404)
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT status FROM refunds WHERE id=?", (self.order_refund_b,)
+            ).fetchone()["status"],
+            "due"
+        )
+
+        own_refund, _ = orders.refund_order(
+            self.conn, self.order_a["id"], None, "Branch A refund", "gateway",
+            self.manager_a, cfg=self.e.cfg
+        )
+        shifts.open_shift(self.conn, self.e.cfg, self.manager_a, 0)
+        own_refund_response = self.owner_client_a.post(
+            f"/admin/order-refunds/{own_refund}/done",
+            {"method": "gateway"},
+            page="/admin/orders"
+        )
+        self.assertEqual(own_refund_response.status_code, 302)
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT status FROM refunds WHERE id=?", (own_refund,)
+            ).fetchone()["status"],
+            "done"
+        )
+
+        # The request is listed by its current account branch; foreign ids are still hidden.
+        credit = wallet._entry(
+            self.conn, self.account_a, 100000, "topup_cash",
+            staff=self.manager_a, branch_id=self.branch_a
+        )
+        ledger.post_wallet_topup(self.conn, credit, ledger.METHOD_ACCOUNT["cash"])
+        account = self.conn.execute(
+            "SELECT * FROM accounts WHERE id=?", (self.account_a,)
+        ).fetchone()
+        withdrawal = withdrawals.request(self.conn, self.e.cfg, account, 30000)
+        before_withdrawal = withdrawals.get(self.conn, withdrawal["id"])["status"]
+        self.assertEqual(before_withdrawal, "requested")
+        foreign_withdrawal = self.client_b.post(
+            f"/admin/withdrawals/{withdrawal['id']}/reject",
+            {"reason": "cross-branch test"},
+            page="/admin/withdrawals"
+        )
+        self.assertEqual(foreign_withdrawal.status_code, 404)
+        self.assertEqual(
+            withdrawals.get(self.conn, withdrawal["id"])["status"],
+            "requested"
+        )
+        own_withdrawal = self.owner_client_a.post(
+            f"/admin/withdrawals/{withdrawal['id']}/reject",
+            {"reason": "same-branch test"},
+            page="/admin/withdrawals"
+        )
+        self.assertEqual(own_withdrawal.status_code, 302)
+        self.assertEqual(
+            withdrawals.get(self.conn, withdrawal["id"])["status"],
+            "rejected"
+        )
+
     def test_branch_scoped_html_views_and_global_admin_guards(self):
         customers = self.client_a.get("/admin/customers")
         self.assertEqual(customers.status_code, 200)
