@@ -133,6 +133,16 @@ def _assert_staff_branch(conn, withdrawal, staff):
             raise WithdrawalError("این درخواست متعلق به شعبهٔ دیگری است.")
 
 
+def _hold_branch(conn, withdrawal_id):
+    """Return the branch recorded on the original wallet hold for this withdrawal."""
+    row = conn.execute(
+        "SELECT branch_id FROM wallet_entries "
+        "WHERE ref_type='withdrawal' AND ref_id=? AND kind='withdraw' ORDER BY id LIMIT 1",
+        (withdrawal_id,)
+    ).fetchone()
+    return row["branch_id"] if row else None
+
+
 def _move(conn, withdrawal_id, allowed, status, columns, values):
     """Change the status only from one of `allowed`; returns the request as it was before."""
     w = get(conn, withdrawal_id)
@@ -167,7 +177,7 @@ def done(conn, cfg, withdrawal_id, staff):
         _assert_staff_branch(conn, withdrawal, staff)
         w = _move(conn, withdrawal_id, ("approved",), "done", ("done_at", "done_by"),
                   (util.iso(), staff["id"]))
-        ledger.post_wallet_payout(conn, w, staff["branch_id"])
+        ledger.post_wallet_payout(conn, w, _hold_branch(conn, w["id"]))
 
 
 def reject(conn, withdrawal_id, staff, reason):
@@ -181,6 +191,8 @@ def reject(conn, withdrawal_id, staff, reason):
         _assert_staff_branch(conn, withdrawal, staff)
         w = _move(conn, withdrawal_id, ("requested", "approved"), "rejected",
                   ("rejected_at", "rejected_by", "reason"), (util.iso(), staff["id"], reason.strip()[:200]))
-        entry = wallet._entry(conn, w["account_id"], w["amount"], "withdraw_return",
-                              ref=("withdrawal", w["id"]))
+        entry = wallet._entry(
+            conn, w["account_id"], w["amount"], "withdraw_return",
+            ref=("withdrawal", w["id"]), branch_id=_hold_branch(conn, w["id"])
+        )
         ledger.post_wallet_hold(conn, entry)
