@@ -11,12 +11,20 @@ def dashboard():
         g.staff["role"], "reports.view"
     ) or g.staff["role"] == "cashier" else None
     if g.staff["role"] == "support":
-        d = {
-            "online_now_sessions": g.conn.execute(
-                "SELECT COUNT(*) n FROM sessions WHERE ended_at IS NULL"
-            ).fetchone()["n"]
-        }
-    st, comps = health.overall(g.conn, wy().cfg) if rbac.can(g.staff["role"], "health.view") else (None, {})
+        live_sql = (
+            "SELECT COUNT(*) n FROM sessions s JOIN routers r ON r.id=s.router_id "
+            "JOIN accounts a ON a.id=s.account_id WHERE s.ended_at IS NULL"
+        )
+        live_params = []
+        if _bs() is not None:
+            live_sql += " AND r.branch_id=? AND (a.branch_id IS NULL OR a.branch_id=?)"
+            live_params.extend((_bs(), _bs()))
+        d = {"online_now_sessions": g.conn.execute(live_sql, live_params).fetchone()["n"]}
+    st, comps = (
+        health.overall(g.conn, wy().cfg)
+        if _bs() is None and rbac.can(g.staff["role"], "health.view")
+        else (None, {})
+    )
     return render_template("admin/dashboard.html", d=d, hstatus=st)
 
 # ---------------- customers ----------------
@@ -35,7 +43,8 @@ def customers():
         p.append(_bs())
     rows = g.conn.execute(sql + " ORDER BY id DESC LIMIT 100", p).fetchall()
     return render_template(
-        "admin/customers.html", rows=rows, q=q, summ={r["id"]: credits.summary(g.conn, r["id"]) for r in rows}
+        "admin/customers.html", rows=rows, q=q,
+        summ={row["id"]: credits.summary(g.conn, row["id"], _bs()) for row in rows}
     )
 
 @bp.get("/customers/<int:aid>")
@@ -43,14 +52,44 @@ def customers():
 def customer(aid):
     """Customer detail: credit summary, devices, grants, recent sessions and orders, and the plans that can
     be given."""
-    a = g.conn.execute("SELECT * FROM accounts WHERE id=?", (aid,)).fetchone() or abort(404)
-    return render_template("admin/customer.html", a=a, summ=credits.summary(g.conn, aid),
-        devices=network.account_devices(g.conn, aid),
-        hidden_devices=network.hidden_device_count(g.conn, aid),
-        grants=g.conn.execute("SELECT * FROM credit_grants WHERE account_id=? ORDER BY id DESC LIMIT 30", (aid,)).fetchall(),
-        sessions=g.conn.execute("SELECT s.*,r.code rc FROM sessions s JOIN routers r ON r.id=s.router_id WHERE account_id=? ORDER BY s.id DESC LIMIT 20", (aid,)).fetchall(),
-        orders=g.conn.execute("SELECT * FROM orders WHERE account_id=? ORDER BY id DESC LIMIT 20", (aid,)).fetchall(),
-        plans=g.conn.execute("SELECT * FROM plans WHERE active=1").fetchall())
+    a = g.conn.execute("SELECT * FROM accounts WHERE id=?", (aid,)).fetchone()
+    if not a or (_bs() is not None and a["branch_id"] not in (None, _bs())):
+        abort(404)
+    grants_sql = "SELECT * FROM credit_grants WHERE account_id=?"
+    grants_params = [aid]
+    sessions_sql = (
+        "SELECT s.*,r.code rc FROM sessions s JOIN routers r ON r.id=s.router_id "
+        "JOIN accounts a ON a.id=s.account_id WHERE s.account_id=?"
+    )
+    sessions_params = [aid]
+    orders_sql = "SELECT * FROM orders WHERE account_id=?"
+    orders_params = [aid]
+    plans_sql = "SELECT * FROM plans WHERE active=1"
+    plans_params = []
+    if _bs() is not None:
+        grants_sql += " AND (branch_id IS NULL OR branch_id=?)"
+        grants_params.append(_bs())
+        sessions_sql += " AND r.branch_id=? AND (a.branch_id IS NULL OR a.branch_id=?)"
+        sessions_params.extend((_bs(), _bs()))
+        orders_sql += " AND branch_id=?"
+        orders_params.append(_bs())
+        plans_sql += " AND (branch_id IS NULL OR branch_id=?)"
+        plans_params.append(_bs())
+    return render_template(
+        "admin/customer.html",
+        a=a,
+        summ=credits.summary(g.conn, aid, _bs()),
+        devices=network.account_devices(g.conn, aid, branch_id=_bs()),
+        hidden_devices=network.hidden_device_count(g.conn, aid, _bs()),
+        grants=g.conn.execute(grants_sql + " ORDER BY id DESC LIMIT 30", grants_params).fetchall(),
+        sessions=g.conn.execute(
+            sessions_sql + " ORDER BY s.id DESC LIMIT 20", sessions_params
+        ).fetchall(),
+        orders=g.conn.execute(
+            orders_sql + " ORDER BY id DESC LIMIT 20", orders_params
+        ).fetchall(),
+        plans=g.conn.execute(plans_sql, plans_params).fetchall()
+    )
 
 @bp.post("/customers/<int:aid>/status")
 @staff_page("customers.manage")
@@ -58,26 +97,32 @@ def customer_status(aid):
     """Change a customer's status (for example suspend) and queue the router sync."""
     st = request.form.get("status")
     try:
-        accounts.set_customer_status(g.conn, aid, st)
+        accounts.set_customer_status(g.conn, aid, st, branch_id=_bs())
     except accounts.AccountError as e:
         flash(str(e), "error")
         return redirect(url_for("admin.customer", aid=aid))
     queue.enqueue_account_sync(g.conn, aid)
     if st == "suspended":
-        network.kick(g.conn, wy().cfg, wy().pool, aid, reason="suspended")
+        network.kick(
+            g.conn, wy().cfg, wy().pool, aid, reason="suspended", branch_id=_bs()
+        )
     return redirect(url_for("admin.customer", aid=aid))
 
 @bp.post("/customers/<int:aid>/kick")
 @staff_page("sessions.kick")
 def customer_kick(aid):
     """Disconnect the customer's sessions, or only one device when `mac` is given."""
+    target = g.conn.execute("SELECT branch_id FROM accounts WHERE id=?", (aid,)).fetchone()
+    if not target or (_bs() is not None and target["branch_id"] not in (None, _bs())):
+        abort(404)
     network.kick(
         g.conn,
         wy().cfg,
         wy().pool,
         aid,
         mac=util.norm_mac(request.form.get("mac", "")) or None,
-        reason="staff_kick"
+        reason="staff_kick",
+        branch_id=_bs()
     )
     flash("قطع شد.", "success")
     return redirect(request.referrer or url_for("admin.sessions"))
@@ -87,11 +132,20 @@ def customer_kick(aid):
 def device_block(did):
     """Block or unblock a device; blocking also disconnects it."""
     d = g.conn.execute("SELECT * FROM devices WHERE id=?", (did,)).fetchone() or abort(404)
+    if _bs() is not None and not g.conn.execute(
+        "SELECT 1 FROM sessions s JOIN routers r ON r.id=s.router_id "
+        "WHERE s.device_id=? AND r.branch_id=?",
+        (did, _bs())
+    ).fetchone():
+        abort(404)
     blocked = request.form.get("blocked") == "1"
     g.conn.execute("UPDATE devices SET blocked=? WHERE id=?", (int(blocked), did))
     audit.log(g.conn, "device.blocked" if blocked else "device.unblocked", "device", did, {"mac": d["mac"]})
     if blocked:
-        network.kick(g.conn, wy().cfg, wy().pool, d["account_id"], mac=d["mac"], reason="device_blocked")
+        network.kick(
+            g.conn, wy().cfg, wy().pool, d["account_id"], mac=d["mac"],
+            reason="device_blocked", branch_id=_bs()
+        )
     return redirect(url_for("admin.customer", aid=d["account_id"]))
 
 @bp.post("/customers/<int:aid>/password")
@@ -99,7 +153,9 @@ def device_block(did):
 def customer_password(aid):
     """Set a temporary password for a customer who forgot theirs; the customer changes it in the portal."""
     try:
-        accounts.reset_customer_password(g.conn, wy().cfg, aid, request.form.get("password", ""))
+        accounts.reset_customer_password(
+            g.conn, wy().cfg, aid, request.form.get("password", ""), branch_id=_bs()
+        )
         flash("رمز موقت تنظیم شد؛ آن را به مشتری بدهید و بخواهید از پورتال تغییرش دهد.", "success")
     except accounts.AccountError as e:
         flash(str(e), "error")
@@ -110,10 +166,17 @@ def customer_password(aid):
 def customer_credit(aid):
     """Give a customer a plan's credit by hand; a plan and a note are required."""
     p = g.conn.execute("SELECT * FROM plans WHERE id=?", (request.form.get("plan_id"),)).fetchone()
-    if not p or not request.form.get("note", "").strip():
+    a = g.conn.execute("SELECT branch_id FROM accounts WHERE id=?", (aid,)).fetchone()
+    if (
+        not a or (_bs() is not None and a["branch_id"] not in (None, _bs()))
+        or not p or (_bs() is not None and p["branch_id"] not in (None, _bs()))
+        or not request.form.get("note", "").strip()
+    ):
         flash("بسته و توضیح الزامی است.", "error")
     else:
-        accounts.adjust_credit(g.conn, aid, plans.snapshot(p), request.form["note"], g.staff["id"])
+        accounts.adjust_credit(
+            g.conn, aid, plans.snapshot(p), request.form["note"], g.staff["id"], branch_id=_bs()
+        )
         queue.enqueue_account_sync(g.conn, aid)
         flash("اعتبار اضافه شد.", "success")
     return redirect(url_for("admin.customer", aid=aid))
@@ -122,9 +185,16 @@ def customer_credit(aid):
 @staff_page("sessions.view")
 def sessions():
     """Sessions that are still open (online now)."""
-    rows = g.conn.execute(
-        "SELECT s.*,a.name,a.phone,r.code rc FROM sessions s JOIN accounts a ON a.id=s.account_id JOIN routers r ON r.id=s.router_id WHERE s.ended_at IS NULL ORDER BY s.started_at DESC"
-    ).fetchall()
+    sql = (
+        "SELECT s.*,a.name,a.phone,r.code rc FROM sessions s "
+        "JOIN accounts a ON a.id=s.account_id JOIN routers r ON r.id=s.router_id "
+        "WHERE s.ended_at IS NULL"
+    )
+    params = []
+    if _bs() is not None:
+        sql += " AND r.branch_id=? AND (a.branch_id IS NULL OR a.branch_id=?)"
+        params.extend((_bs(), _bs()))
+    rows = g.conn.execute(sql + " ORDER BY s.started_at DESC", params).fetchall()
     return render_template("admin/sessions.html", rows=rows)
 
 __all__ = [name for name in globals() if not name.startswith('__')]
