@@ -105,24 +105,31 @@ def fulfil_topup(conn, cfg, pay):
     if t["status"] == "paid":
         return t, False
     conn.execute("UPDATE wallet_topups SET status='paid',paid_at=? WHERE id=?", (util.iso(), t["id"]))
+    account = conn.execute(
+        "SELECT branch_id FROM accounts WHERE id=?", (t["account_id"],)
+    ).fetchone()
     e = _entry(
         conn,
         t["account_id"],
         t["amount"],
         "topup_online",
         ref=("wallet_topup", t["id"]),
-        note=f"payment {pay['id']}"
+        note=f"payment {pay['id']}",
+        branch_id=account["branch_id"] if account else None
     )
     ledger.post_wallet_topup(conn, e, ledger.METHOD_ACCOUNT["gateway"])
     return conn.execute("SELECT * FROM wallet_topups WHERE id=?", (t["id"],)).fetchone(), True
 
-def credit_refund(conn, account_id, amount, ref_type, ref_id, note=""):
-    """A refund given back as credit. The caller posts the ledger lines (2110 -> 2120)."""
+def credit_refund(conn, account_id, amount, ref_type, ref_id, note="", branch_id=None):
+    """A refund given back as credit, attributed to the same branch as the refunded transaction."""
     if int(amount) < 0:      # a negative "refund" would TAKE credit away
         raise WalletError("مبلغ نمی‌تواند منفی باشد.")
-    return _entry(conn, account_id, int(amount), "refund_credit", ref=(ref_type, ref_id), note=note)
+    return _entry(
+        conn, account_id, int(amount), "refund_credit",
+        ref=(ref_type, ref_id), note=note, branch_id=branch_id
+    )
 
-def spend(conn, account_id, amount, kind, ref_type, ref_id, note="", staff=None):
+def spend(conn, account_id, amount, kind, ref_type, ref_id, note="", staff=None, branch_id=None):
     """Debit for a tab settlement or a café order. The caller posts the ledger lines (2120 -> 1300 / 4010)."""
     if kind not in ("spend_tab", "spend_food", "spend_plan", "spend_reservation"):
         raise WalletError("نوع خرج نامعتبر است.")
@@ -136,7 +143,10 @@ def spend(conn, account_id, amount, kind, ref_type, ref_id, note="", staff=None)
         raise WalletError(
             "رمز عبور شما را کارمند تنظیم کرده است؛ برای خرج کردن اعتبار، ابتدا رمز عبور خودتان را تغییر دهید."
         )
-    return _entry(conn, account_id, -int(amount), kind, ref=(ref_type, ref_id), note=note, staff=staff)
+    return _entry(
+        conn, account_id, -int(amount), kind, ref=(ref_type, ref_id),
+        note=note, staff=staff, branch_id=branch_id
+    )
 
 def adjust(conn, cfg, *, account_id, amount, reason, staff):
     """A manager adds or removes credit by hand (compensation, a mistake). A reason is mandatory; it is kept on the entry and in the audit log."""
