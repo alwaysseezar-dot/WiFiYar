@@ -1,0 +1,5 @@
+{% extends "portal/base.html" %}{% block body %}{# Posts the one-time hotspot password to the router's own login URL; portal.py only allows known login origins. #}
+<div class="card"><h2>{% if form %}در حال فعال‌سازی اینترنت…{% else %}اینترنت شما فعال است ✓{% endif %}</h2>
+{% if form %}<form id="hs-login" method="post" action="{{ login_url }}"><input type="hidden" name="username" value="{{ hs_user }}"><input type="hidden" name="password" value="{{ hs_pass }}"><input type="hidden" name="dst" value="{{ orig or '' }}"><noscript><button>ادامه</button></noscript></form>
+{% else %}<p>می‌توانید از اینترنت استفاده کنید.</p>{% if orig %}<p><a class="btn" href="{{ orig }}" rel="noopener noreferrer">ادامه به سایت قبلی</a></p>{% endif %}<p><a href="/portal/account">حساب من</a></p>{% endif %}</div>
+{% endblock %}{% block scripts %}{% if form %}<script src="/static/autosubmit.js"></script>{% endif %}{% endblock %}

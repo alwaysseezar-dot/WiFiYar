@@ -1,0 +1,9 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>رسید</title><link rel="stylesheet" href="/static/app.css"></head>{# Printable receipt of an internet sale. Standalone page: no menu, and robots are told not to index it. #}
+<body><div class="wrap narrow"><div class="card"><h2>{{ cfg.BRAND }} — رسید فروش</h2>
+<p class="mut">شماره: <span class="ltr">{{ o.public_id }}</span><br>تاریخ: {{ (o.paid_at or o.created_at)|jdt }}{% if o.sname %}<br>صندوقدار: {{ o.sname }}{% endif %}{% if o.cname %}<br>مشتری: {{ o.cname }} <span class="ltr">{{ o.phone or '' }}</span>{% endif %}</p>
+<div class="plan"><span>{{ snap.name }} × {{ o.quantity }}</span><span>{{ o.list_amount|money }}</span></div>
+{% if o.discount_amount %}<div class="plan"><span>تخفیف</span><span>-{{ o.discount_amount|money }}</span></div>{% endif %}
+<div class="plan"><b>مبلغ پرداختی</b><b>{{ o.amount|money }} {{ cfg.CURRENCY_LABEL }}</b></div>
+<p class="mut">روش: {{ {'cash':'نقد','pos':'کارتخوان','transfer':'کارت‌به‌کارت','gateway':'آنلاین','complimentary':'رایگان','wallet':'از اعتبار'}[o.paid_from or o.payment_method] }}{% if o.refunded_amount %} · برگشتی: {{ o.refunded_amount|money }}{% endif %}</p>
+<p class="mut">{{ ((snap.time_seconds/60)|round|int ~ ' دقیقه') if snap.time_seconds else 'زمان نامحدود' }} · {{ snap.data_bytes|mb if snap.data_bytes else 'حجم نامحدود' }}</p>
+<p class="noprint"><button class="ghost" data-print>چاپ</button> <a href="/admin/orders">بازگشت</a></p></div></div><script src="/static/app.js"></script></body></html>

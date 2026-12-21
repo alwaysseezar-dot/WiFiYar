@@ -1,0 +1,6 @@
+{% extends "admin/base.html" %}{% block body %}<h1>بدهی و خرید کافه</h1>{# Customer debts (tab) and café purchases put on an account. #}
+<div class="card"><form class="row"><div><label>مشتری را پیدا کنید (شماره یا نام)</label><input name="q" value="{{ q }}" autofocus></div><button>جستجو</button></form>
+{% for a in rows %}<div class="plan"><span><b>{{ a.name }}</b> <span class="mut ltr">{{ a.phone or '' }}</span></span><span>{% set b = bal(a.id) %}{% if b %}<span class="pill bad">بدهی {{ b|money }}</span>{% endif %} <a class="btn small" href="/admin/tab/{{ a.id }}">باز کردن</a></span></div>
+{% else %}{% if q %}<p class="hint">پیدا نشد. می‌توانید مشتری جدید بسازید:</p>
+<form method="post" action="/admin/tab/new">{{ csrf_field() }}<div class="row"><div><label>موبایل</label><input name="phone" class="ltr" inputmode="tel" value="{{ q }}" required></div><div><label>نام</label><input name="name"></div><button>ساخت مشتری</button></div></form>{% endif %}{% endfor %}</div>
+{% if debtors %}<div class="card"><h2>بدهکاران</h2>{% for d in debtors %}<div class="plan"><span>{{ d.name }} <span class="mut ltr">{{ d.phone or '' }}</span></span><span><b>{{ d.due|money }}</b> {{ cfg.CURRENCY_LABEL }} <a class="btn small ghost" href="/admin/tab/{{ d.id }}">دریافت</a></span></div>{% endfor %}</div>{% endif %}{% endblock %}

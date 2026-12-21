@@ -1,0 +1,8 @@
+{% extends "admin/base.html" %}{% block body %}<h1>سلام {{ staff.name }}</h1>{# Landing page of the staff panel: what is happening today. #}
+<div class="quick">{% if can('sales.create') %}<a href="/admin/pos">صندوق فروش</a>{% endif %}{% if can('shifts.close') %}<a class="alt" href="/admin/shift">شیفت</a>{% endif %}{% if can('sessions.view') %}<a class="alt" href="/admin/sessions">چه کسانی آنلاین‌اند؟</a>{% endif %}
+{% if can('customers.view') %}<a class="alt" href="/admin/customers">جستجوی مشتری</a>{% endif %}{% if can('reports.view') %}<a class="alt" href="/admin/reports">گزارش فروش</a>{% endif %}</div>
+{% if hstatus and hstatus != 'ok' %}<div class="flash error">بخشی از سیستم مشکل دارد. <a href="/admin/health">جزئیات</a></div>{% elif hstatus %}<p class="mut">همه‌چیز سالم است ✓</p>{% endif %}
+{% if d %}<div class="grid">
+{% if d.today %}<div class="card"><div class="kpi">{{ d.today.net|money }}</div><div class="mut">فروش امروز ({{ cfg.CURRENCY_LABEL }}) · {{ d.today.orders }} فروش</div></div>{% endif %}
+<div class="card"><div class="kpi">{{ d.online_now_sessions }}</div><div class="mut">دستگاه آنلاین</div></div>
+{% if d.liability %}<div class="card"><div class="kpi">{{ d.liability.unredeemed_tokens }}</div><div class="mut">توکن فروخته‌شدهٔ استفاده‌نشده</div></div>{% endif %}</div>{% endif %}{% endblock %}
