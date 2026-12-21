@@ -28,23 +28,43 @@ def ensure_ra(conn, router, account_id, last=(0, 0, 0)):
     return get_ra(conn, router, account_id)
 
 def book_usage(conn, router, ra, ru):
-    """Move router counter deltas into the credit ledger. Counter went backwards => it was reset => whole counter is new usage."""
-    # Counters only grow while the hotspot user stays on the router. A smaller number than last time means the
-    # counter was reset (for example the user was re-created), so the whole new value is fresh usage, not a
-    # negative delta.
-    ds = ru["uptime_s"] - ra["last_uptime_s"] if ru["uptime_s"] >= ra["last_uptime_s"] else ru["uptime_s"]
-    di = ru["bytes_in"] - ra["last_bytes_in"] if ru["bytes_in"] >= ra["last_bytes_in"] else ru["bytes_in"]
-    do = ru["bytes_out"] - ra[
-        "last_bytes_out"
-    ] if ru["bytes_out"] >= ra["last_bytes_out"] else ru["bytes_out"]
+    """Move router counter deltas into the credit ledger without double-booking concurrent polls."""
+    # Acquire SQLite's write reservation BEFORE reading the baseline. A stale router_accounts row
+    # passed by a caller must never be used to calculate the delta.
     with tx(conn):
+        current = get_ra(conn, router, ra["account_id"])
+        if current is None:
+            raise RuntimeError("router account disappeared while booking usage")
+        # A smaller counter means RouterOS reset it; the whole new value is fresh usage.
+        ds = (
+            ru["uptime_s"] - current["last_uptime_s"]
+            if ru["uptime_s"] >= current["last_uptime_s"]
+            else ru["uptime_s"]
+        )
+        di = (
+            ru["bytes_in"] - current["last_bytes_in"]
+            if ru["bytes_in"] >= current["last_bytes_in"]
+            else ru["bytes_in"]
+        )
+        do = (
+            ru["bytes_out"] - current["last_bytes_out"]
+            if ru["bytes_out"] >= current["last_bytes_out"]
+            else ru["bytes_out"]
+        )
         res = credits.allocate_usage(
-            conn, ra["account_id"], router["id"], ds, di, do, router["branch_id"]
+            conn, current["account_id"], router["id"], ds, di, do, router["branch_id"]
         ) if (ds or di or do) else {}
-        conn.execute("UPDATE router_accounts SET last_uptime_s=?,last_bytes_in=?,last_bytes_out=?,updated_at=? WHERE router_id=? AND account_id=?",
-                     (ru["uptime_s"], ru["bytes_in"], ru["bytes_out"], util.iso(), router["id"], ra["account_id"]))
+        conn.execute(
+            "UPDATE router_accounts SET last_uptime_s=?,last_bytes_in=?,last_bytes_out=?,updated_at=? "
+            "WHERE router_id=? AND account_id=?",
+            (ru["uptime_s"], ru["bytes_in"], ru["bytes_out"], util.iso(),
+             router["id"], current["account_id"])
+        )
     if res.get("overrun_seconds") or res.get("overrun_bytes"):
-        audit.log(conn, "usage.overrun", "account", ra["account_id"], {"router": router["code"], **res})
+        audit.log(
+            conn, "usage.overrun", "account", current["account_id"],
+            {"router": router["code"], **res}
+        )
     return ds, di + do
 
 def reconcile_account(
@@ -186,49 +206,71 @@ def touch_device(conn, account_id, mac, ip):
     ).fetchone()["id"]
 
 def sync_sessions(conn, router, active, restarted=False):
-    """Bring the stored sessions in line with the router's active list; after a router restart all open
-    sessions are ended first."""
+    """Bring stored sessions in line with RouterOS without creating duplicates across concurrent polls."""
     now = util.now()
-    if restarted:
-        conn.execute(
-            "UPDATE sessions SET ended_at=?,end_reason='router_restart' WHERE router_id=? AND ended_at IS NULL",
-            (util.iso(now), router["id"])
-        )
-    ras = {
-        r["hs_user"]: r["account_id"] for r in conn.execute(
-            "SELECT hs_user,account_id FROM router_accounts WHERE router_id=?", (router["id"],)
-        )
-    }
-    open_rows = conn.execute(
-        "SELECT * FROM sessions WHERE router_id=? AND ended_at IS NULL", (router["id"],)
-    ).fetchall()
-    by_key = {(r["router_session_id"], r["mac"]): r for r in open_rows}
-    seen = set()
     ended = set()
+    # Read the account map and current sessions only after BEGIN IMMEDIATE has serialized writers.
+    # Otherwise two workers can both observe no open row and insert the same RouterOS session.
     with tx(conn):
-        for a in active:
-            acct = ras.get(a["user"])
-            if acct is None:
+        if restarted:
+            conn.execute(
+                "UPDATE sessions SET ended_at=?,end_reason='router_restart' "
+                "WHERE router_id=? AND ended_at IS NULL",
+                (util.iso(now), router["id"])
+            )
+        ras = {
+            r["hs_user"]: r["account_id"] for r in conn.execute(
+                "SELECT hs_user,account_id FROM router_accounts WHERE router_id=?", (router["id"],)
+            )
+        }
+        open_rows = conn.execute(
+            "SELECT * FROM sessions WHERE router_id=? AND ended_at IS NULL ORDER BY id",
+            (router["id"],)
+        ).fetchall()
+        by_key = {}
+        for row in open_rows:
+            key = (row["router_session_id"], row["mac"])
+            if key in by_key:
+                conn.execute(
+                    "UPDATE sessions SET ended_at=?,end_reason='duplicate_recovered' WHERE id=?",
+                    (util.iso(now), row["id"])
+                )
+            else:
+                by_key[key] = row
+        seen = set()
+        for item in active:
+            account_id = ras.get(item["user"])
+            if account_id is None:
                 continue
-            key = (a["id"], a["mac"])
+            # .id is RouterOS's primary identity. Fall back to user + MAC on older/partial API replies.
+            session_id = item.get("id") or f"fallback:{item['user']}:{item['mac']}"
+            key = (session_id, item["mac"])
             seen.add(key)
             if key in by_key:
                 conn.execute(
                     "UPDATE sessions SET last_seen_at=?,bytes_in=?,bytes_out=?,uptime_s=?,ip=? WHERE id=?",
-                    (util.iso(now), a["bytes_in"], a["bytes_out"], a["uptime_s"], a["ip"], by_key[key]["id"])
+                    (util.iso(now), item["bytes_in"], item["bytes_out"], item["uptime_s"], item["ip"],
+                     by_key[key]["id"])
                 )
             else:
-                dev = touch_device(conn, acct, a["mac"], a["ip"])
-                conn.execute("INSERT INTO sessions(account_id,device_id,router_id,hs_user,router_session_id,mac,ip,started_at,last_seen_at,bytes_in,bytes_out,uptime_s) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-                             (acct, dev, router["id"], a["user"], a["id"], a["mac"], a["ip"], util.iso(now),
-                              util.iso(now), a["bytes_in"], a["bytes_out"], a["uptime_s"]))
-        for key, r in by_key.items():
+                device_id = touch_device(conn, account_id, item["mac"], item["ip"])
+                conn.execute(
+                    "INSERT INTO sessions(account_id,device_id,router_id,hs_user,router_session_id,mac,ip,"
+                    "started_at,last_seen_at,bytes_in,bytes_out,uptime_s) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (account_id, device_id, router["id"], item["user"], session_id, item["mac"], item["ip"],
+                     util.iso(now), util.iso(now), item["bytes_in"], item["bytes_out"], item["uptime_s"])
+                )
+        for key, row in by_key.items():
             if key not in seen:
-                s = credits.summary(conn, r["account_id"], router["branch_id"])
-                ended.add(r["account_id"])
+                summary = credits.summary(conn, row["account_id"], router["branch_id"])
+                ended.add(row["account_id"])
                 conn.execute(
                     "UPDATE sessions SET ended_at=?,end_reason=? WHERE id=?",
-                    (util.iso(now), "credit_exhausted" if not s["usable"] else "router_closed", r["id"])
+                    (
+                        util.iso(now),
+                        "credit_exhausted" if not summary["usable"] else "router_closed",
+                        row["id"]
+                    )
                 )
     from . import queue                                                              # (queue imports this module)
     if restarted:
