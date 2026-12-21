@@ -9,16 +9,18 @@ def tab_home():
     q = request.args.get("q", "").strip()
     rows = []
     if q:
-        rows = g.conn.execute(
-            "SELECT * FROM accounts WHERE phone LIKE ? OR name LIKE ? ORDER BY id DESC LIMIT 20",
-            (f"%{util.norm_phone(q)}%", f"%{q}%")
-        ).fetchall()
+        sql = "SELECT * FROM accounts WHERE (phone LIKE ? OR name LIKE ?)"
+        params = [f"%{util.norm_phone(q)}%", f"%{q}%"]
+        if _bs() is not None:
+            sql += " AND (branch_id IS NULL OR branch_id=?)"
+            params.append(_bs())
+        rows = g.conn.execute(sql + " ORDER BY id DESC LIMIT 20", params).fetchall()
     return render_template(
         "admin/tab.html",
         q=q,
         rows=rows,
-        bal=lambda a: tab_svc.balance(g.conn, a),
-        debtors=tab_svc.receivables(g.conn, 30)
+        bal=lambda a: tab_svc.balance(g.conn, a, _bs()),
+        debtors=tab_svc.receivables(g.conn, 30, _bs())
     )
 
 @bp.post("/tab/new")
@@ -44,10 +46,12 @@ def tab_new():
 @staff_page("tab.manage")
 def tab_customer(aid):
     """One customer's tab: balance, credit, recent charges, the limit and the menu to charge from."""
-    a = g.conn.execute("SELECT * FROM accounts WHERE id=?", (aid,)).fetchone() or abort(404)
-    return render_template("admin/tab_customer.html", a=a, bal=tab_svc.balance(g.conn, aid),
-        wal=wallet_svc.balance(g.conn, aid), wallet_on=wallet_svc.enabled(g.conn),
-        charges=tab_svc.list_charges(g.conn, aid, 30), limit=settings_mod.get(g.conn, "tab_limit"),
+    a = g.conn.execute("SELECT * FROM accounts WHERE id=?", (aid,)).fetchone()
+    if not a or (_bs() is not None and a["branch_id"] not in (None, _bs())):
+        abort(404)
+    return render_template("admin/tab_customer.html", a=a, bal=tab_svc.balance(g.conn, aid, _bs()),
+        wal=wallet_svc.balance(g.conn, aid, _bs()), wallet_on=wallet_svc.enabled(g.conn),
+        charges=tab_svc.list_charges(g.conn, aid, 30, branch_id=_bs()), limit=settings_mod.get(g.conn, "tab_limit"),
         idem=uuid.uuid4().hex,
                            menu=g.conn.execute("SELECT * FROM menu_items WHERE active=1 AND (branch_id IS NULL OR branch_id=? OR ? IS NULL) ORDER BY sort_order,category,id", (_bs(), _bs())).fetchall())
 
@@ -159,15 +163,22 @@ def menu_page():
         else:
             with tx(g.conn):
                 if f.get("id"):
+                    iid = int(f["id"])
+                    existing = g.conn.execute(
+                        "SELECT branch_id FROM menu_items WHERE id=?", (iid,)
+                    ).fetchone()
+                    if not existing or (_bs() is not None and existing["branch_id"] != _bs()):
+                        abort(404)
                     g.conn.execute(
                         "UPDATE menu_items SET name=?,category=?,price=?,active=?,updated_at=? WHERE id=?",
-                        (*vals, util.iso(), int(f["id"]))
+                        (*vals, util.iso(), iid)
                     )
-                    audit.log(g.conn, "menu.updated", "menu", f["id"], dict(f))
+                    audit.log(g.conn, "menu.updated", "menu", iid, dict(f))
                 else:
                     cur = g.conn.execute(
-                        "INSERT INTO menu_items(name,category,price,active,created_at,updated_at) VALUES(?,?,?,?,?,?)",
-                        (*vals, util.iso(), util.iso())
+                        "INSERT INTO menu_items(name,category,price,active,branch_id,created_at,updated_at) "
+                        "VALUES(?,?,?,?,?,?,?)",
+                        (*vals, _bs(), util.iso(), util.iso())
                     )
                     audit.log(g.conn, "menu.created", "menu", cur.lastrowid, dict(f))
             flash("ذخیره شد.", "success")
@@ -175,10 +186,17 @@ def menu_page():
     ed = g.conn.execute(
         "SELECT * FROM menu_items WHERE id=?", (request.args.get("edit", 0, type=int),)
     ).fetchone() if request.args.get("edit") else None
+    if ed and _bs() is not None and ed["branch_id"] != _bs():
+        abort(404)
+    menu_sql = "SELECT * FROM menu_items"
+    menu_params = []
+    if _bs() is not None:
+        menu_sql += " WHERE branch_id IS NULL OR branch_id=?"
+        menu_params.append(_bs())
     return render_template(
         "admin/menu.html",
         rows=g.conn.execute(
-            "SELECT * FROM menu_items ORDER BY active DESC,sort_order,category,id"
+            menu_sql + " ORDER BY active DESC,sort_order,category,id", menu_params
         ).fetchall(),
         edit=ed
     )
@@ -211,15 +229,23 @@ def resources_page():
             try:
                 with tx(g.conn):
                     if f.get("id"):
+                        iid = int(f["id"])
+                        existing = g.conn.execute(
+                            "SELECT branch_id FROM resources WHERE id=?", (iid,)
+                        ).fetchone()
+                        if not existing or (_bs() is not None and existing["branch_id"] != _bs()):
+                            abort(404)
                         g.conn.execute(
                             f"UPDATE resources SET {cols},updated_at=? WHERE id=?",
-                            (*vals, util.iso(), int(f["id"]))
+                            (*vals, util.iso(), iid)
                         )
-                        audit.log(g.conn, "resources.updated", "resource", f["id"], dict(f))
+                        audit.log(g.conn, "resources.updated", "resource", iid, dict(f))
                     else:
                         cur = g.conn.execute(
-                            "INSERT INTO resources(name,kind,capacity,price_per_hour,per_person,active,description,code,whole_only,needs_approval,map_x,map_y,walkin_only,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                            (*vals, util.iso(), util.iso())
+                            "INSERT INTO resources(name,kind,capacity,price_per_hour,per_person,active,"
+                            "description,code,whole_only,needs_approval,map_x,map_y,walkin_only,branch_id,"
+                            "created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                            (*vals, _bs(), util.iso(), util.iso())
                         )
                         audit.log(g.conn, "resources.created", "resource", cur.lastrowid, dict(f))
                 flash("ذخیره شد.", "success")
@@ -229,9 +255,18 @@ def resources_page():
     ed = g.conn.execute(
         "SELECT * FROM resources WHERE id=?", (request.args.get("edit", 0, type=int),)
     ).fetchone() if request.args.get("edit") else None
+    if ed and _bs() is not None and ed["branch_id"] != _bs():
+        abort(404)
+    resource_sql = "SELECT * FROM resources"
+    resource_params = []
+    if _bs() is not None:
+        resource_sql += " WHERE branch_id IS NULL OR branch_id=?"
+        resource_params.append(_bs())
     return render_template(
         "admin/resources.html",
-        rows=g.conn.execute("SELECT * FROM resources ORDER BY active DESC,sort_order,id").fetchall(),
+        rows=g.conn.execute(
+            resource_sql + " ORDER BY active DESC,sort_order,id", resource_params
+        ).fetchall(),
         edit=ed
     )
 
@@ -256,17 +291,35 @@ def pricing_page():
         if f.get("whole_day"):
             b["from_time"] = "00:00"
         try:
-            rid = pricing_svc.save(g.conn, b, int(f["id"]) if f.get("id") else None)
+            rid = pricing_svc.save(
+                g.conn, b, int(f["id"]) if f.get("id") else None, branch_id=_bs()
+            )
             audit.log(g.conn, "price_rule.saved", "price_rule", rid, b)
             flash("قانون قیمت ذخیره شد؛ سایت و صندوق همین الان از آن استفاده می‌کنند.", "success")
         except (pricing_svc.PricingError, ValueError) as e:
             flash(str(e), "error")
         return redirect(url_for("admin.pricing_page"))
-    names = {r["id"]: r["name"] for r in g.conn.execute("SELECT id,name FROM resources")}
-    rules = g.conn.execute("SELECT * FROM price_rules ORDER BY resource_id IS NOT NULL, id").fetchall()
+    resource_sql = "SELECT id,name FROM resources"
+    resource_params = []
+    rule_sql = "SELECT p.* FROM price_rules p LEFT JOIN resources r ON r.id=p.resource_id"
+    rule_params = []
+    if _bs() is not None:
+        resource_sql += " WHERE branch_id IS NULL OR branch_id=?"
+        resource_params.append(_bs())
+        rule_sql += " WHERE p.resource_id IS NULL OR r.branch_id IS NULL OR r.branch_id=?"
+        rule_params.append(_bs())
+    names = {row["id"]: row["name"] for row in g.conn.execute(resource_sql, resource_params)}
+    rules = g.conn.execute(
+        rule_sql + " ORDER BY p.resource_id IS NOT NULL, p.id", rule_params
+    ).fetchall()
     edit = g.conn.execute(
-        "SELECT * FROM price_rules WHERE id=?", (request.args.get("edit", 0, type=int),)
+        "SELECT p.*,r.branch_id FROM price_rules p LEFT JOIN resources r ON r.id=p.resource_id "
+        "WHERE p.id=?", (request.args.get("edit", 0, type=int),)
     ).fetchone() if request.args.get("edit") else None
+    if edit and _bs() is not None and (
+        edit["resource_id"] is None or edit["branch_id"] != _bs()
+    ):
+        abort(404)
     preset = PRESETS.get(request.args.get("preset", ""))
     form = dict(edit) if edit else (
         {"days": "0123456", "from_time": "00:00", "to_time": "24:00",
@@ -281,7 +334,12 @@ def pricing_page():
         form=form,
         edit=edit,
         days=pricing_svc.DAYS,
-        resources=g.conn.execute("SELECT * FROM resources WHERE active=1 ORDER BY sort_order,id").fetchall(),
+        resources=g.conn.execute(
+            "SELECT * FROM resources WHERE active=1 "
+            + ("AND (branch_id IS NULL OR branch_id=?) " if _bs() is not None else "")
+            + "ORDER BY sort_order,id",
+            (_bs(),) if _bs() is not None else ()
+        ).fetchall(),
         presets=PRESETS
     )
 
@@ -290,6 +348,14 @@ def pricing_page():
 def pricing_action(rid, action):
     """Toggle or delete a price rule; any other action is a 404."""
     if action not in ("toggle", "delete"):
+        abort(404)
+    rule = g.conn.execute(
+        "SELECT p.resource_id,r.branch_id FROM price_rules p "
+        "LEFT JOIN resources r ON r.id=p.resource_id WHERE p.id=?", (rid,)
+    ).fetchone()
+    if not rule or (_bs() is not None and (
+        rule["resource_id"] is None or rule["branch_id"] != _bs()
+    )):
         abort(404)
     with tx(g.conn):
         if action == "toggle":
@@ -329,6 +395,8 @@ def price_check():
 @staff_page("settings.manage")
 def settings_page():
     """Show and save the café policies (hours, slots, deposits, cancellation, wallet limits)."""
+    if _bs() is not None:
+        abort(403)
     if request.method == "POST":
         ch = {
             k: request.form.get(k, "") for k,
