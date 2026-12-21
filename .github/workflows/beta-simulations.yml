@@ -1,0 +1,45 @@
+name: WiFiYar Beta Infrastructure Simulations (ported source)
+
+on:
+  push:
+    branches: [review/alpha-2.8-ported-chatgpt]
+    paths:
+      - "ported-2.8/WiFiYar-alpha-2.8-ported/tests/beta_simulation/**"
+      - ".github/workflows/beta-simulations.yml"
+  pull_request:
+    branches: [review/alpha-2.8-ported-chatgpt]
+    paths:
+      - "ported-2.8/WiFiYar-alpha-2.8-ported/tests/beta_simulation/**"
+      - ".github/workflows/beta-simulations.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: ported-2.8/WiFiYar-alpha-2.8-ported/
+
+concurrency:
+  group: wifiyar-beta-simulations-ported-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  isolated-fault-simulations:
+    name: Isolated infrastructure failure simulations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Beta simulation suite
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tests/beta_simulation/test_infrastructure_simulations.py
+          python3 -m unittest discover -s tests/beta_simulation -p 'test_*.py' -v
+      - name: State simulation limits
+        if: always()
+        run: |
+          {
+            echo "## Beta simulation scope"
+            echo "Local deterministic simulations only; no real VPS, DNS provider, MikroTik, payment gateway, or remote backup service is contacted."
+          } >> "$GITHUB_STEP_SUMMARY"
