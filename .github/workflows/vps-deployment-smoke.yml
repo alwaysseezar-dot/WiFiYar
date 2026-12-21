@@ -1,0 +1,349 @@
+name: WiFiYar Alpha 2.6 ChatGPT VPS Deployment and Resilience Tests
+
+on:
+  push:
+    branches: [review/alpha-2.8-ported-chatgpt]
+    paths:
+      - "ported-2.8/WiFiYar-alpha-2.8-ported/**"
+      - ".github/workflows/vps-deployment-smoke.yml"
+  pull_request:
+    branches: [alpha-2.8]
+    paths:
+      - "wifiyar/**"
+      - "deploy/**"
+      - "wsgi.py"
+      - "requirements.txt"
+      - ".github/workflows/vps-deployment-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: ported-2.8/WiFiYar-alpha-2.8-ported/
+
+concurrency:
+  group: wifiyar-alpha26-chatgpt-vps-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ubuntu-vps-resilience:
+    name: Ubuntu VPS install, runtime, recovery and data-integrity tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+
+      - name: Install host tools and validate installer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y systemd shellcheck rsync nginx
+          bash -n deploy/install-server.sh
+          shellcheck -S error deploy/install-server.sh
+          bash deploy/install-server.sh --help
+
+      - name: Stage a production-like installation with real executable paths
+        run: |
+          if ! id wifiyar >/dev/null 2>&1; then
+            sudo useradd --system --home-dir /opt/wifiyar --create-home --shell /usr/sbin/nologin wifiyar
+          fi
+          sudo install -d -o wifiyar -g wifiyar -m 750 /opt/wifiyar /var/lib/wifiyar /var/lib/wifiyar/backups
+          sudo install -d -o root -g wifiyar -m 750 /etc/wifiyar
+          sudo rsync -a --delete --exclude='.git/' --exclude='venv/' --exclude='data/' ./ /opt/wifiyar/
+          sudo chown -R wifiyar:wifiyar /opt/wifiyar
+          sudo -u wifiyar python3 -m venv /opt/wifiyar/venv
+          sudo -u wifiyar /opt/wifiyar/venv/bin/python -m pip install --upgrade pip
+          sudo -u wifiyar /opt/wifiyar/venv/bin/pip install -r /opt/wifiyar/requirements-lock.txt
+          sudo -u wifiyar /opt/wifiyar/venv/bin/pip check
+          sudo -u wifiyar /opt/wifiyar/venv/bin/python -m compileall -q /opt/wifiyar/wifiyar /opt/wifiyar/wsgi.py
+          sudo chown -R wifiyar:wifiyar /var/lib/wifiyar
+          sudo tee /etc/wifiyar/wifiyar.env >/dev/null <<'EOF'
+          APP_ENV=production
+          SECRET_KEY=ci-production-secret-key-0123456789-abcdefghijklmnopqrstuvwxyz
+          MASTER_KEY=MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
+          DB_PATH=/var/lib/wifiyar/wifiyar.db
+          BACKUP_DIR=/var/lib/wifiyar/backups
+          BACKUP_KEEP=3
+          BACKUP_COPY_DIR=/var/lib/wifiyar/offsite-mirror
+          PUBLIC_BASE_URL=http://127.0.0.1:8000
+          COOKIE_SECURE=0
+          TRUSTED_PROXY_HOPS=0
+          TIMEZONE=Asia/Tehran
+          POLL_INTERVAL=2
+          EOF
+          sudo chown root:wifiyar /etc/wifiyar/wifiyar.env
+          sudo chmod 640 /etc/wifiyar/wifiyar.env
+          sudo systemd-analyze verify deploy/wifiyar-web.service deploy/wifiyar-worker.service
+          sudo systemd-analyze security --no-pager deploy/wifiyar-web.service deploy/wifiyar-worker.service || true
+          sudo install -m 644 deploy/wifiyar-web.service /etc/systemd/system/wifiyar-web.service
+          sudo install -m 644 deploy/wifiyar-worker.service /etc/systemd/system/wifiyar-worker.service
+          sudo systemctl daemon-reload
+          sudo systemctl enable wifiyar-web.service wifiyar-worker.service
+          sudo nginx -t
+
+      - name: Initialize and audit the production-like database
+        run: |
+          set -euo pipefail
+          run_cli() {
+            sudo -u wifiyar bash -c 'set -a; . /etc/wifiyar/wifiyar.env; set +a; cd /opt/wifiyar; exec /opt/wifiyar/venv/bin/python -m wifiyar.cli "$@"' _ "$@"
+          }
+          run_cli init --branch-code main --branch-name Main
+          run_cli check
+          run_cli verify-audit
+          run_cli backup
+          sudo -u wifiyar bash -c '
+            set -a; . /etc/wifiyar/wifiyar.env; set +a
+            cd /opt/wifiyar
+            /opt/wifiyar/venv/bin/python - <<'"'"'PY'"'"'
+          import glob, os, sqlite3
+          from wifiyar import backup, db
+          from wifiyar.config import Config
+          cfg = Config()
+          candidates = sorted(glob.glob(os.path.join(cfg.BACKUP_DIR, "wifiyar-*.db")))
+          assert candidates, "backup command did not create a database snapshot"
+          path = candidates[-1]
+          ok, detail = backup.verify(path)
+          assert ok, f"backup verification failed: {detail}"
+          restored = backup.restore(cfg, path)
+          assert restored["restored_from"] == os.path.basename(path), restored
+          conn = db.connect(cfg.DB_PATH)
+          try:
+              assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+              assert not conn.execute("PRAGMA foreign_key_check").fetchall()
+          finally:
+              conn.close()
+          import hashlib, json
+          manifest = json.load(open(path + ".json", encoding="utf-8"))
+          assert hashlib.sha256(open(path, "rb").read()).hexdigest() == manifest["sha256"]
+          assert os.path.isfile(os.path.join(cfg.BACKUP_COPY_DIR, os.path.basename(path)))
+          mirror = os.path.join(cfg.BACKUP_COPY_DIR, os.path.basename(path))
+          assert backup.verify(mirror)[0], "offsite mirror backup is not restorable"
+          for _ in range(5):
+              backup.create(cfg, "retention-test")
+          retained = glob.glob(os.path.join(cfg.BACKUP_DIR, "wifiyar-*.db"))
+          assert len(retained) <= cfg.BACKUP_KEEP, f"backup retention failed: {len(retained)} files"
+          print("backup checksum, mirror, retention and restore round-trip passed")
+          PY
+          '
+
+      - name: Start real systemd services and verify reverse proxy
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/wifiyar-logs"
+          sudo systemctl start wifiyar-web.service
+          for i in $(seq 1 45); do
+            code=$(curl --silent --output "$RUNNER_TEMP/health.json" --write-out '%{http_code}' http://127.0.0.1:8000/health || true)
+            if [ "$code" = "200" ] || [ "$code" = "503" ]; then break; fi
+            sleep 1
+          done
+          sudo systemctl start wifiyar-worker.service
+          ready=0
+          for i in $(seq 1 45); do
+            code=$(curl --silent --output "$RUNNER_TEMP/health.json" --write-out '%{http_code}' http://127.0.0.1:8000/health || true)
+            if [ "$code" = "200" ]; then ready=1; break; fi
+            if ! systemctl is-active --quiet wifiyar-web.service; then sudo journalctl -u wifiyar-web.service -n 100 --no-pager; exit 1; fi
+            if ! systemctl is-active --quiet wifiyar-worker.service; then sudo journalctl -u wifiyar-worker.service -n 100 --no-pager; exit 1; fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo "Application did not become healthy; HTTP=$code"
+            cat "$RUNNER_TEMP/health.json" || true
+            sudo journalctl -u wifiyar-web.service -u wifiyar-worker.service -n 150 --no-pager
+            exit 1
+          fi
+          # Put Nginx in front of Gunicorn as the real deployment does.
+          sudo tee /etc/nginx/sites-available/wifiyar-ci >/dev/null <<'EOF'
+          server {
+              listen 127.0.0.1:8080;
+              server_name localhost;
+              client_max_body_size 1m;
+              location / {
+                  proxy_pass http://127.0.0.1:8000;
+                  proxy_set_header Host $host;
+                  proxy_set_header X-Real-IP $remote_addr;
+                  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                  proxy_set_header X-Forwarded-Proto $scheme;
+                  proxy_connect_timeout 5s;
+                  proxy_read_timeout 60s;
+              }
+          }
+          EOF
+          sudo ln -sf /etc/nginx/sites-available/wifiyar-ci /etc/nginx/sites-enabled/wifiyar-ci
+          sudo rm -f /etc/nginx/sites-enabled/default
+          sudo nginx -t
+          sudo systemctl restart nginx
+          curl --fail --silent --show-error http://127.0.0.1:8080/health
+          curl --silent --show-error -D "$RUNNER_TEMP/response-headers.txt" -o /dev/null http://127.0.0.1:8080/health
+          grep -qi '^X-Content-Type-Options: nosniff' "$RUNNER_TEMP/response-headers.txt"
+          grep -qi '^X-Frame-Options: DENY' "$RUNNER_TEMP/response-headers.txt"
+          grep -qi '^Content-Security-Policy:' "$RUNNER_TEMP/response-headers.txt"
+          sudo systemctl --no-pager --full status wifiyar-web.service wifiyar-worker.service nginx
+          if sudo journalctl -u wifiyar-web.service --no-pager | grep -q "Control server error"; then
+            echo "Gunicorn reported a control-socket startup error"
+            sudo journalctl -u wifiyar-web.service -n 100 --no-pager
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/health.json"
+
+      - name: Exercise concurrent requests and worker single-instance protection
+        run: |
+          set -euo pipefail
+          run_cli() {
+            sudo -u wifiyar bash -c 'set -a; . /etc/wifiyar/wifiyar.env; set +a; cd /opt/wifiyar; exec /opt/wifiyar/venv/bin/python -m wifiyar.cli "$@"' _ "$@"
+          }
+          seq 1 200 | xargs -P 16 -I{} sh -c 'curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8080/health >/dev/null'
+          set +e
+          run_cli worker > "$RUNNER_TEMP/wifiyar-logs/duplicate-worker.log" 2>&1
+          duplicate_status=$?
+          set -e
+          if [ "$duplicate_status" -ne 3 ]; then
+            echo "Expected a second worker to refuse startup with exit 3; got $duplicate_status"
+            cat "$RUNNER_TEMP/wifiyar-logs/duplicate-worker.log"
+            exit 1
+          fi
+          echo "Concurrent HTTP requests passed; duplicate worker correctly refused."
+
+      - name: Stress SQLite write contention and transaction rollback
+        run: |
+          set -euo pipefail
+          sudo -u wifiyar bash -c '
+            set -a; . /etc/wifiyar/wifiyar.env; set +a
+            cd /opt/wifiyar
+            /opt/wifiyar/venv/bin/python - <<'PY'
+          import os, sqlite3
+          from concurrent.futures import ThreadPoolExecutor
+          from wifiyar import db
+          path = "/var/lib/wifiyar/sqlite-contention-test.db"
+          try:
+              os.remove(path)
+          except FileNotFoundError:
+              pass
+          c = db.connect(path)
+          c.execute("CREATE TABLE writes(id INTEGER PRIMARY KEY, worker INTEGER NOT NULL, item INTEGER NOT NULL, UNIQUE(worker,item))")
+          c.close()
+          def writer(worker):
+              conn = db.connect(path)
+              try:
+                  for item in range(30):
+                      with db.tx(conn):
+                          conn.execute("INSERT INTO writes(worker,item) VALUES(?,?)", (worker,item))
+              finally:
+                  conn.close()
+          with ThreadPoolExecutor(max_workers=10) as pool:
+              list(pool.map(writer, range(10)))
+          conn = db.connect(path)
+          try:
+              before = conn.execute("SELECT COUNT(*) FROM writes").fetchone()[0]
+              assert before == 300, f"lost concurrent writes: {before}/300"
+              try:
+                  with db.tx(conn):
+                      conn.execute("INSERT INTO writes(worker,item) VALUES(99,1)")
+                      raise RuntimeError("intentional rollback probe")
+              except RuntimeError:
+                  pass
+              assert conn.execute("SELECT COUNT(*) FROM writes").fetchone()[0] == before
+              assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+              assert not conn.execute("PRAGMA foreign_key_check").fetchall()
+              assert conn.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
+              assert conn.execute("PRAGMA synchronous").fetchone()[0] == 2
+          finally:
+              conn.close()
+          print("300 concurrent SQLite writes, rollback, WAL and FULL sync passed")
+          PY
+          '
+
+      - name: Verify Nginx detects backend outage and recovers
+        run: |
+          set -euo pipefail
+          sudo systemctl stop wifiyar-web.service
+          code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 8 http://127.0.0.1:8080/health || true)
+          if [ "$code" != "502" ] && [ "$code" != "504" ]; then
+            echo "Expected proxy 502/504 while backend is stopped, got $code"; exit 1
+          fi
+          sudo systemctl start wifiyar-web.service
+          ready=0
+          for i in $(seq 1 45); do
+            code=$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/health || true)
+            if [ "$code" = "200" ]; then ready=1; break; fi
+            sleep 1
+          done
+          test "$ready" -eq 1 || { sudo journalctl -u wifiyar-web.service -u nginx -n 150 --no-pager; exit 1; }
+          sudo systemctl restart nginx
+          curl --fail --silent --show-error http://127.0.0.1:8080/health
+          echo "Proxy failure detection and recovery passed."
+
+      - name: Verify systemd crash recovery and service restart policy
+        run: |
+          set -euo pipefail
+          old_web=$(systemctl show -p MainPID --value wifiyar-web.service)
+          old_worker=$(systemctl show -p MainPID --value wifiyar-worker.service)
+          test "$old_web" -gt 1
+          test "$old_worker" -gt 1
+          # SIGKILL the main process; systemd Restart=always must bring it back.
+          sudo systemctl kill --kill-who=main --signal=KILL wifiyar-web.service
+          web_recovered=0
+          for i in $(seq 1 30); do
+            new_web=$(systemctl show -p MainPID --value wifiyar-web.service)
+            if systemctl is-active --quiet wifiyar-web.service && [ "$new_web" -gt 1 ] && [ "$new_web" != "$old_web" ]; then web_recovered=1; break; fi
+            sleep 1
+          done
+          test "$web_recovered" -eq 1 || { sudo journalctl -u wifiyar-web.service -n 120 --no-pager; exit 1; }
+          old_worker=$(systemctl show -p MainPID --value wifiyar-worker.service)
+          sudo systemctl kill --kill-who=main --signal=KILL wifiyar-worker.service
+          worker_recovered=0
+          for i in $(seq 1 30); do
+            new_worker=$(systemctl show -p MainPID --value wifiyar-worker.service)
+            if systemctl is-active --quiet wifiyar-worker.service && [ "$new_worker" -gt 1 ] && [ "$new_worker" != "$old_worker" ]; then worker_recovered=1; break; fi
+            sleep 1
+          done
+          test "$worker_recovered" -eq 1 || { sudo journalctl -u wifiyar-worker.service -n 120 --no-pager; exit 1; }
+          curl --fail --silent --show-error http://127.0.0.1:8080/health
+          if sudo journalctl -u wifiyar-web.service --no-pager | grep -q "Control server error"; then
+            echo "Gunicorn control-socket error detected after restart"; exit 1
+          fi
+          echo "systemd restarted both killed services successfully."
+
+      - name: Final database, audit and process checks
+        run: |
+          set -euo pipefail
+          run_cli() {
+            sudo -u wifiyar bash -c 'set -a; . /etc/wifiyar/wifiyar.env; set +a; cd /opt/wifiyar; exec /opt/wifiyar/venv/bin/python -m wifiyar.cli "$@"' _ "$@"
+          }
+          run_cli check
+          run_cli verify-audit
+          # Validate service-account and secret-file boundaries.
+          test "$(sudo stat -c '%a' /etc/wifiyar/wifiyar.env)" = "640"
+          test "$(sudo stat -c '%U:%G' /etc/wifiyar/wifiyar.env)" = "root:wifiyar"
+          sudo -u wifiyar test -r /etc/wifiyar/wifiyar.env
+          sudo -u wifiyar test -w /var/lib/wifiyar
+          if sudo -u nobody test -r /etc/wifiyar/wifiyar.env; then
+            echo "Unprivileged user can read production environment file"; exit 1
+          fi
+          sudo -u wifiyar bash -c '
+            set -a; . /etc/wifiyar/wifiyar.env; set +a
+            /opt/wifiyar/venv/bin/python - <<'"'"'PY'"'"'
+          import os, sqlite3
+          p = os.environ["DB_PATH"]
+          c = sqlite3.connect(p)
+          try:
+              assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+              assert not c.execute("PRAGMA foreign_key_check").fetchall()
+          finally:
+              c.close()
+          print("SQLite integrity and foreign-key checks passed.")
+          PY
+          '
+          curl --fail --silent --show-error http://127.0.0.1:8080/health
+
+      - name: Stop test processes and print logs on failure
+        if: always()
+        run: |
+          sudo systemctl stop wifiyar-web.service wifiyar-worker.service nginx 2>/dev/null || true
+          if [ "${{ job.status }}" != "success" ]; then
+            sudo journalctl -u wifiyar-web.service -u wifiyar-worker.service -u nginx -n 250 --no-pager || true
+            for f in "$RUNNER_TEMP"/wifiyar-logs/*.log; do
+              [ -f "$f" ] && { echo "===== $f ====="; cat "$f"; }
+            done
+          fi
