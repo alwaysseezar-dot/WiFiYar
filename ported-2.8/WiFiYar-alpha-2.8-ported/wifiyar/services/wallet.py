@@ -14,11 +14,14 @@ KIND_FA = {"topup_cash": "شارژ نقدی", "topup_pos": "شارژ با کار
            "withdraw": "درخواست برداشت", "withdraw_return": "برگشت برداشت ردشده"}
 COUNTER = {"cash": "topup_cash", "pos": "topup_pos", "transfer": "topup_transfer"}
 
-def balance(conn, account_id):
-    """The customer's credit balance: the sum of their wallet entries."""
-    return conn.execute(
-        "SELECT COALESCE(SUM(amount),0) b FROM wallet_entries WHERE account_id=?", (account_id,)
-    ).fetchone()["b"]
+def balance(conn, account_id, branch_id=None):
+    """The customer's credit balance, optionally limited to one accounting branch."""
+    sql = "SELECT COALESCE(SUM(amount),0) b FROM wallet_entries WHERE account_id=?"
+    params = [account_id]
+    if branch_id is not None:
+        sql += " AND branch_id=?"
+        params.append(branch_id)
+    return conn.execute(sql, params).fetchone()["b"]
 def pending_topups(conn, account_id):
     """Online top-ups the customer has started but not yet paid. They may still be paid, so they count against the balance cap - except those whose payment is waiting for a human (the cap must not be held hostage by a stuck payment; if it proves paid it is credited anyway)."""
     return conn.execute(
@@ -56,16 +59,10 @@ def _check_topup(conn, cfg, account_id, amount):
     if not pol["wallet_enabled"]:
         raise WalletError("اعتبار پولی فعلاً فعال نیست.")
     account = conn.execute(
-        "SELECT branch_id FROM accounts WHERE id=? AND status='active'", (account_id,)
+        "SELECT id FROM accounts WHERE id=? AND status='active'", (account_id,)
     ).fetchone()
-    if (
-        not account
-        or (
-            staff and staff["branch_id"] is not None
-            and account["branch_id"] not in (None, staff["branch_id"])
-        )
-    ):
-        raise WalletError("حساب پیدا نشد یا در شعبهٔ دیگری است.")
+    if not account:
+        raise WalletError("حساب پیدا نشد یا غیرفعال است.")
     if amount < pol["wallet_min_topup"]:
         raise WalletError(f"حداقل مبلغ شارژ {pol['wallet_min_topup']:,} {cfg.CURRENCY_LABEL} است.")
     if amount > pol["wallet_max_topup"]:
