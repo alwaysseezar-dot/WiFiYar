@@ -5,6 +5,7 @@ on:
     branches:
       - alpha-2.8
       - refactor/alpha-2.8-structure
+      - review/alpha-2.8-ported-chatgpt
     paths:
       - "wifiyar/**"
       - "tests/**"
@@ -32,7 +33,6 @@ on:
 
 permissions:
   contents: read
-  actions: write
 
 concurrency:
   group: wifiyar-alpha-2-8-ci-v4-${{ github.ref }}
@@ -138,6 +138,9 @@ jobs:
         run: python tools/run_tests.py -t 240 -j 4
 
   retry-unstarted-macos:
+    permissions:
+      actions: write
+      contents: read
     name: Retry macOS only when GitHub assigned no runner
     runs-on: ubuntu-latest
     needs: macos-regression
