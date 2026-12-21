@@ -21,6 +21,8 @@ def sales_create():
     try:
         if kind == "credit" and not aid and b.get("phone"):
             aid, _ = accounts.create_walkin(g.conn, b.get("name"), b.get("phone"), staff["branch_id"])
+        if aid and not branch_access("account", aid):
+            return err(404, "not_found", "customer not found")
         o, delivered, created = orders.sell_at_cashier(g.conn, wy().cfg, staff,
             plan_id=int(b.get("plan_id", 0)), payment_method=b.get("payment_method", "cash"), kind=kind,
                                                        account_id=aid, quantity=int(b.get("quantity", 1)),
@@ -35,8 +37,6 @@ def sales_create():
         return err(409, "idempotency_conflict", str(e))
     except (orders.OrderError, ValueError) as e:
         return err(422, "invalid_sale", str(e))
-    if aid and not branch_access("account", aid):
-        return err(404, "not_found", "customer not found")
     if aid and kind == "credit":
         queue.enqueue_account_sync(g.conn, aid)
     out = order_dict(o)
