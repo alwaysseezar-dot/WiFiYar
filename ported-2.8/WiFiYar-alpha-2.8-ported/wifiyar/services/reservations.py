@@ -367,6 +367,11 @@ def create(
         ).fetchone()
         if not acc:
             raise ResError("مشتری پیدا نشد.")
+        if (
+            r["branch_id"] is not None and acc["branch_id"] is not None
+            and r["branch_id"] != acc["branch_id"]
+        ):
+            raise ResError("مشتری و فضای رزرو متعلق به شعبه‌های متفاوت هستند.")
         if staff and staff["branch_id"] is not None:
             if r["branch_id"] not in (None, staff["branch_id"]):
                 raise ResError("این فضا متعلق به شعبهٔ دیگری است.")
