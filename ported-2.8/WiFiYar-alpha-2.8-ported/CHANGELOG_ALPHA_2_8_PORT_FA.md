@@ -57,3 +57,17 @@
 - **محدودیت‌های اجرای فعلی:** Run #67 (`50811114444`) روی SHA قدیمی `66340866d0ebcb853a263bb5354edd50ef823ed0` در Windows style و static failed شد؛ این نتیجه نباید به HEAD جدید تعمیم داده شود. اجرای Run #85 باید دقیقاً بررسی شود.
 - **حفاظت فایل:** `wifiyar/selftest.py` از ابتدای شاخهٔ اصلاحات تا commit `5354b2d` دست‌نخورده و SHA آن برابر `01dfe293d67dadb983cfba238a0af2c3d28f2091` باقی مانده است.
 - PR #4 باز و Draft است؛ تا تکمیل آزمون‌ها merge یا deploy انجام نشود.
+
+ 
+## ادامهٔ اصلاحات پس از checkpoint 13:45 — 2026-12-21، 14:27 UTC
+
+- **Code/test HEAD:** `569637836796d37a1a49a337586922bae4a2577a`; base `feaa020bbd0b8c7a8b4c2ae60b2bca754965c77a`; 134 commits ahead, 0 behind; PR #4 شامل 39 فایل تغییر است و هنوز Draft/Open است.
+- **R-02 HTML charge void:** commit `a7d6720f6ae4dee8155c21c60ef9746780398cda` مسیر `/admin/charges/<id>/void` را قبل از فراخوانی سرویس به branch مقید می‌کند؛ تست خارجی/محلی اضافه شد.
+- **CI static/style:** در commit `197cc73e80515ad82455856734f6fe74f7f1354b` خطوط بلند، reflow و docstring helper روتر اصلاح شد. Run #103 static/compile و Windows smoke را با موفقیت گذراند.
+- **سه شکست رگرسیون Linux در Run #103:** 66/69 فایل پاس شده بود؛ باقی‌مانده‌ها شامل assertion نادرست نام بسته در تست HTML، SQL pagination مبهم در reservations و pre-validation تکراری public quote بود. در commit `ec6462cc6fa7089811d8127f77c54a7a89510a14` این موارد اصلاح شدند.
+- **SQL status filter:** بازبینی تکمیلی نشان داد فیلتر `status` نیز پس از JOIN می‌تواند به‌خاطر ستون `accounts.status` ambiguous باشد. commit `569637836796d37a1a49a337586922bae4a2577a` آن را به `r.status` تغییر داد و تست status-filter به `tests/test_reservations.py` افزوده شد.
+- **تست شعب:** `tests/test_branch_isolation.py` اکنون 20 تست دارد. fixture نام‌های `Branch A Plan` و `Branch B Plan` را نمایش می‌دهد و از مقایسهٔ code داخلی با HTML جلوگیری می‌کند.
+- **Run #105:** `50821981068` روی SHA `ec6462cc...`؛ static، Windows، browser و benchmarkها موفق؛ Linux 3.11/3.12/3.13 و macOS هنگام ثبت هنوز کامل نشده‌اند.
+- **Run #106:** `50822184049` روی HEAD کد فعلی `56963783...`؛ static، SQLite، reservation occupancy، rate-limit و load 50/100 در زمان ثبت موفق؛ Windows/Browser/Linux در حال اجرا و macOS queued.
+- **selftest حفاظت شد:** SHA `01dfe293d67dadb983cfba238a0af2c3d28f2091` بدون تغییر باقی مانده است. هیچ merge یا deployی انجام نشده است.
+- **تحویل نهایی:** تا تکمیل Run #106، تعیین تکلیف macOS و بستن R-01 تا R-07، ZIP نهایی و SHA256 تحویلی ساخته/اعلام نمی‌شود.

@@ -136,3 +136,19 @@ For every remediation task that spans multiple files or risks losing progress:
 - Use only the repository, branch, CI workflow, and execution environment selected for the task. Do not switch to unrelated deployment platforms or remote-desktop access without the owner's explicit approval.
 - Keep a single source-of-truth manifest for each patch group. Never treat creation of a blob, an uploaded file, a staged deployment, or a proposed patch as a committed or tested change.
 
+
+ 
+## Addendum — safeguards learned from Alpha 2.8 CI remediation (2026-12-21)
+
+These rules are mandatory for future changes and test triage:
+
+1. **Qualify joined SQL columns.** Whenever a query joins two or more tables, qualify columns that commonly repeat (`id`, `status`, timestamps, branch IDs) in WHERE, ORDER BY, and pagination predicates. Add tests for both unfiltered and filtered list requests; a no-filter GET does not validate status/date pagination.
+2. **Preserve domain response contracts.** Do not add controller-level validation that bypasses a service's established response model. For quote/preview endpoints, invalid input may intentionally be represented as HTTP 200 with a stable `data.valid=false` and a user-facing reason. Route wrappers should delegate to the domain service unless the API contract explicitly defines a distinct HTTP error.
+3. **Test what the UI displays.** HTML tests must assert rendered display fields (for example, plan `name`) rather than hidden identifiers (for example, plan `code`). Use distinct fixture names and verify both presence of the caller's row and absence of another branch's row.
+4. **Read the complete CI failure before patching.** Map each failure to the precise job, test file, assertion, source line and checked-out SHA. Distinguish an incorrect test expectation from a product bug. Never change product behavior just to satisfy an incorrect assertion.
+5. **Do not infer results across commits.** Record the full SHA on every CI row. A success on one commit does not validate a later code commit; queued, in-progress, skipped or cancelled jobs are not passed.
+6. **Patch with concurrency protection.** Fetch the branch ref before preparing a patch, then use an expected-old-SHA update. If the branch moves, discard the stale patch and rebase/reconstruct against the newly fetched head; never force-push.
+7. **Recovery log first, not memory.** After a fix and its CI result, update the execution log with issue, exact files, commit SHA, CI run/job IDs, conclusions and remaining work. Preserve older entries as history; place the newest checkpoint above them.
+8. **Scope guard consistency.** For ID-addressed HTML and API mutations, return the same not-found behavior for foreign/shared records when the property being changed is global. Service-layer rejection alone may prevent mutation but can still disclose a foreign record's existence through a different error response.
+9. **Protected boundaries remain unchanged.** Do not use Railway or Remote Desktop for this process. Do not modify the base branch, main, production, secrets, or `wifiyar/selftest.py` without a separately approved reason and a dedicated test plan.
+

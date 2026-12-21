@@ -1,6 +1,86 @@
 # پروندهٔ بازیابی اجرای اصلاحات WiFiYar Alpha 2.8
 
-
+> ## آخرین checkpoint معتبر — 2026-12-21، ساعت 14:27 UTC
+>
+> این checkpoint جدیدترین مرجع وضعیت است و بر تمام checkpointهای قدیمی‌تر همین پرونده تقدم دارد. هیچ تاریخچه‌ای حذف نشده است.
+>
+> ### شناسهٔ نسخه و وضعیت مخزن
+>
+> - Repository: `alwaysseezar-dot/WiFiYar`
+> - شاخهٔ اصلاحات: `fix/alpha-2.8-audit-r01-r07`
+> - شاخهٔ مبنا: `review/alpha-2.8-ported-chatgpt`
+> - Base SHA: `feaa020bbd0b8c7a8b4c2ae60b2bca754965c77a`
+> - آخرین HEAD کد و آزمون: `569637836796d37a1a49a337586922bae4a2577a`
+> - PR #4 به‌صورت Draft و Open است؛ merge نشده است.
+> - Compare در HEAD فعلی: 134 commit جلو، 0 عقب، 39 فایل تغییرکرده در PR.
+> - `wifiyar/selftest.py` بدون تغییر است؛ SHA آن در base و HEAD هر دو `01dfe293d67dadb983cfba238a0af2c3d28f2091` است.
+> - هیچ تغییری در main، base branch یا production انجام نشده است.
+>
+> ### تغییرات ثبت‌شده پس از checkpoint قبلی
+>
+> | Commit | محدوده | نتیجه |
+> |---|---|---|
+> | `197cc73e80515ad82455856734f6fe74f7f1354b` | اصلاح reflow، طول خطوط و docstring helper روتر؛ 6 فایل | در Run #103، static/compile و Windows smoke موفق شدند. |
+> | `a7d6720f6ae4dee8155c21c60ef9746780398cda` | سخت‌گیری branch در ابطال شارژ HTML و تست مثبت/منفی | کد و تست commit شد؛ آزمون کامل آن اجرا در Run #104 هنوز کامل نبود. |
+> | `ec6462cc6fa7089811d8127f77c54a7a89510a14` | رفع سه علت شکست Linux: نام نمایشی بسته در fixture، pagination با `r.id` و حفظ قرارداد پاسخ quote عمومی | Run #105 روی همین SHA؛ static، Windows، browser و benchmarkها پاس شده‌اند؛ Linux 3.11/3.12/3.13 هنگام ثبت هنوز در حال اجرا، macOS queued بود. |
+> | `569637836796d37a1a49a337586922bae4a2577a` | qualify کردن فیلتر وضعیت به `r.status` و تست فیلتر وضعیت رزرو | آخرین HEAD کد/تست؛ Run #106 روی همین SHA ایجاد شده است. |
+>
+> ### وضعیت CI بر اساس SHA دقیق
+>
+> **Run #103 — `50820612733` — SHA `197cc73e...`**
+>
+> - موفق: Static/format/compile، Windows smoke، Playwright، بار 50 و 100 کاربر، SQLite benchmark، rate-limit benchmark و reservation occupancy benchmark.
+> - ناموفق: سه رگرسیون کامل Linux/Python 3.11، 3.12 و 3.13؛ در هر سه 66 از 69 فایل تست پاس شده بود.
+> - سه علت دقیق:
+>   1. assertion تست پنل دنبال `branch-a-plan` می‌گشت، درحالی‌که صفحه نام بسته را نمایش می‌دهد و fixture هر دو نام را `Plan` گذاشته بود؛ fixture اکنون نام‌های متمایز `Branch A Plan` و `Branch B Plan` دارد.
+>   2. `GET /api/v1/reservations` پس از JOIN سه جدول، از `id` بدون qualifier استفاده می‌کرد؛ SQLite ستون شناسه را مبهم می‌دید و 500 می‌داد. به `r.id` تغییر کرد.
+>   3. `/public/quote` پیش از فراخوانی سرویس قیمت، resource را جداگانه resolve و برای resource نامعتبر error envelope برمی‌گرداند؛ قرارداد سرویس، پاسخ موفق با `data.valid=false` و دلیل قابل‌نمایش است. pre-validation تکراری حذف شد و سرویس مرجع واحد شد.
+>
+> **Run #105 — `50821981068` — SHA `ec6462cc...`**
+>
+> - موفق: Static/format/compile، Windows smoke، Playwright، SQLite، reservation occupancy، rate-limit، load 50 و 100 کاربر.
+> - در زمان ثبت این checkpoint، Linux regressionهای 3.11، 3.12 و 3.13 هنوز in progress و macOS queued بودند؛ بنابراین R-02/R-07 هنوز بسته نیستند.
+>
+> **Run #106 — `50822184049` — SHA فعلی `56963783...`**
+>
+> - موفق در زمان ثبت: Static/format/compile، SQLite، reservation occupancy، rate-limit و load 50 و 100 کاربر.
+> - در حال اجرا: Windows smoke، Playwright و Linux regressionهای Python 3.11/3.12/3.13.
+> - macOS هنوز queued است.
+> - چون Run #106 هنوز کامل نشده، هیچ نتیجهٔ نهایی برای HEAD فعلی اعلام نمی‌شود.
+>
+> ### وضعیت R-01 تا R-07
+>
+> | شناسه | وضعیت اجرایی |
+> |---|---|
+> | R-01 | اصلاح قبلی معتبر؛ Run #25 رگرسیون Linux/Python 3.11/3.12/3.13 را گذرانده بود. تأیید مجدد روی HEAD نهایی همچنان لازم است. |
+> | R-02 | اصلاحات API/service/HTML و کنترل منابع چندشعبه‌ای commit شده‌اند؛ ماتریس branch isolation اکنون 20 تست دارد. چند خطای تست کشف‌شده اصلاح شده؛ تأیید Run #106 pending است. |
+> | R-03 | اصلاح قبلی معتبر؛ Run #27 رگرسیون Linux سه نسخه، Windows، browser و static را گذرانده بود؛ macOS در آن اجرا cancelled بود. |
+> | R-04 | Adapter از `hotspot_server` ذخیره‌شده برای add و set استفاده می‌کند و مقدار صریح `all` را حفظ می‌کند؛ تست اختصاصی در suite است. تأیید Run #106 pending است. |
+> | R-05 | اصلاح قبلی معتبر؛ Run #25 رگرسیون Linux سه نسخه را گذرانده بود. تأیید مجدد روی HEAD نهایی لازم است. |
+> | R-06 | اصلاح قبلی معتبر و migration `0033_unique_open_router_session.sql` موجود است؛ Run #25 رگرسیون Linux سه نسخه را گذرانده بود. تأیید مجدد روی HEAD نهایی لازم است. |
+> | R-07 | پوشش گسترش یافته؛ `test_branch_isolation.py` شامل 20 تست است و `test_reservations.py` تست فیلتر status را هم دارد. تکمیل زمانی است که Run #106 regression کامل را پاس کند و macOS تعیین تکلیف شود. |
+>
+> ### نکات فنی جدید برای جلوگیری از تکرار
+>
+> 1. هر query که پس از افزودن JOIN چند جدول دارد، ستون‌های مشترک مانند `id` و `status` باید با alias مشخص شوند؛ برای هر filter و pagination تست مسیر جداگانه وجود داشته باشد.
+> 2. endpointهای wrapper نباید validation سرویس را تکرار کنند اگر سرویس پاسخ دامنه‌ای معنادار مانند `valid=false` تولید می‌کند. قرارداد HTTP و JSON API باید تست شود، نه فقط منطق داخلی.
+> 3. assertionهای HTML باید فیلدی را بررسی کنند که واقعاً در صفحه نمایش داده می‌شود (برای این جدول `name`، نه `code`)؛ fixture باید مقادیر قابل‌تشخیص و متمایز داشته باشد.
+> 4. نتیجهٔ تست فقط برای SHAای معتبر است که runner همان را checkout کرده باشد. وضعیت run قبلی را به HEAD بعدی منتقل نکن.
+> 5. قبل از patch: HEAD را fetch کن؛ قبل از update ref از expected SHA استفاده کن؛ بعد از commit فایل‌ها و HEAD را دوباره بخوان.
+> 6. هیچ test pass تا وقتی conclusion=success و job کامل نشده ثبت نشود. queued/in_progress/cancelled معادل pass نیست.
+>
+> ### ادامهٔ کار از این checkpoint
+>
+> 1. ابتدا Run #106 را تا تکمیل jobها بررسی کن؛ به‌ویژه Linux/Python 3.11/3.12/3.13، Windows و Playwright.
+> 2. اگر تستی شکست خورد، لاگ همان job را بخوان، علت را به مسیر و line دقیق محدود کن، patch کوچک روی HEAD تازه بساز و تست رگرسیون را همان بسته اضافه کن.
+> 3. پس از Run #106، macOS را تعیین تکلیف کن. اگر runner همچنان queued ماند، نتیجه را «تأیید نشده» ثبت کن، نه pass.
+> 4. پس از موفقیت regressionها، تمام route inventory را یک بار نهایی مرور کن و سپس changelog و این پرونده را با SHA نهایی به‌روزرسانی کن.
+> 5. ZIP کامل، hash فایل تحویلی و بستهٔ نهایی فقط بعد از عبور تمام دروازه‌های تست ساخته شود.
+>
+> **خارج از دامنه و ممنوع:** Railway، Remote Desktop، main/base branch، production، secrets و `wifiyar/selftest.py`.
+>
+> ---
+>
 > ## وضعیت جاری و مبنای ادامه — بازبینی 2026-12-21، ساعت 13:45 UTC
 >
 > این بخش مرجع وضعیت جاری است و بر هر یادداشت قدیمی‌تر در همین پرونده که SHA یا وضعیت را متفاوت اعلام می‌کند تقدم دارد. یادداشت‌های قدیمی برای حفظ تاریخچه حذف نشده‌اند.
