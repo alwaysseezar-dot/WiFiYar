@@ -1,0 +1,67 @@
+name: Package WiFiYar Audit Branch Snapshot
+
+on:
+  push:
+    branches:
+      - "fix/alpha-2.8-audit-r01-r07"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package-audit-branch:
+    name: ZIP exact Audit branch snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact triggering commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Archive the exact branch tree
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          BRANCH="fix/alpha-2.8-audit-r01-r07"
+          ARCHIVE="WiFiYar-audit-branch-fix-alpha-2.8-audit-r01-r07.zip"
+          PREFIX="WiFiYar-audit-branch/"
+
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git branch --show-current)" = "$BRANCH"
+          mkdir -p dist
+
+          git archive --format=zip --prefix="$PREFIX" "$GITHUB_SHA" > "dist/$ARCHIVE"
+
+          unzip -t "dist/$ARCHIVE"
+          if unzip -Z1 "dist/$ARCHIVE" | grep -Eq '(^|/)\.git(/|$)'; then
+            echo "Unexpected .git metadata found in archive."
+            exit 1
+          fi
+
+          (
+            cd dist
+            sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
+          )
+
+          {
+            echo "package=exact-branch-snapshot"
+            echo "branch=$BRANCH"
+            echo "commit=$GITHUB_SHA"
+            echo "archive=$ARCHIVE"
+            echo "contents=all tracked files in the selected branch; Git metadata excluded"
+          } > dist/BUILD_INFO.txt
+
+      - name: Upload branch ZIP and verification files
+        uses: actions/upload-artifact@v4
+        with:
+          name: WiFiYar-audit-branch-snapshot
+          path: |
+            dist/WiFiYar-audit-branch-fix-alpha-2.8-audit-r01-r07.zip
+            dist/WiFiYar-audit-branch-fix-alpha-2.8-audit-r01-r07.zip.sha256
+            dist/BUILD_INFO.txt
+          if-no-files-found: error
+          retention-days: 14
