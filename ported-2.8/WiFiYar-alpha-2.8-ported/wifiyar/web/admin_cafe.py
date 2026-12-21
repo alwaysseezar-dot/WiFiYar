@@ -138,7 +138,11 @@ def wallet_adjust_form(aid):
 @staff_page("tab.void")
 def charge_void(cid):
     """Void a tab charge with a reason (needs tab.void)."""
-    c = g.conn.execute("SELECT account_id FROM charges WHERE id=?", (cid,)).fetchone() or abort(404)
+    c = g.conn.execute(
+        "SELECT account_id,branch_id FROM charges WHERE id=?", (cid,)
+    ).fetchone()
+    if not c or (_bs() is not None and c["branch_id"] != _bs()):
+        abort(404)
     try:
         tab_svc.void(g.conn, cid, request.form.get("reason", ""), g.staff)
         flash("باطل شد.", "success")

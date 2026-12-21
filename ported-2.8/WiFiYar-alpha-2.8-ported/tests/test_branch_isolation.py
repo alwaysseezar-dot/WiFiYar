@@ -288,6 +288,32 @@ class BranchIsolation(unittest.TestCase):
             404
         )
 
+    def test_html_charge_void_hides_foreign_branch_charges_and_allows_own(self):
+        before_foreign = self.conn.execute(
+            "SELECT status,paid_amount FROM charges WHERE id=?", (self.charge_b["id"],)
+        ).fetchone()
+        foreign = self.owner_client_a.post(
+            f"/admin/charges/{self.charge_b['id']}/void",
+            {"reason": "cross-branch test"},
+            page="/admin/tab"
+        )
+        self.assertEqual(foreign.status_code, 404)
+        after_foreign = self.conn.execute(
+            "SELECT status,paid_amount FROM charges WHERE id=?", (self.charge_b["id"],)
+        ).fetchone()
+        self.assertEqual(dict(after_foreign), dict(before_foreign))
+
+        own = self.owner_client_a.post(
+            f"/admin/charges/{self.charge_a['id']}/void",
+            {"reason": "same-branch test"},
+            page="/admin/tab"
+        )
+        self.assertEqual(own.status_code, 302)
+        own_status = self.conn.execute(
+            "SELECT status FROM charges WHERE id=?", (self.charge_a["id"],)
+        ).fetchone()["status"]
+        self.assertEqual(own_status, "void")
+
     def test_branch_scoped_html_views_and_global_admin_guards(self):
         customers = self.client_a.get("/admin/customers")
         self.assertEqual(customers.status_code, 200)
