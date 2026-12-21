@@ -152,6 +152,10 @@ def pay_with_wallet(conn, cfg, r, account_id):
             raise PrepayError("رزرو پیدا نشد.")
         if r["status"] not in ACTIVE:
             raise PrepayError("این رزرو دیگر فعال نیست.")
+        resource = conn.execute(
+            "SELECT branch_id FROM resources WHERE id=?", (r["resource_id"],)
+        ).fetchone()
+        reservation_branch = resource["branch_id"] if resource else None
         amount = r["amount"] - r["paid_amount"]
         if amount <= 0:
             raise PrepayError("پرداختی باقی نمانده است.")
@@ -161,7 +165,8 @@ def pay_with_wallet(conn, cfg, r, account_id):
             )
         try:
             e = wallet.spend(
-                conn, account_id, amount, "spend_reservation", "reservation", r["id"], note=r["public_id"]
+                conn, account_id, amount, "spend_reservation", "reservation", r["id"],
+                note=r["public_id"], branch_id=reservation_branch
             )
         except wallet.WalletError as ex:
             raise PrepayError(str(ex))
@@ -365,13 +370,13 @@ def refund_done(conn, refund_id, staff, method="gateway", cfg=None):
         r = conn.execute("SELECT * FROM reservations WHERE id=?", (rf["reservation_id"],)).fetchone()
         if not r:
             raise PrepayError("رزرو بازپرداخت پیدا نشد.")
+        owner = conn.execute(
+            "SELECT x.branch_id AS resource_branch,a.branch_id AS account_branch "
+            "FROM reservations b JOIN resources x ON x.id=b.resource_id "
+            "JOIN accounts a ON a.id=b.account_id WHERE b.id=?",
+            (r["id"],)
+        ).fetchone()
         if staff and staff["branch_id"] is not None:
-            owner = conn.execute(
-                "SELECT x.branch_id AS resource_branch,a.branch_id AS account_branch "
-                "FROM reservations b JOIN resources x ON x.id=b.resource_id "
-                "JOIN accounts a ON a.id=b.account_id WHERE b.id=?",
-                (r["id"],)
-            ).fetchone()
             branch_id = staff["branch_id"]
             if (
                 owner is None
@@ -387,7 +392,8 @@ def refund_done(conn, refund_id, staff, method="gateway", cfg=None):
                 rf["amount"],
                 "reservation_refund",
                 refund_id,
-                note=f"reservation {r['public_id']}"
+                note=f"reservation {r['public_id']}",
+                branch_id=owner["resource_branch"] if owner else None
             )
         conn.execute(
             "UPDATE reservation_refunds SET status='done',done_at=?,done_by=?,method=? WHERE id=?",
