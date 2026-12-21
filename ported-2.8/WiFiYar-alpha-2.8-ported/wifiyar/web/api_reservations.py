@@ -187,12 +187,15 @@ def reservations_list():
     """Reservations, filterable by status and date."""
     sql = (
         "SELECT r.* FROM reservations r JOIN resources x ON x.id=r.resource_id "
-        "WHERE 1=1"
+        "JOIN accounts a ON a.id=r.account_id WHERE 1=1"
     )
     p = []
     if branch_scope() is not None:
-        sql += " AND (x.branch_id IS NULL OR x.branch_id=?)"
-        p.append(branch_scope())
+        sql += (
+            " AND (x.branch_id IS NULL OR x.branch_id=?) "
+            "AND (a.branch_id IS NULL OR a.branch_id=?)"
+        )
+        p.extend((branch_scope(), branch_scope()))
     if request.args.get("status"):
         sql += " AND status=?"
         p.append(request.args["status"])
@@ -489,8 +492,11 @@ def rrefunds_list():
     )
     params = [request.args.get("status", ""), request.args.get("status", "")]
     if branch_scope() is not None:
-        sql += " AND (x.branch_id IS NULL OR x.branch_id=?)"
-        params.append(branch_scope())
+        sql += (
+            " AND (x.branch_id IS NULL OR x.branch_id=?) "
+            "AND (a.branch_id IS NULL OR a.branch_id=?)"
+        )
+        params.extend((branch_scope(), branch_scope()))
     rows = g.conn.execute(sql + " ORDER BY f.id DESC LIMIT 200", params).fetchall()
     return ok(
         [
