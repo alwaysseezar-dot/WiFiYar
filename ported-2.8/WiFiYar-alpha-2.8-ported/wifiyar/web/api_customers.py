@@ -52,7 +52,9 @@ def customers_status(aid):
     if not branch_access("account", aid, allow_global=False):
         return err(404, "not_found", "customer not found")
     try:
-        accounts.set_customer_status(g.conn, aid, body().get("status"))
+        accounts.set_customer_status(
+            g.conn, aid, body().get("status"), branch_id=branch_scope()
+        )
     except accounts.AccountError as e:
         return err(422, "invalid", str(e))
     queue.enqueue_account_sync(g.conn, aid)
@@ -69,7 +71,9 @@ def customers_password(aid):
     if not branch_access("account", aid, allow_global=False):
         return err(404, "not_found", "customer not found")
     try:
-        accounts.reset_customer_password(g.conn, wy().cfg, aid, str(body().get("password", "")))
+        accounts.reset_customer_password(
+            g.conn, wy().cfg, aid, str(body().get("password", "")), branch_id=branch_scope()
+        )
     except accounts.AccountError as e:
         return err(422, "invalid", str(e))
     return ok({"id": aid, "reset": True})
@@ -254,7 +258,7 @@ def staff_active(sid):
         active = flag(body(), "active", False)
     except BadFlag as e:
         return err(422, "invalid", str(e))
-    accounts.set_staff_active(g.conn, sid, active)
+    accounts.set_staff_active(g.conn, sid, active, branch_id=branch_scope())
     return ok({"id": sid})
 
 # ---- site accounts: the website registers/finds customers HERE; one account serves internet, tab and
