@@ -149,17 +149,17 @@ def collect(conn, cfg, *, account_id, amount, method, staff):
                 (take, take, ch["id"])
             )
             ledger.post_collection(conn, ch, pid, method, take)
+            if method == "wallet":
+                from . import wallet
+                try:
+                    wallet.spend(
+                        conn, account_id, take, "spend_tab", "charge_payment", pid,
+                        note=rid, staff=staff, branch_id=ch["branch_id"]
+                    )
+                except wallet.WalletError as e:
+                    raise TabError(str(e))
             applied.append({"charge_id": ch["id"], "amount": take})
             left -= take
-            last_pid = pid
-        if method == "wallet":                                                  # pay from the customer's credit: same transaction, so an overdraw rolls everything back
-            from . import wallet
-            try:
-                wallet.spend(
-                    conn, account_id, amount, "spend_tab", "charge_payment", last_pid, note=rid, staff=staff
-                )
-            except wallet.WalletError as e:
-                raise TabError(str(e))
         audit.log(
             conn,
             "charge.collected",
