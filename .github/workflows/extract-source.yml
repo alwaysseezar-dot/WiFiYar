@@ -1,11 +1,10 @@
-name: Extract WiFiYar source archive
+name: Extract WiFiYar Alpha 2.8 ported archive
 
 on:
   push:
     paths:
-      - "files.zip"
+      - "WiFiYar-alpha-2.8-ported.zip"
       - ".github/workflows/extract-source.yml"
-  workflow_dispatch:
 
 permissions:
   contents: write
@@ -14,56 +13,62 @@ jobs:
   extract:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout review branch
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Extract project source
+      - name: Safely extract ported archive
         run: |
           python - <<'PY'
+          import stat
           import zipfile
-          from pathlib import PurePosixPath
-          from pathlib import Path
-          import tempfile
+          from pathlib import Path, PurePosixPath
 
-          outer = Path("files.zip")
-          if not outer.exists():
-              raise SystemExit("files.zip not found")
-          with tempfile.TemporaryDirectory() as td:
-              with zipfile.ZipFile(outer) as z:
-                  candidates = [n for n in z.namelist() if n.lower().endswith(".zip")]
-                  if not candidates:
-                      raise SystemExit("No nested project ZIP found")
-                  nested = candidates[0]
-                  nested_path = Path(td) / "project.zip"
-                  nested_path.write_bytes(z.read(nested))
-              with zipfile.ZipFile(nested_path) as z:
-                  for name in z.namelist():
-                      p = PurePosixPath(name)
-                      if p.is_absolute() or ".." in p.parts:
-                          raise SystemExit(f"Unsafe archive path: {name}")
-                      parts = p.parts
-                      if parts and parts[0] == "wifiyar4":
-                          parts = parts[1:]
-                      if not parts:
-                          continue
-                      target = Path(*parts)
-                      if name.endswith("/"):
-                          target.mkdir(parents=True, exist_ok=True)
-                          continue
-                      target.parent.mkdir(parents=True, exist_ok=True)
-                      target.write_bytes(z.read(name))
+          archive = Path("WiFiYar-alpha-2.8-ported.zip")
+          output = Path("ported-2.8")
+          if not archive.is_file():
+              raise SystemExit(f"Archive not found: {archive}")
+
+          output.mkdir(parents=True, exist_ok=True)
+          root = output.resolve()
+
+          with zipfile.ZipFile(archive) as zf:
+              for info in zf.infolist():
+                  raw_name = info.filename.replace("\\", "/")
+                  member = PurePosixPath(raw_name)
+                  if member.is_absolute() or ".." in member.parts:
+                      raise SystemExit(f"Unsafe archive path: {info.filename}")
+                  if member.parts and ":" in member.parts[0]:
+                      raise SystemExit(f"Drive-qualified archive path: {info.filename}")
+                  if not member.parts:
+                      continue
+                  if stat.S_ISLNK(info.external_attr >> 16):
+                      raise SystemExit(f"Symlink entry is not allowed: {info.filename}")
+
+                  destination = output.joinpath(*member.parts)
+                  resolved = destination.resolve()
+                  if resolved != root and root not in resolved.parents:
+                      raise SystemExit(f"Archive path escapes extraction directory: {info.filename}")
+
+                  if info.is_dir():
+                      destination.mkdir(parents=True, exist_ok=True)
+                  else:
+                      destination.parent.mkdir(parents=True, exist_ok=True)
+                      with zf.open(info, "r") as source, destination.open("wb") as target:
+                          target.write(source.read())
+
+          print(f"Extracted {len(zf.infolist())} archive entries into {output}/")
           PY
 
-      - name: Commit extracted source
+      - name: Commit extracted source to review branch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
+          git add -A -- ported-2.8
           if ! git diff --cached --quiet; then
-            git commit -m "Extract WiFiYar Alpha 2.3 source"
+            git commit -m "Extract ported Alpha 2.8 source for review"
             git push
           else
-            echo "No source changes to commit."
+            echo "Extracted source is already up to date."
           fi
