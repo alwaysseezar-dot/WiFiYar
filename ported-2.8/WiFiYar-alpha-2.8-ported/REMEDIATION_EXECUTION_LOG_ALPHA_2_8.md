@@ -34,7 +34,7 @@
 | R-03 | retry کورکورانهٔ دستور RouterOS پس از قطع اتصال مبهم | شروع نشده؛ نیازمند تفکیک read/write و شبیه‌سازی اثر اجراشده/پاسخ ازدست‌رفته است |
 | R-04 | استفاده از `server=all` به‌جای سرور HotSpot پیکربندی‌شده | تصمیم محصول باز است؛ تا تعیین سیاست تغییر رفتاری انجام نشود |
 | R-05 | بازیابی lease منقضی‌شده بدون افزایش attempts | اصلاح commit شده؛ آزمون مرز max_attempts و backoff اضافه شده؛ اجرای تست/CI در انتظار |
-| R-06 | race در درج نشست‌های فعال تکراری | اصلاح تراکنش، fallback identity، migration و آزمون دادهٔ قدیمی commit شده؛ اجرای تست/CI در انتظار |
+| R-06 | race در درج نشست‌های فعال تکراری | اصلاح تراکنش و fallback identity commit شده؛ شمارهٔ migration اصلاح شد؛ اجرای تست/CI مجدد در انتظار |
 | R-07 | شکاف پوشش آزمون | پوشش R-01/R-05/R-06 اضافه شده؛ پوشش R-02/R-03 هنوز انجام نشده و ماتریس کل خطرها کامل نیست |
 
 ## بستهٔ 01 — هم‌زمانی SQLite و بازیابی صف
@@ -45,8 +45,8 @@
 |---|---|---|
 | `wifiyar/sync/reconcile.py` | baseline مصرف پس از `BEGIN IMMEDIATE` دوباره خوانده می‌شود؛ خواندن و upsert نشست‌ها در همان تراکنش انجام می‌شود | `3730782ecd30029a48e8bba46f2a012158978f64` |
 | `wifiyar/sync/queue.py` | lease منقضی‌شده یک attempt مصرف می‌کند، خطای نتیجهٔ مبهم ثبت می‌شود، backoff و dead-letter رعایت می‌شود | `e3869162576b9ba6c4b21e8768be5c61d799c011` |
-| `wifiyar/migrations/0002_unique_open_router_session.sql` | هویت fallback برای نشست‌های فاقد RouterOS ID، بستن ردیف‌های باز تکراری و unique partial index | `b32c80913ca9ffcee902e87840a3136e7755d75` |
-| `tests/test_audit_remediation.py` | تست رقابت دو اتصال SQLite مستقل برای R-01/R-06، مرز تلاش/بک‌آف R-05 و تست migration دادهٔ قدیمی | `11edfd589c31fd691eb71f02270b63759b1ad60f` |
+| `wifiyar/migrations/0027_unique_open_router_session.sql` | هویت fallback برای نشست‌های فاقد RouterOS ID، بستن ردیف‌های باز تکراری و unique partial index | `b32c80913ca9ffcee902e87840a3136e7755d75` |
+| `tests/test_audit_remediation.py` | تست رقابت دو اتصال SQLite مستقل برای R-01/R-06، مرز تلاش/بک‌آف R-05 و تست migration دادهٔ قدیمی | `11edfd589c31fd691eb71f02270b63759b1ad60f` (نام migration در commit اصلاح بعدی به 0027 منتقل می‌شود) |
 | `AI_WORKFLOW_PROTOCOL.md` | بخش ثبت وضعیت و مرزبندی ابزارها برای جلوگیری از گم‌شدن کار | `c7404f56be8043d50cf7fa905187e193da735b06` |
 | `CHANGELOG_ALPHA_2_8_PORT_FA.md` | ثبت اصلاحات R-01/R-05/R-06 و وضعیت تستِ هنوز اجرا‌نشده | `8b002dd8b3eacaddce0ecf6f54331f35f7184194` |
 | `REMEDIATION_EXECUTION_LOG_ALPHA_2_8.md` | پروندهٔ بازیابی و ادامهٔ مرحله‌ای | `adbc3c6d83ec5e1fbcf7e8782455a8fb3f442253` |
