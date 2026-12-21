@@ -169,8 +169,14 @@ class RouterOSAdapter:
         self, name, profile, limit_uptime_s, limit_bytes_total, disabled, password=None, comment=None
     ):
         """limit_* are ABSOLUTE values compared by RouterOS with its cumulative counters; None = unlimited (sent as 0)."""
-        attrs = {"profile": profile, "limit-uptime": ros_duration(limit_uptime_s) if limit_uptime_s else "0s",
-                 "limit-bytes-total": str(int(limit_bytes_total or 0)), "disabled": "yes" if disabled else "no"}
+        attrs = {
+            "profile": profile,
+            # Use this router's configured HotSpot; an explicit "all" remains supported.
+            "server": self.server,
+            "limit-uptime": ros_duration(limit_uptime_s) if limit_uptime_s else "0s",
+            "limit-bytes-total": str(int(limit_bytes_total or 0)),
+            "disabled": "yes" if disabled else "no"
+        }
         if password is not None:
             attrs["password"] = password
         if comment is not None:

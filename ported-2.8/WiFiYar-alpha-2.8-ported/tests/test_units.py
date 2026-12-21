@@ -130,6 +130,29 @@ class TestRouterOSClient(unittest.TestCase):
             a.close()
             r.close()
 
+    def test_upsert_user_uses_configured_hotspot_server_on_add_and_update(self):
+        r = FakeRouterOS()
+        first = RouterOSAdapter(
+            "127.0.0.1", r.port, "api", "s3cret", use_tls=False, hotspot_server="hotspot1"
+        )
+        second = None
+        try:
+            first.ensure_profile("p", 1000, 500, 1)
+            first.upsert_user("wy9", "p", 3600, None, False, password="x")
+            self.assertEqual(r.user_by_name("wy9")["server"], "hotspot1")
+
+            first.close()
+            second = RouterOSAdapter(
+                "127.0.0.1", r.port, "api", "s3cret", use_tls=False, hotspot_server="all"
+            )
+            second.upsert_user("wy9", "p", 3600, None, False)
+            self.assertEqual(r.user_by_name("wy9")["server"], "all")
+        finally:
+            first.close()
+            if second:
+                second.close()
+            r.close()
+
     def test_adapter_never_unlimits_by_accident(self):
         r = FakeRouterOS()
         a = RouterOSAdapter("127.0.0.1", r.port, "api", "s3cret", use_tls=False)
