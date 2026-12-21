@@ -131,12 +131,21 @@ def customer_kick(aid):
 @staff_page("devices.manage")
 def device_block(did):
     """Block or unblock a device; blocking also disconnects it."""
-    d = g.conn.execute("SELECT * FROM devices WHERE id=?", (did,)).fetchone() or abort(404)
-    if _bs() is not None and not g.conn.execute(
-        "SELECT 1 FROM sessions s JOIN routers r ON r.id=s.router_id "
-        "WHERE s.device_id=? AND r.branch_id=?",
-        (did, _bs())
-    ).fetchone():
+    d = g.conn.execute(
+        "SELECT d.*,a.branch_id AS account_branch FROM devices d "
+        "JOIN accounts a ON a.id=d.account_id WHERE d.id=?",
+        (did,)
+    ).fetchone() or abort(404)
+    if _bs() is not None and (
+        d["account_branch"] != _bs()
+        or not g.conn.execute(
+            "SELECT 1 FROM sessions s JOIN routers r ON r.id=s.router_id "
+            "WHERE s.device_id=? AND r.branch_id=?",
+            (did, _bs())
+        ).fetchone()
+    ):
+        # The blocked flag belongs to the customer device globally. A branch operator
+        # must not change it for a shared customer or a device owned by another branch.
         abort(404)
     blocked = request.form.get("blocked") == "1"
     g.conn.execute("UPDATE devices SET blocked=? WHERE id=?", (int(blocked), did))

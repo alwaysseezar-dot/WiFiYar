@@ -347,20 +347,97 @@ class BranchIsolation(unittest.TestCase):
             )
 
     def test_device_lists_and_customer_details_follow_router_branch(self):
+        # The same physical device can have one open session on each branch.
+        # Each branch must see its own online count, not the global session count.
+        self._session(
+            self.router_b, "AA:BB:CC:00:00:0A", "10.5.0.13",
+            account_id=self.shared_account
+        )
         devices_a = network.account_devices(
             self.conn, self.shared_account, all_=True, branch_id=self.branch_a
         )
         devices_b = network.account_devices(
             self.conn, self.shared_account, all_=True, branch_id=self.branch_b
         )
-        self.assertEqual({d["mac"] for d in devices_a}, {"AA:BB:CC:00:00:0A"})
-        self.assertEqual({d["mac"] for d in devices_b}, {"AA:BB:CC:00:00:0B"})
+        self.assertEqual(
+            {d["mac"] for d in devices_a}, {"AA:BB:CC:00:00:0A"}
+        )
+        self.assertEqual(
+            {d["mac"] for d in devices_b},
+            {"AA:BB:CC:00:00:0A", "AA:BB:CC:00:00:0B"}
+        )
+        device_a = next(d for d in devices_a if d["mac"] == "AA:BB:CC:00:00:0A")
+        device_b = next(d for d in devices_b if d["mac"] == "AA:BB:CC:00:00:0A")
+        self.assertEqual(device_a["online"], 1)
+        self.assertEqual(device_b["online"], 1)
 
         detail = self.owner_client_a.get(
             f"/api/v1/customers/{self.shared_account}"
         ).get_json()["data"]
-        self.assertEqual({d["mac"] for d in detail["devices"]}, {"AA:BB:CC:00:00:0A"})
-        self.assertEqual({s["router_id"] for s in detail["sessions"]}, {self.router_a["id"]})
+        self.assertEqual(
+            {d["mac"] for d in detail["devices"]}, {"AA:BB:CC:00:00:0A"}
+        )
+        self.assertEqual(
+            {s["router_id"] for s in detail["sessions"]}, {self.router_a["id"]}
+        )
+
+    def test_branch_device_block_cannot_mutate_cross_branch_or_shared_devices(self):
+        cross_device = self.conn.execute(
+            "SELECT id,blocked FROM devices WHERE account_id=? AND mac=?",
+            (self.account_b, "AA:BB:CC:00:00:0C")
+        ).fetchone()
+        shared_device = self.conn.execute(
+            "SELECT id,blocked FROM devices WHERE account_id=? AND mac=?",
+            (self.shared_account, "AA:BB:CC:00:00:0A")
+        ).fetchone()
+        self.assertIsNotNone(cross_device)
+        self.assertIsNotNone(shared_device)
+
+        for device in (cross_device, shared_device):
+            html = self.owner_client_a.post(
+                f"/admin/devices/{device['id']}/block",
+                {"blocked": "1"},
+                page=f"/admin/customers/{self.account_a}"
+            )
+            self.assertEqual(html.status_code, 404)
+            self.assertEqual(
+                self.conn.execute(
+                    "SELECT blocked FROM devices WHERE id=?", (device["id"],)
+                ).fetchone()["blocked"],
+                0
+            )
+            api = self.owner_client_a.jpost(
+                f"/api/v1/devices/{device['id']}/block", {"blocked": True}
+            )
+            self.assertEqual(api.status_code, 404)
+            self.assertEqual(
+                self.conn.execute(
+                    "SELECT blocked FROM devices WHERE id=?", (device["id"],)
+                ).fetchone()["blocked"],
+                0
+            )
+
+        own_session = self._session(
+            self.router_a, "AA:BB:CC:00:00:0D", "10.5.0.14",
+            account_id=self.account_a
+        )
+        own_device = self.conn.execute(
+            "SELECT id FROM devices WHERE account_id=? AND mac=?",
+            (self.account_a, "AA:BB:CC:00:00:0D")
+        ).fetchone()
+        self.assertIsNotNone(own_session)
+        allowed = self.owner_client_a.post(
+            f"/admin/devices/{own_device['id']}/block",
+            {"blocked": "1"},
+            page=f"/admin/customers/{self.account_a}"
+        )
+        self.assertEqual(allowed.status_code, 302)
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT blocked FROM devices WHERE id=?", (own_device["id"],)
+            ).fetchone()["blocked"],
+            1
+        )
 
     def test_branch_owner_cannot_create_or_activate_staff_outside_branch(self):
         created = self.owner_client_a.jpost(
