@@ -8,12 +8,14 @@ from . import ledger, events, shifts
 class TabError(ValueError):
     pass
 
-def balance(conn, account_id):
-    """What a customer still owes: open charges minus what was already paid on them."""
-    return conn.execute(
-        "SELECT COALESCE(SUM(amount-paid_amount),0) b FROM charges WHERE account_id=? AND status='open'",
-        (account_id,)
-    ).fetchone()["b"]
+def balance(conn, account_id, branch_id=None):
+    """What a customer still owes, optionally limited to a branch plus shared charges."""
+    sql = "SELECT COALESCE(SUM(amount-paid_amount),0) b FROM charges WHERE account_id=? AND status='open'"
+    params = [account_id]
+    if branch_id is not None:
+        sql += " AND (branch_id IS NULL OR branch_id=?)"
+        params.append(branch_id)
+    return conn.execute(sql, params).fetchone()["b"]
 
 def create_charge(
     conn,
@@ -68,7 +70,7 @@ def create_charge(
                 raise TabError("Idempotency-Key با درخواست دیگری استفاده شده است.")
             return old, False
     limit = settings.get(conn, "tab_limit")
-    if limit and not allow_over_limit and balance(conn, account_id) + total > limit:
+    if limit and not allow_over_limit and balance(conn, account_id, staff["branch_id"] if staff else None) + total > limit:
         raise TabError(
             f"سقف بدهی این مشتری ({limit:,} {cfg.CURRENCY_LABEL}) پر می‌شود؛ ابتدا تسویه کنید یا مدیر اجازه دهد."
         )
@@ -122,15 +124,18 @@ def collect(conn, cfg, *, account_id, amount, method, staff):
     if amount <= 0:
         raise TabError("مبلغ باید بیشتر از صفر باشد.")
     with tx(conn):
-        owed = balance(conn, account_id)
+        owed = balance(conn, account_id, staff["branch_id"] if staff else None)
         if amount > owed:
             raise TabError(f"این مشتری فقط {owed:,} {cfg.CURRENCY_LABEL} بدهی دارد.")
         left = amount
         rid = util.public_id("rcp_")
         applied = []
-        for ch in conn.execute(
-            "SELECT * FROM charges WHERE account_id=? AND status='open' ORDER BY id", (account_id,)
-        ).fetchall():
+        charge_sql = "SELECT * FROM charges WHERE account_id=? AND status='open'"
+        charge_params = [account_id]
+        if staff and staff["branch_id"] is not None:
+            charge_sql += " AND (branch_id IS NULL OR branch_id=?)"
+            charge_params.append(staff["branch_id"])
+        for ch in conn.execute(charge_sql + " ORDER BY id", charge_params).fetchall():
             if left <= 0:
                 break
             take = min(left, ch["amount"] - ch["paid_amount"])
@@ -194,11 +199,16 @@ def void(conn, charge_id, reason, staff):
             {"charge_id": charge_id, "public_id": ch["public_id"], "amount": ch["amount"]}
         )
 
-def list_charges(conn, account_id, limit=50):
-    """The customer's latest charges, newest first."""
-    return conn.execute(
-        "SELECT * FROM charges WHERE account_id=? ORDER BY id DESC LIMIT ?", (account_id, limit)
-    ).fetchall()
+def list_charges(conn, account_id, limit=50, branch_id=None):
+    """The customer's latest charges, optionally limited to a branch plus shared charges."""
+    sql = "SELECT * FROM charges WHERE account_id=?"
+    params = [account_id]
+    if branch_id is not None:
+        sql += " AND (branch_id IS NULL OR branch_id=?)"
+        params.append(branch_id)
+    sql += " ORDER BY id DESC LIMIT ?"
+    params.append(limit)
+    return conn.execute(sql, params).fetchall()
 
 def receivables(conn, limit=200, branch_id=None):
     """Customers who owe, optionally limited to one branch and shared charges."""
