@@ -15,6 +15,7 @@ def staff_2fa_reset(sid):
 
 # ---------------- infrastructure ----------------
 def _router_for_branch(rid):
+    """Fetch one router only when it belongs to the caller's branch."""
     router = g.conn.execute("SELECT * FROM routers WHERE id=?", (rid,)).fetchone()
     if not router or (_bs() is not None and router["branch_id"] != _bs()):
         abort(404)

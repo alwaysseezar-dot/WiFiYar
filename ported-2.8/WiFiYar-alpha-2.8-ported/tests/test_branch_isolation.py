@@ -5,7 +5,18 @@ from datetime import timedelta
 from tests.support.web import WebEnv
 from wifiyar import security, util, routers
 from wifiyar.sync import reconcile
-from wifiyar.services import accounts, orders, reservations, tab, network, wallet, seats, ledger, withdrawals, shifts
+from wifiyar.services import (
+    accounts,
+    orders,
+    reservations,
+    tab,
+    network,
+    wallet,
+    seats,
+    ledger,
+    withdrawals,
+    shifts
+)
 
 
 class BranchIsolation(unittest.TestCase):

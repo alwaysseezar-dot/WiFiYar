@@ -70,7 +70,11 @@ def create_charge(
                 raise TabError("Idempotency-Key با درخواست دیگری استفاده شده است.")
             return old, False
     limit = settings.get(conn, "tab_limit")
-    if limit and not allow_over_limit and balance(conn, account_id, staff["branch_id"] if staff else None) + total > limit:
+    if (
+        limit
+        and not allow_over_limit
+        and balance(conn, account_id, staff["branch_id"] if staff else None) + total > limit
+    ):
         raise TabError(
             f"سقف بدهی این مشتری ({limit:,} {cfg.CURRENCY_LABEL}) پر می‌شود؛ ابتدا تسویه کنید یا مدیر اجازه دهد."
         )

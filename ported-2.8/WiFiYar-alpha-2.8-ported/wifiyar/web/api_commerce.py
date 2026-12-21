@@ -275,7 +275,11 @@ def acc_tb():
 def wh_create():
     """Create a webhook endpoint; invalid input gives 422."""
     if branch_scope() is not None:
-        return err(403, "global_scope_required", "This operation is available only to an unscoped owner or global API key")
+        return err(
+            403,
+            "global_scope_required",
+            "This operation is available only to an unscoped owner or global API key"
+        )
     b = body()
     try:
         with tx(g.conn):
@@ -291,7 +295,11 @@ def wh_create():
 def wh_list():
     """Webhook endpoints without their secrets."""
     if branch_scope() is not None:
-        return err(403, "global_scope_required", "This operation is available only to an unscoped owner or global API key")
+        return err(
+            403,
+            "global_scope_required",
+            "This operation is available only to an unscoped owner or global API key"
+        )
     return ok(
         [
             {
