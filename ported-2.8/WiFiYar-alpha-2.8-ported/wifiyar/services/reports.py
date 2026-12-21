@@ -145,7 +145,7 @@ def liability(conn, cfg, branch_id=None):
     refund_res_sql = (
         "SELECT COALESCE(SUM(f.amount),0) d FROM reservation_refunds f "
         "JOIN reservations b ON b.id=f.reservation_id JOIN resources r ON r.id=b.resource_id "
-        "WHERE f.status='due'"
+        "JOIN accounts a ON a.id=b.account_id WHERE f.status='due'"
     )
     refund_order_sql = (
         "SELECT COALESCE(SUM(f.amount),0) d FROM refunds f "
