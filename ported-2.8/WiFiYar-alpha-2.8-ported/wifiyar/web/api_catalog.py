@@ -30,17 +30,29 @@ def public_plans():
 @bp.get("/plans")
 @api(perm="plans.view", scope="plans:read")
 def plans_list():
-    """All plans in display order."""
-    return ok([plan_dict(p) for p in g.conn.execute("SELECT * FROM plans ORDER BY sort_order,id")])
+    """Plans visible to the caller's branch, including shared plans."""
+    sql = "SELECT * FROM plans"
+    params = []
+    if branch_scope() is not None:
+        sql += " WHERE branch_id IS NULL OR branch_id=?"
+        params.append(branch_scope())
+    sql += " ORDER BY sort_order,id"
+    return ok([plan_dict(p) for p in g.conn.execute(sql, params)])
 
 @bp.post("/plans")
 @api(perm="plans.manage", scope="plans:write")
 def plans_create():
-    """Create a plan (audited); invalid data gives 422."""
+    """Create a plan (audited); branch staff create plans only in their own branch."""
+    data = body()
+    if branch_scope() is not None:
+        requested = data.get("branch_id")
+        if requested not in (None, branch_scope(), str(branch_scope())):
+            return err(404, "not_found", "branch not found")
+        data["branch_id"] = branch_scope()
     try:
         with tx(g.conn):
-            pid = plans.create(g.conn, body())
-            audit.log(g.conn, "plan.created", "plan", pid, body())
+            pid = plans.create(g.conn, data)
+            audit.log(g.conn, "plan.created", "plan", pid, data)
     except plans.PlanError as e:
         return err(422, "invalid_plan", str(e))
     return ok({"id": pid}, 201)
@@ -48,11 +60,19 @@ def plans_create():
 @bp.patch("/plans/<int:pid>")
 @api(perm="plans.manage", scope="plans:write")
 def plans_update(pid):
-    """Update a plan (audited); invalid data gives 422."""
+    """Update a plan in the caller's branch; shared plans are read-only to branch staff."""
+    if not branch_access("plan", pid, allow_global=False):
+        return err(404, "not_found", "plan not found")
+    data = body()
+    if branch_scope() is not None:
+        requested = data.get("branch_id")
+        if requested not in (None, branch_scope(), str(branch_scope())):
+            return err(404, "not_found", "plan not found")
+        data.pop("branch_id", None)
     try:
         with tx(g.conn):
-            plans.update(g.conn, pid, body())
-            audit.log(g.conn, "plan.updated", "plan", pid, body())
+            plans.update(g.conn, pid, data)
+            audit.log(g.conn, "plan.updated", "plan", pid, data)
     except plans.PlanError as e:
         return err(422, "invalid_plan", str(e))
     return ok({"id": pid})
@@ -60,11 +80,16 @@ def plans_update(pid):
 @bp.post("/discounts")
 @api(perm="discounts.manage", scope="plans:write")
 def discounts_create():
-    """Create a discount (audited); invalid data gives 422."""
+    """Create a discount (audited); branch staff may attach it only to their own branch plan."""
+    data = body()
+    if branch_scope() is not None:
+        plan_id = data.get("plan_id")
+        if not plan_id or not branch_access("plan", int(plan_id), allow_global=False):
+            return err(404, "not_found", "plan not found")
     try:
         with tx(g.conn):
-            did = plans.create_discount(g.conn, body())
-            audit.log(g.conn, "discount.created", "discount", did, body())
+            did = plans.create_discount(g.conn, data)
+            audit.log(g.conn, "discount.created", "discount", did, data)
     except (plans.PlanError, KeyError, ValueError) as e:
         return err(422, "invalid_discount", str(e))
     return ok({"id": did}, 201)
@@ -74,14 +99,14 @@ def discounts_create():
 @bp.get("/menu")
 @api(perm="tab.manage", scope="tab:read")
 def menu_list():
-    """All menu items, active ones first."""
-    return ok(
-        [
-            dict(m) for m in g.conn.execute(
-                "SELECT * FROM menu_items ORDER BY active DESC,sort_order,category,id"
-            )
-        ]
-    )
+    """Menu items visible to the caller's branch, including shared items."""
+    sql = "SELECT * FROM menu_items"
+    params = []
+    if branch_scope() is not None:
+        sql += " WHERE branch_id IS NULL OR branch_id=?"
+        params.append(branch_scope())
+    sql += " ORDER BY active DESC,sort_order,category,id"
+    return ok([dict(row) for row in g.conn.execute(sql, params)])
 
 @bp.post("/menu")
 @api(perm="menu.manage", scope="menu:write")
