@@ -99,6 +99,12 @@ class _Handler(socketserver.BaseRequestHandler):
                     else:
                         with self.srv.lock:
                             rows = self.srv.exec(cmd, attrs, query)
+                    if self.srv.drop_after_execute == cmd:
+                        # Simulate the command taking effect, then the response disappearing.
+                        self.srv.drop_after_execute = None
+                        self.request.close()
+                        self.f.close()
+                        return
                     for r in rows:
                         self._send("!re", r)
                     self._send("!done")
@@ -128,6 +134,7 @@ class FakeRouterOS:
         self.lock = threading.RLock()
         self.log = []
         self.hang_after = 0
+        self.drop_after_execute = None
         self._conns = set()
         self.users = {}
         self.profiles = {}
