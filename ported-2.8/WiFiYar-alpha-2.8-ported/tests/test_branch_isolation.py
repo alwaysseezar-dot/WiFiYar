@@ -379,7 +379,6 @@ class BranchIsolation(unittest.TestCase):
             self.conn, self.order_a["id"], None, "Branch A refund", "gateway",
             self.manager_a, cfg=self.e.cfg
         )
-        shifts.open_shift(self.conn, self.e.cfg, self.manager_a, 0)
         own_refund_response = self.owner_client_a.post(
             f"/admin/order-refunds/{own_refund}/done",
             {"method": "gateway"},
