@@ -75,12 +75,16 @@ def post_refund(conn, order, refund_id, amount, method):
         order["currency"]
     )
 
-def journal(conn, after_id=0, limit=500):
-    """Return up to `limit` (max 1000) transactions after `after_id`, each with its lines, for the
-    accounting export."""
-    txns = conn.execute(
-        "SELECT * FROM ledger_transactions WHERE id>? ORDER BY id LIMIT ?", (after_id, min(limit, 1000))
-    ).fetchall()
+def journal(conn, after_id=0, limit=500, branch_id=None):
+    """Return up to `limit` transactions after `after_id`, optionally limited to a branch plus shared entries."""
+    sql = "SELECT * FROM ledger_transactions WHERE id>?"
+    params = [after_id]
+    if branch_id is not None:
+        sql += " AND (branch_id IS NULL OR branch_id=?)"
+        params.append(branch_id)
+    sql += " ORDER BY id LIMIT ?"
+    params.append(min(limit, 1000))
+    txns = conn.execute(sql, params).fetchall()
     out = []
     for t in txns:
         ls = conn.execute(
@@ -93,10 +97,13 @@ def journal(conn, after_id=0, limit=500):
                                "debit": l["debit"], "credit": l["credit"]} for l in ls]})
     return out
 
-def trial_balance(conn, start=None, end=None):
-    """Sum debits and credits per account over [start, end) and return them with the account names."""
+def trial_balance(conn, start=None, end=None, branch_id=None):
+    """Sum debits and credits over a time range, optionally for one branch plus shared entries."""
     q = "SELECT l.account_code a, SUM(l.debit) d, SUM(l.credit) c FROM ledger_lines l JOIN ledger_transactions t ON t.id=l.txn_id WHERE 1=1"
     p = []
+    if branch_id is not None:
+        q += " AND (t.branch_id IS NULL OR t.branch_id=?)"
+        p.append(branch_id)
     if start:
         q += " AND t.occurred_at>=?"
         p.append(start)
