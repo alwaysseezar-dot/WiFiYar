@@ -44,10 +44,13 @@ def _price_check_args(form):
     """Parse the preview form -> quote result (shared by /pricing and /price-check)."""
     if not form.get("resource"):
         return None
+    resource = resv.resolve_resource(g.conn, form.get("resource"))
+    if _bs() is not None and resource["branch_id"] not in (None, _bs()):
+        raise resv.ResError("فضا در این شعبه پیدا نشد.")
     return resv.quote(
         g.conn,
         wy().cfg,
-        form.get("resource"),
+        resource["id"],
         f"{form.get('date')}T{form.get('time')}",
         hours=float(form.get("hours") or 1),
         people=_int(form.get("people"), 1)
