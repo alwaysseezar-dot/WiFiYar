@@ -218,7 +218,7 @@ def link_put(system, entity, eid):
     scope_entity = {"customer": "account", "order": "order", "charge": "charge", "plan": "plan"}[entity]
     if not g.conn.execute(f"SELECT 1 FROM {tbl} WHERE id=?", (eid,)).fetchone():
         return err(404, "not_found", f"{entity} not found")
-    if not branch_access(scope_entity, eid):
+    if not branch_access(scope_entity, eid, allow_global=False):
         return err(404, "not_found", f"{entity} not found")
     try:
         with tx(g.conn):

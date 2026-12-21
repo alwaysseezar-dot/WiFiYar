@@ -381,6 +381,39 @@ class BranchIsolation(unittest.TestCase):
             {s["router_id"] for s in detail["sessions"]}, {self.router_a["id"]}
         )
 
+    def test_branch_accounting_links_cannot_be_written_for_shared_or_foreign_rows(self):
+        shared = self.owner_client_a.jpost(
+            f"/api/v1/links/erp/customer/{self.shared_account}",
+            {"ref": "shared-customer-ref"},
+            method="put"
+        )
+        self.assertEqual(shared.status_code, 404)
+
+        foreign = self.owner_client_a.jpost(
+            f"/api/v1/links/erp/customer/{self.account_b}",
+            {"ref": "foreign-customer-ref"},
+            method="put"
+        )
+        self.assertEqual(foreign.status_code, 404)
+
+        own = self.owner_client_a.jpost(
+            f"/api/v1/links/erp/customer/{self.account_a}",
+            {"ref": "branch-a-customer-ref"},
+            method="put"
+        )
+        self.assertEqual(own.status_code, 200, own.get_data(as_text=True))
+        stored = self.conn.execute(
+            "SELECT ref FROM external_refs WHERE system='erp' "
+            "AND entity='customer' AND entity_id=?",
+            (self.account_a,)
+        ).fetchone()
+        self.assertEqual(stored["ref"], "branch-a-customer-ref")
+        self.assertIsNone(self.conn.execute(
+            "SELECT id FROM external_refs WHERE system='erp' "
+            "AND entity='customer' AND entity_id=?",
+            (self.shared_account,)
+        ).fetchone())
+
     def test_branch_owner_cannot_change_shared_customer_status_or_password(self):
         before = self.conn.execute(
             "SELECT status,password_hash FROM accounts WHERE id=?",
