@@ -1,0 +1,37 @@
+name: WiFiYar occupancy benchmark retest
+
+on:
+  push:
+    branches: [alpha-2.8]
+    paths:
+      - "OCCUPANCY_BENCHMARK_RETEST.txt"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wifiyar-occupancy-retest
+  cancel-in-progress: true
+
+jobs:
+  occupancy:
+    name: Linux / Python 3.12 / occupancy only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout requested source
+        uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Run occupancy correctness tests only
+        run: python -m unittest tests.test_reservation_occupancy -v
+      - name: Run occupancy microbenchmark only
+        run: python tools/benchmark_occupancy.py --intervals 2500 --slots 64 --repeats 5

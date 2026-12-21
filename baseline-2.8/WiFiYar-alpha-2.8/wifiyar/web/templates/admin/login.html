@@ -1,0 +1,3 @@
+{% extends "admin/base.html" %}{% block body %}<div class="narrow mt3"><div class="card"><h1>ورود مدیریت</h1>{# Staff sign-in (password, then the one-time code when two-step sign-in is on). #}
+<form method="post">{{ csrf_field() }}<label>نام کاربری</label><input name="username" class="ltr" autocomplete="username" required><label>رمز عبور</label><input name="password" type="password" autocomplete="current-password" required>
+<details class="more"><summary>ورود دو مرحله‌ای دارم</summary><label>کد ۶ رقمی برنامهٔ احراز هویت</label><input name="totp" class="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></details><br><br><button>ورود</button></form></div></div>{% endblock %}

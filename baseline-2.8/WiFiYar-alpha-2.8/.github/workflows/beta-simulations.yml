@@ -1,0 +1,48 @@
+name: WiFiYar Beta Infrastructure Simulations (isolated)
+
+on:
+  push:
+    branches: [alpha-2.8]
+    paths:
+      - "tests/beta_simulation/**"
+      - ".github/workflows/beta-simulations.yml"
+  pull_request:
+    branches: [alpha-2.8]
+    paths:
+      - "tests/beta_simulation/**"
+      - ".github/workflows/beta-simulations.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wifiyar-beta-simulations-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  isolated-fault-simulations:
+    name: Isolated network, router, payment, storage and resource simulations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact branch commit
+        uses: actions/checkout@v4
+
+      - name: Verify simulation scope and run tests
+        run: |
+          set -euo pipefail
+          python3 --version
+          python3 -m py_compile tests/beta_simulation/test_infrastructure_simulations.py
+          python3 -m unittest -v tests.beta_simulation.test_infrastructure_simulations
+
+      - name: Publish scope disclaimer
+        if: always()
+        run: |
+          {
+            echo "## Beta infrastructure simulations"
+            echo ""
+            echo "- These are controlled local simulations and policy tests."
+            echo "- They do not prove operation against a real VPS, public DNS, real TLS issuer, MikroTik hardware, payment provider, or remote backup service."
+            echo "- Hardware and external-provider acceptance remain Beta/pilot checks."
+          } >> "$GITHUB_STEP_SUMMARY"

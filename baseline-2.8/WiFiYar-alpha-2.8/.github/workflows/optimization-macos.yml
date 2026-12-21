@@ -1,0 +1,117 @@
+name: WiFiYar macOS regression
+
+on:
+  push:
+    branches: [alpha-2.8]
+    paths:
+      - "wifiyar/**"
+      - "tests/**"
+      - "tools/**"
+      - "site/**"
+      - "mikrotik/**"
+      - "windows/**"
+      - "deploy/**"
+      - "requirements*.txt"
+      - "wsgi.py"
+      - "*.bat"
+      - "*.ps1"
+      - ".env.example"
+      - "pyproject.toml"
+      - "setup.cfg"
+      - "tox.ini"
+  pull_request:
+    branches: [alpha-2.8]
+    paths:
+      - "wifiyar/**"
+      - "tests/**"
+      - "tools/**"
+      - "site/**"
+      - "mikrotik/**"
+      - "windows/**"
+      - "deploy/**"
+      - "requirements*.txt"
+      - "wsgi.py"
+      - "*.bat"
+      - "*.ps1"
+      - ".env.example"
+      - "pyproject.toml"
+      - "setup.cfg"
+      - "tox.ini"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+# Keep macOS runs independent from the Linux/Windows matrix and never cancel
+# an in-progress macOS run because a newer commit arrived.
+concurrency:
+  group: wifiyar-macos-regression-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  macos:
+    name: macOS / Python 3.12 (full)
+    if: ${{ !contains(github.event.head_commit.message || '', '[portal-benchmark-only]') }}
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Check project source formatting (the commit itself must already be formatted)
+        run: python tools/reflow.py --check
+      - name: Compile application and tests
+        run: python -m compileall -q wifiyar tests tools
+      - name: Run full regression suite
+        run: python tools/run_tests.py -t 240 -j 4
+
+  # macOS hosted runners can be unavailable for ~15 minutes. GitHub then
+  # cancels the job before assigning a runner (runner_id=0, steps=[]).
+  # Retry ONLY that infrastructure case, never a test/build failure.
+  retry_unstarted_macos:
+    name: Retry macOS only when no runner was assigned
+    runs-on: ubuntu-latest
+    needs: macos
+    if: >-
+      always() &&
+      needs.macos.result == 'cancelled' &&
+      github.run_attempt < 3 &&
+      github.event_name != 'pull_request'
+    steps:
+      - name: Retry only an unstarted macOS job (maximum 3 total attempts)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          jobs_json="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100")"
+          job_id="$(printf '%s' "$jobs_json" | jq -r '
+            [.jobs[]
+              | select(.name == "macOS / Python 3.12 (full)")
+              | select(.conclusion == "cancelled")
+              | select(.runner_id == 0)
+              | select((.steps | length) == 0)
+              | .id][0] // empty
+          ')"
+
+          if [[ -z "$job_id" ]]; then
+            echo "No unstarted macOS runner-allocation cancellation found; no retry."
+            exit 0
+          fi
+
+          echo "Confirmed infrastructure-only cancellation: job $job_id had runner_id=0 and zero steps."
+          echo "Requesting retry of this macOS job only (attempt $((GITHUB_RUN_ATTEMPT + 1)) of 3)."
+          gh api --method POST "repos/$GH_REPO/actions/jobs/$job_id/rerun"

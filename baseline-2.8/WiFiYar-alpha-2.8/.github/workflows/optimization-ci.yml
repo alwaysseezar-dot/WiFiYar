@@ -1,0 +1,125 @@
+name: WiFiYar optimization CI
+
+on:
+  push:
+    branches: [alpha-2.8]
+    paths:
+      - "wifiyar/**"
+      - "tests/**"
+      - "tools/**"
+      - "site/**"
+      - "mikrotik/**"
+      - "windows/**"
+      - "deploy/**"
+      - "requirements*.txt"
+      - "wsgi.py"
+      - "*.bat"
+      - "*.ps1"
+      - ".env.example"
+      - "pyproject.toml"
+      - "setup.cfg"
+      - "tox.ini"
+  pull_request:
+    branches: [alpha-2.8]
+    paths:
+      - "wifiyar/**"
+      - "tests/**"
+      - "tools/**"
+      - "site/**"
+      - "mikrotik/**"
+      - "windows/**"
+      - "deploy/**"
+      - "requirements*.txt"
+      - "wsgi.py"
+      - "*.bat"
+      - "*.ps1"
+      - ".env.example"
+      - "pyproject.toml"
+      - "setup.cfg"
+      - "tox.ini"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wifiyar-optimization-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }} (${{ matrix.suite }})
+    if: ${{ !contains(github.event.head_commit.message || '', '[portal-benchmark-only]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            python: "3.11"
+            suite: full
+          - os: ubuntu-24.04
+            python: "3.12"
+            suite: full
+          - os: ubuntu-24.04
+            python: "3.13"
+            suite: full
+          - os: windows-latest
+            python: "3.12"
+            suite: smoke
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Check project source formatting (the commit itself must already be formatted)
+        if: runner.os == 'Linux'
+        run: python tools/reflow.py --check
+      - name: Normalize project source formatting (Windows checkout may change line endings)
+        if: runner.os != 'Linux'
+        run: python tools/reflow.py
+      - name: Compile application and tests
+        run: python -m compileall -q wifiyar tests tools
+      - name: Run full regression suite
+        if: matrix.suite == 'full'
+        run: python tools/run_tests.py -t 240 -j 4
+      - name: Normalize shell script line endings on Windows
+        if: matrix.suite == 'smoke'
+        shell: bash
+        run: |
+          python -c 'from pathlib import Path; files=list(Path(".").rglob("*.sh")); changed=[p for p in files if bytes((13,10)) in p.read_bytes()]; [p.write_bytes(p.read_bytes().replace(bytes((13,10)), bytes((10,)))) for p in changed]; print("Normalized", len(changed), "shell files")'
+      - name: Run Windows smoke suite
+        if: matrix.suite == 'smoke'
+        run: python -m unittest tests.test_code_style tests.test_db_connection tests.test_rate_limits_batch tests.test_reservation_occupancy tests.test_run_tests_tool tests.test_api_input_checks tests.test_windows_scripts tests.test_selftest_vps
+      - name: Install Chromium for browser regression tests
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.12'
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Run real-browser regression tests
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.12'
+        run: python tools/run_tests.py --all browser -t 300 -j 2
+      - name: Run SQLite connection microbenchmark
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.12'
+        run: python tools/benchmark_sqlite.py --iterations 1000 --workers 8
+      - name: Run concurrent rate-limit microbenchmark
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.12'
+        run: python tools/benchmark_rate_limits.py --requests 800 --workers 8
+      - name: Reservation occupancy sweep microbenchmark
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.12'
+        run: python tools/benchmark_occupancy.py --intervals 2500 --slots 64 --repeats 5
+      - name: Portal load acceptance (50 concurrent clients)
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.12'
+        run: python tools/benchmark_portal.py --devices 50 --rounds 1
+      - name: Portal stress observation (100 concurrent clients)
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.12'
+        run: python tools/benchmark_portal.py --devices 100 --rounds 1

@@ -1,0 +1,4 @@
+{% extends "admin/base.html" %}{% block body %}<h1>مشتریان</h1><div class="card"><form class="row"><input name="q" value="{{ q }}" placeholder="جستجوی نام/موبایل"><button>جستجو</button></form></div>{# Customer search and list (staff view). #}
+<div class="card tablewrap"><table><tr><th>نام</th><th>موبایل</th><th>نوع</th><th>وضعیت</th><th>زمان</th><th>حجم</th></tr>
+{% for r in rows %}{% set s=summ[r.id] %}<tr><td><a href="/admin/customers/{{ r.id }}">{{ r.name }}</a></td><td class="ltr">{{ r.phone or '-' }}</td><td>{{ r.kind }}</td><td><span class="pill {{ 'ok' if r.status=='active' else 'bad' }}">{{ r.status }}</span></td>
+<td>{{ 'نامحدود' if s.time_unlimited else s.time_left_s|dur }}</td><td>{{ 'نامحدود' if s.data_unlimited else s.data_left_b|mb }}</td></tr>{% endfor %}</table></div>{% endblock %}

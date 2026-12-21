@@ -1,0 +1,43 @@
+name: WiFiYar portal load retest
+
+on:
+  push:
+    branches: [alpha-2.8]
+    paths:
+      - "PORTAL_LOAD_RETEST.txt"
+      - ".github/portal_benchmark_contract_test.py"
+      - "portal_benchmark_server.py"
+      - "tools/benchmark_portal.py"
+      - "deploy/wifiyar-web.service"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wifiyar-portal-load-retest
+  cancel-in-progress: true
+
+jobs:
+  portal_load:
+    name: Linux / Python 3.12 / production WSGI portal load
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout requested source
+        uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install runtime dependencies
+        id: dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Verify benchmark uses production Gunicorn configuration
+        run: python .github/portal_benchmark_contract_test.py
+      - name: Portal load acceptance (100 concurrent clients)
+        if: steps.dependencies.outcome == 'success'
+        run: python tools/benchmark_portal.py --devices 100 --rounds 1
