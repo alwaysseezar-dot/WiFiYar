@@ -425,54 +425,98 @@ def settings_page():
 @bp.get("/reservations")
 @staff_page("reservations.view")
 def reservations_page():
-    """Reservation board with filters, counts per status and the refunds still due."""
+    """Reservation board restricted to the caller's resource and customer branches."""
+    branch_id = _bs()
+    branch_sql = ""
+    branch_params = []
+    if branch_id is not None:
+        branch_sql = (
+            " AND (s.branch_id IS NULL OR s.branch_id=?) "
+            "AND (a.branch_id IS NULL OR a.branch_id=?)"
+        )
+        branch_params = [branch_id, branch_id]
     view = request.args.get(
         "view",
         "pending" if g.conn.execute(
-            "SELECT 1 FROM reservations WHERE status='pending' AND awaiting_payment=0"
+            "SELECT 1 FROM reservations r JOIN resources s ON s.id=r.resource_id "
+            "JOIN accounts a ON a.id=r.account_id "
+            "WHERE r.status='pending' AND r.awaiting_payment=0" + branch_sql,
+            branch_params
         ).fetchone() else "today"
     )
     cfg = wy().cfg
     now = util.iso()
-    base = "SELECT r.*,s.name rname,a.name cname,a.phone FROM reservations r JOIN resources s ON s.id=r.resource_id JOIN accounts a ON a.id=r.account_id"
+    base = (
+        "SELECT r.*,s.name rname,a.name cname,a.phone "
+        "FROM reservations r JOIN resources s ON s.id=r.resource_id "
+        "JOIN accounts a ON a.id=r.account_id"
+    )
     if view == "pending":
-        rows = g.conn.execute(
-            base + " WHERE r.status='pending' AND r.awaiting_payment=0 ORDER BY r.starts_at"
-        ).fetchall()
+        sql = base + " WHERE r.status='pending' AND r.awaiting_payment=0" + branch_sql
+        rows = g.conn.execute(sql + " ORDER BY r.starts_at", branch_params).fetchall()
     elif view == "unpaid":
-        rows = g.conn.execute(
-            base + " WHERE r.status='pending' AND r.awaiting_payment=1 ORDER BY r.pay_by"
-        ).fetchall()
+        sql = base + " WHERE r.status='pending' AND r.awaiting_payment=1" + branch_sql
+        rows = g.conn.execute(sql + " ORDER BY r.pay_by", branch_params).fetchall()
     elif view == "upcoming":
-        rows = g.conn.execute(
-            base + " WHERE r.status IN ('pending','confirmed') AND r.starts_at>=? ORDER BY r.starts_at LIMIT 200",
-            (now,)
-        ).fetchall()
+        sql = base + " WHERE r.status IN ('pending','confirmed') AND r.starts_at>=?" + branch_sql
+        rows = g.conn.execute(sql + " ORDER BY r.starts_at LIMIT 200", [now, *branch_params]).fetchall()
     elif view == "past":
-        rows = g.conn.execute(
-            base + " WHERE r.status NOT IN ('pending','confirmed','checked_in') ORDER BY r.id DESC LIMIT 100"
-        ).fetchall()
+        sql = base + " WHERE r.status NOT IN ('pending','confirmed','checked_in')" + branch_sql
+        rows = g.conn.execute(sql + " ORDER BY r.id DESC LIMIT 100", branch_params).fetchall()
     else:
         view = "today"
         lo, hi, _, _ = reports.day_range(cfg)
-        rows = g.conn.execute(
-            base + " WHERE r.starts_at>=? AND r.starts_at<? AND r.status NOT IN ('rejected','cancelled') ORDER BY r.starts_at",
-            (lo, hi)
-        ).fetchall()
-    counts = {k: g.conn.execute(q).fetchone()[0] for k, q in (
-        ("pending", "SELECT COUNT(*) FROM reservations WHERE status='pending' AND awaiting_payment=0"),
-        ("unpaid", "SELECT COUNT(*) FROM reservations WHERE status='pending' AND awaiting_payment=1"),
-        ("refunds", "SELECT COUNT(*) FROM reservation_refunds WHERE status='due'"),
-    )}
+        sql = (
+            base + " WHERE r.starts_at>=? AND r.starts_at<? "
+            "AND r.status NOT IN ('rejected','cancelled')" + branch_sql
+        )
+        rows = g.conn.execute(sql + " ORDER BY r.starts_at", [lo, hi, *branch_params]).fetchall()
+    count_base = (
+        "SELECT COUNT(*) FROM reservations r JOIN resources s ON s.id=r.resource_id "
+        "JOIN accounts a ON a.id=r.account_id WHERE "
+    )
+    counts = {
+        "pending": g.conn.execute(
+            count_base + "r.status='pending' AND r.awaiting_payment=0" + branch_sql,
+            branch_params
+        ).fetchone()[0],
+        "unpaid": g.conn.execute(
+            count_base + "r.status='pending' AND r.awaiting_payment=1" + branch_sql,
+            branch_params
+        ).fetchone()[0],
+        "refunds": g.conn.execute(
+            "SELECT COUNT(*) FROM reservation_refunds f "
+            "JOIN reservations r ON r.id=f.reservation_id "
+            "JOIN resources s ON s.id=r.resource_id JOIN accounts a ON a.id=r.account_id "
+            "WHERE f.status='due'" + branch_sql,
+            branch_params
+        ).fetchone()[0]
+    }
     refunds = g.conn.execute(
-        "SELECT f.*,r.public_id,a.name,a.phone FROM reservation_refunds f JOIN reservations r ON r.id=f.reservation_id JOIN accounts a ON a.id=r.account_id WHERE f.status='due' ORDER BY f.id"
+        "SELECT f.*,r.public_id,a.name,a.phone FROM reservation_refunds f "
+        "JOIN reservations r ON r.id=f.reservation_id "
+        "JOIN resources s ON s.id=r.resource_id JOIN accounts a ON a.id=r.account_id "
+        "WHERE f.status='due'" + branch_sql + " ORDER BY f.id",
+        branch_params
     ).fetchall() if rbac.can(g.staff["role"], "sales.refund") else []
-    return render_template("admin/reservations.html", rows=rows, view=view, counts=counts, refunds=refunds,
+    resource_sql = "SELECT * FROM resources WHERE active=1"
+    resource_params = []
+    if branch_id is not None:
+        resource_sql += " AND (branch_id IS NULL OR branch_id=?)"
+        resource_params.append(branch_id)
+    resource_sql += " ORDER BY sort_order,id"
+    return render_template(
+        "admin/reservations.html",
+        rows=rows,
+        view=view,
+        counts=counts,
+        refunds=refunds,
         labels=resv.LABEL,
-        resources=g.conn.execute("SELECT * FROM resources WHERE active=1 ORDER BY sort_order,id").fetchall(),
-                           today=util.now().astimezone(
-                               __import__("zoneinfo").ZoneInfo(cfg.TIMEZONE)
-                           ).date().isoformat())
+        resources=g.conn.execute(resource_sql, resource_params).fetchall(),
+        today=util.now().astimezone(
+            __import__("zoneinfo").ZoneInfo(cfg.TIMEZONE)
+        ).date().isoformat()
+    )
 
 @bp.post("/reservations/new")
 @staff_page("reservations.manage")
