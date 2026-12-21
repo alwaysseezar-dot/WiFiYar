@@ -38,7 +38,9 @@ def _entry(conn, account_id, amount, kind, *, ref=None, note="", staff=None, bra
         entry_branch = branch_id if branch_id is not None else (
             staff["branch_id"] if staff else None
         )
-        if balance(conn, account_id, entry_branch) + amount < 0:
+        # Wallet balance belongs to the single customer account, not to an individual branch.
+        # The entry is still attributed to entry_branch for branch-level accounting.
+        if balance(conn, account_id) + amount < 0:
             raise WalletError("اعتبار کافی نیست.")
         cur = conn.execute(
             "INSERT INTO wallet_entries(account_id,amount,kind,ref_type,ref_id,note,staff_id,branch_id,created_at) "
@@ -57,7 +59,7 @@ def _entry(conn, account_id, amount, kind, *, ref=None, note="", staff=None, bra
             "wallet.changed",
             {
                 "account_id": account_id, "amount": amount, "kind": kind,
-                "balance": balance(conn, account_id, entry_branch)
+                "balance": balance(conn, account_id)
             }
         )
     return conn.execute("SELECT * FROM wallet_entries WHERE id=?", (cur.lastrowid,)).fetchone()
