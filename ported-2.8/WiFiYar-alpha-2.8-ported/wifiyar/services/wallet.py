@@ -169,9 +169,18 @@ def history(conn, account_id, limit=15):
         "SELECT * FROM wallet_entries WHERE account_id=? ORDER BY id DESC LIMIT ?", (account_id, limit)
     ).fetchall()
 
-def ledger_matches(conn):
-    """Integrity check: the sum of the entries equals what the ledger says the café owes customers."""
-    r = conn.execute(
-        "SELECT COALESCE(SUM(credit-debit),0) v FROM ledger_lines WHERE account_code='2120'"
-    ).fetchone()["v"]
-    return conn.execute("SELECT COALESCE(SUM(amount),0) s FROM wallet_entries").fetchone()["s"] == r
+def ledger_matches(conn, branch_id=None):
+    """Integrity check for all branches or one branch plus shared wallet entries."""
+    ledger_sql = (
+        "SELECT COALESCE(SUM(l.credit-l.debit),0) v FROM ledger_lines l "
+        "JOIN ledger_transactions t ON t.id=l.txn_id WHERE l.account_code='2120'"
+    )
+    wallet_sql = "SELECT COALESCE(SUM(amount),0) s FROM wallet_entries"
+    params = []
+    if branch_id is not None:
+        ledger_sql += " AND (t.branch_id IS NULL OR t.branch_id=?)"
+        wallet_sql += " WHERE branch_id IS NULL OR branch_id=?"
+        params.append(branch_id)
+    ledger_value = conn.execute(ledger_sql, params).fetchone()["v"]
+    wallet_value = conn.execute(wallet_sql, params).fetchone()["s"]
+    return wallet_value == ledger_value
