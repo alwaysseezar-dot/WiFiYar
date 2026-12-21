@@ -97,8 +97,12 @@ def shifts_page():
     return render_template("admin/shifts.html",
         rows=shifts.list_shifts(g.conn, None, _bs(), review_only=request.args.get("review") == "1"),
         review=request.args.get("review") == "1",
-                           open_now=[(s, shifts.summary(g.conn, s)) for s in g.conn.execute("SELECT c.*, o.username opener FROM cash_shifts c JOIN staff o ON o.id=c.staff_id WHERE c.status='open'").fetchall()],
-                           late={s["id"]: h for s, h in shifts.overdue(g.conn, cfg)},
+                           open_now=[(s, shifts.summary(g.conn, s)) for s in g.conn.execute(
+                               "SELECT c.*, o.username opener FROM cash_shifts c JOIN staff o ON o.id=c.staff_id "
+                               "WHERE c.status='open'" + (" AND c.branch_id=? " if _bs() is not None else ""),
+                               (_bs(),) if _bs() is not None else ()
+                           ).fetchall()],
+                           late={s["id"]: h for s, h in shifts.overdue(g.conn, cfg, _bs())},
                            can_manage=rbac.can(g.staff["role"], "shifts.manage"))
 
 @bp.get("/shifts/<int:sid>")
@@ -106,7 +110,7 @@ def shifts_page():
 def shift_detail(sid):
     """One cash shift with its summary; 404 when it does not exist."""
     sh = shifts.get_shift(g.conn, sid)
-    if not sh:
+    if not sh or (_bs() is not None and sh["branch_id"] != _bs()):
         abort(404)
     return render_template(
         "admin/shift_detail.html",
@@ -228,6 +232,8 @@ def discount_create():
     try:
         if _bs() is not None:
             plan_id = _int(f.get("plan_id"))
+            if not plan_id:
+                abort(404)
             plan = g.conn.execute(
                 "SELECT branch_id FROM plans WHERE id=?", (plan_id,)
             ).fetchone() if plan_id else None
