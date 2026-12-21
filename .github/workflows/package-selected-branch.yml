@@ -1,4 +1,4 @@
-name: Package selected WiFiYar branch
+name: Package WiFiYar Alpha 2.8 project source
 
 on:
   push:
@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  package-branch:
-    name: Create full branch ZIP
+  package-project-source:
+    name: ZIP only ported Alpha 2.8 project directory
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -21,31 +21,63 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
 
-      - name: Build branch archive and checksum
+      - name: Package only the actual project source directory
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p dist
-          archive="WiFiYar-fix-alpha-2.8-audit-r01-r07.zip"
-          git archive --format=zip --prefix="WiFiYar-fix-alpha-2.8-audit-r01-r07/" "${GITHUB_SHA}" -o "dist/${archive}"
+
+          PROJECT_DIR="ported-2.8/WiFiYar-alpha-2.8-ported"
+          PROJECT_NAME="WiFiYar-alpha-2.8-ported"
+          ARCHIVE="${PROJECT_NAME}.zip"
+          EXPECTED_SELFTEST_SHA="01dfe293d67dadb983cfba238a0af2c3d28f2091"
+
+          test -d "$PROJECT_DIR"
+          test -f "$PROJECT_DIR/wifiyar/selftest.py"
+          test -d "$PROJECT_DIR/tests"
+
+          actual_selftest_sha="$(git rev-parse "$GITHUB_SHA:$PROJECT_DIR/wifiyar/selftest.py")"
+          if [[ "$actual_selftest_sha" != "$EXPECTED_SELFTEST_SHA" ]]; then
+            echo "Protected selftest SHA mismatch: $actual_selftest_sha"
+            exit 1
+          fi
+
+          mkdir -p "staging/$PROJECT_NAME" dist
+          git archive --format=tar "$GITHUB_SHA" "$PROJECT_DIR" |
+            tar -xf - -C "staging/$PROJECT_NAME" --strip-components=2
+
+          test -f "staging/$PROJECT_NAME/wifiyar/selftest.py"
+          test -f "staging/$PROJECT_NAME/README_FA.md"
+          test -d "staging/$PROJECT_NAME/tests"
+
+          (cd staging && zip -qr "$GITHUB_WORKSPACE/dist/$ARCHIVE" "$PROJECT_NAME")
+
+          unzip -t "dist/$ARCHIVE"
+          if unzip -Z1 "dist/$ARCHIVE" | grep -Eq '(^|/)(baseline-2\.8|ported-2\.8|\.git)/'; then
+            echo "Unexpected repository-level directory found in project ZIP."
+            exit 1
+          fi
+
           (
             cd dist
-            sha256sum "${archive}" > "${archive}.sha256"
+            sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
           )
-          {
-            echo "branch=fix/alpha-2.8-audit-r01-r07"
-            echo "commit=${GITHUB_SHA}"
-            echo "archive=${archive}"
-          } > dist/BUILD_INFO.txt
-          unzip -t "dist/${archive}"
 
-      - name: Upload ZIP and verification files
+          {
+            echo "package=project-source-only"
+            echo "project_directory=$PROJECT_DIR"
+            echo "branch=fix/alpha-2.8-audit-r01-r07"
+            echo "commit=$GITHUB_SHA"
+            echo "selftest_sha256=$actual_selftest_sha"
+            echo "archive=$ARCHIVE"
+          } > dist/BUILD_INFO.txt
+
+      - name: Upload project ZIP and verification files
         uses: actions/upload-artifact@v4
         with:
-          name: WiFiYar-fix-alpha-2.8-audit-r01-r07
+          name: WiFiYar-alpha-2.8-ported-project-only
           path: |
-            dist/WiFiYar-fix-alpha-2.8-audit-r01-r07.zip
-            dist/WiFiYar-fix-alpha-2.8-audit-r01-r07.zip.sha256
+            dist/WiFiYar-alpha-2.8-ported.zip
+            dist/WiFiYar-alpha-2.8-ported.zip.sha256
             dist/BUILD_INFO.txt
           if-no-files-found: error
           retention-days: 14
