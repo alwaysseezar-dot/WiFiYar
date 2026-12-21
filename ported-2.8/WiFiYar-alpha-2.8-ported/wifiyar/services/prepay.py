@@ -152,10 +152,13 @@ def pay_with_wallet(conn, cfg, r, account_id):
             raise PrepayError("رزرو پیدا نشد.")
         if r["status"] not in ACTIVE:
             raise PrepayError("این رزرو دیگر فعال نیست.")
-        resource = conn.execute(
-            "SELECT branch_id FROM resources WHERE id=?", (r["resource_id"],)
+        branch_owner = conn.execute(
+            "SELECT COALESCE(x.branch_id,a.branch_id) branch_id "
+            "FROM reservations b JOIN resources x ON x.id=b.resource_id "
+            "JOIN accounts a ON a.id=b.account_id WHERE b.id=?",
+            (r["id"],)
         ).fetchone()
-        reservation_branch = resource["branch_id"] if resource else None
+        reservation_branch = branch_owner["branch_id"] if branch_owner else None
         amount = r["amount"] - r["paid_amount"]
         if amount <= 0:
             raise PrepayError("پرداختی باقی نمانده است.")
@@ -393,7 +396,10 @@ def refund_done(conn, refund_id, staff, method="gateway", cfg=None):
                 "reservation_refund",
                 refund_id,
                 note=f"reservation {r['public_id']}",
-                branch_id=owner["resource_branch"] if owner else None
+                branch_id=(
+                    owner["resource_branch"] if owner and owner["resource_branch"] is not None
+                    else owner["account_branch"] if owner else None
+                )
             )
         conn.execute(
             "UPDATE reservation_refunds SET status='done',done_at=?,done_by=?,method=? WHERE id=?",
