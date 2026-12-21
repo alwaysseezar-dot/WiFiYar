@@ -1,9 +1,8 @@
-name: Extract WiFiYar Alpha 2.8 ported archive
+name: Extract WiFiYar Alpha 2.8 archives for comparison
 
 on:
   push:
     paths:
-      - "WiFiYar-alpha-2.8-ported.zip"
       - ".github/workflows/extract-source.yml"
 
 permissions:
@@ -18,57 +17,59 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Safely extract ported archive
+      - name: Safely extract both Alpha 2.8 archives
         run: |
           python - <<'PY'
           import stat
           import zipfile
           from pathlib import Path, PurePosixPath
 
-          archive = Path("WiFiYar-alpha-2.8-ported.zip")
-          output = Path("ported-2.8")
-          if not archive.is_file():
-              raise SystemExit(f"Archive not found: {archive}")
+          archives = [
+              ("WiFiYar-alpha-2.8.zip", Path("baseline-2.8")),
+              ("WiFiYar-alpha-2.8-ported.zip", Path("ported-2.8")),
+          ]
 
-          output.mkdir(parents=True, exist_ok=True)
-          root = output.resolve()
+          for archive, output in archives:
+              archive_path = Path(archive)
+              if not archive_path.is_file():
+                  raise SystemExit(f"Archive not found: {archive_path}")
+              output.mkdir(parents=True, exist_ok=True)
+              root = output.resolve()
+              with zipfile.ZipFile(archive_path) as zf:
+                  for info in zf.infolist():
+                      raw_name = info.filename.replace("\\", "/")
+                      member = PurePosixPath(raw_name)
+                      if member.is_absolute() or ".." in member.parts:
+                          raise SystemExit(f"Unsafe archive path in {archive}: {info.filename}")
+                      if member.parts and ":" in member.parts[0]:
+                          raise SystemExit(f"Drive-qualified archive path in {archive}: {info.filename}")
+                      if not member.parts:
+                          continue
+                      if stat.S_ISLNK(info.external_attr >> 16):
+                          raise SystemExit(f"Symlink entry is not allowed in {archive}: {info.filename}")
 
-          with zipfile.ZipFile(archive) as zf:
-              for info in zf.infolist():
-                  raw_name = info.filename.replace("\\", "/")
-                  member = PurePosixPath(raw_name)
-                  if member.is_absolute() or ".." in member.parts:
-                      raise SystemExit(f"Unsafe archive path: {info.filename}")
-                  if member.parts and ":" in member.parts[0]:
-                      raise SystemExit(f"Drive-qualified archive path: {info.filename}")
-                  if not member.parts:
-                      continue
-                  if stat.S_ISLNK(info.external_attr >> 16):
-                      raise SystemExit(f"Symlink entry is not allowed: {info.filename}")
+                      destination = output.joinpath(*member.parts)
+                      resolved = destination.resolve()
+                      if resolved != root and root not in resolved.parents:
+                          raise SystemExit(f"Archive path escapes output directory: {info.filename}")
 
-                  destination = output.joinpath(*member.parts)
-                  resolved = destination.resolve()
-                  if resolved != root and root not in resolved.parents:
-                      raise SystemExit(f"Archive path escapes extraction directory: {info.filename}")
-
-                  if info.is_dir():
-                      destination.mkdir(parents=True, exist_ok=True)
-                  else:
-                      destination.parent.mkdir(parents=True, exist_ok=True)
-                      with zf.open(info, "r") as source, destination.open("wb") as target:
-                          target.write(source.read())
-
-          print(f"Extracted {len(zf.infolist())} archive entries into {output}/")
+                      if info.is_dir():
+                          destination.mkdir(parents=True, exist_ok=True)
+                      else:
+                          destination.parent.mkdir(parents=True, exist_ok=True)
+                          with zf.open(info, "r") as source, destination.open("wb") as target:
+                              target.write(source.read())
+                  print(f"{archive}: extracted {len(zf.infolist())} entries to {output}/")
           PY
 
-      - name: Commit extracted source to review branch
+      - name: Commit extracted comparison trees
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A -- ported-2.8
+          git add -A -- baseline-2.8 ported-2.8
           if ! git diff --cached --quiet; then
-            git commit -m "Extract ported Alpha 2.8 source for review"
+            git commit -m "Extract baseline and ported Alpha 2.8 for review"
             git push
           else
-            echo "Extracted source is already up to date."
+            echo "Both extracted trees are already up to date."
           fi
