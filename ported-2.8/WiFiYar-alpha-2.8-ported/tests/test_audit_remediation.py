@@ -190,11 +190,11 @@ class TestOpenSessionIdentityMigration(unittest.TestCase):
                         "ended_at TEXT, end_reason TEXT);"
                     )
                 migration_path = os.path.join(
-                    original_migrations, "0002_unique_open_router_session.sql"
+                    original_migrations, "0027_unique_open_router_session.sql"
                 )
                 shutil.copyfile(
                     migration_path,
-                    os.path.join(extra_migrations, "0002_unique_open_router_session.sql")
+                    os.path.join(extra_migrations, "0027_unique_open_router_session.sql")
                 )
                 conn = db.connect(os.path.join(directory, "legacy.sqlite"))
                 db.migrate(conn)
@@ -209,7 +209,7 @@ class TestOpenSessionIdentityMigration(unittest.TestCase):
                     ]
                 )
                 self.assertEqual(
-                    db.migrate(conn, extra_migrations), ["0002_unique_open_router_session.sql"]
+                    db.migrate(conn, extra_migrations), ["0027_unique_open_router_session.sql"]
                 )
                 rows = conn.execute(
                     "SELECT ended_at,end_reason,router_session_id,hs_user FROM sessions ORDER BY id"
