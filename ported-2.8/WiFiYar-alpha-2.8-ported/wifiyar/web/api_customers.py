@@ -26,10 +26,14 @@ def customers_create():
     try:
         with tx(g.conn):
             aid, new = accounts.create_walkin(g.conn, b.get("name"), b.get("phone"), branch_scope())
+            if not branch_access("account", aid):
+                return err(404, "not_found", "customer not found")
             if new:
                 audit.log(g.conn, "customer.created", "account", aid, {"phone": b.get("phone")})
     except accounts.AccountError as e:
         return err(422, "invalid_customer", str(e))
+    if not branch_access("account", aid):
+        return err(404, "not_found", "customer not found")
     return ok({"id": aid, "created": new}, 201 if new else 200)
 
 @bp.get("/customers/<int:aid>")
@@ -37,12 +41,16 @@ def customers_create():
 def customers_get(aid):
     """One customer with details, or 404."""
     a = g.conn.execute("SELECT * FROM accounts WHERE id=?", (aid,)).fetchone()
-    return ok(customer_dict(a, True)) if a else err(404, "not_found", "customer not found")
+    if not a or not branch_access("account", aid):
+        return err(404, "not_found", "customer not found")
+    return ok(customer_dict(a, True))
 
 @bp.post("/customers/<int:aid>/status")
 @api(perm="customers.manage", scope="customers:write")
 def customers_status(aid):
     """Change a customer's status and queue the router sync; suspending also disconnects them."""
+    if not branch_access("account", aid):
+        return err(404, "not_found", "customer not found")
     try:
         accounts.set_customer_status(g.conn, aid, body().get("status"))
     except accounts.AccountError as e:
@@ -56,6 +64,8 @@ def customers_status(aid):
 @api(perm="customers.reset_password")
 def customers_password(aid):
     """Set a temporary password for a customer (needs customers.reset_password)."""
+    if not branch_access("account", aid):
+        return err(404, "not_found", "customer not found")
     try:
         accounts.reset_customer_password(g.conn, wy().cfg, aid, str(body().get("password", "")))
     except accounts.AccountError as e:
@@ -67,8 +77,10 @@ def customers_password(aid):
 def customers_credit(aid):
     """Give a customer a plan's credit by hand; plan_id and note are required."""
     b = body()
+    if not branch_access("account", aid):
+        return err(404, "not_found", "customer not found")
     p = g.conn.execute("SELECT * FROM plans WHERE id=?", (b.get("plan_id"),)).fetchone()
-    if not p or not (b.get("note") or "").strip():
+    if not p or not branch_access("plan", p["id"]) or not (b.get("note") or "").strip():
         return err(422, "invalid", "plan_id and note are required")
     gid = accounts.adjust_credit(g.conn, aid, plans.snapshot(p), b["note"], g.staff["id"])
     queue.enqueue_account_sync(g.conn, aid)
@@ -79,14 +91,21 @@ def customers_credit(aid):
 def sessions_list():
     """The newest 200 sessions; only online ones unless active=0."""
     sql = "SELECT s.*,a.name,a.phone,r.code router FROM sessions s JOIN accounts a ON a.id=s.account_id JOIN routers r ON r.id=s.router_id WHERE 1=1"
+    if branch_scope() is not None:
+        sql += " AND r.branch_id=?"
+        params = [branch_scope()]
+    else:
+        params = []
     if request.args.get("active", "1") == "1":
         sql += " AND s.ended_at IS NULL"
-    return ok([dict(s) for s in g.conn.execute(sql + " ORDER BY s.id DESC LIMIT 200")])
+    return ok([dict(s) for s in g.conn.execute(sql + " ORDER BY s.id DESC LIMIT 200", params)])
 
 @bp.post("/customers/<int:aid>/kick")
 @api(perm="sessions.kick")
 def customers_kick(aid):
     """Disconnect a customer's sessions, or only one device when `mac` is given."""
+    if not branch_access("account", aid):
+        return err(404, "not_found", "customer not found")
     network.kick(
         g.conn,
         wy().cfg,
@@ -102,7 +121,7 @@ def customers_kick(aid):
 def device_block(did):
     """Block or unblock a device; 404 for an unknown device, 422 for a bad flag."""
     d = g.conn.execute("SELECT * FROM devices WHERE id=?", (did,)).fetchone()
-    if not d:
+    if not d or not branch_access("device", did):
         return err(404, "not_found", "device not found")
     try:
         blocked = flag(body(), "blocked", True)
@@ -230,6 +249,8 @@ def customers_register():
         )
     except accounts.AccountError as e:
         return err(422, "invalid_customer", str(e))
+    if not branch_access("account", aid):
+        return err(404, "not_found", "customer not found")
     return ok({"id": aid, "created": new}, 201 if new else 200)
 
 # ---- tab (café purchases on the customer's account)
@@ -237,6 +258,8 @@ def customers_register():
 @api(perm="tab.manage", scope="tab:read")
 def tab_get(aid):
     """A customer's tab: the amount due and its charges."""
+    if not branch_access("account", aid):
+        return err(404, "not_found", "customer not found")
     if not g.conn.execute("SELECT 1 FROM accounts WHERE id=?", (aid,)).fetchone():
         return err(404, "not_found", "customer not found")
     return ok(
@@ -250,6 +273,8 @@ def tab_get(aid):
 @api(perm="tab.manage", scope="tab:write")
 def tab_charge(aid):
     """Add a charge to a customer's tab; an Idempotency-Key makes a retry safe."""
+    if not branch_access("account", aid):
+        return err(404, "not_found", "customer not found")
     b = body()
     scope, key = _idem("tab:")
     try:
@@ -271,6 +296,8 @@ def tab_charge(aid):
 @api(perm="tab.manage", scope="tab:write")
 def tab_collect(aid):
     """Record a payment collected against a customer's tab."""
+    if not branch_access("account", aid):
+        return err(404, "not_found", "customer not found")
     b = body()
     try:
         res = tab_svc.collect(
