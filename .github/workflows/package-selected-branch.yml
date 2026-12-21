@@ -1,0 +1,51 @@
+name: Package selected WiFiYar branch
+
+on:
+  push:
+    branches:
+      - "fix/alpha-2.8-audit-r01-r07"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package-branch:
+    name: Create full branch ZIP
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact triggering commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Build branch archive and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          archive="WiFiYar-fix-alpha-2.8-audit-r01-r07.zip"
+          git archive --format=zip --prefix="WiFiYar-fix-alpha-2.8-audit-r01-r07/" "${GITHUB_SHA}" -o "dist/${archive}"
+          (
+            cd dist
+            sha256sum "${archive}" > "${archive}.sha256"
+          )
+          {
+            echo "branch=fix/alpha-2.8-audit-r01-r07"
+            echo "commit=${GITHUB_SHA}"
+            echo "archive=${archive}"
+          } > dist/BUILD_INFO.txt
+          unzip -t "dist/${archive}"
+
+      - name: Upload ZIP and verification files
+        uses: actions/upload-artifact@v4
+        with:
+          name: WiFiYar-fix-alpha-2.8-audit-r01-r07
+          path: |
+            dist/WiFiYar-fix-alpha-2.8-audit-r01-r07.zip
+            dist/WiFiYar-fix-alpha-2.8-audit-r01-r07.zip.sha256
+            dist/BUILD_INFO.txt
+          if-no-files-found: error
+          retention-days: 14
