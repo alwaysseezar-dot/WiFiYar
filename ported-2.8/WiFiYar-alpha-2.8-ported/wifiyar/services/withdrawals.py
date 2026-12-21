@@ -57,11 +57,17 @@ def open_request(conn, account_id):
         (account_id,)).fetchone()
 
 
-def open_requests(conn):
-    """All unfinished requests with the customer's name and phone, oldest first."""
-    return conn.execute(
-        "SELECT w.*,a.name,a.phone FROM wallet_withdrawals w JOIN accounts a ON a.id=w.account_id "
-        "WHERE w.status IN ('requested','approved') ORDER BY w.id").fetchall()
+def open_requests(conn, branch_id=None):
+    """Unfinished requests, optionally restricted to customer accounts owned by a branch."""
+    sql = (
+        "SELECT w.*,a.name,a.phone FROM wallet_withdrawals w "
+        "JOIN accounts a ON a.id=w.account_id WHERE w.status IN ('requested','approved')"
+    )
+    params = []
+    if branch_id is not None:
+        sql += " AND a.branch_id=?"
+        params.append(branch_id)
+    return conn.execute(sql + " ORDER BY w.id", params).fetchall()
 
 
 STATUS_FA = {
@@ -78,12 +84,19 @@ def recent(conn, account_id, limit=3):
                         (account_id, limit)).fetchall()
 
 
-def history(conn, limit=30):
-    """The latest finished requests (paid or refused) with the customer's name and phone, newest first."""
-    return conn.execute(
-        "SELECT w.*,a.name,a.phone FROM wallet_withdrawals w JOIN accounts a ON a.id=w.account_id "
-        "WHERE w.status IN ('done','rejected') ORDER BY COALESCE(w.done_at,w.rejected_at) DESC, w.id DESC LIMIT ?",
-        (limit,)).fetchall()
+def history(conn, limit=30, branch_id=None):
+    """Latest finished requests, optionally restricted to customer accounts owned by a branch."""
+    sql = (
+        "SELECT w.*,a.name,a.phone FROM wallet_withdrawals w "
+        "JOIN accounts a ON a.id=w.account_id WHERE w.status IN ('done','rejected')"
+    )
+    params = []
+    if branch_id is not None:
+        sql += " AND a.branch_id=?"
+        params.append(branch_id)
+    sql += " ORDER BY COALESCE(w.done_at,w.rejected_at) DESC, w.id DESC LIMIT ?"
+    params.append(limit)
+    return conn.execute(sql, params).fetchall()
 
 
 def request(conn, cfg, account, amount):
@@ -100,11 +113,24 @@ def request(conn, cfg, account, amount):
             raise WithdrawalError("مبلغ بیشتر از اعتبار قابل برداشت است یا درست نیست.")
         wid = conn.execute("INSERT INTO wallet_withdrawals(account_id,amount,created_at) VALUES(?,?,?)",
                            (a["id"], amount, util.iso())).lastrowid
-        entry = wallet._entry(conn, a["id"], -amount, "withdraw", ref=("withdrawal", wid))
+        entry = wallet._entry(
+            conn, a["id"], -amount, "withdraw", ref=("withdrawal", wid),
+            branch_id=a["branch_id"]
+        )
         ledger.post_wallet_hold(conn, entry)
         telegram.enqueue(conn, cfg, f"💸 درخواست برداشت از اعتبار: {amount:,} {cfg.CURRENCY_LABEL} - "
                                     f"{a['name']} {a['phone'] or ''}")
     return get(conn, wid)
+
+
+def _assert_staff_branch(conn, withdrawal, staff):
+    """A branch-scoped staff member may act only on requests for accounts owned by that branch."""
+    if staff and staff["branch_id"] is not None:
+        account = conn.execute(
+            "SELECT branch_id FROM accounts WHERE id=?", (withdrawal["account_id"],)
+        ).fetchone()
+        if not account or account["branch_id"] != staff["branch_id"]:
+            raise WithdrawalError("این درخواست متعلق به شعبهٔ دیگری است.")
 
 
 def _move(conn, withdrawal_id, allowed, status, columns, values):
@@ -122,6 +148,10 @@ def _move(conn, withdrawal_id, allowed, status, columns, values):
 def approve(conn, withdrawal_id, staff):
     """A clerk has seen the request and will transfer the money."""
     with tx(conn):
+        withdrawal = get(conn, withdrawal_id)
+        if not withdrawal:
+            raise WithdrawalError("این درخواست در وضعیتی نیست که بتوان این کار را انجام داد.")
+        _assert_staff_branch(conn, withdrawal, staff)
         _move(conn, withdrawal_id, ("requested",), "approved", ("approved_at", "approved_by"),
               (util.iso(), staff["id"]))
 
@@ -131,6 +161,10 @@ def done(conn, cfg, withdrawal_id, staff):
     """The clerk has transferred the money: post it out of the bank account and count it in the shift."""
     shifts.require_open(conn, cfg, staff, "transfer", WithdrawalError)
     with tx(conn):
+        withdrawal = get(conn, withdrawal_id)
+        if not withdrawal:
+            raise WithdrawalError("این درخواست در وضعیتی نیست که بتوان این کار را انجام داد.")
+        _assert_staff_branch(conn, withdrawal, staff)
         w = _move(conn, withdrawal_id, ("approved",), "done", ("done_at", "done_by"),
                   (util.iso(), staff["id"]))
         ledger.post_wallet_payout(conn, w, staff["branch_id"])
@@ -141,6 +175,10 @@ def reject(conn, withdrawal_id, staff, reason):
     if not (reason or "").strip():
         raise WithdrawalError("علت رد را بنویسید.")
     with tx(conn):
+        withdrawal = get(conn, withdrawal_id)
+        if not withdrawal:
+            raise WithdrawalError("این درخواست در وضعیتی نیست که بتوان این کار را انجام داد.")
+        _assert_staff_branch(conn, withdrawal, staff)
         w = _move(conn, withdrawal_id, ("requested", "approved"), "rejected",
                   ("rejected_at", "rejected_by", "reason"), (util.iso(), staff["id"], reason.strip()[:200]))
         entry = wallet._entry(conn, w["account_id"], w["amount"], "withdraw_return",
