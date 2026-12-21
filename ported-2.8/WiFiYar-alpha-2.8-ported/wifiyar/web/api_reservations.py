@@ -191,7 +191,7 @@ def reservations_list():
         )
         p.extend((branch_scope(), branch_scope()))
     if request.args.get("status"):
-        sql += " AND status=?"
+        sql += " AND r.status=?"
         p.append(request.args["status"])
     if request.args.get("date"):
         try:
