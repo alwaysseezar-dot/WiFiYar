@@ -236,15 +236,15 @@ def kick(conn, cfg, pool, account_id, mac=None, reason="kicked", router_id=None,
     """Disconnect within an optional router/branch scope and leave durable commands for unavailable routers."""
     sql = (
         "SELECT ra.* FROM router_accounts ra JOIN routers r ON r.id=ra.router_id "
-        "WHERE ra.account_id=?"
+        "JOIN accounts a ON a.id=ra.account_id WHERE ra.account_id=?"
     )
     params = [account_id]
     if router_id is not None:
         sql += " AND ra.router_id=?"
         params.append(router_id)
     if branch_id is not None:
-        sql += " AND r.branch_id=?"
-        params.append(branch_id)
+        sql += " AND r.branch_id=? AND (a.branch_id IS NULL OR a.branch_id=?)"
+        params.extend((branch_id, branch_id))
     for ra in conn.execute(sql, params).fetchall():
         router = conn.execute("SELECT * FROM routers WHERE id=?", (ra["router_id"],)).fetchone()
         done = False
