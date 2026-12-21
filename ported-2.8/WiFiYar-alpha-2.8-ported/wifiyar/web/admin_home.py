@@ -94,7 +94,10 @@ def customer(aid):
 @bp.post("/customers/<int:aid>/status")
 @staff_page("customers.manage")
 def customer_status(aid):
-    """Change a customer's status (for example suspend) and queue the router sync."""
+    """Change status only for an account owned by the caller's branch."""
+    target = g.conn.execute("SELECT branch_id FROM accounts WHERE id=?", (aid,)).fetchone()
+    if not target or (_bs() is not None and target["branch_id"] != _bs()):
+        abort(404)
     st = request.form.get("status")
     try:
         accounts.set_customer_status(g.conn, aid, st, branch_id=_bs())
@@ -160,7 +163,10 @@ def device_block(did):
 @bp.post("/customers/<int:aid>/password")
 @staff_page("customers.reset_password")
 def customer_password(aid):
-    """Set a temporary password for a customer who forgot theirs; the customer changes it in the portal."""
+    """Reset a password only for an account owned by the caller's branch."""
+    target = g.conn.execute("SELECT branch_id FROM accounts WHERE id=?", (aid,)).fetchone()
+    if not target or (_bs() is not None and target["branch_id"] != _bs()):
+        abort(404)
     try:
         accounts.reset_customer_password(
             g.conn, wy().cfg, aid, request.form.get("password", ""), branch_id=_bs()
@@ -176,6 +182,10 @@ def customer_credit(aid):
     """Give a customer a plan's credit by hand; a plan and a note are required."""
     p = g.conn.execute("SELECT * FROM plans WHERE id=?", (request.form.get("plan_id"),)).fetchone()
     a = g.conn.execute("SELECT branch_id FROM accounts WHERE id=?", (aid,)).fetchone()
+    if not a or (_bs() is not None and a["branch_id"] not in (None, _bs())):
+        abort(404)
+    if not p or (_bs() is not None and p["branch_id"] not in (None, _bs())):
+        abort(404)
     if (
         not a or (_bs() is not None and a["branch_id"] not in (None, _bs()))
         or not p or (_bs() is not None and p["branch_id"] not in (None, _bs()))

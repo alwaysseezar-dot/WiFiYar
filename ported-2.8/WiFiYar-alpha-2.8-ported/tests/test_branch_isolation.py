@@ -5,6 +5,7 @@ from datetime import timedelta
 from tests.support.web import WebEnv
 from wifiyar import security, util, routers
 from wifiyar.sync import reconcile
+from wifiyar.db import tx
 from wifiyar.services import (
     accounts,
     orders,
@@ -15,7 +16,8 @@ from wifiyar.services import (
     seats,
     ledger,
     withdrawals,
-    shifts
+    shifts,
+    prepay
 )
 
 
@@ -423,6 +425,178 @@ class BranchIsolation(unittest.TestCase):
         self.assertEqual(
             withdrawals.get(self.conn, withdrawal["id"])["status"],
             "rejected"
+        )
+
+    def test_html_customer_tab_and_reservation_actions_hide_foreign_objects(self):
+        # Customer status and password are strict branch-owned actions (shared accounts are read-only).
+        for aid in (self.account_b, self.shared_account):
+            before = self.conn.execute(
+                "SELECT status,password_hash FROM accounts WHERE id=?", (aid,)
+            ).fetchone()
+            status_response = self.owner_client_a.post(
+                f"/admin/customers/{aid}/status", {"status": "suspended"},
+                page=f"/admin/customers/{aid}"
+            )
+            password_response = self.owner_client_a.post(
+                f"/admin/customers/{aid}/password", {"password": "temporary-pass-1"},
+                page=f"/admin/customers/{aid}"
+            )
+            self.assertEqual(status_response.status_code, 404)
+            self.assertEqual(password_response.status_code, 404)
+            after = self.conn.execute(
+                "SELECT status,password_hash FROM accounts WHERE id=?", (aid,)
+            ).fetchone()
+            self.assertEqual(dict(after), dict(before))
+
+        # A foreign account id cannot be used to charge, collect, top up or adjust credit.
+        charge_count = self.conn.execute("SELECT COUNT(*) n FROM charges").fetchone()["n"]
+        wallet_before = wallet.balance(self.conn, self.account_b)
+        for suffix, data in (
+            ("charge", {"amount": "1000", "description": "cross-branch"}),
+            ("collect", {"amount": "1000", "method": "cash"}),
+            ("wallet-topup", {"amount": "1000", "method": "cash"}),
+            ("wallet-adjust", {"amount": "1000", "reason": "cross-branch"})
+        ):
+            response = self.owner_client_a.post(
+                f"/admin/tab/{self.account_b}/{suffix}", data, page="/admin/tab"
+            )
+            self.assertEqual(response.status_code, 404, suffix)
+        self.assertEqual(
+            self.conn.execute("SELECT COUNT(*) n FROM charges").fetchone()["n"],
+            charge_count
+        )
+        self.assertEqual(wallet.balance(self.conn, self.account_b), wallet_before)
+
+        # The matching same-branch tab operation remains available.
+        own_charge = self.owner_client_a.post(
+            f"/admin/tab/{self.account_a}/charge",
+            {"amount": "1000", "description": "same-branch"},
+            page=f"/admin/tab/{self.account_a}"
+        )
+        self.assertEqual(own_charge.status_code, 302)
+        own_charge_row = self.conn.execute(
+            "SELECT branch_id FROM charges WHERE account_id=? ORDER BY id DESC LIMIT 1",
+            (self.account_a,)
+        ).fetchone()
+        self.assertEqual(own_charge_row["branch_id"], self.branch_a)
+
+        # Reservation actions are scoped by BOTH customer and resource branch.
+        reservation_status = self.conn.execute(
+            "SELECT status FROM reservations WHERE id=?", (self.reservation_b["id"],)
+        ).fetchone()["status"]
+        foreign_action = self.owner_client_a.post(
+            f"/admin/reservations/{self.reservation_b['id']}/confirm", {},
+            page="/admin/reservations"
+        )
+        self.assertEqual(foreign_action.status_code, 404)
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT status FROM reservations WHERE id=?", (self.reservation_b["id"],)
+            ).fetchone()["status"],
+            reservation_status
+        )
+
+        # Create a due refund through the domain helper, then verify the route hides it cross-branch.
+        reservation = self.conn.execute(
+            "SELECT * FROM reservations WHERE id=?", (self.reservation_b["id"],)
+        ).fetchone()
+        with tx(self.conn):
+            refund_id = prepay._refund(
+                self.conn, self.e.cfg, reservation, 1000, "branch isolation test"
+            )
+        foreign_refund = self.owner_client_a.post(
+            f"/admin/reservation-refunds/{refund_id}/done",
+            {"method": "gateway"}, page="/admin/reservations"
+        )
+        self.assertEqual(foreign_refund.status_code, 404)
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT status FROM reservation_refunds WHERE id=?", (refund_id,)
+            ).fetchone()["status"],
+            "due"
+        )
+        own_refund = self.client_b.post(
+            f"/admin/reservation-refunds/{refund_id}/done",
+            {"method": "gateway"}, page="/admin/reservations"
+        )
+        self.assertEqual(own_refund.status_code, 302)
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT status FROM reservation_refunds WHERE id=?", (refund_id,)
+            ).fetchone()["status"],
+            "done"
+        )
+
+        # Reject a cross-branch resource before creating/upserting a cashier account.
+        accounts_before = self.conn.execute("SELECT COUNT(*) n FROM accounts").fetchone()["n"]
+        foreign_resource = self.owner_client_a.post(
+            "/admin/reservations/new",
+            {
+                "phone": "09127770077", "name": "Foreign Resource",
+                "resource_id": str(self.resource_b),
+                "date": util.iso(util.now() + timedelta(days=3)).split("T")[0],
+                "time": "10:00", "hours": "1", "people": "1", "idem": "foreign-resource"
+            },
+            page="/admin/reservations"
+        )
+        self.assertEqual(foreign_resource.status_code, 404)
+        self.assertEqual(
+            self.conn.execute("SELECT COUNT(*) n FROM accounts").fetchone()["n"],
+            accounts_before
+        )
+
+    def test_html_shift_actions_hide_foreign_branch_shift_ids(self):
+        shift = shifts.open_shift(self.conn, self.e.cfg, self.manager_b, 0)
+        closed = shifts.close(
+            self.conn, self.e.cfg, self.manager_b, None, "force-close for test",
+            None, None, forced=True, shift_id=shift["id"]
+        )
+        self.assertEqual(closed["status"], "closed")
+        review_before = self.conn.execute(
+            "SELECT needs_review,review_note FROM cash_shifts WHERE id=?", (shift["id"],)
+        ).fetchone()
+        foreign_review = self.owner_client_a.post(
+            f"/admin/shifts/{shift['id']}/review", {"comment": "cross branch"},
+            page="/admin/shifts"
+        )
+        self.assertEqual(foreign_review.status_code, 404)
+        review_after = self.conn.execute(
+            "SELECT needs_review,review_note FROM cash_shifts WHERE id=?", (shift["id"],)
+        ).fetchone()
+        self.assertEqual(dict(review_after), dict(review_before))
+
+        own_review = self.client_b.post(
+            f"/admin/shifts/{shift['id']}/review", {"comment": "same branch"},
+            page="/admin/shifts"
+        )
+        self.assertEqual(own_review.status_code, 302)
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT needs_review FROM cash_shifts WHERE id=?", (shift["id"],)
+            ).fetchone()["needs_review"],
+            0
+        )
+
+        open_shift = shifts.open_shift(self.conn, self.e.cfg, self.manager_b, 0)
+        foreign_close = self.owner_client_a.post(
+            f"/admin/shifts/{open_shift['id']}/force-close",
+            {"counted_cash": "0", "note": "cross branch"},
+            page="/admin/shifts"
+        )
+        self.assertEqual(foreign_close.status_code, 404)
+        self.assertEqual(
+            shifts.get_shift(self.conn, open_shift["id"])["status"],
+            "open"
+        )
+        own_close = self.client_b.post(
+            f"/admin/shifts/{open_shift['id']}/force-close",
+            {"counted_cash": "0", "note": "same branch"},
+            page="/admin/shifts"
+        )
+        self.assertEqual(own_close.status_code, 302)
+        self.assertEqual(
+            shifts.get_shift(self.conn, open_shift["id"])["status"],
+            "closed"
         )
 
     def test_branch_scoped_html_views_and_global_admin_guards(self):

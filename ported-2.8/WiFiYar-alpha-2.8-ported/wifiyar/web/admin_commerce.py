@@ -122,7 +122,10 @@ def shift_detail(sid):
 @bp.post("/shifts/<int:sid>/review")
 @staff_page("shifts.manage")
 def shift_review(sid):
-    """Record a manager's review comment on a shift."""
+    """Record a review only for a shift in the caller's branch."""
+    target = g.conn.execute("SELECT branch_id FROM cash_shifts WHERE id=?", (sid,)).fetchone()
+    if not target or (_bs() is not None and target["branch_id"] != _bs()):
+        abort(404)
     try:
         shifts.review(g.conn, g.staff, sid, request.form.get("comment", ""))
         flash("بررسی مدیر ثبت شد ✓", "success")
@@ -133,7 +136,10 @@ def shift_review(sid):
 @bp.post("/shifts/<int:sid>/force-close")
 @staff_page("shifts.manage")
 def shift_force_close(sid):
-    """Close a shift from the manager side with the counted cash and a note."""
+    """Force-close only a shift in the caller's branch."""
+    target = g.conn.execute("SELECT branch_id FROM cash_shifts WHERE id=?", (sid,)).fetchone()
+    if not target or (_bs() is not None and target["branch_id"] != _bs()):
+        abort(404)
     f = request.form
     try:
         shifts.close(

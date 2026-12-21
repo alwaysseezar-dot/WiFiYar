@@ -2,6 +2,50 @@
 from .admin import bp
 from .admin_common import *
 
+
+def _assert_account_branch(aid, allow_shared=True):
+    """Hide a foreign account id while preserving explicitly shared-account workflows."""
+    target = g.conn.execute("SELECT branch_id FROM accounts WHERE id=?", (aid,)).fetchone()
+    if not target or (
+        _bs() is not None
+        and target["branch_id"] != _bs()
+        and not (allow_shared and target["branch_id"] is None)
+    ):
+        abort(404)
+    return target
+
+
+def _assert_resource_branch(rid):
+    """Resolve an active reservable resource only inside the caller's branch."""
+    target = g.conn.execute(
+        "SELECT branch_id FROM resources WHERE id=? AND active=1 AND walkin_only=0",
+        (rid,)
+    ).fetchone()
+    if not target or (
+        _bs() is not None and target["branch_id"] not in (None, _bs())
+    ):
+        abort(404)
+    return target
+
+
+def _assert_reservation_branch(rid):
+    """Allow a reservation only when both its resource and customer are local or shared."""
+    target = g.conn.execute(
+        "SELECT x.branch_id AS resource_branch,a.branch_id AS account_branch "
+        "FROM reservations r JOIN resources x ON x.id=r.resource_id "
+        "JOIN accounts a ON a.id=r.account_id WHERE r.id=?",
+        (rid,)
+    ).fetchone()
+    if not target or (
+        _bs() is not None
+        and (
+            target["resource_branch"] not in (None, _bs())
+            or target["account_branch"] not in (None, _bs())
+        )
+    ):
+        abort(404)
+    return target
+
 @bp.get("/tab")
 @staff_page("tab.manage")
 def tab_home():
@@ -59,6 +103,7 @@ def tab_customer(aid):
 @staff_page("tab.manage")
 def tab_charge_form(aid):
     """Put a charge on a customer's tab (or an itemised café order) from the panel."""
+    _assert_account_branch(aid, allow_shared=True)
     f = request.form
     items = [
         {"menu_id": int(k[4:]), "qty": _int(v)} for k, v in f.items() if k.startswith("qty_") and _int(v) > 0
@@ -83,6 +128,7 @@ def tab_charge_form(aid):
 @staff_page("tab.manage")
 def tab_collect_form(aid):
     """Record a payment collected against a customer's tab."""
+    _assert_account_branch(aid, allow_shared=True)
     try:
         r = tab_svc.collect(
             g.conn,
@@ -101,6 +147,7 @@ def tab_collect_form(aid):
 @staff_page("tab.manage")
 def wallet_topup_form(aid):
     """The customer hands money to the cashier at the counter; it becomes credit on their account."""
+    _assert_account_branch(aid, allow_shared=True)
     try:
         e = wallet_svc.topup_counter(
             g.conn,
@@ -119,6 +166,7 @@ def wallet_topup_form(aid):
 @staff_page("wallet.adjust")
 def wallet_adjust_form(aid):
     """A manager adds or removes credit by hand; a reason is mandatory."""
+    _assert_account_branch(aid, allow_shared=True)
     amount = _int(request.form.get("amount")) * (-1 if request.form.get("dir") == "sub" else 1)
     try:
         e = wallet_svc.adjust(
@@ -532,6 +580,7 @@ def reservations_page():
 def reservation_new():
     """Create a reservation at the counter for a customer found or created from name and phone."""
     f = request.form
+    _assert_resource_branch(_int(f.get("resource_id")))
     try:
         aid, _ = accounts.upsert_external(
             g.conn, wy().cfg, f.get("name"), f.get("phone"), None, source="cashier", branch_id=_bs()
@@ -560,6 +609,7 @@ def reservation_action(rid, action):
     }
     if action not in m:
         abort(404)
+    _assert_reservation_branch(rid)
     try:
         row, changed = resv.decide(
             g.conn, wy().cfg, rid, m[action], staff=g.staff, via="panel", actor_name=g.staff["username"]
@@ -575,8 +625,14 @@ def reservation_action(rid, action):
 @bp.post("/reservation-refunds/<int:fid>/done")
 @staff_page("sales.refund")
 def reservation_refund_done(fid):
-    """Record that a reservation refund was paid out, with the method used."""
+    """Record payment only when the refund's reservation belongs to this branch."""
     from ..services import prepay
+    target = g.conn.execute(
+        "SELECT reservation_id FROM reservation_refunds WHERE id=?", (fid,)
+    ).fetchone()
+    if not target:
+        abort(404)
+    _assert_reservation_branch(target["reservation_id"])
     try:
         prepay.refund_done(g.conn, fid, g.staff, request.form.get("method", "gateway"), cfg=wy().cfg)
         flash("برگشت وجه ثبت شد.", "success")
