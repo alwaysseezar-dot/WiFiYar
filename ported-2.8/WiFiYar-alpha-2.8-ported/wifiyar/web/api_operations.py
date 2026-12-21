@@ -118,7 +118,9 @@ def audit_list():
 @bp.get("/audit/verify")
 @api(perm="audit.view")
 def audit_verify():
-    """Check the audit hash chain: {intact, rows}, or {intact, first_bad_id} when it is broken."""
+    """Check the audit hash chain; only an unscoped owner may inspect the global chain."""
+    if branch_scope() is not None:
+        return err(403, "global_scope_required", "This operation is available only to an unscoped owner or global API key")
     good, info = audit.verify_chain(g.conn)
     return ok({"intact": good, "rows" if good else "first_bad_id": info})
 

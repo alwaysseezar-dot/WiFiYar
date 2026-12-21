@@ -5,7 +5,7 @@ from datetime import timedelta
 from tests.support.web import WebEnv
 from wifiyar import security, util, routers
 from wifiyar.sync import reconcile
-from wifiyar.services import accounts, orders, reservations, tab, network
+from wifiyar.services import accounts, orders, reservations, tab, network, wallet, seats
 
 
 class BranchIsolation(unittest.TestCase):
@@ -294,12 +294,103 @@ class BranchIsolation(unittest.TestCase):
             "/api/v1/settings",
             "/api/v1/health",
             "/api/v1/audit",
+            "/api/v1/audit/verify",
             "/api/v1/backups",
             "/api/v1/api-keys",
             "/api/v1/webhooks"
         ):
             self.assertEqual(
                 self.owner_client_a.get(path).status_code, 403, path
+            )
+
+    def test_orders_reject_account_and_plan_from_different_branches(self):
+        with self.assertRaises(orders.OrderError):
+            orders.create_order(
+                self.conn,
+                self.e.cfg,
+                channel="cashier",
+                plan_id=self.plan_a,
+                account_id=self.account_b,
+                payment_method="cash",
+                staff=self.manager_a
+            )
+
+    def test_reservations_reject_customer_and_resource_from_different_branches(self):
+        start = util.iso(util.now() + timedelta(days=4, hours=2))
+        with self.assertRaises(reservations.ResError):
+            reservations.create(
+                self.conn,
+                self.e.cfg,
+                account_id=self.account_b,
+                resource_id=self.resource_a,
+                start=start,
+                minutes=60,
+                people=1,
+                source="cashier",
+                staff=self.manager_a
+            )
+
+    def test_wallet_is_customer_wide_but_entries_keep_their_branch(self):
+        credit = wallet._entry(
+            self.conn,
+            self.shared_account,
+            1000,
+            "topup_cash",
+            staff=self.manager_b,
+            branch_id=self.branch_b
+        )
+        self.assertEqual(credit["branch_id"], self.branch_b)
+        self.assertEqual(wallet.balance(self.conn, self.shared_account), 1000)
+
+        debit = wallet._entry(
+            self.conn,
+            self.shared_account,
+            -400,
+            "spend_tab",
+            staff=self.manager_a,
+            branch_id=self.branch_a
+        )
+        self.assertEqual(debit["branch_id"], self.branch_a)
+        self.assertEqual(wallet.balance(self.conn, self.shared_account), 600)
+
+    def test_branch_kick_rejects_an_account_owned_by_another_branch(self):
+        class FakePool:
+            def __init__(self):
+                self.router_ids = []
+            def get(self, router):
+                self.router_ids.append(router["id"])
+                return self
+            def kick(self, user=None, mac=None):
+                return True
+            def drop(self, router):
+                return None
+
+        pool = FakePool()
+        network.kick(
+            self.conn,
+            self.e.cfg,
+            pool,
+            self.account_b,
+            reason="cross-branch-account-test",
+            branch_id=self.branch_a
+        )
+        self.assertEqual(pool.router_ids, [])
+        cross_session = self.conn.execute(
+            "SELECT ended_at FROM sessions WHERE id=?", (self.cross_session,)
+        ).fetchone()
+        self.assertIsNone(cross_session["ended_at"])
+
+    def test_seat_session_rejects_customer_from_another_branch(self):
+        with self.assertRaises(seats.SeatError):
+            seats.start(
+                self.conn,
+                self.e.cfg,
+                resource_id=self.resource_a,
+                people=1,
+                name="Customer B",
+                phone="09120001002",
+                note="branch isolation test",
+                staff=self.manager_a
             )
 
     def test_router_reconciliation_skips_accounts_from_another_branch(self):
