@@ -302,6 +302,13 @@ class BranchIsolation(unittest.TestCase):
                 self.owner_client_a.get(path).status_code, 403, path
             )
 
+    def test_router_reconciliation_skips_accounts_from_another_branch(self):
+        result = reconcile.reconcile_account(
+            self.conn, self.e.cfg, None, self.router_a, self.account_b
+        )
+        self.assertEqual(result["state"], "skipped")
+        self.assertEqual(result["reason"], "branch_mismatch")
+
     def test_branch_kick_never_disconnects_another_branch_router(self):
         class FakePool:
             def __init__(self):
