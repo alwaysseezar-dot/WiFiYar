@@ -164,9 +164,14 @@ def change_staff_password(conn, cfg, staff_id, old, new):
         security.revoke_subject_sessions(conn, "staff", staff_id)   # sign out everywhere
         audit.log(conn, "staff.password_changed", "staff", staff_id)
 
-def set_staff_active(conn, staff_id, active):
-    """Activate or deactivate a staff account; deactivating revokes their sessions (audited)."""
+def set_staff_active(conn, staff_id, active, branch_id=None):
+    """Activate or deactivate staff; a scoped caller may change only staff in their own branch."""
     with tx(conn):
+        row = conn.execute("SELECT branch_id FROM staff WHERE id=?", (staff_id,)).fetchone()
+        if not row:
+            raise AccountError("staff not found")
+        if branch_id is not None and row["branch_id"] != branch_id:
+            raise AccountError("staff not found")
         conn.execute("UPDATE staff SET active=? WHERE id=?", (1 if active else 0, staff_id))
         if not active:
             security.revoke_subject_sessions(conn, "staff", staff_id)
@@ -248,14 +253,16 @@ def voucher_login(conn, cfg, code):
     # SQLite write lock while another concurrent claimant is authenticating the same code.
     return "ok", row
 
-def set_customer_status(conn, account_id, status):
-    """Suspend or reactivate a customer; validity and time-based credit stop counting while suspended."""
+def set_customer_status(conn, account_id, status, branch_id=None):
+    """Suspend or reactivate a customer; a scoped caller may change only a branch-owned account."""
     if status not in ("active", "suspended"):
         raise AccountError("invalid status")
     from . import credits
     with tx(conn):
-        cur = conn.execute("SELECT status FROM accounts WHERE id=?", (account_id,)).fetchone()
-        if cur is None:
+        cur = conn.execute(
+            "SELECT status,branch_id FROM accounts WHERE id=?", (account_id,)
+        ).fetchone()
+        if cur is None or (branch_id is not None and cur["branch_id"] != branch_id):
             raise AccountError("customer not found")
         if cur["status"] != status:
             # validity + continuous time stop counting
@@ -269,10 +276,15 @@ def set_customer_status(conn, account_id, status):
             security.revoke_customer_sessions(conn, account_id)
         audit.log(conn, f"customer.{status}", "account", account_id)
 
-def reset_customer_password(conn, cfg, account_id, new_password):
-    """Staff-assisted recovery (no SMS yet): sets a temporary password, clears lockout, signs the customer out everywhere."""
-    row = conn.execute("SELECT kind FROM accounts WHERE id=?", (account_id,)).fetchone()
-    if not row or row["kind"] != "registered":
+def reset_customer_password(conn, cfg, account_id, new_password, branch_id=None):
+    """Staff-assisted recovery; a scoped caller may reset only a customer in their branch."""
+    row = conn.execute(
+        "SELECT kind,branch_id FROM accounts WHERE id=?", (account_id,)
+    ).fetchone()
+    if (
+        not row or row["kind"] != "registered"
+        or (branch_id is not None and row["branch_id"] != branch_id)
+    ):
         raise AccountError("این حساب رمز عبور ندارد.")
     p = security.password_problem(new_password, cfg.CUSTOMER_MIN_PASSWORD)
     if p:
@@ -311,6 +323,14 @@ def adjust_credit(conn, account_id, snap, note, staff_id=None, branch_id=None):
     """Manual goodwill/correction grant, owned by the operator's branch when one is assigned."""
     from . import credits
     with tx(conn):
+        account = conn.execute(
+            "SELECT branch_id FROM accounts WHERE id=?", (account_id,)
+        ).fetchone()
+        if (
+            account is None
+            or (branch_id is not None and account["branch_id"] not in (None, branch_id))
+        ):
+            raise AccountError("customer not found")
         gid = credits.create_grant(
             conn, account_id, snap, source="adjustment", price_paid=0, note=note, branch_id=branch_id
         )
