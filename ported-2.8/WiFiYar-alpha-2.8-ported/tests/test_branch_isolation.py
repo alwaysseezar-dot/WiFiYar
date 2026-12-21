@@ -277,6 +277,49 @@ class BranchIsolation(unittest.TestCase):
             404
         )
 
+    def test_branch_scoped_html_views_and_global_admin_guards(self):
+        customers = self.client_a.get("/admin/customers")
+        self.assertEqual(customers.status_code, 200)
+        html = customers.get_data(as_text=True)
+        self.assertIn("Customer A", html)
+        self.assertNotIn("Customer B", html)
+
+        detail_b = self.client_a.get(f"/admin/customers/{self.account_b}")
+        self.assertEqual(detail_b.status_code, 404)
+
+        resources = self.client_a.get("/admin/resources")
+        self.assertEqual(resources.status_code, 200)
+        resource_html = resources.get_data(as_text=True)
+        self.assertIn("Room A", resource_html)
+        self.assertNotIn("Room B", resource_html)
+
+        reservations_page = self.client_a.get("/admin/reservations?view=upcoming")
+        self.assertEqual(reservations_page.status_code, 200)
+        reservation_html = reservations_page.get_data(as_text=True)
+        self.assertIn("Room A", reservation_html)
+        self.assertNotIn("Room B", reservation_html)
+
+        routers_page = self.client_a.get("/admin/routers")
+        self.assertEqual(routers_page.status_code, 200)
+        router_html = routers_page.get_data(as_text=True)
+        self.assertNotIn("router-b", router_html)
+
+        plans_page = self.client_a.get("/admin/plans")
+        self.assertEqual(plans_page.status_code, 200)
+        plans_html = plans_page.get_data(as_text=True)
+        self.assertIn("branch-a-plan", plans_html)
+        self.assertNotIn("branch-b-plan", plans_html)
+
+        staff_page = self.owner_client_a.get("/admin/staff")
+        self.assertEqual(staff_page.status_code, 200)
+        staff_html = staff_page.get_data(as_text=True)
+        self.assertIn("manager-a", staff_html)
+        self.assertNotIn("manager-b", staff_html)
+
+        for path in ("/admin/settings", "/admin/health", "/admin/audit", "/admin/backups"):
+            response = self.owner_client_a.get(path)
+            self.assertEqual(response.status_code, 403, path)
+
     def test_global_api_key_remains_global_but_branch_owner_cannot_use_global_admin_apis(self):
         key = security.create_api_key(
             self.conn, "global-read", {"customers:read"}, self.global_owner_id
