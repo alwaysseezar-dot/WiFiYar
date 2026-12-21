@@ -318,42 +318,102 @@ def receivables():
 @bp.get("/accounting/reconcile")
 @api(perm="accounting.view", scope="accounting:read")
 def acc_reconcile():
-    """Accounting reconciliation report: journal cursor, unlinked customers and debtors, and the ledger-versus-books checks."""
+    """Accounting reconciliation report, limited to the caller's branch when one is assigned."""
+    branch_id = branch_scope()
     system = request.args.get("system", "accounting")
-    cur = g.conn.execute("SELECT journal_acked_id FROM sync_cursors WHERE system=?", (system,)).fetchone()
+    if branch_id is not None:
+        system = f"{system}:branch:{branch_id}"
+    tx_filter = ""
+    tx_params = []
+    account_filter = ""
+    account_params = []
+    if branch_id is not None:
+        tx_filter = " WHERE branch_id IS NULL OR branch_id=?"
+        tx_params.append(branch_id)
+        account_filter = " AND (a.branch_id IS NULL OR a.branch_id=?)"
+        account_params.append(branch_id)
+    cur = g.conn.execute(
+        "SELECT journal_acked_id FROM sync_cursors WHERE system=?", (system,)
+    ).fetchone()
     acked = cur["journal_acked_id"] if cur else 0
-    top = g.conn.execute("SELECT COALESCE(MAX(id),0) m FROM ledger_transactions").fetchone()["m"]
+    top = g.conn.execute(
+        "SELECT COALESCE(MAX(id),0) m FROM ledger_transactions" + tx_filter,
+        tx_params
+    ).fetchone()["m"]
     unlinked = g.conn.execute(
-        "SELECT COUNT(*) n FROM accounts a WHERE NOT EXISTS(SELECT 1 FROM external_refs r WHERE r.system=? AND r.entity='customer' AND r.entity_id=a.id)",
-        (system,)
+        "SELECT COUNT(*) n FROM accounts a WHERE 1=1" + account_filter +
+        " AND NOT EXISTS(SELECT 1 FROM external_refs r WHERE r.system=? "
+        "AND r.entity='customer' AND r.entity_id=a.id)",
+        (*account_params, system)
     ).fetchone()["n"]
-    debtors = tab_svc.receivables(g.conn, 100000)
+    debtors = tab_svc.receivables(g.conn, 100000, branch_id)
     unlinked_debtors = [
-        d["id"] for d in debtors if not g.conn.execute(
+        debtor["id"] for debtor in debtors if not g.conn.execute(
             "SELECT 1 FROM external_refs WHERE system=? AND entity='customer' AND entity_id=?",
-            (system, d["id"])
+            (system, debtor["id"])
         ).fetchone()
     ]
-    tb = ledger.trial_balance(g.conn)
-    ar = sum(r["debit"] - r["credit"] for r in tb if r["account"] == "1300")
-    return ok({"system": system, "journal_last_id": top, "journal_acked_id": acked,
-        "journal_unacked": g.conn.execute("SELECT COUNT(*) n FROM ledger_transactions WHERE id>?", (acked,)).fetchone()["n"],
-               "customers_unlinked": unlinked, "debtors_unlinked": unlinked_debtors,
-               "receivables_total": sum(d["due"] for d in debtors), "ledger_receivables_balance": ar,
-               "receivables_match_ledger": ar == sum(d["due"] for d in debtors),
-               "deposits_match_ledger": sum(r["credit"] - r["debit"] for r in tb if r["account"] == "2100")
-               == g.conn.execute(
-                   "SELECT COALESCE(SUM(paid_amount+excess_amount-applied_amount-fee_amount-refunded_amount),0) d "
-                   "FROM reservations"
-               ).fetchone()["d"],
-               "refunds_due_match_ledger": sum(r["credit"] - r["debit"] for r in tb if r["account"] == "2110")
-               == g.conn.execute(
-                   "SELECT (SELECT COALESCE(SUM(amount),0) FROM reservation_refunds WHERE status='due')"
-                   "+(SELECT COALESCE(SUM(amount),0) FROM food_refunds WHERE status='due')"
-                   "+(SELECT COALESCE(SUM(amount),0) FROM refunds WHERE status='due') a"
-               ).fetchone()["a"],
-               "wallet_matches_ledger": __import__("wifiyar.services.wallet", fromlist=["x"]).ledger_matches(g.conn),
-               "balanced": sum(r["debit"] for r in tb) == sum(r["credit"] for r in tb)})
+    tb = ledger.trial_balance(g.conn, branch_id=branch_id)
+    receivables_total = sum(debtor["due"] for debtor in debtors)
+    ar = sum(row["debit"] - row["credit"] for row in tb if row["account"] == "1300")
+    deposit_sql = (
+        "SELECT COALESCE(SUM(r.paid_amount+r.excess_amount-r.applied_amount-r.fee_amount-r.refunded_amount),0) d "
+        "FROM reservations r JOIN resources x ON x.id=r.resource_id"
+    )
+    deposit_params = []
+    refund_res_sql = (
+        "SELECT COALESCE(SUM(f.amount),0) s FROM reservation_refunds f "
+        "JOIN reservations r ON r.id=f.reservation_id JOIN resources x ON x.id=r.resource_id "
+        "WHERE f.status='due'"
+    )
+    refund_food_sql = (
+        "SELECT COALESCE(SUM(f.amount),0) s FROM food_refunds f "
+        "JOIN food_orders o ON o.id=f.food_order_id WHERE f.status='due'"
+    )
+    refund_order_sql = (
+        "SELECT COALESCE(SUM(f.amount),0) s FROM refunds f "
+        "JOIN orders o ON o.id=f.order_id WHERE f.status='due'"
+    )
+    refund_params = []
+    if branch_id is not None:
+        deposit_sql += " WHERE x.branch_id IS NULL OR x.branch_id=?"
+        deposit_params.append(branch_id)
+        refund_res_sql += " AND (x.branch_id IS NULL OR x.branch_id=?)"
+        refund_food_sql += " AND (o.branch_id IS NULL OR o.branch_id=?)"
+        refund_order_sql += " AND o.branch_id=?"
+        refund_params.extend((branch_id, branch_id, branch_id))
+    deposits_total = g.conn.execute(deposit_sql, deposit_params).fetchone()["d"]
+    refunds_due_total = sum(
+        g.conn.execute(sql, refund_params[index:index + 1]).fetchone()["s"]
+        if branch_id is not None else g.conn.execute(sql).fetchone()["s"]
+        for index, sql in enumerate((refund_res_sql, refund_food_sql, refund_order_sql))
+    )
+    journal_unacked_sql = "SELECT COUNT(*) n FROM ledger_transactions WHERE id>?"
+    journal_params = [acked]
+    if branch_id is not None:
+        journal_unacked_sql += " AND (branch_id IS NULL OR branch_id=?)"
+        journal_params.append(branch_id)
+    return ok({
+        "system": system,
+        "journal_last_id": top,
+        "journal_acked_id": acked,
+        "journal_unacked": g.conn.execute(journal_unacked_sql, journal_params).fetchone()["n"],
+        "customers_unlinked": unlinked,
+        "debtors_unlinked": unlinked_debtors,
+        "receivables_total": receivables_total,
+        "ledger_receivables_balance": ar,
+        "receivables_match_ledger": ar == receivables_total,
+        "deposits_match_ledger": sum(
+            row["credit"] - row["debit"] for row in tb if row["account"] == "2100"
+        ) == deposits_total,
+        "refunds_due_match_ledger": sum(
+            row["credit"] - row["debit"] for row in tb if row["account"] == "2110"
+        ) == refunds_due_total,
+        "wallet_matches_ledger": __import__(
+            "wifiyar.services.wallet", fromlist=["x"]
+        ).ledger_matches(g.conn, branch_id),
+        "balanced": sum(row["debit"] for row in tb) == sum(row["credit"] for row in tb)
+    })
 
 @bp.post("/accounting/ack")
 @api(perm="accounting.manage", scope="accounting:write")
@@ -365,7 +425,12 @@ def acc_ack():
     if branch_scope() is not None:
         system = f"{system}:branch:{branch_scope()}"
     up = b.get("up_to_id")
-    top = g.conn.execute("SELECT COALESCE(MAX(id),0) m FROM ledger_transactions").fetchone()["m"]
+    top_sql = "SELECT COALESCE(MAX(id),0) m FROM ledger_transactions"
+    top_params = []
+    if branch_scope() is not None:
+        top_sql += " WHERE branch_id IS NULL OR branch_id=?"
+        top_params.append(branch_scope())
+    top = g.conn.execute(top_sql, top_params).fetchone()["m"]
     if not isinstance(up, int) or up < 0 or up > top:
         return err(422, "invalid", f"up_to_id must be an integer between 0 and {top}")
     with tx(g.conn):
