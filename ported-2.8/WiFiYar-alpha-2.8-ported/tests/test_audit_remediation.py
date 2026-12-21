@@ -179,7 +179,12 @@ class TestOpenSessionIdentityMigration(unittest.TestCase):
             version = int(os.path.basename(path).split("_")[0])
             versions.setdefault(version, []).append(os.path.basename(path))
         duplicates = {version: names for version, names in versions.items() if len(names) > 1}
-        self.assertEqual(duplicates, {}, f"Duplicate migration version numbers: {duplicates}; migration files: {[os.path.basename(path) for path in files]}")
+        migration_names = [os.path.basename(path) for path in files]
+        message = (
+            f"Duplicate migration version numbers: {duplicates}; "
+            f"migration files: {migration_names}"
+        )
+        self.assertEqual(duplicates, {}, message)
 
     def test_legacy_duplicate_open_rows_are_closed_before_unique_index_is_created(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -200,11 +205,11 @@ class TestOpenSessionIdentityMigration(unittest.TestCase):
                         "ended_at TEXT, end_reason TEXT);"
                     )
                 migration_path = os.path.join(
-                    original_migrations, "0027_unique_open_router_session.sql"
+                    original_migrations, "0033_unique_open_router_session.sql"
                 )
                 shutil.copyfile(
                     migration_path,
-                    os.path.join(extra_migrations, "0027_unique_open_router_session.sql")
+                    os.path.join(extra_migrations, "0033_unique_open_router_session.sql")
                 )
                 conn = db.connect(os.path.join(directory, "legacy.sqlite"))
                 db.migrate(conn)
@@ -219,7 +224,7 @@ class TestOpenSessionIdentityMigration(unittest.TestCase):
                     ]
                 )
                 self.assertEqual(
-                    db.migrate(conn, extra_migrations), ["0027_unique_open_router_session.sql"]
+                    db.migrate(conn, extra_migrations), ["0033_unique_open_router_session.sql"]
                 )
                 rows = conn.execute(
                     "SELECT ended_at,end_reason,router_session_id,hs_user FROM sessions ORDER BY id"
