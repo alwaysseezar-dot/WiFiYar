@@ -9,8 +9,10 @@ on:
       - ".github/workflows/alpha-2.8-ci.yml"
   pull_request:
     branches:
-      - alpha-2.8
-      - refactor/alpha-2.8-structure
+      - review/alpha-2.8-ported-chatgpt
+    paths:
+      - "ported-2.8/WiFiYar-alpha-2.8-ported/**"
+      - ".github/workflows/alpha-2.8-ci.yml"
   workflow_dispatch:
 
 permissions:
