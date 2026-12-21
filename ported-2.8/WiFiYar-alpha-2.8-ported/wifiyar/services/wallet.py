@@ -178,8 +178,17 @@ def adjust(conn, cfg, *, account_id, amount, reason, staff):
     if len(reason) < 3:
         raise WalletError("علت اصلاح را بنویسید.")
     pol = settings.get_all(conn)
-    if not conn.execute("SELECT 1 FROM accounts WHERE id=? AND status='active'", (account_id,)).fetchone():
-        raise WalletError("حساب پیدا نشد یا غیرفعال است.")
+    account = conn.execute(
+        "SELECT branch_id FROM accounts WHERE id=? AND status='active'", (account_id,)
+    ).fetchone()
+    if (
+        not account
+        or (
+            staff and staff["branch_id"] is not None
+            and account["branch_id"] not in (None, staff["branch_id"])
+        )
+    ):
+        raise WalletError("حساب پیدا نشد یا در شعبهٔ دیگری است.")
     if abs(amount) > pol["wallet_max_topup"]:
         raise WalletError(f"حداکثر مبلغ هر اصلاح {pol['wallet_max_topup']:,} {cfg.CURRENCY_LABEL} است.")
     with tx(conn):
