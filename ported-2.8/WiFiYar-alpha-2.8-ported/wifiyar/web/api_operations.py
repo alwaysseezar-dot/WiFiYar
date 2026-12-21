@@ -92,6 +92,8 @@ def routers_sync(rid):
 @api(perm="health.view", scope="health:read")
 def health_detail():
     """Overall health status and every component."""
+    if branch_scope() is not None:
+        return err(403, "global_scope_required", "This operation is available only to an unscoped owner or global API key")
     st, comps = health.overall(g.conn, wy().cfg)
     return ok({"status": st, "components": comps})
 
@@ -99,6 +101,8 @@ def health_detail():
 @api(perm="audit.view")
 def audit_list():
     """Audit rows after `after_id`, optionally for one action."""
+    if branch_scope() is not None:
+        return err(403, "global_scope_required", "This operation is available only to an unscoped owner or global API key")
     after, limit = page_args()
     sql = "SELECT * FROM audit_log WHERE id>?"
     p = [after]
@@ -122,6 +126,8 @@ def audit_verify():
 @api(perm="backup.manage")
 def backups_create():
     """Make a manual backup (audited)."""
+    if branch_scope() is not None:
+        return err(403, "global_scope_required", "This operation is available only to an unscoped owner or global API key")
     info = backup.create(wy().cfg, "manual", g.conn)
     audit.log(g.conn, "backup.created", "backup", info["filename"], {"size": info["size"]})
     return ok(info, 201)
@@ -130,6 +136,8 @@ def backups_create():
 @api(perm="backup.manage")
 def backups_list():
     """List the backups."""
+    if branch_scope() is not None:
+        return err(403, "global_scope_required", "This operation is available only to an unscoped owner or global API key")
     return ok(backup.list_backups(wy().cfg))
 
 # ------------------------------------------------------------------ customer API (mobile app / website)
@@ -139,6 +147,8 @@ def backups_list():
 @api(perm="settings.manage", scope="settings:read")
 def settings_get():
     """All settings with their version and labels."""
+    if branch_scope() is not None:
+        return err(403, "global_scope_required", "This operation is available only to an unscoped owner or global API key")
     return ok(
         {
             "values": settings_mod.get_all(g.conn),
@@ -151,6 +161,8 @@ def settings_get():
 @api(perm="settings.manage", scope="settings:write")
 def settings_put():
     """Change several settings at once; invalid values give 422."""
+    if branch_scope() is not None:
+        return err(403, "global_scope_required", "This operation is available only to an unscoped owner or global API key")
     try:
         diff = settings_mod.set_many(
             g.conn, body(), g.staff["username"] if g.staff else f"api:{g.api_key['name']}"
