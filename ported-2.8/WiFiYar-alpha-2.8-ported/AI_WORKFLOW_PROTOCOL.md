@@ -152,3 +152,16 @@ These rules are mandatory for future changes and test triage:
 8. **Scope guard consistency.** For ID-addressed HTML and API mutations, return the same not-found behavior for foreign/shared records when the property being changed is global. Service-layer rejection alone may prevent mutation but can still disclose a foreign record's existence through a different error response.
 9. **Protected boundaries remain unchanged.** Do not use Railway or Remote Desktop for this process. Do not modify the base branch, main, production, secrets, or `wifiyar/selftest.py` without a separately approved reason and a dedicated test plan.
 
+
+ 
+## Addendum — branch-isolation HTML routes and final regression gates (2026-12-21)
+
+1. **Guard before side effects:** For HTML handlers that create dependent records (for example, walk-in customer upsert followed by reservation creation), validate the referenced branch-owned resource before creating/upserting the account.
+2. **Preserve shared-account policy:** Shared `branch_id=NULL` accounts are readable and may participate in branch-local tab/credit workflows only where the service contract explicitly permits it. Do not accidentally deny valid shared-customer flows by using strict branch equality everywhere.
+3. **Global customer properties stay global:** Customer suspension/reactivation and password reset require an account owned by the operator's branch. A branch operator cannot mutate a shared customer's global status or password.
+4. **Reservation ownership is two-dimensional:** For decisions and payouts, check both the resource branch and account branch. Allow shared resources/accounts only where the domain service already permits them; do not infer ownership solely from one relation.
+5. **Financial HTML actions must not reveal foreign IDs:** Direct-ID operations such as withdrawal reject, order-refund payout, token revoke, charge void, reservation-refund payout, and shift review/force-close must perform the same branch not-found check before calling the service. Service-level protection remains required as a second boundary.
+6. **Test both directions:** Each branch guard test should assert (a) foreign/shared forbidden requests return the intended not-found response and do not mutate any row or ledger, and (b) the corresponding same-branch action still succeeds. This prevents a false fix that simply disables the feature.
+7. **Final CI evidence is SHA-specific:** Run #110 has 11 completed successful jobs, including 69/69 full test files on Linux Python 3.11/3.12/3.13. macOS/Python 3.12 is still queued; do not mark complete until it concludes or record explicitly as unverified when a runner is unavailable.
+8. **Release artifact gate:** Create the ZIP only after all required CI jobs are successful or all outstanding exclusions are explicitly documented. Verify archive contents, ensure `selftest.py` is unchanged, and publish the archive SHA256 in both the execution log and changelog.
+
