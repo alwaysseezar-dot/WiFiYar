@@ -332,9 +332,9 @@ def acc_reconcile():
     account_filter = ""
     account_params = []
     if branch_id is not None:
-        tx_filter = " WHERE branch_id IS NULL OR branch_id=?"
+        tx_filter = " WHERE branch_id=?"
         tx_params.append(branch_id)
-        account_filter = " AND (a.branch_id IS NULL OR a.branch_id=?)"
+        account_filter = " AND a.branch_id=?"
         account_params.append(branch_id)
     cur = g.conn.execute(
         "SELECT journal_acked_id FROM sync_cursors WHERE system=?", (system,)
@@ -381,16 +381,10 @@ def acc_reconcile():
     )
     refund_params = []
     if branch_id is not None:
-        deposit_sql += (
-            " WHERE (x.branch_id IS NULL OR x.branch_id=?) "
-            "AND (a.branch_id IS NULL OR a.branch_id=?)"
-        )
-        deposit_params.extend((branch_id, branch_id))
-        refund_res_sql += (
-            " AND (x.branch_id IS NULL OR x.branch_id=?) "
-            "AND (a.branch_id IS NULL OR a.branch_id=?)"
-        )
-        refund_food_sql += " AND (o.branch_id IS NULL OR o.branch_id=?)"
+        deposit_sql += " WHERE COALESCE(x.branch_id,a.branch_id)=?"
+        deposit_params.append(branch_id)
+        refund_res_sql += " AND COALESCE(x.branch_id,a.branch_id)=?"
+        refund_food_sql += " AND o.branch_id=?"
         refund_order_sql += " AND o.branch_id=?"
         refund_params.extend((branch_id, branch_id, branch_id))
     deposits_total = g.conn.execute(deposit_sql, deposit_params).fetchone()["d"]
@@ -402,7 +396,7 @@ def acc_reconcile():
     journal_unacked_sql = "SELECT COUNT(*) n FROM ledger_transactions WHERE id>?"
     journal_params = [acked]
     if branch_id is not None:
-        journal_unacked_sql += " AND (branch_id IS NULL OR branch_id=?)"
+        journal_unacked_sql += " AND branch_id=?"
         journal_params.append(branch_id)
     return ok({
         "system": system,
