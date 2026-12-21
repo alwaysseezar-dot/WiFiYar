@@ -87,7 +87,9 @@ _BRANCH_LOOKUPS = {
         "SELECT a.branch_id FROM devices d JOIN accounts a ON a.id=d.account_id WHERE d.id=?"
     ),
     "session": (
-        "SELECT r.branch_id FROM sessions s JOIN routers r ON r.id=s.router_id WHERE s.id=?"
+        "SELECT r.branch_id AS router_branch,a.branch_id AS account_branch "
+        "FROM sessions s JOIN routers r ON r.id=s.router_id "
+        "JOIN accounts a ON a.id=s.account_id WHERE s.id=?"
     ),
     "price_rule": (
         "SELECT r.branch_id FROM price_rules p LEFT JOIN resources r ON r.id=p.resource_id WHERE p.id=?"
@@ -126,6 +128,9 @@ def branch_access(entity, row_id, allow_global=True):
         return False
     if entity in ("reservation", "reservation_refund"):
         values = (row["resource_branch"], row["account_branch"])
+        return all(value == branch_id or (allow_global and value is None) for value in values)
+    if entity == "session":
+        values = (row["router_branch"], row["account_branch"])
         return all(value == branch_id or (allow_global and value is None) for value in values)
     return row["branch_id"] == branch_id or (allow_global and row["branch_id"] is None)
 
