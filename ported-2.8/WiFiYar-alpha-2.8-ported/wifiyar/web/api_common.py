@@ -281,7 +281,8 @@ def _staff_or_owner():
     """The signed-in staff member, or the first active owner when the call comes from an API key or a
     customer."""
     return g.staff or g.conn.execute(
-        "SELECT * FROM staff WHERE role='owner' AND active=1 ORDER BY id LIMIT 1"
+        "SELECT * FROM staff WHERE role='owner' AND active=1 AND branch_id IS NULL "
+        "ORDER BY id LIMIT 1"
     ).fetchone()
 
 def _idem(scope_prefix=""):
