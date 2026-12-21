@@ -31,11 +31,11 @@
 |---|---|---|
 | R-01 | رقابت در ثبت delta مصرف روتر | اصلاح و تست در regression کامل 3.11/3.12/3.13 موفق؛ هر سه اجرا 68/68 فایل پاس |
 | R-02 | کنترل محدودهٔ شعبه در مسیرهای مستقیم API/service | شروع نشده؛ مرحلهٔ بعدی نیازمند ماتریس endpoint/role/branch است |
-| R-03 | retry کورکورانهٔ دستور RouterOS پس از قطع اتصال مبهم | پیاده‌سازی و تست‌های effect-before-response-loss commit شده؛ اجرای CI روی HEAD جدید در انتظار |
+| R-03 | retry کورکورانهٔ دستور RouterOS پس از قطع اتصال مبهم | اصلاح و regression کامل Linux/Python 3.11/3.12/3.13 موفق؛ Windows smoke، browser و static نیز موفق؛ macOS هنوز queued |
 | R-04 | استفاده از `server=all` به‌جای سرور HotSpot پیکربندی‌شده | تصمیم محصول باز است؛ تا تعیین سیاست تغییر رفتاری انجام نشود |
 | R-05 | بازیابی lease منقضی‌شده بدون افزایش attempts | اصلاح و تست در regression کامل 3.11/3.12/3.13 موفق؛ هر سه اجرا 68/68 فایل پاس |
 | R-06 | race در درج نشست‌های فعال تکراری | اصلاح تراکنش، fallback identity و migration 0033؛ تست در regression کامل 3.11/3.12/3.13 موفق |
-| R-07 | شکاف پوشش آزمون | تست‌های R-01/R-03/R-05/R-06 اضافه و در سه نسخهٔ Python پاس شده؛ R-02 و ماتریس کامل هنوز باقی است |
+| R-07 | شکاف پوشش آزمون | تست‌های R-01/R-03/R-05/R-06 در regression کامل سه نسخهٔ Linux پاس شده؛ R-02 و ماتریس کامل هنوز باقی است |
 
 ## بستهٔ 01 — هم‌زمانی SQLite و بازیابی صف
 
@@ -84,7 +84,8 @@
 - Ubuntu/Python 3.13: موفق، `68/68 files passed in 228s`; `test_audit_remediation` موفق.
 - Static checks (reflow، compileall، check_code)، Windows smoke، Playwright، benchmark SQLite، reservation occupancy، rate-limit و portal-load 50/100 همگی موفق.
 - macOS/Python 3.12 job `156777961032` در وضعیت queued و بدون step باقی ماند؛ بنابراین macOS پاس‌شده نیست.
-- Run #26: `50803487860` برای HEAD فعلی `6c55490cc2c5320f01d9b3fdc72d540a853dcca9` در حال اجراست؛ این اجرا نخستین اعتبارسنجی R-03 است.
+- Run #26: `50803487860` بر اساس head اولیهٔ patch R-03 بود؛ در زمان بررسی، Linux/Windows/static/browser/benchmarks موفق و سه regression Linux در حال اجرا بودند.
+- Run #27: `50803690906` روی HEAD نهایی `6a8c8125cbb7442b5ad25b05a843695ec793e722` اجرا شد. سه job کامل Linux Python 3.11، 3.12 و 3.13، هر یک در مرحلهٔ `Run complete non-browser regression suite` موفق شدند. Static، Windows smoke، Playwright و benchmarkها هم موفق بودند. macOS job `156783927295` هنوز queued بود و هیچ stepی اجرا نکرد.
 
 ## وضعیت CI تاریخی مبنا (فقط مقایسه، نه تأیید اصلاحات جدید)
 
@@ -131,9 +132,9 @@
 
 1. پروندهٔ بازیابی را پیش از PR با همین SHA و وضعیت به‌روز نگه دار.
 2. Draft PR از `fix/alpha-2.8-audit-r01-r07` به `review/alpha-2.8-ported-chatgpt` باز کن.
-3. workflow را برای HEAD دقیق `6c55490cc2c5320f01d9b3fdc72d540a853dcca9` بررسی کن؛ همهٔ jobهای مرتبط و logهای خطا را بخوان.
+3. Run #27 برای HEAD دقیق `6a8c8125cbb7442b5ad25b05a843695ec793e722` را ثبت کن؛ در حال حاضر فقط macOS runner queued است. بستهٔ بعدی R-02 را پس از همین وضعیت جداگانه تست کن.
 4. در صورت شکست، فقط همان علت را با patch کوچک اصلاح کن، تست مربوطه را دوباره اجرا کن و این پرونده را با commit/run جدید به‌روزرسانی کن.
-5. پس از تأیید بستهٔ 02، از R-02 ادامه بده. R-04 تا تعیین سیاست مالک، فقط مستندسازی و تحلیل می‌شود.
+5. R-03 در سه نسخهٔ Linux و آزمون‌های اصلی CI تأیید شده است؛ از R-02 ادامه بده. R-04 تا تعیین سیاست مالک، فقط مستندسازی و تحلیل می‌شود.
 
 ## موارد ممنوع و خارج از دامنه
 
