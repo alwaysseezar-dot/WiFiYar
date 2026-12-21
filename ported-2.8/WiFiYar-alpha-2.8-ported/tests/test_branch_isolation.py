@@ -111,6 +111,9 @@ class BranchIsolation(unittest.TestCase):
         )
         self.session_a = self._session(self.router_a, "AA:BB:CC:00:00:0A", "10.5.0.10")
         self.session_b = self._session(self.router_b, "AA:BB:CC:00:00:0B", "10.5.0.11")
+        self.cross_session = self._session(
+            self.router_a, "AA:BB:CC:00:00:0C", "10.5.0.12", account_id=self.account_b
+        )
 
     def tearDown(self):
         self.e.close()
@@ -124,16 +127,17 @@ class BranchIsolation(unittest.TestCase):
         )
         return cur.lastrowid
 
-    def _session(self, router, mac, ip):
-        reconcile.ensure_ra(self.conn, router, self.shared_account)
-        ra = reconcile.get_ra(self.conn, router, self.shared_account)
-        device_id = reconcile.touch_device(self.conn, self.shared_account, mac, ip)
+    def _session(self, router, mac, ip, account_id=None):
+        account_id = account_id or self.shared_account
+        reconcile.ensure_ra(self.conn, router, account_id)
+        ra = reconcile.get_ra(self.conn, router, account_id)
+        device_id = reconcile.touch_device(self.conn, account_id, mac, ip)
         now = util.iso()
         cur = self.conn.execute(
             "INSERT INTO sessions(account_id,device_id,router_id,hs_user,router_session_id,mac,ip,"
             "started_at,last_seen_at,bytes_in,bytes_out,uptime_s) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
             (
-                self.shared_account, device_id, router["id"], ra["hs_user"],
+                account_id, device_id, router["id"], ra["hs_user"],
                 "*branch-" + str(router["id"]), mac, ip, now, now, 10, 20, 30
             )
         )
@@ -155,6 +159,7 @@ class BranchIsolation(unittest.TestCase):
         sessions_a = self.client_a.get("/api/v1/sessions").get_json()["data"]
         self.assertIn(self.session_a, {row["id"] for row in sessions_a})
         self.assertNotIn(self.session_b, {row["id"] for row in sessions_a})
+        self.assertNotIn(self.cross_session, {row["id"] for row in sessions_a})
 
         reservations_a = self.client_a.get("/api/v1/reservations").get_json()["data"]
         self.assertIn(self.reservation_a["id"], {row["reservation_id"] for row in reservations_a})
