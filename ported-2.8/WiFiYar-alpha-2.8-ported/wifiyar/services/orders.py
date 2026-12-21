@@ -42,6 +42,19 @@ def create_order(conn, cfg, *, channel, plan_id, account_id=None, quantity=1, ki
         raise OrderError("plan not available")
     if not plan["sell_online" if channel == "online" else "sell_cashier"]:
         raise OrderError("plan not sold on this channel")
+    if branch_id is None:
+        branch_id = plan["branch_id"]
+    account = (
+        conn.execute("SELECT branch_id FROM accounts WHERE id=?", (account_id,)).fetchone()
+        if account_id else None
+    )
+    if account_id and not account:
+        raise OrderError("account not found")
+    if account and account["branch_id"] is not None:
+        if branch_id is not None and account["branch_id"] != branch_id:
+            raise OrderError("account and plan belong to different branches")
+        if branch_id is None:
+            branch_id = account["branch_id"]
     if branch_id is not None and plan["branch_id"] not in (None, branch_id):
         raise OrderError("plan not available at this branch")
     list_total = plan["price"] * quantity
