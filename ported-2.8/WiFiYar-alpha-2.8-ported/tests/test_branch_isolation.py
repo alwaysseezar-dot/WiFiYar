@@ -60,8 +60,12 @@ class BranchIsolation(unittest.TestCase):
             "customer-pass-1", branch_id=None
         )
 
-        self.plan_a = self.e.plan(code="branch-a-plan", branch_id=self.branch_a)
-        self.plan_b = self.e.plan(code="branch-b-plan", branch_id=self.branch_b)
+        self.plan_a = self.e.plan(
+            code="branch-a-plan", name="Branch A Plan", branch_id=self.branch_a
+        )
+        self.plan_b = self.e.plan(
+            code="branch-b-plan", name="Branch B Plan", branch_id=self.branch_b
+        )
         self.order_a, _, _ = orders.sell_at_cashier(
             self.conn, self.e.cfg, self.manager_a, plan_id=self.plan_a,
             payment_method="cash", account_id=self.account_a
@@ -344,8 +348,8 @@ class BranchIsolation(unittest.TestCase):
         plans_page = self.client_a.get("/admin/plans")
         self.assertEqual(plans_page.status_code, 200)
         plans_html = plans_page.get_data(as_text=True)
-        self.assertIn("branch-a-plan", plans_html)
-        self.assertNotIn("branch-b-plan", plans_html)
+        self.assertIn("Branch A Plan", plans_html)
+        self.assertNotIn("Branch B Plan", plans_html)
 
         staff_page = self.owner_client_a.get("/admin/staff")
         self.assertEqual(staff_page.status_code, 200)

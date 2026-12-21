@@ -70,15 +70,11 @@ def public_quote():
         return err(429, "rate_limited", "Too many requests")
     a = request.args
     resource_id = a.get("resource") or a.get("resource_id")
-    try:
-        resource = resv.resolve_resource(g.conn, resource_id)
-    except resv.ResError as error:
-        return err(422, "invalid", str(error))
     return ok(
         resv.quote(
             g.conn,
             wy().cfg,
-            resource["id"],
+            resource_id,
             a.get("start"),
             minutes=a.get("minutes", type=int),
             hours=a.get("hours", type=float),
@@ -205,7 +201,7 @@ def reservations_list():
         sql += " AND starts_at>=? AND starts_at<?"
         p += [lo, hi]
     after, limit = page_args()
-    rows = g.conn.execute(sql + " AND id>? ORDER BY id LIMIT ?", (*p, after, limit)).fetchall()
+    rows = g.conn.execute(sql + " AND r.id>? ORDER BY r.id LIMIT ?", (*p, after, limit)).fetchall()
     return ok([res_dict(r) for r in rows], next_after_id=rows[-1]["id"] if rows else after)
 
 @bp.post("/reservations")
