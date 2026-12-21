@@ -1,0 +1,7 @@
+{% extends "portal/base.html" %}{% block body %}{# Where the customer lands after the bank. The result comes from the server's own verification, never from the URL. #}
+<div class="card">{% if state=='success' %}<h2>پرداخت موفق ✓</h2><p>{% if reservation %}پیش‌پرداخت رزرو شما ثبت شد.{% else %}اعتبار شما فعال شد.{% endif %}</p>{% if reservation %}<p class="mut">کد پیگیری رزرو: <span class="ltr">{{ reservation.public_id }}</span></p>{% endif %}
+{% if order %}<p class="mut">شماره سفارش: <span class="ltr">{{ order.public_id }}</span></p>{% endif %}
+{% elif state=='pending' %}<h2>در حال تأیید پرداخت…</h2><p>نتیجه پرداخت هنوز قطعی نشده است. اگر مبلغ از حساب شما کسر شده، تا چند دقیقه دیگر به‌صورت خودکار اعتبار فعال می‌شود؛ در غیر این صورت مبلغ توسط بانک برگشت می‌خورد.</p>
+{% elif state=='failed' %}<h2>پرداخت ناموفق</h2><p>پرداخت انجام نشد یا لغو شد. مبلغی از شما کسر نشده است؛ اگر کسر شده، توسط بانک برگردانده می‌شود.</p>
+{% else %}<h2>تراکنش نامعتبر</h2>{% endif %}
+<p><a class="btn" href="/portal/account">بازگشت به حساب</a></p></div>{% endblock %}

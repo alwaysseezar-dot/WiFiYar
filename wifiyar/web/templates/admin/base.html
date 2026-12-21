@@ -1,0 +1,16 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>{% block title %}مدیریت{% endblock %} · {{ cfg.BRAND }}</title><link rel="stylesheet" href="/static/app.css"></head><body>{# Layout of every staff page. The menu is filtered with can(); that only hides links, the server checks the role on every route. #}
+{% if staff %}{% set cur = request.path %}
+{% set primary = [('/admin/seats', 'حاضرین', 'seats.manage'), ('/admin/queue', 'صف سفارش', 'queue.manage'), ('/admin/pos', 'صندوق', 'sales.create'), ('/admin/shift', 'شیفت', 'shifts.close')] %}
+{% set menu_groups = [('کار روزانه', [('/admin/', 'داشبورد', 'dashboard.view'), ('/admin/tab', 'بدهی/کافه', 'tab.manage'), ('/admin/reservations', 'رزروها', 'reservations.view'), ('/admin/customers', 'مشتریان', 'customers.view'), ('/admin/sessions', 'آنلاین‌ها', 'sessions.view'), ('/admin/tokens', 'توکن‌ها', 'tokens.view')]),
+ ('فروش و گزارش', [('/admin/orders', 'فروش', 'sales.view'), ('/admin/withdrawals', 'برداشت اعتبار', 'wallet.payout'), ('/admin/shifts', 'شیفت‌ها', 'shifts.view_all'), ('/admin/reports', 'گزارش‌ها', 'reports.view')]),
+ ('مدیریت', [('/admin/settings', 'تنظیمات', 'settings.manage'), ('/admin/plans', 'بسته‌ها', 'plans.view'), ('/admin/staff', 'کاربران', 'staff.manage')]),
+ ('سیستم', [('/admin/routers', 'روترها', 'routers.view'), ('/admin/health', 'سلامت', 'health.view'), ('/admin/payments/review', 'پرداخت‌های مشکوک', 'payments.review'), ('/admin/audit', 'ممیزی', 'audit.view'), ('/admin/backups', 'پشتیبان', 'backup.manage')]),
+ ('حساب من', [('/admin/password', 'رمز', 'x'), ('/admin/2fa', 'امنیت', 'x')])] %}
+<div class="top"><div class="wrap"><a class="brand" href="/admin/">{{ cfg.BRAND }}</a><div class="nav">
+{% for href, label, perm in primary %}{% if can(perm) %}<a href="{{ href }}"{% if cur == href or cur.startswith(href ~ '/') %} class="on" aria-current="page"{% endif %}>{{ label }}</a>{% endif %}{% endfor %}
+<details class="menu"><summary>بیشتر</summary><div class="menu-panel"><div class="menu-who mut">{{ staff.username }} ({{ role_labels[staff.role] }})</div>
+{% for title, items in menu_groups %}{% set ns = namespace(shown=[]) %}{% for href, label, perm in items %}{% if (perm == 'x' or can(perm)) and not (href == '/admin/plans' and can('settings.manage')) %}{% set ns.shown = ns.shown + [(href, label)] %}{% endif %}{% endfor %}
+{% if ns.shown %}<h3>{{ title }}</h3>{% for href, label in ns.shown %}<a href="{{ href }}"{% if cur == href or (href != '/admin/' and cur.startswith(href ~ '/')) %} class="on" aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}{% endif %}{% endfor %}
+</div></details></div>
+<div class="who"><span class="mut">{{ staff.username }} ({{ role_labels[staff.role] }})</span><form class="inline" method="post" action="/admin/logout">{{ csrf_field() }}<button class="ghost small">خروج</button></form></div></div></div>{% endif %}
+<div class="wrap">{% for c,m in get_flashed_messages(with_categories=true) %}<div class="flash {{ c }}">{{ m }}</div>{% endfor %}{% block body %}{% endblock %}</div><script src="/static/app.js"></script></body></html>

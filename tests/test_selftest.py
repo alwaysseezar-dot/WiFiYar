@@ -1,0 +1,294 @@
+"""The guided self-test, run end to end against the fake router with a SIMULATED PERSON (answers, cable pulls, router power cycle).
+What cannot be proven here: how a real RouterOS answers the extra read-only commands, and real phones. The logic and the report can."""
+import json, os, re, unittest
+from tests.support.env import Env
+from wifiyar import preflight, selftest
+
+class Sim:
+    """Virtual clock + scripted person. sleep() moves the fake router's time forward."""
+    def __init__(self, env):
+        self.e, self.t, self.n, self.app_up, self.wan_up, self.stopped_at = env, 0.0, 0, True, True, None
+        env.router.extra = {"/interface/print": lambda a,
+            q: [{"name": "ether1", "running": "true" if self.wan_up else "false"}],
+                            "/ip/address/print": [{"interface": "bridge-guest", "address": "10.5.0.1/24"}]}
+    def clock(self):
+        return self.t
+    def sleep(self, s):
+        self.e.router.advance(int(s))
+        self.t += s
+        if self.stopped_at is not None and self.t - self.stopped_at >= 40:
+            self.stopped_at = None
+            self.e.router.start()
+            self.e.router.reboot()
+    def ask(self, prompt, valid="yns"):
+        return "y"
+    def text(self, prompt):
+        return ""
+    def pause(self, msg):
+        if "device is connected" in msg:
+            self.n += 1
+            self.e.router.add_host("AA:BB:CC:00:00:%02X" % self.n, "10.5.0.%d" % (10 + self.n))
+        elif "unplugged the power" in msg:
+            self.e.router.stop()
+            self.stopped_at = self.t
+        elif "unplugged it" in msg:
+            self.wan_up = False
+        elif "plugged it in" in msg:
+            self.wan_up = True
+        elif "both are stopped" in msg:
+            self.app_up = False
+    def tcp_open(self, host, port, timeout=3):
+        return True if port == self.e.router.port else self.app_up
+    def hooks(self):
+        return dict(ask=self.ask, text=self.text, pause=self.pause, sleep=self.sleep, clock=self.clock,
+            tcp_open=self.tcp_open, ping=lambda h: True,
+                    http_get=lambda url, timeout=6: (200, url, "ok"), local_ip=lambda h: "192.168.88.253", say=lambda m: None)
+
+class TestSelfTest(unittest.TestCase):
+    def setUp(self):
+        self.e = Env(PUBLIC_BASE_URL="http://192.168.88.253:5000")
+        self.e.router.walled_ip = ["192.168.88.253"]
+        self.out = os.path.join(self.e.dir, "st")
+    def tearDown(self):
+        self.e.close()
+
+    def run_st(self, **kw):
+        sim = Sim(self.e)
+        code, base = selftest.run(self.e.cfg, self.e.conn, outdir=self.out, **{**sim.hooks(), **kw})
+        return sim, code, base
+    @staticmethod
+    def status(base):
+        return {s["id"]: s["status"] for s in json.load(open(base + ".json", encoding="utf-8"))["steps"]}
+
+    def test_full_guided_run_with_a_cooperative_person(self):
+        sim, code, base = self.run_st()
+        st = self.status(base)
+        for sid in (
+            "t3_limit",
+            "t3_speed",
+            "t3_device_limit",
+            "t3_device_swap",
+            "t3_suspend",
+            "t4_wan_down",
+            "t4_wan_back",
+            "t4_power",
+            "t4_power_cfg",
+            "t4_power_uptime",
+            "t4_limit_no_app",
+            "cleanup"
+        ):
+            # the simulated person typed no numbers
+            if sid == "t3_speed":
+                continue
+            self.assertEqual(st[sid], "ok", (sid, st.get(sid)))
+        self.assertEqual(st["t3_speed"], "skip")
+        self.assertEqual(st["pf_walled"], "ok")                    # IP portal -> dst-address entry is recognised (was a false FAIL)
+        self.assertEqual(st["t4_app_stopped"], "ok")
+        self.assertEqual(self.e.router.users, {}, "test users must be removed from the router")
+        self.assertEqual(self.e.router.profiles.get("zz_selftest"), None)
+
+    def test_report_has_no_secrets_and_is_saved(self):
+        sim, code, base = self.run_st(sections="0,1")
+        md = open(base + ".md", encoding="utf-8").read()
+        js = open(base + ".json", encoding="utf-8").read()
+        for blob in (md, js):
+            self.assertNotIn("s3cret", blob)
+            self.assertNotIn(self.e.cfg.SECRET_KEY, blob)
+        self.assertIn("# WifiYar self-test report", md)
+        self.assertIn("Summary", md)
+
+    def test_non_interactive_run_never_asks(self):
+        def boom(*a, **k):
+            raise AssertionError("asked a question in --auto mode")
+        sim, code, base = self.run_st(interactive=False, ask=boom, text=boom, pause=boom)
+        st = self.status(base)
+        self.assertEqual(st["s3_skip"], "skip")
+        self.assertEqual(st["s4_skip"], "skip")
+        self.assertEqual(st["m_wifi_names"], "skip")
+
+    def test_wrong_limit_enforcement_is_reported_as_failure(self):
+        # a router that ignores limit-uptime
+        sim = Sim(self.e)
+        real = self.e.router._enforce
+        self.e.router._enforce = lambda u: None
+        code, base = selftest.run(self.e.cfg, self.e.conn, outdir=self.out, sections="3", **sim.hooks())
+        st = self.status(base)
+        self.assertEqual(st["t3_limit"], "fail")
+        self.assertEqual(code, 2)
+        self.e.router._enforce = real
+
+    def test_cleanup_removes_leftovers(self):
+        ad = self.e.adapter()
+        ad.ensure_profile("zz_selftest", 1000, 500, 1)
+        ad.upsert_user("zz_selftest_u1", "zz_selftest", 60, None, False, password="1")
+        sim, code, base = self.run_st(cleanup_only=True)
+        self.assertEqual(self.e.router.users, {})
+        self.assertEqual(self.status(base)["cleanup"], "ok")
+
+    def test_unreadable_router_password_is_a_clear_failure(self):
+        self.e.conn.execute("UPDATE routers SET secret_ref='enc:garbage'")
+        sim, code, base = self.run_st()
+        self.assertEqual(code, 2)
+        self.assertEqual(self.status(base)["router_secret"], "fail")
+
+    def test_redact_hides_passwords_and_long_tokens(self):
+        t = selftest.redact("password=abc123 MASTER_KEY: zzz token=Q " + "A" * 40)
+        self.assertNotIn("abc123", t)
+        self.assertNotIn("zzz", t)
+        self.assertNotIn("A" * 40, t)
+
+    def test_preflight_walled_garden_for_ip_portal_uses_dst_address_in_the_hint(self):
+        self.e.router.walled_ip = []
+        c = {k["id"]: k for k in preflight.run(self.e.adapter(), self.e.routerrow(), self.e.cfg)}
+        self.assertEqual(c["walled"]["status"], "fail")
+        self.assertIn("dst-address=192.168.88.253", c["walled"]["hint"])
+
+    def test_launchers_exist_and_cli_has_the_command(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        self.assertIn(
+            "-File \"%~dp0windows\\Run-SelfTest.ps1\"",
+            open(os.path.join(root, "Run-SelfTest.bat"), encoding="ascii").read()
+        )
+        self.assertIn('"selftest"', open(os.path.join(root, "wifiyar", "cli.py"), encoding="utf-8").read())
+
+    def fake_fasttrack(self, sim, **rule):
+        rows = [{".id": "*F1", "action": "fasttrack-connection", "disabled": "false", **rule}]
+        def setter(a, q):
+            for r in rows:
+                if r[".id"] == a[".id"]:
+                    r.update({k: v for k, v in a.items() if k != ".id"})
+            return []
+        self.e.router.extra["/ip/firewall/filter/print"] = rows
+        self.e.router.extra["/ip/firewall/filter/set"] = setter
+        return rows
+
+    def test_fasttrack_is_reported_and_not_changed_without_a_person(self):
+        sim = Sim(self.e)
+        rows = self.fake_fasttrack(sim)
+        code, base = selftest.run(
+            self.e.cfg,
+            self.e.conn,
+            outdir=self.out,
+            sections="1",
+            interactive=False,
+            **{k: v for k, v in sim.hooks().items() if k not in ("ask", "text", "pause")}
+        )
+        steps = {s["id"]: s for s in json.load(open(base + ".json", encoding="utf-8"))["steps"]}
+        self.assertEqual(steps["fasttrack"]["status"], "warn")
+        self.assertIn("router-fasttrack", steps["fasttrack"]["hint"])
+        self.assertNotIn("in-interface", rows[0])
+        self.assertEqual(steps["ros"]["status"] in ("ok", "info"), True)             # an older RouterOS alone is no longer a warning
+
+    def test_fasttrack_fix_is_offered_and_works_and_keeps_staff_traffic_fast(self):
+        sim = Sim(self.e)
+        rows = self.fake_fasttrack(sim)
+        code, base = selftest.run(self.e.cfg, self.e.conn, outdir=self.out, sections="1",
+            **sim.hooks())            # the simulated person answers y
+        steps = {s["id"]: s for s in json.load(open(base + ".json", encoding="utf-8"))["steps"]}
+        self.assertEqual(steps["fasttrack"]["status"], "ok")
+        self.assertEqual(
+            (rows[0]["in-interface"], rows[0]["out-interface"]), ("!bridge-guest", "!bridge-guest")
+        )
+
+    def test_fasttrack_rules_with_their_own_interface_conditions_are_left_alone(self):
+        sim = Sim(self.e)
+        rows = self.fake_fasttrack(sim, **{"in-interface-list": "LAN"})
+        ad = self.e.adapter()
+        self.assertEqual(ad.exclude_guest_from_fasttrack(), ([], ["*F1"]))
+        self.assertNotIn("in-interface", rows[0])
+        rows[0].pop("in-interface-list")
+        self.assertEqual(ad.exclude_guest_from_fasttrack(), (["*F1"], []))
+        self.assertEqual(ad.exclude_guest_from_fasttrack(), ([], []), "already safe: nothing to do")
+        rows[0]["disabled"] = "true"
+        rows[0].update({"in-interface": "x", "out-interface": "y"})
+        self.assertEqual(ad.fasttrack_rules(), [], "a disabled rule is not a problem")
+
+    def test_the_real_router_message_for_the_one_device_rule_counts_as_refused(self):
+        from wifiyar.routeros.api import RouterOSTrap
+        from unittest import mock
+        sim = Sim(self.e)
+        AdapterCls = type(self.e.adapter())
+        real = AdapterCls.login
+        calls = {"n": 0}
+        def login(me, user, pw, ip, mac):
+            calls["n"] += 1
+            if calls["n"] == 3:
+                raise RouterOSTrap("no more sessions are allowed for user " + user)
+            return real(me, user, pw, ip, mac)
+        with mock.patch.object(AdapterCls, "login", login):
+            code, base = selftest.run(self.e.cfg, self.e.conn, outdir=self.out, sections="3", **sim.hooks())
+        self.assertEqual(self.status(base)["t3_device_limit"], "ok")
+
+    def test_one_device_check_is_inconclusive_when_login_fails_for_another_reason(self):
+        from wifiyar.routeros.api import RouterOSTrap
+        from unittest import mock
+        sim = Sim(self.e)
+        AdapterCls = type(self.e.adapter())
+        real = AdapterCls.login
+        calls = {"n": 0}
+        def login(me, user, pw, ip, mac):
+            calls["n"] += 1
+            # what the real router said for the second device
+            if calls["n"] >= 3 and user == "zz_selftest_u2":
+                raise RouterOSTrap("unknown host IP " + ip)
+            return real(me, user, pw, ip, mac)
+        with mock.patch.object(AdapterCls, "login", login):
+            code, base = selftest.run(self.e.cfg, self.e.conn, outdir=self.out, sections="3", **sim.hooks())
+        st = self.status(base)
+        self.assertEqual(
+            st["t3_device_limit"], "warn", "a refusal for the wrong reason must not count as a pass"
+        )
+        self.assertEqual(st["t3_device_swap"], "skip")
+
+    def test_picking_a_device_retries_and_ignores_devices_with_an_old_ip(self):
+        # stale home-modem address: cannot log in
+        sim = Sim(self.e)
+        self.e.router.add_host("AA:AA:AA:00:00:01", "192.168.1.5")
+        prompts = []
+        orig = sim.ask
+        sim.ask = lambda prompt, valid="yns": (prompts.append(prompt) or orig(prompt, valid))
+        code, base = selftest.run(self.e.cfg, self.e.conn, outdir=self.out, sections="3", **sim.hooks())
+        st = self.status(base)
+        self.assertEqual(
+            st["t3_limit"], "ok", "the real device must be found even though an old-IP host is listed first"
+        )
+
+    def test_stray_enter_cannot_skip_the_stop_the_app_step(self):
+        # person pressed Enter WITHOUT closing the app
+        sim = Sim(self.e)
+        sim.pause = lambda msg: Sim.pause(sim, msg) if "both are stopped" not in msg else None
+        answers = []
+        orig = sim.ask
+        def ask(prompt, valid="yns"):
+            # now they really close it
+            if "STILL answers" in prompt:
+                answers.append(prompt)
+                sim.app_up = False
+                return "y"
+            return orig(prompt, valid)
+        sim.ask = ask
+        code, base = selftest.run(self.e.cfg, self.e.conn, outdir=self.out, sections="4", **sim.hooks())
+        st = self.status(base)
+        self.assertEqual(len(answers), 1)
+        self.assertEqual(st["t4_app_stopped"], "ok")
+
+    def test_requirements_install_tzdata_on_windows_only(self):
+        req = open(
+            os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "requirements.txt"),
+            encoding="utf-8"
+        ).read()
+        self.assertIn('tzdata>=2024.1; sys_platform == "win32"', req)
+        self.assertIn('gunicorn>=25.1; sys_platform != "win32"', req)
+
+    def test_the_service_unit_option_needs_the_gunicorn_that_has_it(self):
+        """R-305: `--no-control-socket` exists only from gunicorn 25.1; an older gunicorn refuses to start."""
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        unit = open(os.path.join(root, "deploy", "wifiyar-web.service"), encoding="utf-8").read()
+        req = open(os.path.join(root, "requirements.txt"), encoding="utf-8").read()
+        if "--no-control-socket" in unit:
+            m = re.search(r"gunicorn>=(\d+)\.(\d+)", req)
+            self.assertIsNotNone(m, "requirements.txt must name a minimum gunicorn")
+            self.assertGreaterEqual((int(m.group(1)), int(m.group(2))), (25, 1))
+
+if __name__ == "__main__":
+    unittest.main()

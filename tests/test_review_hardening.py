@@ -1,0 +1,283 @@
+"""Security review follow-up: staff JSON login limited like /admin, 2FA enforced on the JSON API, webhook SSRF, a failing Telegram/webhook must not stall the single
+worker, NAT-safe API throttles, durable commits, guest-isolation self-test check, no phone numbers in access logs."""
+import os, sqlite3, tempfile, unittest
+from unittest import mock
+import requests
+from tests.support.web import WebEnv
+from wifiyar import db, telegram, util, webhooks
+from wifiyar.selftest import _guest_isolated
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+def read(rel):
+    with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+        return fh.read()
+
+class TestDeployFiles(unittest.TestCase):
+    def test_staff_json_login_has_the_same_allow_list_as_admin(self):
+        s = read("deploy/nginx.conf")
+        self.assertRegex(s, r"location /api/v1/auth/ \{[^}]*deny all;")
+        self.assertRegex(s, r"location /admin \{[^}]*deny all;")
+        i = read("deploy/install-server.sh")        # the allow lines come from a shell variable here
+        self.assertIn("location /api/v1/auth/ {\n${allow_lines}    deny all;", i)
+        self.assertIn("location /admin {\n${allow_lines}    deny all;", i)
+    def test_new_installs_require_2fa_for_owner_and_manager(self):
+        self.assertIn("REQUIRE_2FA_ROLES=owner,manager", read("deploy/install-server.sh"))
+        self.assertIn("REQUIRE_2FA_ROLES=owner,manager", read("deploy/.env.example"))
+    def test_access_logs_do_not_carry_the_query_string(self):
+        self.assertIn("%(U)s", read("deploy/wifiyar-web.service"))
+        self.assertNotIn("%(r)s", read("deploy/wifiyar-web.service"))
+        self.assertNotIn("%(q)s", read("deploy/wifiyar-web.service"))
+        for rel in ("deploy/nginx.conf", "deploy/install-server.sh"):
+            s = read(rel)
+            self.assertIn("log_format wifiyar_noquery", s)
+            self.assertIn("$uri", s.replace("\\$uri", "$uri"))
+            self.assertNotIn(
+                "$request ",
+                s.replace("\\$request", "$request").split("log_format", 1)[1].split(";", 1)[0] + " "
+            )
+    def test_systemd_units_are_hardened(self):
+        for rel in ("deploy/wifiyar-web.service", "deploy/wifiyar-worker.service"):
+            s = read(rel)
+            for k in (
+                "NoNewPrivileges=true",
+                "ProtectSystem=strict",
+                "ProtectHome=",
+                "CapabilityBoundingSet=",
+                "RestrictAddressFamilies=",
+                "PrivateDevices=true"
+            ):
+                self.assertIn(k, s, rel)
+    def test_the_mikrotik_template_protects_the_guest_bridge(self):
+        s = read("mikrotik/wifiyar-setup.rsc")
+        self.assertNotIn("bridge-lan", s)
+        self.assertIn("chain=forward in-interface=bridge-guest out-interface-list=LAN action=drop", s)
+        self.assertIn(
+            "in-interface=bridge-guest protocol=tcp dst-port=21,22,23,8291,8728,8729 action=drop", s
+        )
+        self.assertIn("on-error=", s)      # place-before=0 fails on an empty chain: every rule has a fallback
+
+class TestDurability(unittest.TestCase):
+    def test_commits_are_synced_to_disk(self):
+        with tempfile.TemporaryDirectory() as d:
+            c = db.connect(os.path.join(d, "t.db"))
+            try:
+                self.assertEqual(c.execute("PRAGMA synchronous").fetchone()[0], 2)      # 2 = FULL
+            finally:
+                c.close()
+
+class TestGuestIsolationCheck(unittest.TestCase):
+    def test_detects_a_forward_drop_from_the_guest_bridge(self):
+        drop = {"chain": "forward", "action": "drop", "in-interface": "bridge-guest",
+                "out-interface-list": "LAN", "disabled": "false"}
+        self.assertTrue(_guest_isolated([drop], "bridge-guest"))
+        self.assertFalse(_guest_isolated([dict(drop, disabled="true")], "bridge-guest"))
+        self.assertFalse(_guest_isolated([dict(drop, chain="input")], "bridge-guest"))
+        self.assertFalse(_guest_isolated([dict(drop, **{"in-interface": "bridge"})], "bridge-guest"))
+        self.assertFalse(
+            _guest_isolated([{"chain": "forward", "action": "fasttrack-connection"}], "bridge-guest")
+        )
+        self.assertFalse(_guest_isolated(None, "bridge-guest"))
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.e = WebEnv(gateway=False)
+        self.e.add_staff("own", "owner")
+        self.e.add_staff("ca", "cashier")
+    def tearDown(self):
+        self.e.close()
+    @property
+    def cfg(self):
+        return self.e.app.extensions["wy"].cfg
+
+class TestApiTwoFactor(Base):
+    def test_a_required_role_cannot_use_the_json_api_without_2fa(self):
+        self.cfg.REQUIRE_2FA_ROLES = ["cashier"]
+        ca = self.e.client()
+        ca.staff_login("ca")
+        r = ca.get("/api/v1/me")
+        self.assertEqual(r.status_code, 403)
+        self.assertIn("two_factor_required", r.get_data(as_text=True))
+        o = self.e.client()
+        o.staff_login("own")
+        self.assertEqual(o.get("/api/v1/me").status_code, 200, "a role that is not required is not affected")
+    def test_nothing_changes_when_no_role_is_required(self):
+        self.cfg.REQUIRE_2FA_ROLES = []
+        ca = self.e.client()
+        ca.staff_login("ca")
+        self.assertEqual(ca.get("/api/v1/me").status_code, 200)
+    def test_a_required_role_with_2fa_on_is_let_in(self):
+        self.cfg.REQUIRE_2FA_ROLES = ["cashier"]
+        self.e.conn.execute("UPDATE staff SET totp_enabled=1 WHERE username='ca'")
+        ca = self.e.client()
+        # sign in is refused without a code (the account has 2FA), so open the session by the database the way
+        # the panel would
+        from wifiyar import security
+        sid = self.e.conn.execute("SELECT id FROM staff WHERE username='ca'").fetchone()[0]
+        tok = security.create_session(self.e.conn, "staff", sid, "127.0.0.1", "ua", 3600, None)
+        ca.c.set_cookie("wy_staff", tok)
+        self.assertEqual(ca.get("/api/v1/me").status_code, 200)
+
+class TestWebhookSsrf(Base):
+    def post(self, url):
+        if not hasattr(self, "_o"):
+            self._o = self.e.client()
+            self._o.staff_login("own")
+        o = self._o
+        return o.jpost("/api/v1/webhooks", {"name": "x", "url": url, "events": "*"})
+    def test_internal_addresses_are_refused(self):
+        for url in (
+            "http://127.0.0.1/hook",
+            "http://127.0.0.1:8000/admin",
+            "http://localhost/hook",
+            "http://169.254.169.254/latest/meta-data/",
+            "http://10.99.0.1/hook",
+            "http://192.168.88.1/hook",
+            "http://[::1]/hook",
+            "http://[::ffff:127.0.0.1]/hook",
+            "http://0.0.0.0/hook",
+            "http://user:pw@8.8.8.8/hook",
+            "ftp://8.8.8.8/hook",
+            "http:///hook",
+        ):
+            self.assertEqual(self.post(url).status_code, 422, url)
+    def test_a_public_address_is_accepted(self):
+        self.assertEqual(self.post("https://8.8.8.8/hook").status_code, 201)
+    def test_the_owner_can_opt_in_to_private_addresses(self):
+        self.cfg.WEBHOOK_ALLOW_PRIVATE = True
+        self.assertEqual(self.post("http://127.0.0.1:9/hook").status_code, 201)
+    def test_delivery_rechecks_the_address(self):
+        self.cfg.WEBHOOK_ALLOW_PRIVATE = True
+        self.assertEqual(self.post("http://127.0.0.1:9/hook").status_code, 201)
+        self.cfg.WEBHOOK_ALLOW_PRIVATE = False
+        self.e.conn.execute(
+            "INSERT INTO webhook_outbox(endpoint_id,event_id,event_type,payload,next_attempt_at,created_at) VALUES(1,'e1','t','{}',?,?)",
+            (util.iso(), util.iso())
+        )
+        with mock.patch("wifiyar.webhooks.requests.post") as post:
+            st = webhooks.deliver_due(self.e.conn, self.cfg)
+        post.assert_not_called()
+        self.assertEqual(st["retry"], 1)
+        self.assertIn("private", self.e.conn.execute("SELECT last_error FROM webhook_outbox").fetchone()[0])
+
+class TestStalledDestinationsDoNotStallTheWorker(Base):
+    def add_outbox(self, ep_url="https://8.8.8.8/hook", n=3):
+        eid = self.e.conn.execute(
+            "INSERT INTO webhook_endpoints(name,url,secret_ref,created_at) VALUES('a',?,'x',?)", (ep_url, util.iso())
+        ).lastrowid
+        from wifiyar import secrets_store
+        self.e.conn.execute(
+            "UPDATE webhook_endpoints SET secret_ref=? WHERE id=?", (secrets_store.encrypt(self.cfg.MASTER_KEY, "whsec_x"), eid)
+        )
+        for i in range(n):
+            self.e.conn.execute(
+                "INSERT INTO webhook_outbox(endpoint_id,event_id,event_type,payload,next_attempt_at,created_at) VALUES(?,?,?,?,?,?)",
+                (eid, f"ev{i}", "t", "{}", util.iso(), util.iso())
+            )
+        return eid
+    def test_an_unreachable_webhook_is_tried_once_per_run(self):
+        self.add_outbox(n=5)
+        with mock.patch(
+            "wifiyar.webhooks.requests.post", side_effect=requests.ConnectionError("down")
+        ) as post:
+            st = webhooks.deliver_due(self.e.conn, self.cfg)
+        self.assertEqual(post.call_count, 1)
+        self.assertEqual(st["retry"], 1)
+        self.assertEqual(
+            self.e.conn.execute("SELECT COUNT(*) FROM webhook_outbox WHERE status='pending' AND attempts=0").fetchone()[0], 4,
+            "the rest of the queue is untouched, not burned"
+        )
+    def test_a_slow_endpoint_does_not_block_the_other_one(self):
+        self.add_outbox(n=2)
+        self.add_outbox("https://1.1.1.1/hook", n=1)
+        calls = []
+        def fake(url, **kw):
+            calls.append(url)
+            if "8.8.8.8" in url:
+                raise requests.Timeout("slow")
+            r = mock.Mock()
+            r.status_code = 200
+            return r
+        with mock.patch("wifiyar.webhooks.requests.post", side_effect=fake):
+            st = webhooks.deliver_due(self.e.conn, self.cfg)
+        self.assertEqual(sorted(calls), ["https://1.1.1.1/hook", "https://8.8.8.8/hook"])
+        self.assertEqual((st["delivered"], st["retry"]), (1, 1))
+    def test_a_successful_endpoint_still_delivers_everything(self):
+        self.add_outbox(n=4)
+        ok = mock.Mock()
+        ok.status_code = 204
+        with mock.patch("wifiyar.webhooks.requests.post", return_value=ok) as post:
+            st = webhooks.deliver_due(self.e.conn, self.cfg)
+        self.assertEqual((post.call_count, st["delivered"]), (4, 4))
+
+class TestTelegramCircuitBreaker(unittest.TestCase):
+    def setUp(self):
+        self.e = WebEnv(
+            gateway=False, TELEGRAM_TOKEN="TKN", TELEGRAM_CHAT_IDS="-1001", TELEGRAM_API_BASE="http://tg.invalid"
+        )
+        self.cfg = self.e.app.extensions["wy"].cfg
+        for i in range(5):
+            telegram.enqueue(self.e.conn, self.cfg, f"m{i}")
+    def tearDown(self):
+        self.e.close()
+    def test_a_network_failure_stops_the_run_and_pauses_polling_too(self):
+        with mock.patch("wifiyar.telegram.requests.post", side_effect=requests.ConnectTimeout("t")) as post:
+            r = telegram.deliver_due(self.e.conn, self.cfg)
+            self.assertEqual((post.call_count, r["retry"]), (1, 1))
+            r = telegram.deliver_due(self.e.conn, self.cfg)
+            self.assertTrue(r.get("paused"))
+            self.assertEqual(telegram.poll(self.e.conn, self.cfg), 0)
+            self.assertEqual(post.call_count, 1, "no further call during the pause")
+            self.assertEqual(post.call_args.kwargs["timeout"][0], 3, "short connect timeout")
+    def test_it_resumes_after_the_pause(self):
+        with mock.patch("wifiyar.telegram.requests.post", side_effect=requests.ConnectionError("x")) as post:
+            telegram.deliver_due(self.e.conn, self.cfg)
+            self.e.conn.execute("DELETE FROM kv_state WHERE key='tg_down_until'")
+            telegram.deliver_due(self.e.conn, self.cfg)
+            self.assertEqual(post.call_count, 2)
+    def test_an_answer_from_telegram_is_not_a_network_failure(self):
+        bad = mock.Mock()
+        bad.raise_for_status.side_effect = requests.HTTPError(response=mock.Mock(status_code=400))
+        with mock.patch("wifiyar.telegram.requests.post", return_value=bad) as post:
+            r = telegram.deliver_due(self.e.conn, self.cfg)
+        self.assertEqual(
+            (post.call_count, r["retry"]), (5, 5), "a message Telegram refuses must not hold back the others"
+        )
+    def test_a_5xx_counts_as_unreachable(self):
+        bad = mock.Mock()
+        bad.raise_for_status.side_effect = requests.HTTPError(response=mock.Mock(status_code=502))
+        with mock.patch("wifiyar.telegram.requests.post", return_value=bad) as post:
+            telegram.deliver_due(self.e.conn, self.cfg)
+        self.assertEqual(post.call_count, 1)
+
+class TestNatSafeApiThrottles(Base):
+    def login(self, client, phone):
+        return client.jpost(
+            "/api/v1/customer/login", {"phone": phone, "password": "wrong-password"}
+        ).status_code
+    def test_many_customers_behind_one_ip_can_all_log_in(self):
+        n = self.cfg.LOGIN_RATE[0]
+        codes = [self.login(self.e.client(), f"0912111{i:04d}") for i in range(n + 5)]
+        self.assertNotIn(429, codes, "different devices and different phones share one public IP")
+    def test_one_phone_is_still_limited_whatever_the_device(self):
+        n = self.cfg.LOGIN_RATE[0]
+        codes = [self.login(self.e.client(), "09121110000") for _ in range(n + 2)]
+        self.assertEqual(codes[:n], [401] * n)
+        self.assertEqual(codes[n:], [429, 429])
+    def test_one_device_is_still_limited_whatever_the_phone(self):
+        n = self.cfg.LOGIN_RATE[0]
+        c = self.e.client()
+        codes = [self.login(c, f"0912222{i:04d}") for i in range(n + 2)]
+        self.assertEqual(codes[-2:], [429, 429])
+    def test_registration_is_limited_per_device_not_per_cafe(self):
+        def reg(client, i):
+            return client.jpost(
+                "/api/v1/public/register", {"name": "Ali", "phone": f"0913333{i:04d}", "password": "customer-pass-1"}
+            ).status_code
+        a = self.e.client()
+        codes = [reg(a, i) for i in range(12)]
+        self.assertEqual(codes[:10], [201] * 10)
+        self.assertEqual(codes[10:], [429, 429])
+        self.assertEqual(reg(self.e.client(), 50), 201, "another device behind the same IP is not punished")
+
+if __name__ == "__main__":
+    unittest.main()
