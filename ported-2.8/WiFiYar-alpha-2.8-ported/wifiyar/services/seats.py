@@ -101,6 +101,14 @@ def _clean(v, n):
     """Squash whitespace and cut to `n` characters."""
     return " ".join(str(v or "").split())[:n]
 
+
+def _check_branch(session, staff):
+    """A branch-scoped staff member may act only on a seat session owned by that branch."""
+    branch_id = staff["branch_id"] if staff else None
+    if branch_id is not None and session["branch_id"] != branch_id:
+        raise SeatError("نشست پیدا نشد.")
+
+
 def warnings(conn, cfg, r, people, now):
     """Reasons to hesitate before seating this table now: it is full, or a reservation starts within the next half hour."""
     msgs = []
@@ -147,8 +155,15 @@ def start(
     if phone and not util.valid_phone(phone):
         raise SeatError("شمارهٔ موبایل درست نیست.")
     idem_key = (idem_key or "")[:64] or None
-    acc = conn.execute("SELECT id FROM accounts WHERE phone=?", (phone,)).fetchone() if phone else None
     with tx(conn):                                                            # one write transaction: the check and the row cannot be separated by another cash desk
+        acc = conn.execute(
+            "SELECT id,branch_id FROM accounts WHERE phone=?", (phone,)
+        ).fetchone() if phone else None
+        if (
+            acc and staff["branch_id"] is not None
+            and acc["branch_id"] not in (None, staff["branch_id"])
+        ):
+            raise SeatError("این مشتری متعلق به شعبهٔ دیگری است.")
         if idem_key:
             ex = conn.execute("SELECT * FROM seat_sessions WHERE idem_key=?", (idem_key,)).fetchone()
             # double tap: the same session
@@ -183,6 +198,7 @@ def stop(conn, cfg, sid, staff, ended_hm=None):
         s = conn.execute("SELECT * FROM seat_sessions WHERE id=?", (sid,)).fetchone()
         if not s:
             raise SeatError("نشست پیدا نشد.")
+        _check_branch(s, staff)
         # already closed by a colleague / double tap
         if s["status"] != "active":
             return s, False
@@ -217,6 +233,7 @@ def pay(conn, cfg, sid, staff, method, phone=None):
         s = conn.execute("SELECT * FROM seat_sessions WHERE id=?", (sid,)).fetchone()
         if not s:
             raise SeatError("نشست پیدا نشد.")
+        _check_branch(s, staff)
         # replay: never charge twice
         if s["status"] == "paid":
             return s, False
@@ -277,6 +294,7 @@ def cancel(conn, sid, staff, reason, override=False):
         s = conn.execute("SELECT * FROM seat_sessions WHERE id=?", (sid,)).fetchone()
         if not s or s["status"] not in ("active", "ended"):
             raise SeatError("فقط نشست‌های هنوز پرداخت‌نشده قابل لغو هستند.")
+        _check_branch(s, staff)
         free = settings.get(conn, "seat_free_minutes")
         elapsed = (util.now() - util.parse(s["started_at"])).total_seconds() / 60
         if not override and (s["status"] != "active" or elapsed > free):
@@ -311,6 +329,7 @@ def reprice(conn, cfg, sid, staff, ended_hm, reason, override=False):
         s = conn.execute("SELECT * FROM seat_sessions WHERE id=?", (sid,)).fetchone()
         if not s or s["status"] != "ended":
             raise SeatError("فقط نشستی که خروجش ثبت شده و هنوز پرداخت نشده قابل اصلاح است.")
+        _check_branch(s, staff)
         if not _may_fix(s, override):
             raise SeatError("اصلاح ساعت خروج بعد از چند دقیقه فقط با مدیر است.")
         end = parse_hm(cfg, ended_hm, now)
@@ -345,6 +364,7 @@ def reopen(conn, sid, staff, reason, override=False):
         s = conn.execute("SELECT * FROM seat_sessions WHERE id=?", (sid,)).fetchone()
         if not s or s["status"] != "ended":
             raise SeatError("فقط نشستی که خروجش ثبت شده و هنوز پرداخت نشده قابل برگشت است.")
+        _check_branch(s, staff)
         if not _may_fix(s, override):
             raise SeatError("برگرداندن نشست بعد از چند دقیقه فقط با مدیر است.")
         conn.execute(
@@ -372,6 +392,7 @@ def fix_method(conn, cfg, sid, staff, new_method, reason):
         s = conn.execute("SELECT * FROM seat_sessions WHERE id=?", (sid,)).fetchone()
         if not s or s["status"] != "paid" or s["paid_with"] not in COUNTER_METHODS:
             raise SeatError("فقط پرداخت‌شدهٔ نقد/کارتخوان/کارت‌به‌کارت قابل اصلاح روش است.")
+        _check_branch(s, staff)
         if s["paid_with"] == new_method:
             raise SeatError("روش پرداخت همین است.")
         if s["shift_id"]:
