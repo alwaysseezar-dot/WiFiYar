@@ -50,7 +50,7 @@ def tab_customer(aid):
     if not a or (_bs() is not None and a["branch_id"] not in (None, _bs())):
         abort(404)
     return render_template("admin/tab_customer.html", a=a, bal=tab_svc.balance(g.conn, aid, _bs()),
-        wal=wallet_svc.balance(g.conn, aid, _bs()), wallet_on=wallet_svc.enabled(g.conn),
+        wal=wallet_svc.balance(g.conn, aid), wallet_on=wallet_svc.enabled(g.conn),
         charges=tab_svc.list_charges(g.conn, aid, 30, branch_id=_bs()), limit=settings_mod.get(g.conn, "tab_limit"),
         idem=uuid.uuid4().hex,
                            menu=g.conn.execute("SELECT * FROM menu_items WHERE active=1 AND (branch_id IS NULL OR branch_id=? OR ? IS NULL) ORDER BY sort_order,category,id", (_bs(), _bs())).fetchall())
