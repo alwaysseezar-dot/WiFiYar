@@ -35,6 +35,8 @@ def sales_create():
         return err(409, "idempotency_conflict", str(e))
     except (orders.OrderError, ValueError) as e:
         return err(422, "invalid_sale", str(e))
+    if aid and not branch_access("account", aid):
+        return err(404, "not_found", "customer not found")
     if aid and kind == "credit":
         queue.enqueue_account_sync(g.conn, aid)
     out = order_dict(o)
@@ -73,6 +75,7 @@ def orders_get(oid):
     o = g.conn.execute("SELECT * FROM orders WHERE id=?", (oid,)).fetchone()
     if (
         not o
+        or not branch_access("order", oid, allow_global=False)
         or (g.staff and not rbac.can(g.staff["role"], "sales.view_all") and o["staff_id"] != g.staff["id"])
     ):
         return err(404, "not_found", "order not found")
@@ -82,6 +85,8 @@ def orders_get(oid):
 @api(perm="sales.correct")
 def orders_correct(oid):
     """Correct a completely unused sale (reason, optional new_plan_id for a pass without an account); 422 when refused."""
+    if not branch_access("order", oid, allow_global=False):
+        return err(404, "not_found", "order not found")
     b = body()
     new_plan = b.get("new_plan_id")
     if new_plan is not None:
@@ -106,16 +111,25 @@ def orders_correct(oid):
 @bp.get("/tokens")
 @api(perm="tokens.view", scope="tokens:read")
 def tokens_list():
-    """The latest 300 tokens; never the code or its hash."""
-    rows = g.conn.execute(
-        "SELECT id,public_no,plan_id,status,redeem_by,account_id,redeemed_at,order_id,batch_id,created_at FROM tokens ORDER BY id DESC LIMIT 300"
-    ).fetchall()
+    """The latest 300 tokens in the caller's branch; never the code or its hash."""
+    sql = (
+        "SELECT id,public_no,plan_id,status,redeem_by,account_id,redeemed_at,"
+        "order_id,batch_id,created_at FROM tokens"
+    )
+    params = []
+    if branch_scope() is not None:
+        sql += " WHERE branch_id=?"
+        params.append(branch_scope())
+    sql += " ORDER BY id DESC LIMIT 300"
+    rows = g.conn.execute(sql, params).fetchall()
     return ok([dict(r) for r in rows])      # never includes code or code_hash
 
 @bp.post("/tokens/<int:tid>/revoke")
 @api(perm="tokens.revoke")
 def tokens_revoke(tid):
     """Revoke a token with a reason."""
+    if not branch_access("token", tid, allow_global=False):
+        return err(404, "not_found", "token not found")
     try:
         orders.revoke_token(g.conn, tid, body().get("reason", ""), g.staff)
     except orders.OrderError as e:
@@ -179,6 +193,8 @@ def shift_close():
 @api(perm="shifts.manage")
 def shift_force_close(sid):
     """A manager closes a shift by id with the counted cash and a note."""
+    if not branch_access("shift", sid, allow_global=False):
+        return err(404, "not_found", "shift not found")
     try:
         s = shifts.close(
             g.conn,
@@ -238,7 +254,7 @@ def acc_chart():
 def acc_journal():
     """Ledger journal after `after_id`; poll with next_after_id for a lossless incremental export."""
     after, limit = page_args(500)
-    rows = ledger.journal(g.conn, after, limit)
+    rows = ledger.journal(g.conn, after, limit, branch_scope())
     return ok(rows, next_after_id=rows[-1]["id"] if rows else after)   # poll with after_id=<next_after_id>: lossless incremental sync
 
 @bp.get("/accounting/trial-balance")
@@ -249,7 +265,7 @@ def acc_tb():
         lo, hi, s, e = reports.day_range(wy().cfg, request.args.get("start"), request.args.get("end"))
     except ValueError as ex:
         return err(422, "invalid_range", str(ex))
-    return ok(ledger.trial_balance(g.conn, lo, hi), start=s, end=e)
+    return ok(ledger.trial_balance(g.conn, lo, hi, branch_scope()), start=s, end=e)
 
 @bp.post("/webhooks")
 @api(perm="webhooks.manage")
@@ -281,6 +297,8 @@ def wh_list():
 @api(perm="tab.void")
 def tab_void(cid):
     """Void a tab charge with a reason."""
+    if not branch_access("charge", cid):
+        return err(404, "not_found", "charge not found")
     try:
         tab_svc.void(g.conn, cid, body().get("reason", ""), g.staff)
     except tab_svc.TabError as e:
@@ -291,9 +309,10 @@ def tab_void(cid):
 @api(perm="tab.manage", scope="accounting:read")
 def receivables():
     """Customers who owe on their tab, with the total due."""
+    branch_id = branch_scope()
     return ok(
-        [dict(r) for r in tab_svc.receivables(g.conn)],
-        total=sum(r["due"] for r in tab_svc.receivables(g.conn, 100000))
+        [dict(r) for r in tab_svc.receivables(g.conn, branch_id=branch_id)],
+        total=sum(r["due"] for r in tab_svc.receivables(g.conn, 100000, branch_id))
     )
 
 @bp.get("/accounting/reconcile")
@@ -343,6 +362,8 @@ def acc_ack():
     transaction)."""
     b = body()
     system = str(b.get("system", "accounting"))
+    if branch_scope() is not None:
+        system = f"{system}:branch:{branch_scope()}"
     up = b.get("up_to_id")
     top = g.conn.execute("SELECT COALESCE(MAX(id),0) m FROM ledger_transactions").fetchone()["m"]
     if not isinstance(up, int) or up < 0 or up > top:
@@ -366,11 +387,15 @@ from ..services import pricing as pricing_svc
 def orefunds_list():
     """Refunds of internet sales with the order, optionally filtered by status (due / done)."""
     st = request.args.get("status", "")
-    rows = g.conn.execute(
-        "SELECT f.*,o.public_id FROM refunds f JOIN orders o ON o.id=f.order_id WHERE (?='' OR f.status=?) "
-        "ORDER BY f.id DESC LIMIT 500",
-        (st, st)
-    ).fetchall()
+    sql = (
+        "SELECT f.*,o.public_id FROM refunds f JOIN orders o ON o.id=f.order_id "
+        "WHERE (?='' OR f.status=?)"
+    )
+    params = [st, st]
+    if branch_scope() is not None:
+        sql += " AND o.branch_id=?"
+        params.append(branch_scope())
+    rows = g.conn.execute(sql + " ORDER BY f.id DESC LIMIT 500", params).fetchall()
     return ok(
         [
             {
@@ -386,6 +411,8 @@ def orefunds_list():
 def orefunds_done(fid):
     """Record that a due refund of an internet sale was paid out with `method`; 422 for an unknown method,
     409 when the refund is not payable."""
+    if not branch_access("order_refund", fid, allow_global=False):
+        return err(404, "not_found", "refund not found")
     m = (body() or {}).get("method", "gateway")
     if m not in orders.ORDER_REFUND_METHODS:
         err_text = "method must be one of: " + ", ".join(orders.ORDER_REFUND_METHODS)
