@@ -72,6 +72,14 @@ def reconcile_account(
 ):
     """Make the router match the DB for one account. Returns dict(state, kicked, profile, limit_uptime_s, limit_bytes)."""
     acc = conn.execute("SELECT * FROM accounts WHERE id=?", (account_id,)).fetchone()
+    if (
+        acc is None
+        or (
+            acc["branch_id"] is not None
+            and acc["branch_id"] != router["branch_id"]
+        )
+    ):
+        return {"state": "skipped", "reason": "branch_mismatch"}
     ra = get_ra(conn, router, account_id)
     if ra is None and not create:
         return {"state": "skipped"}
@@ -220,7 +228,10 @@ def sync_sessions(conn, router, active, restarted=False):
             )
         ras = {
             r["hs_user"]: r["account_id"] for r in conn.execute(
-                "SELECT hs_user,account_id FROM router_accounts WHERE router_id=?", (router["id"],)
+                "SELECT ra.hs_user,ra.account_id FROM router_accounts ra "
+                "JOIN accounts a ON a.id=ra.account_id JOIN routers ro ON ro.id=ra.router_id "
+                "WHERE ra.router_id=? AND (a.branch_id IS NULL OR a.branch_id=ro.branch_id)",
+                (router["id"],)
             )
         }
         open_rows = conn.execute(
@@ -288,7 +299,10 @@ def enforce_device_limits(conn, adapter, router, active):
     by_acct = {}
     ras = {
         r["hs_user"]: r["account_id"] for r in conn.execute(
-            "SELECT hs_user,account_id FROM router_accounts WHERE router_id=?", (router["id"],)
+            "SELECT ra.hs_user,ra.account_id FROM router_accounts ra "
+            "JOIN accounts a ON a.id=ra.account_id JOIN routers ro ON ro.id=ra.router_id "
+            "WHERE ra.router_id=? AND (a.branch_id IS NULL OR a.branch_id=ro.branch_id)",
+            (router["id"],)
         )
     }
     for a in active:
