@@ -5,7 +5,7 @@ from datetime import timedelta
 from tests.support.web import WebEnv
 from wifiyar import security, util, routers
 from wifiyar.sync import reconcile
-from wifiyar.services import accounts, orders, reservations, tab, network, wallet, seats
+from wifiyar.services import accounts, orders, reservations, tab, network, wallet, seats, ledger, withdrawals, shifts
 
 
 class BranchIsolation(unittest.TestCase):
@@ -345,6 +345,132 @@ class BranchIsolation(unittest.TestCase):
             self.assertEqual(
                 self.owner_client_a.get(path).status_code, 403, path
             )
+
+    def test_device_lists_and_customer_details_follow_router_branch(self):
+        devices_a = network.account_devices(
+            self.conn, self.shared_account, all_=True, branch_id=self.branch_a
+        )
+        devices_b = network.account_devices(
+            self.conn, self.shared_account, all_=True, branch_id=self.branch_b
+        )
+        self.assertEqual({d["mac"] for d in devices_a}, {"AA:BB:CC:00:00:0A"})
+        self.assertEqual({d["mac"] for d in devices_b}, {"AA:BB:CC:00:00:0B"})
+
+        detail = self.owner_client_a.get(
+            f"/api/v1/customers/{self.shared_account}"
+        ).get_json()["data"]
+        self.assertEqual({d["mac"] for d in detail["devices"]}, {"AA:BB:CC:00:00:0A"})
+        self.assertEqual({s["router_id"] for s in detail["sessions"]}, {self.router_a["id"]})
+
+    def test_branch_owner_cannot_create_or_activate_staff_outside_branch(self):
+        created = self.owner_client_a.jpost(
+            "/api/v1/staff",
+            {
+                "username": "branch-b-forbidden",
+                "name": "Forbidden",
+                "role": "cashier",
+                "password": "Temporary-Pass-2026",
+                "branch_id": self.branch_b
+            }
+        )
+        self.assertEqual(created.status_code, 404)
+        self.assertIsNone(self.conn.execute(
+            "SELECT id FROM staff WHERE username='branch-b-forbidden'"
+        ).fetchone())
+
+        api_toggle = self.owner_client_a.jpost(
+            f"/api/v1/staff/{self.manager_b_id}/active", {"active": False}
+        )
+        self.assertEqual(api_toggle.status_code, 404)
+
+        page_create = self.owner_client_a.post(
+            "/admin/staff",
+            {
+                "username": "branch-b-forbidden-page",
+                "name": "Forbidden",
+                "role": "cashier",
+                "password": "Temporary-Pass-2026",
+                "branch_id": str(self.branch_b)
+            },
+            page="/admin/staff"
+        )
+        self.assertEqual(page_create.status_code, 404)
+        page_toggle = self.owner_client_a.post(
+            f"/admin/staff/{self.manager_b_id}/active",
+            {"active": "0"},
+            page="/admin/staff"
+        )
+        self.assertEqual(page_toggle.status_code, 404)
+        active = self.conn.execute(
+            "SELECT active FROM staff WHERE id=?", (self.manager_b_id,)
+        ).fetchone()["active"]
+        self.assertEqual(active, 1)
+
+    def test_withdrawal_rejection_returns_credit_to_the_original_branch(self):
+        credit = wallet._entry(
+            self.conn, self.account_a, 100000, "topup_cash",
+            staff=self.manager_a, branch_id=self.branch_a
+        )
+        ledger.post_wallet_topup(self.conn, credit, ledger.METHOD_ACCOUNT["cash"])
+        account = self.conn.execute(
+            "SELECT * FROM accounts WHERE id=?", (self.account_a,)
+        ).fetchone()
+        request = withdrawals.request(self.conn, self.e.cfg, account, 30000)
+
+        # A customer account may be reassigned while a request is pending.
+        # The return must still reverse the hold in the original accounting branch.
+        self.conn.execute(
+            "UPDATE accounts SET branch_id=? WHERE id=?", (self.branch_b, self.account_a)
+        )
+        withdrawals.reject(
+            self.conn, request["id"], self.manager_b, "branch reassignment test"
+        )
+
+        entries = self.conn.execute(
+            "SELECT kind,branch_id FROM wallet_entries "
+            "WHERE ref_type='withdrawal' AND ref_id=? ORDER BY id",
+            (request["id"],)
+        ).fetchall()
+        self.assertEqual(
+            [(e["kind"], e["branch_id"]) for e in entries],
+            [("withdraw", self.branch_a), ("withdraw_return", self.branch_a)]
+        )
+        txns = self.conn.execute(
+            "SELECT branch_id FROM ledger_transactions "
+            "WHERE kind='wallet_withdrawal' AND ref_type='wallet_entry' "
+            "AND ref_id IN (SELECT id FROM wallet_entries WHERE ref_type='withdrawal' AND ref_id=?) "
+            "ORDER BY id",
+            (request["id"],)
+        ).fetchall()
+        self.assertEqual([t["branch_id"] for t in txns], [self.branch_a, self.branch_a])
+        self.assertEqual(wallet.balance(self.conn, self.account_a), 100000)
+
+    def test_withdrawal_payout_keeps_the_original_hold_branch(self):
+        credit = wallet._entry(
+            self.conn, self.account_a, 100000, "topup_cash",
+            staff=self.manager_a, branch_id=self.branch_a
+        )
+        ledger.post_wallet_topup(self.conn, credit, ledger.METHOD_ACCOUNT["cash"])
+        account = self.conn.execute(
+            "SELECT * FROM accounts WHERE id=?", (self.account_a,)
+        ).fetchone()
+        request = withdrawals.request(self.conn, self.e.cfg, account, 30000)
+
+        self.conn.execute(
+            "UPDATE accounts SET branch_id=? WHERE id=?", (self.branch_b, self.account_a)
+        )
+        withdrawals.approve(self.conn, request["id"], self.manager_b)
+        shifts.open_shift(self.conn, self.e.cfg, self.manager_b, 0)
+        withdrawals.done(self.conn, self.e.cfg, request["id"], self.manager_b)
+
+        payout = self.conn.execute(
+            "SELECT branch_id FROM ledger_transactions "
+            "WHERE kind='wallet_payout' AND ref_type='withdrawal' AND ref_id=?",
+            (request["id"],)
+        ).fetchone()
+        self.assertIsNotNone(payout)
+        self.assertEqual(payout["branch_id"], self.branch_a)
+        self.assertEqual(wallet.balance(self.conn, self.account_a), 70000)
 
     def test_orders_derive_plan_branch_and_reject_account_plan_mismatch(self):
         order, created = orders.create_order(

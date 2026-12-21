@@ -261,8 +261,6 @@ def staff_active(sid):
         active = flag(body(), "active", False)
     except BadFlag as e:
         return err(422, "invalid", str(e))
-    if not branch_access("staff", sid, allow_global=False):
-        return err(404, "not_found", "staff not found")
     accounts.set_staff_active(g.conn, sid, active, branch_id=branch_scope())
     return ok({"id": sid})
 
