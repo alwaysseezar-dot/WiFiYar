@@ -49,7 +49,7 @@ def customers_get(aid):
 @api(perm="customers.manage", scope="customers:write")
 def customers_status(aid):
     """Change a customer's status and queue the router sync; suspending also disconnects them."""
-    if not branch_access("account", aid):
+    if not branch_access("account", aid, allow_global=False):
         return err(404, "not_found", "customer not found")
     try:
         accounts.set_customer_status(g.conn, aid, body().get("status"))
@@ -57,14 +57,16 @@ def customers_status(aid):
         return err(422, "invalid", str(e))
     queue.enqueue_account_sync(g.conn, aid)
     if body().get("status") == "suspended":
-        network.kick(g.conn, wy().cfg, wy().pool, aid, reason="suspended")
+        network.kick(
+            g.conn, wy().cfg, wy().pool, aid, reason="suspended", branch_id=branch_scope()
+        )
     return ok({"id": aid, "status": body().get("status")})
 
 @bp.post("/customers/<int:aid>/password")
 @api(perm="customers.reset_password")
 def customers_password(aid):
     """Set a temporary password for a customer (needs customers.reset_password)."""
-    if not branch_access("account", aid):
+    if not branch_access("account", aid, allow_global=False):
         return err(404, "not_found", "customer not found")
     try:
         accounts.reset_customer_password(g.conn, wy().cfg, aid, str(body().get("password", "")))
@@ -82,7 +84,9 @@ def customers_credit(aid):
     p = g.conn.execute("SELECT * FROM plans WHERE id=?", (b.get("plan_id"),)).fetchone()
     if not p or not branch_access("plan", p["id"]) or not (b.get("note") or "").strip():
         return err(422, "invalid", "plan_id and note are required")
-    gid = accounts.adjust_credit(g.conn, aid, plans.snapshot(p), b["note"], g.staff["id"])
+    gid = accounts.adjust_credit(
+        g.conn, aid, plans.snapshot(p), b["note"], g.staff["id"], branch_id=branch_scope()
+    )
     queue.enqueue_account_sync(g.conn, aid)
     return ok({"grant_id": gid}, 201)
 
@@ -112,7 +116,8 @@ def customers_kick(aid):
         wy().pool,
         aid,
         mac=util.norm_mac(body().get("mac", "")) or None,
-        reason="staff_kick"
+        reason="staff_kick",
+        branch_id=branch_scope()
     )
     return ok({"kicked": True})
 
@@ -121,7 +126,7 @@ def customers_kick(aid):
 def device_block(did):
     """Block or unblock a device; 404 for an unknown device, 422 for a bad flag."""
     d = g.conn.execute("SELECT * FROM devices WHERE id=?", (did,)).fetchone()
-    if not d or not branch_access("device", did):
+    if not d or not branch_access("device", did, allow_global=False):
         return err(404, "not_found", "device not found")
     try:
         blocked = flag(body(), "blocked", True)
@@ -130,7 +135,10 @@ def device_block(did):
     g.conn.execute("UPDATE devices SET blocked=? WHERE id=?", (int(blocked), did))
     audit.log(g.conn, "device.blocked" if blocked else "device.unblocked", "device", did, {"mac": d["mac"]})
     if blocked:
-        network.kick(g.conn, wy().cfg, wy().pool, d["account_id"], mac=d["mac"], reason="device_blocked")
+        network.kick(
+            g.conn, wy().cfg, wy().pool, d["account_id"], mac=d["mac"],
+            reason="device_blocked", branch_id=branch_scope()
+        )
     return ok({"id": did, "blocked": blocked})
 
 @bp.post("/api-keys")
