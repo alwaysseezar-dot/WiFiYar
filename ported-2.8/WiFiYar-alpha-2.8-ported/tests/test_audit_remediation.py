@@ -1,4 +1,5 @@
 """Regression tests for the concurrency and worker-lease findings R-01, R-05 and R-06."""
+import glob
 import os
 import shutil
 import sqlite3
@@ -171,6 +172,15 @@ class TestStaleQueueLeaseRecovery(unittest.TestCase):
 
 
 class TestOpenSessionIdentityMigration(unittest.TestCase):
+    def test_repository_migration_versions_are_unique(self):
+        files = sorted(glob.glob(os.path.join(db.MIGRATIONS_DIR, "*.sql")))
+        versions = {}
+        for path in files:
+            version = int(os.path.basename(path).split("_")[0])
+            versions.setdefault(version, []).append(os.path.basename(path))
+        duplicates = {version: names for version, names in versions.items() if len(names) > 1}
+        self.assertEqual(duplicates, {}, f"Duplicate migration version numbers: {duplicates}")
+
     def test_legacy_duplicate_open_rows_are_closed_before_unique_index_is_created(self):
         with tempfile.TemporaryDirectory() as directory:
             original_migrations = db.MIGRATIONS_DIR
