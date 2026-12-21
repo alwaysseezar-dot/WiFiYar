@@ -69,11 +69,18 @@ def public_quote():
     if nat_limited("pq", (240, 60)):
         return err(429, "rate_limited", "Too many requests")
     a = request.args
+    resource_id = a.get("resource") or a.get("resource_id")
+    try:
+        resource = resv.resolve_resource(g.conn, resource_id)
+    except resv.ResError as error:
+        return err(422, "invalid", str(error))
+    if not branch_access("resource", resource["id"]):
+        return err(404, "not_found", "resource not found")
     return ok(
         resv.quote(
             g.conn,
             wy().cfg,
-            a.get("resource") or a.get("resource_id"),
+            resource["id"],
             a.get("start"),
             minutes=a.get("minutes", type=int),
             hours=a.get("hours", type=float),
@@ -178,8 +185,14 @@ def public_reservation_cancel(public_id):
 @api(perm="reservations.view", scope="reservations:read")
 def reservations_list():
     """Reservations, filterable by status and date."""
-    sql = "SELECT * FROM reservations WHERE 1=1"
+    sql = (
+        "SELECT r.* FROM reservations r JOIN resources x ON x.id=r.resource_id "
+        "WHERE 1=1"
+    )
     p = []
+    if branch_scope() is not None:
+        sql += " AND (x.branch_id IS NULL OR x.branch_id=?)"
+        p.append(branch_scope())
     if request.args.get("status"):
         sql += " AND status=?"
         p.append(request.args["status"])
@@ -212,6 +225,12 @@ def reservations_create():
                 source="cashier" if g.staff else "api",
                 branch_id=branch_scope()
             )
+        if not branch_access("account", int(aid)):
+            return err(404, "not_found", "customer not found")
+        resource_value = b.get("resource_id") or b.get("resource")
+        resource = resv.resolve_resource(g.conn, resource_value)
+        if not branch_access("resource", resource["id"]):
+            return err(404, "not_found", "resource not found")
         row, created = resv.create(g.conn, wy().cfg, account_id=int(aid),
             resource_id=b.get("resource_id") or b.get("resource"), start=b.get("start"),
             minutes=b.get("minutes"), hours=b.get("hours"), people=b.get("people", 1),
@@ -233,6 +252,8 @@ _ACTIONS = {
 @api(perm="reservations.manage", scope="reservations:write")
 def reservations_action(rid, action):
     """Apply a staff decision (one of the known actions) to a reservation; an unknown action is a 404."""
+    if not branch_access("reservation", rid):
+        return err(404, "not_found", "reservation not found")
     if action not in _ACTIONS:
         return err(404, "not_found", "unknown action")
     try:
@@ -368,23 +389,44 @@ def c_res_cancel(public_id):
 @bp.get("/price-rules")
 @api(perm="resources.manage", scope="resources:write")
 def rules_list():
-    """All price rules; rules that apply to every resource come first."""
-    names = {r["id"]: r["name"] for r in g.conn.execute("SELECT id,name FROM resources")}
+    """Price rules relevant to the caller's branch; global rules remain visible."""
+    names_sql = "SELECT id,name FROM resources"
+    rule_sql = (
+        "SELECT p.* FROM price_rules p LEFT JOIN resources r ON r.id=p.resource_id"
+    )
+    params = []
+    if branch_scope() is not None:
+        rule_sql += " WHERE p.resource_id IS NULL OR r.branch_id IS NULL OR r.branch_id=?"
+        params.append(branch_scope())
+    names_sql += " WHERE branch_id IS NULL OR branch_id=?" if branch_scope() is not None else ""
+    name_params = [branch_scope()] if branch_scope() is not None else []
+    names = {row["id"]: row["name"] for row in g.conn.execute(names_sql, name_params)}
     return ok(
         [
-            rule_dict(q, names) for q in g.conn.execute(
-                "SELECT * FROM price_rules ORDER BY resource_id IS NOT NULL, id"
-            )
+            rule_dict(row, names)
+            for row in g.conn.execute(rule_sql + " ORDER BY p.resource_id IS NOT NULL, p.id", params)
         ]
     )
 
 @bp.post("/price-rules")
 @api(perm="resources.manage", scope="resources:write")
 def rules_create():
-    """Create a price rule (audited); an invalid rule gives 422."""
+    """Create a price rule (audited); branch staff must bind it to a resource in their branch."""
+    data = body()
+    if branch_scope() is not None:
+        resource_id = data.get("resource_id")
+        if not resource_id:
+            return err(404, "not_found", "resource not found")
+        try:
+            resource_id = int(resource_id)
+        except (TypeError, ValueError):
+            return err(422, "invalid_rule", "resource_id is invalid")
+        if not branch_access("resource", resource_id, allow_global=False):
+            return err(404, "not_found", "resource not found")
+        data["resource_id"] = resource_id
     try:
-        rid = pricing_svc.save(g.conn, body())
-        audit.log(g.conn, "price_rule.created", "price_rule", rid, body())
+        rid = pricing_svc.save(g.conn, data)
+        audit.log(g.conn, "price_rule.created", "price_rule", rid, data)
     except pricing_svc.PricingError as e:
         return err(422, "invalid_rule", str(e))
     return ok({"id": rid}, 201)
@@ -393,6 +435,8 @@ def rules_create():
 @api(perm="resources.manage", scope="resources:write")
 def rules_update(rid):
     """Change a price rule (audited): the stored rule merged with the request body."""
+    if not branch_access("price_rule", rid, allow_global=False):
+        return err(404, "not_found", "rule not found")
     cur = g.conn.execute("SELECT * FROM price_rules WHERE id=?", (rid,)).fetchone()
     if not cur:
         return err(404, "not_found", "rule not found")
@@ -407,6 +451,8 @@ def rules_update(rid):
 @api(perm="resources.manage", scope="resources:write")
 def rules_delete(rid):
     """Delete a price rule (audited); 404 when it does not exist."""
+    if not branch_access("price_rule", rid, allow_global=False):
+        return err(404, "not_found", "rule not found")
     with tx(g.conn):
         n = g.conn.execute("DELETE FROM price_rules WHERE id=?", (rid,)).rowcount
         audit.log(g.conn, "price_rule.deleted", "price_rule", rid)
@@ -435,8 +481,17 @@ def price_preview():
 @api(perm="sales.refund", scope="accounting:read")
 def rrefunds_list():
     """Reservation refunds with the booking and customer, optionally filtered by status (due / done)."""
-    rows = g.conn.execute("""SELECT f.*,r.public_id,a.name,a.phone FROM reservation_refunds f JOIN reservations r ON r.id=f.reservation_id JOIN accounts a ON a.id=r.account_id WHERE (?='' OR f.status=?) ORDER BY f.id DESC LIMIT 200""",
-                          (request.args.get("status", ""), request.args.get("status", ""))).fetchall()
+    sql = (
+        "SELECT f.*,r.public_id,a.name,a.phone FROM reservation_refunds f "
+        "JOIN reservations r ON r.id=f.reservation_id "
+        "JOIN accounts a ON a.id=r.account_id "
+        "JOIN resources x ON x.id=r.resource_id WHERE (?='' OR f.status=?)"
+    )
+    params = [request.args.get("status", ""), request.args.get("status", "")]
+    if branch_scope() is not None:
+        sql += " AND (x.branch_id IS NULL OR x.branch_id=?)"
+        params.append(branch_scope())
+    rows = g.conn.execute(sql + " ORDER BY f.id DESC LIMIT 200", params).fetchall()
     return ok(
         [
             {
@@ -462,6 +517,8 @@ def rrefunds_list():
 def rrefunds_done(fid):
     """Record that a reservation refund was paid out with `method`; 422 for an unknown method, 409 when the
     refund is not payable."""
+    if not branch_access("reservation_refund", fid):
+        return err(404, "not_found", "refund not found")
     m = (body() or {}).get("method", "gateway")
     if m not in prepay.REFUND_METHODS:
         return err(422, "invalid_method", "method must be one of: " + ", ".join(prepay.REFUND_METHODS))
