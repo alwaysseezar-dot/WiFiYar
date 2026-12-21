@@ -6,11 +6,21 @@ from .admin_common import *
 @staff_page("staff.manage")
 def staff_2fa_reset(sid):
     """Reset a staff member's two-step sign-in (needs staff.manage)."""
+    target = g.conn.execute("SELECT branch_id FROM staff WHERE id=?", (sid,)).fetchone()
+    if not target or (_bs() is not None and target["branch_id"] != _bs()):
+        abort(404)
     accounts.totp_admin_reset(g.conn, sid)
     flash("ورود دو مرحله‌ای این کاربر بازنشانی شد.", "success")
     return redirect(url_for("admin.staff_page_view"))
 
 # ---------------- infrastructure ----------------
+def _router_for_branch(rid):
+    router = g.conn.execute("SELECT * FROM routers WHERE id=?", (rid,)).fetchone()
+    if not router or (_bs() is not None and router["branch_id"] != _bs()):
+        abort(404)
+    return router
+
+
 @bp.route("/routers", methods=["GET", "POST"])
 @staff_page("routers.view")
 def routers_page():
@@ -21,8 +31,12 @@ def routers_page():
             abort(403)
         f = request.form
         try:
+            requested_branch = int(f.get("branch_id") or _bs())
+            if _bs() is not None and requested_branch != _bs():
+                abort(404)
+            assigned_branch = _bs() if _bs() is not None else requested_branch
             with tx(g.conn):
-                routers_mod.create_router(g.conn, wy().cfg, branch_id=int(f["branch_id"]), code=f["code"],
+                routers_mod.create_router(g.conn, wy().cfg, branch_id=assigned_branch, code=f["code"],
                     name=f["name"], host=f["host"], username=f["username"], password=f["password"],
                     port=int(f.get("port") or 8729), use_tls=f.get("use_tls") == "1",
                     tls_fingerprint=f.get("tls_fingerprint") or None, login_mode=f.get("login_mode", "api"))
@@ -32,17 +46,26 @@ def routers_page():
         except Exception as e:
             flash("کد روتر تکراری است." if "UNIQUE" in str(e) else "خطا", "error")
         return redirect(url_for("admin.routers_page"))
+    router_sql = "SELECT * FROM routers"
+    router_params = []
+    branch_sql = "SELECT * FROM branches"
+    branch_params = []
+    if _bs() is not None:
+        router_sql += " WHERE branch_id=?"
+        router_params.append(_bs())
+        branch_sql += " WHERE id=?"
+        branch_params.append(_bs())
     return render_template(
         "admin/routers.html",
-        rows=[routers_mod.public_view(r) for r in g.conn.execute("SELECT * FROM routers")],
-        branches=g.conn.execute("SELECT * FROM branches").fetchall()
+        rows=[routers_mod.public_view(row) for row in g.conn.execute(router_sql, router_params)],
+        branches=g.conn.execute(branch_sql, branch_params).fetchall()
     )
 
 @bp.post("/routers/<int:rid>/test")
 @staff_page("routers.manage")
 def router_test(rid):
     """Try the API connection of one router and report the result as a flash message."""
-    r = g.conn.execute("SELECT * FROM routers WHERE id=?", (rid,)).fetchone() or abort(404)
+    r = _router_for_branch(rid)
     try:
         a = wy().pool.get(r)
         res = a.system_resource()
@@ -67,6 +90,7 @@ def router_test(rid):
 @staff_page("routers.manage")
 def router_login_mode(rid):
     """Switch a router's login mode between 'api' and 'form' (audited)."""
+    _router_for_branch(rid)
     mode = request.form.get("mode")
     if mode not in ("api", "form"):
         abort(400)
@@ -81,6 +105,7 @@ def router_login_mode(rid):
 def router_login_origins(rid):
     """Save the list of login-page addresses (host or host:port, comma-separated, at most 8) of a router;
     an invalid list is rejected."""
+    _router_for_branch(rid)
     raw = (request.form.get("origins") or "").strip().lower()
     items = [x.strip() for x in raw.split(",") if x.strip()]
     if (
@@ -99,6 +124,8 @@ def router_login_origins(rid):
 @staff_page("routers.manage")
 def branch_create():
     """Create a branch from a Latin code and a name."""
+    if _bs() is not None:
+        abort(403)
     code = request.form.get("code", "").strip().lower()
     name = request.form.get("name", "").strip()
     if not __import__("re").fullmatch(r"[a-z0-9\-]{2,32}", code) or not name:
@@ -119,6 +146,8 @@ def branch_create():
 @staff_page("health.view")
 def health_page():
     """Health page: the overall status and every component."""
+    if _bs() is not None:
+        abort(403)
     st, comps = health.overall(g.conn, wy().cfg)
     cfg = wy().cfg
     offsite = None
@@ -130,6 +159,8 @@ def health_page():
 @staff_page("backup.manage")
 def offsite_snooze():
     """Push the reminder about the missing outside copy of the backups one more day away; audited."""
+    if _bs() is not None:
+        abort(403)
     until = alerts.snooze_offsite(g.conn)
     audit.log(g.conn, "backup.offsite_snoozed", "backup", "offsite", {"until": util.iso(until)})
     flash("هشدار بعدی یک روز دیرتر می‌شود.", "success")
@@ -139,6 +170,8 @@ def offsite_snooze():
 @staff_page("audit.view")
 def audit_page():
     """Latest 300 audit rows, optionally filtered by action prefix, and whether the hash chain is intact."""
+    if _bs() is not None:
+        abort(403)
     q = "SELECT * FROM audit_log"
     p = []
     if request.args.get("action"):
@@ -157,6 +190,12 @@ def staff_page_view():
         f = request.form
         try:
             with tx(g.conn):
+                requested_branch = (
+                    int(f["branch_id"]) if f.get("branch_id") else None
+                )
+                if _bs() is not None and requested_branch not in (None, _bs()):
+                    abort(404)
+                assigned_branch = _bs() if _bs() is not None else requested_branch
                 sid = accounts.create_staff(
                     g.conn,
                     wy().cfg,
@@ -164,7 +203,7 @@ def staff_page_view():
                     f.get("name", ""),
                     f.get("role", ""),
                     f.get("password", ""),
-                    int(f["branch_id"]) if f.get("branch_id") else None
+                    assigned_branch
                 )
                 audit.log(
                     g.conn,
@@ -177,10 +216,19 @@ def staff_page_view():
         except accounts.AccountError as e:
             flash(str(e), "error")
         return redirect(url_for("admin.staff_page_view"))
+    staff_sql = "SELECT * FROM staff"
+    staff_params = []
+    branch_sql = "SELECT * FROM branches"
+    branch_params = []
+    if _bs() is not None:
+        staff_sql += " WHERE branch_id=?"
+        staff_params.append(_bs())
+        branch_sql += " WHERE id=?"
+        branch_params.append(_bs())
     return render_template(
         "admin/staff.html",
-        rows=g.conn.execute("SELECT * FROM staff ORDER BY id").fetchall(),
-        branches=g.conn.execute("SELECT * FROM branches").fetchall()
+        rows=g.conn.execute(staff_sql + " ORDER BY id", staff_params).fetchall(),
+        branches=g.conn.execute(branch_sql, branch_params).fetchall()
     )
 
 @bp.post("/staff/<int:sid>/active")
@@ -190,13 +238,17 @@ def staff_toggle(sid):
     if sid == g.staff["id"]:
         flash("نمی‌توانید خودتان را غیرفعال کنید.", "error")
     else:
-        accounts.set_staff_active(g.conn, sid, request.form.get("active") == "1")
+        accounts.set_staff_active(
+            g.conn, sid, request.form.get("active") == "1", branch_id=_bs()
+        )
     return redirect(url_for("admin.staff_page_view"))
 
 @bp.route("/backups", methods=["GET", "POST"])
 @staff_page("backup.manage")
 def backups_page():
     """List the backups; a POST makes a manual backup and writes an audit entry."""
+    if _bs() is not None:
+        abort(403)
     if request.method == "POST":
         info = backup.create(wy().cfg, "manual", g.conn)
         audit.log(g.conn, "backup.created", "backup", info["filename"], {"size": info["size"]})
@@ -209,7 +261,7 @@ def backups_page():
 def router_preflight(rid):
     """Run the pre-flight checks against a router and show the verdict (audited)."""
     from .. import preflight
-    r = g.conn.execute("SELECT * FROM routers WHERE id=?", (rid,)).fetchone() or abort(404)
+    r = _router_for_branch(rid)
     try:
         checks = preflight.run(wy().pool.get(r), r, wy().cfg)
     finally:
