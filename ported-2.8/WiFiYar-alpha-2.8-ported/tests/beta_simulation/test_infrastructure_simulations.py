@@ -135,9 +135,13 @@ class BetaSimulationTests(unittest.TestCase):
     def test_cpu_pressure_is_bounded_and_completes(self):
         deadline = time.monotonic() + 0.15
         value = 0
+        iterations = 0
         while time.monotonic() < deadline:
             value = (value + 1) % 1000003
-        self.assertGreater(value, -1)
+            iterations += 1
+        self.assertGreater(iterations, 0, "the CPU work loop must execute")
+        self.assertGreaterEqual(value, 0)
+        self.assertLess(value, 1000003)
 
     def test_expired_certificate_policy_is_detected(self):
         # Policy-level check: a certificate whose notAfter is in the past is rejected.
