@@ -98,10 +98,13 @@ def customers_credit(aid):
 @api(perm="sessions.view", scope="sessions:read")
 def sessions_list():
     """The newest 200 sessions; only online ones unless active=0."""
-    sql = "SELECT s.*,a.name,a.phone,r.code router FROM sessions s JOIN accounts a ON a.id=s.account_id JOIN routers r ON r.id=s.router_id WHERE 1=1"
+    sql = (
+        "SELECT s.*,a.name,a.phone,r.code router FROM sessions s "
+        "JOIN accounts a ON a.id=s.account_id JOIN routers r ON r.id=s.router_id WHERE 1=1"
+    )
     if branch_scope() is not None:
-        sql += " AND r.branch_id=?"
-        params = [branch_scope()]
+        sql += " AND r.branch_id=? AND (a.branch_id IS NULL OR a.branch_id=?)"
+        params = [branch_scope(), branch_scope()]
     else:
         params = []
     if request.args.get("active", "1") == "1":
