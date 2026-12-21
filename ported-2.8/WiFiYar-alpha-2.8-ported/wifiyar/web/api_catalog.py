@@ -84,8 +84,13 @@ def discounts_create():
     data = body()
     if branch_scope() is not None:
         plan_id = data.get("plan_id")
-        if not plan_id or not branch_access("plan", int(plan_id), allow_global=False):
+        try:
+            plan_id = int(plan_id)
+        except (TypeError, ValueError):
+            return err(422, "invalid_discount", "plan_id is invalid")
+        if not branch_access("plan", plan_id, allow_global=False):
             return err(404, "not_found", "plan not found")
+        data["plan_id"] = plan_id
     try:
         with tx(g.conn):
             did = plans.create_discount(g.conn, data)
