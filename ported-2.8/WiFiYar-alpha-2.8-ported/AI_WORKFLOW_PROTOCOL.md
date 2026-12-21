@@ -123,3 +123,16 @@ Do not claim a change, test, package, or deployment is complete until the corres
 - Do not merge changes into `main` unless explicitly instructed.
 - Do not deploy, migrate a production database, publish a release, or rotate credentials as an incidental part of development or testing.
 - If the available tools cannot safely perform an action or verify its result, state the limitation plainly and do not imply otherwise.
+
+
+## 12. Recovery ledger and tool boundaries
+
+For every remediation task that spans multiple files or risks losing progress:
+
+- Keep a durable execution log inside the repository, alongside the source documentation. Record the approved branch, exact base SHA, last confirmed head SHA, issue IDs, file paths and their before/after blob SHAs, commit SHAs, test commands, workflow run IDs, outcomes, and the next unfinished action.
+- Update the log after each coherent patch group and after every test/CI result. The log must distinguish prepared, committed, passed, failed, blocked, skipped, and not run.
+- Before resuming after an interruption, read the execution log and compare the live branch head with the last recorded SHA. Continue from the first unfinished item; never recreate already committed changes or assume unreferenced Git objects are part of the branch.
+- If a patch fails or source matching is uncertain, stop writes, inspect the exact current file and diff, then resume only after the mismatch is understood. Do not layer further edits over an uncertain patch.
+- Use only the repository, branch, CI workflow, and execution environment selected for the task. Do not switch to unrelated deployment platforms or remote-desktop access without the owner's explicit approval.
+- Keep a single source-of-truth manifest for each patch group. Never treat creation of a blob, an uploaded file, a staged deployment, or a proposed patch as a committed or tested change.
+
