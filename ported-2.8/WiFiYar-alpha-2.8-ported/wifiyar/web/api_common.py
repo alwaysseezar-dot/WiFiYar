@@ -65,6 +65,73 @@ def branch_scope():
     """Branch id of the signed-in staff member; None for all branches and for non-staff callers."""
     return g.staff["branch_id"] if g.staff else None
 
+
+# Static lookup SQL for ID-based authorization. Never build the table or JOIN from request input.
+_BRANCH_LOOKUPS = {
+    "account": "SELECT branch_id FROM accounts WHERE id=?",
+    "order": "SELECT branch_id FROM orders WHERE id=?",
+    "reservation": (
+        "SELECT x.branch_id FROM reservations r JOIN resources x ON x.id=r.resource_id WHERE r.id=?"
+    ),
+    "router": "SELECT branch_id FROM routers WHERE id=?",
+    "resource": "SELECT branch_id FROM resources WHERE id=?",
+    "plan": "SELECT branch_id FROM plans WHERE id=?",
+    "menu_item": "SELECT branch_id FROM menu_items WHERE id=?",
+    "staff": "SELECT branch_id FROM staff WHERE id=?",
+    "token": "SELECT branch_id FROM tokens WHERE id=?",
+    "charge": "SELECT branch_id FROM charges WHERE id=?",
+    "device": (
+        "SELECT a.branch_id FROM devices d JOIN accounts a ON a.id=d.account_id WHERE d.id=?"
+    ),
+    "session": (
+        "SELECT r.branch_id FROM sessions s JOIN routers r ON r.id=s.router_id WHERE s.id=?"
+    ),
+    "price_rule": (
+        "SELECT r.branch_id FROM price_rules p LEFT JOIN resources r ON r.id=p.resource_id WHERE p.id=?"
+    ),
+    "discount": (
+        "SELECT p.branch_id FROM discounts d LEFT JOIN plans p ON p.id=d.plan_id WHERE d.id=?"
+    ),
+    "order_refund": (
+        "SELECT o.branch_id FROM refunds f JOIN orders o ON o.id=f.order_id WHERE f.id=?"
+    ),
+    "reservation_refund": (
+        "SELECT x.branch_id FROM reservation_refunds f "
+        "JOIN reservations r ON r.id=f.reservation_id "
+        "JOIN resources x ON x.id=r.resource_id WHERE f.id=?"
+    ),
+    "ledger_transaction": "SELECT branch_id FROM ledger_transactions WHERE id=?",
+}
+
+
+def branch_access(entity, row_id, allow_global=True):
+    """Whether an ID-addressed row belongs to the caller's branch.
+
+    NULL branch rows are intentionally shared and remain visible by default. Pass
+    allow_global=False for operations that must never mutate shared/global records.
+    Owner sessions and API-key callers have no branch scope and retain global access.
+    """
+    branch_id = branch_scope()
+    if branch_id is None:
+        return True
+    query = _BRANCH_LOOKUPS.get(entity)
+    if query is None:
+        raise ValueError(f"unknown branch-scoped entity: {entity}")
+    row = g.conn.execute(query, (row_id,)).fetchone()
+    if row is None:
+        return False
+    return row["branch_id"] == branch_id or (allow_global and row["branch_id"] is None)
+
+
+def branch_clause(alias, column="branch_id", allow_global=True):
+    """SQL predicate and parameters for branch-filtering a trusted table alias/column."""
+    branch_id = branch_scope()
+    if branch_id is None:
+        return "", ()
+    if allow_global:
+        return f" AND ({alias}.{column} IS NULL OR {alias}.{column}=?)", (branch_id,)
+    return f" AND {alias}.{column}=?", (branch_id,)
+
 def page_args(default=100):
     """Read after_id and limit (1 to 500) from the query string for cursor paging; unreadable numbers give
     the defaults."""
