@@ -49,19 +49,43 @@ def _backoff(attempts):
     return min(300, 5 * (2 ** min(attempts, 6)))
 
 def run_due(conn, cfg, pool, limit=100):
-    """Run the due router commands (at most `limit`), first putting commands stuck in 'running' for 5
-    minutes back to pending after a worker crash."""
+    """Run due commands and recover expired worker leases without bypassing max_attempts."""
     now = util.now()
-    # crashed worker recovery
-    conn.execute(
-        "UPDATE router_commands SET status='pending' WHERE status='running' AND updated_at<?",
-        (util.iso(now - timedelta(minutes=5)),)
-    )
+    stats = {"done": 0, "retry": 0, "dead": 0, "deferred": 0, "recovered": 0}
+    stale_before = util.iso(now - timedelta(minutes=5))
+    # A worker may have performed a RouterOS side effect before it crashed. Count the lease
+    # expiration as an attempt and back off before another desired-state reconciliation.
+    with tx(conn):
+        stale = conn.execute(
+            "SELECT * FROM router_commands WHERE status='running' AND updated_at<? ORDER BY id",
+            (stale_before,)
+        ).fetchall()
+        for command in stale:
+            attempts = command["attempts"] + 1
+            dead = attempts >= command["max_attempts"]
+            error = "worker lease expired; command outcome may be unknown"
+            changed = conn.execute(
+                "UPDATE router_commands SET status=?,attempts=?,last_error=?,next_attempt_at=?,updated_at=? "
+                "WHERE id=? AND status='running' AND updated_at=?",
+                ("dead" if dead else "pending", attempts, error,
+                 util.iso(now + timedelta(seconds=_backoff(attempts))), util.iso(now),
+                 command["id"], command["updated_at"])
+            ).rowcount
+            if not changed:
+                continue
+            if dead:
+                stats["dead"] += 1
+                audit.log(
+                    conn, "router.command_dead", "router", command["router_id"],
+                    {"kind": command["kind"], "account_id": command["account_id"],
+                     "error": error, "attempts": attempts}
+                )
+            else:
+                stats["recovered"] += 1
     rows = conn.execute(
         "SELECT * FROM router_commands WHERE status='pending' AND next_attempt_at<=? ORDER BY id LIMIT ?",
         (util.iso(now), limit)
     ).fetchall()
-    stats = {"done": 0, "retry": 0, "dead": 0, "deferred": 0}
     down = set()
     for c in rows:
         router = conn.execute("SELECT * FROM routers WHERE id=?", (c["router_id"],)).fetchone()
