@@ -1,47 +1,125 @@
-# WiFiYar AI Change & Test Protocol
+# WiFiYar AI Change, Workflow & Test Protocol
 
-This document defines the mandatory process for every change or test requested by the repository owner.
+This document is mandatory for every repository change, test run, benchmark, package, or delivery performed by an AI agent.
 
-## 1. Confirm the target before acting
-- Confirm the repository, current branch, and requested scope from the latest GitHub state.
-- For the current optimization work, use `optimization` unless the owner explicitly names another branch.
-- Never write to `main` or any other branch without explicit authorization.
-- Do not assume a prior branch, commit, workflow run, or test result is still current; re-check it.
+The governing rule is: **verify the exact repository state first, perform only the authorized work, and report only what the platform and logs actually confirm.**
 
-## 2. Inspect before changing
-- Read the relevant source, tests, workflow configuration, and recent history before editing.
-- Identify the expected behavior and acceptance criteria.
-- Prefer the smallest change that addresses the demonstrated cause.
-- Do not weaken, skip, or relax a test merely to make CI green unless the owner explicitly approves that change and its rationale is documented.
+## 1. Confirm the repository, branch, and exact commit
 
-## 3. Make changes safely on GitHub
-- Commit requested repository changes to the confirmed target branch.
-- Keep unrelated files and branches untouched.
-- For an existing file, fetch its latest contents and SHA immediately before updating it.
-- For a new file, verify that the path does not already exist.
-- Report the exact commit SHA and changed paths after a successful write.
+- Confirm the repository owner/name, task scope, current remote branch heads, and latest commit before acting.
+- Use the branch explicitly authorized for the current task. Never assume that a branch used in an older task is still the target.
+- If the owner requests a new branch, create it from the exact base branch or commit specified by the owner. Record both the base SHA and the new branch's starting SHA.
+- Never write to `main`, a release branch, the base branch, or another task's branch unless the owner explicitly authorizes it.
+- Do not silently substitute a different branch when the requested branch is missing, protected, or inaccessible. Report the blocker.
+- Before every write, re-check the target branch head and fetch the latest SHA of each existing file being updated. Avoid overwriting changes made after the last inspection.
+- Keep a record of the exact commit SHA tested and delivered. A branch name alone is not sufficient because its head can move.
+- Keep separate projects, repositories, branches, test results, and protocols isolated. In particular, never mix WiFiYar work with the owner's separate game project.
 
-## 4. Run and verify tests
-- Run only the requested tests when the owner asks for a targeted run; run broader regression tests when the change requires them.
-- Check the actual job and step results, not just the overall workflow conclusion.
-- Distinguish clearly between `success`, `failure`, `cancelled`, `queued`, `in_progress`, and `skipped`.
-- A queued or cancelled job is not an executed test. Never describe it as passed.
-- If a hosted runner is unavailable, state that the test has not run and identify the external blocker. Do not claim to have bypassed a queue or forced a runner unless the platform confirms it.
-- Never silently retry, duplicate, or broaden a run when the owner requested a single targeted run.
-- Preserve failing logs and investigate the cause; do not hide failures behind non-blocking workflow settings.
+## 2. Inspect before editing
 
-## 5. Final verification and reporting
-For each request, report:
-1. Repository and branch.
-2. Files changed, or tests requested.
-3. Commit SHA, if a commit was created.
-4. Workflow run URL and job/step status, if tests were run.
-5. Actual failures, blockers, and tests not run.
-6. What remains to be done.
+- Read the relevant source files, tests, configuration, workflows, documentation, and recent history before changing anything.
+- Write down the intended behavior, acceptance criteria, files expected to change, and tests that can prove the change.
+- Prefer the smallest coherent change that fixes the demonstrated cause. Do not perform unrelated cleanup or broad refactoring without authorization.
+- Identify compatibility obligations before moving code: imports, public names, routes, endpoint names, CLI commands, database behavior, monkeypatch/test hooks, and platform-specific paths.
+- Do not weaken, delete, skip, quarantine, or relax a test merely to make CI green. Any owner-approved test change must have a documented reason and must preserve meaningful coverage.
+- For files explicitly required to remain untouched, record their blob SHA before work and compare it after the changes. Do not rely only on filenames, diffs, or visual inspection.
 
-Do not claim a change, test, or deployment is complete until GitHub confirms the corresponding result. Accuracy is more important than speed. If an action cannot be performed with the available permissions or tools, say so plainly and do not imply otherwise.
+## 3. Change and commit safely
 
-## 6. No unapproved scope changes
-- Do not modify production configuration, secrets, branch protection, deployment targets, or unrelated branches without explicit approval.
-- Do not change test thresholds to conceal performance regressions.
+- Make changes only on the confirmed target branch.
+- Keep unrelated files, branches, tags, release assets, secrets, deployment configuration, and production environments untouched.
+- Fetch the latest contents and SHA immediately before updating an existing file. For new files, first verify that the path does not already exist.
+- Do not run conflicting writes to the same file in parallel. Use the latest returned blob SHA for each sequential update.
+- After committing, verify the remote branch head, commit SHA, changed-file list, and comparison against the intended base.
+- Confirm that protected branches and required untouched files still have their original SHAs.
+- Do not claim a change was committed until GitHub confirms the resulting commit.
+
+## 4. Select and run the correct workflow
+
+Before triggering any workflow:
+
+- Inspect the workflow definition and confirm its trigger, branch filters, path filters, job matrix, dependencies, permissions, concurrency group, cancellation policy, timeouts, runner types, and artifact behavior.
+- Match the workflow to the request. A test request is not permission to run packaging, deployment, release, migration, or unrelated benchmark workflows.
+- Run only the requested targeted tests when the owner asks for a targeted run. Use broader regression coverage when the code change requires it or the owner requests it.
+- Do not assume that a workflow's name, green badge, or successful YAML parse proves that the intended test ran.
+- Confirm that the workflow checked out the exact commit SHA under review. If the run tested another SHA, it is not evidence for the current commit.
+- Check path filters carefully. A documentation-only change may not trigger CI; state clearly when no CI run was triggered and why.
+- Treat packaging and deployment as separate operations from testing. Never trigger them as incidental steps.
+
+## 5. Queue, runner, retry, and cancellation discipline
+
+- Distinguish the platform states `queued`, `waiting`, `in_progress`, `completed`, `cancelled`, and `skipped`. A queued, waiting, cancelled, or skipped job has not passed its tests.
+- A workflow being accepted is not proof that its jobs started or completed.
+- When the owner requests an independent run, do not place it behind an unrelated concurrency group or reuse a run that does not test the requested commit. Use a genuinely independent, narrowly scoped run when supported.
+- Do not create duplicate runs merely to make progress appear faster. First inspect whether the existing run is active, blocked, queued, or cancelled.
+- Do not cancel a run unless the owner requests cancellation or a clearly documented safety issue requires it.
+- If a runner is unavailable or a job remains queued, report it as blocked/not run. Do not claim that a runner was activated, a queue was bypassed, or a test executed unless the platform confirms it.
+- Retry only the failed or unavailable job when that is supported and consistent with the owner's instruction. Do not rerun successful jobs unnecessarily.
+- Never silently broaden a targeted run into a full workflow or launch a second workflow with different scope.
+
+## 6. Read actual test and job results
+
+- Inspect the workflow run, every relevant job, and the important test/report steps. Do not rely only on the overall workflow conclusion.
+- Record the actual test command, operating system, runtime version, test count, files/suites executed, duration when available, and result.
+- Distinguish test failures from setup failures, dependency failures, runner allocation failures, timeouts, cancellations, and skips.
+- Preserve and investigate failing logs. Do not hide errors using `continue-on-error`, exclusions, or misleading job names.
+- A passing smoke suite is not a passing full regression suite. A passing static checker is not a security audit. A passing benchmark job does not mean every measured metric improved.
+- Report benchmark values and comparisons faithfully, including regressions or mixed results. Do not describe a value below baseline as an improvement.
+- For security-sensitive changes, identify what was and was not checked. CI success does not prove the absence of vulnerabilities or replace an independent security review.
+- Do not claim live RouterOS, MikroTik hardware, real payment-gateway, VPS, production, or network testing unless that exact environment was actually exercised and its evidence was inspected.
+
+## 7. Changelog and documentation accuracy
+
+- Update the changelog belonging to the version/branch being changed; do not write into a different version's log.
+- Record meaningful source changes, tests actually executed, exact CI run/commit references when available, and known limitations.
+- Keep historical results intact, but label historical baseline results separately from current-branch results.
+- If later testing supersedes an earlier statement such as "not run", update the status without erasing the historical context.
+- Never say "all tests passed" if only targeted tests, smoke tests, or selected jobs ran.
+- Clearly separate completed, failed, blocked, skipped, and not-tested items.
+- Keep protocol and setup documentation aligned with the actual repository behavior. Remove stale instructions that point to an obsolete branch or outdated workflow.
+
+## 8. Build and verify deliverables
+
+- Build a release/source ZIP from the exact commit intended for delivery. Prefer the repository's documented packaging workflow or a locally generated archive whose source SHA is recorded.
+- Distinguish a GitHub-generated source archive from a project-built release/package artifact. Do not label one as the other.
+- Before sharing a ZIP, verify that the exact file exists and can be opened as an archive. Inspect its entries and confirm that expected source files, documentation, changelog, and required scripts are present.
+- Verify that explicitly preserved files (including `wifiyar/selftest.py`, when required) have the expected content/SHA in the archive and in Git.
+- Check that secrets, real `.env` files, credentials, local databases, caches, virtual environments, temporary logs, and unrelated generated files are not included.
+- A link to a GitHub archive is not proof that a separately built package was generated, downloaded, opened, or tested. Describe exactly what was verified.
+- Do not invent a sandbox path or provide a download link to a file that has not been created or verified in the current environment.
+
+## 9. Final verification checklist
+
+Before declaring work complete, verify:
+
+1. Correct repository, authorized branch, base SHA, and final commit SHA.
+2. Expected changed-file list and no unauthorized file/branch modifications.
+3. Required untouched-file SHAs still match.
+4. Actual workflow run corresponds to the final code commit, or the absence of a run is explicitly explained.
+5. Relevant job and step results, including failures, skips, cancellations, and blockers.
+6. Changelog matches the actual work and test evidence.
+7. Delivered archive exists, opens, contains the expected files, and excludes secrets, if an archive is being delivered.
+
+## 10. Required final report
+
+For every change/test/delivery request, report only the applicable facts:
+
+- Repository and target branch.
+- Base commit and final commit SHA.
+- Changed files and important preserved files.
+- Tests requested and the exact tests actually run.
+- Workflow run URL, commit SHA tested, and job/step statuses.
+- Failures, regressions, blockers, skipped jobs, and tests not run.
+- Package/archive type, source commit, and what was actually verified.
+- Remaining work or external validation still required.
+
+Use explicit labels such as **passed**, **failed**, **blocked**, **skipped**, and **not run**. Do not blur them together.
+
+Do not claim a change, test, package, or deployment is complete until the corresponding result has been confirmed. Accuracy, traceability, and preservation of the owner's repository state take priority over speed or optimistic reporting.
+
+## 11. No unapproved operational changes
+
+- Do not modify production configuration, secrets, branch protection, repository permissions, deployment targets, live services, databases, or unrelated branches without explicit approval.
 - Do not merge changes into `main` unless explicitly instructed.
+- Do not deploy, migrate a production database, publish a release, or rotate credentials as an incidental part of development or testing.
+- If the available tools cannot safely perform an action or verify its result, state the limitation plainly and do not imply otherwise.
