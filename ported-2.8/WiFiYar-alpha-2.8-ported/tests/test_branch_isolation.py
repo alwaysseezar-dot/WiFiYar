@@ -381,6 +381,42 @@ class BranchIsolation(unittest.TestCase):
             {s["router_id"] for s in detail["sessions"]}, {self.router_a["id"]}
         )
 
+    def test_branch_owner_cannot_change_shared_customer_status_or_password(self):
+        before = self.conn.execute(
+            "SELECT status,password_hash FROM accounts WHERE id=?",
+            (self.shared_account,)
+        ).fetchone()
+
+        for path in (
+            f"/api/v1/customers/{self.shared_account}/status",
+            f"/api/v1/customers/{self.shared_account}/password"
+        ):
+            payload = (
+                {"status": "suspended"}
+                if path.endswith("/status")
+                else {"password": "Temporary-Pass-2026"}
+            )
+            response = self.owner_client_a.jpost(path, payload)
+            self.assertEqual(response.status_code, 404, path)
+
+        self.owner_client_a.post(
+            f"/admin/customers/{self.shared_account}/status",
+            {"status": "suspended"},
+            page=f"/admin/customers/{self.shared_account}"
+        )
+        self.owner_client_a.post(
+            f"/admin/customers/{self.shared_account}/password",
+            {"password": "Temporary-Pass-2026"},
+            page=f"/admin/customers/{self.shared_account}"
+        )
+
+        after = self.conn.execute(
+            "SELECT status,password_hash FROM accounts WHERE id=?",
+            (self.shared_account,)
+        ).fetchone()
+        self.assertEqual(after["status"], before["status"])
+        self.assertEqual(after["password_hash"], before["password_hash"])
+
     def test_branch_device_block_cannot_mutate_cross_branch_or_shared_devices(self):
         cross_device = self.conn.execute(
             "SELECT id,blocked FROM devices WHERE account_id=? AND mac=?",
