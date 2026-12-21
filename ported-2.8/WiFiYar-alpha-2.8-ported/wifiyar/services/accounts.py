@@ -307,11 +307,13 @@ def change_customer_password(conn, cfg, account_id, old, new, keep_session_token
         security.revoke_customer_sessions(conn, account_id, keep_token=keep_session_token)
         audit.log(conn, "customer.password_changed", "account", account_id)
 
-def adjust_credit(conn, account_id, snap, note, staff_id=None):
-    """Manual goodwill/correction grant. Recorded in audit; has no sale value (price_paid=0)."""
+def adjust_credit(conn, account_id, snap, note, staff_id=None, branch_id=None):
+    """Manual goodwill/correction grant, owned by the operator's branch when one is assigned."""
     from . import credits
     with tx(conn):
-        gid = credits.create_grant(conn, account_id, snap, source="adjustment", price_paid=0, note=note)
+        gid = credits.create_grant(
+            conn, account_id, snap, source="adjustment", price_paid=0, note=note, branch_id=branch_id
+        )
         audit.log(
             conn,
             "credit.adjusted",
