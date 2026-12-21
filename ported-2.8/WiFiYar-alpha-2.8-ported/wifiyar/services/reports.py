@@ -160,19 +160,13 @@ def liability(conn, cfg, branch_id=None):
     refund_order_params = []
     refund_food_params = []
     if branch_id is not None:
-        dep_sql += (
-            " WHERE (r.branch_id IS NULL OR r.branch_id=?) "
-            "AND (a.branch_id IS NULL OR a.branch_id=?)"
-        )
-        dep_params.extend((branch_id, branch_id))
-        refund_res_sql += (
-            " AND (r.branch_id IS NULL OR r.branch_id=?) "
-            "AND (a.branch_id IS NULL OR a.branch_id=?)"
-        )
-        refund_res_params.extend((branch_id, branch_id))
-        refund_order_sql += " AND (o.branch_id IS NULL OR o.branch_id=?)"
+        dep_sql += " WHERE COALESCE(r.branch_id,a.branch_id)=?"
+        dep_params.append(branch_id)
+        refund_res_sql += " AND COALESCE(r.branch_id,a.branch_id)=?"
+        refund_res_params.append(branch_id)
+        refund_order_sql += " AND o.branch_id=?"
         refund_order_params.append(branch_id)
-        refund_food_sql += " AND (o.branch_id IS NULL OR o.branch_id=?)"
+        refund_food_sql += " AND o.branch_id=?"
         refund_food_params.append(branch_id)
     dep = conn.execute(dep_sql, dep_params).fetchone()["d"]
     due = sum((
