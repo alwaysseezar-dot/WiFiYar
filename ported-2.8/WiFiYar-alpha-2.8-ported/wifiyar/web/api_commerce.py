@@ -358,13 +358,14 @@ def acc_reconcile():
     ar = sum(row["debit"] - row["credit"] for row in tb if row["account"] == "1300")
     deposit_sql = (
         "SELECT COALESCE(SUM(r.paid_amount+r.excess_amount-r.applied_amount-r.fee_amount-r.refunded_amount),0) d "
-        "FROM reservations r JOIN resources x ON x.id=r.resource_id"
+        "FROM reservations r JOIN resources x ON x.id=r.resource_id "
+        "JOIN accounts a ON a.id=r.account_id"
     )
     deposit_params = []
     refund_res_sql = (
         "SELECT COALESCE(SUM(f.amount),0) s FROM reservation_refunds f "
         "JOIN reservations r ON r.id=f.reservation_id JOIN resources x ON x.id=r.resource_id "
-        "WHERE f.status='due'"
+        "JOIN accounts a ON a.id=r.account_id WHERE f.status='due'"
     )
     refund_food_sql = (
         "SELECT COALESCE(SUM(f.amount),0) s FROM food_refunds f "
@@ -376,9 +377,15 @@ def acc_reconcile():
     )
     refund_params = []
     if branch_id is not None:
-        deposit_sql += " WHERE x.branch_id IS NULL OR x.branch_id=?"
-        deposit_params.append(branch_id)
-        refund_res_sql += " AND (x.branch_id IS NULL OR x.branch_id=?)"
+        deposit_sql += (
+            " WHERE (x.branch_id IS NULL OR x.branch_id=?) "
+            "AND (a.branch_id IS NULL OR a.branch_id=?)"
+        )
+        deposit_params.extend((branch_id, branch_id))
+        refund_res_sql += (
+            " AND (x.branch_id IS NULL OR x.branch_id=?) "
+            "AND (a.branch_id IS NULL OR a.branch_id=?)"
+        )
         refund_food_sql += " AND (o.branch_id IS NULL OR o.branch_id=?)"
         refund_order_sql += " AND o.branch_id=?"
         refund_params.extend((branch_id, branch_id, branch_id))
