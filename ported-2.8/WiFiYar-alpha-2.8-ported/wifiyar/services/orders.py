@@ -259,7 +259,10 @@ def revoke_token(conn, token_id, reason, staff=None):
     """Revoke a token that is still unused (audited); any other token is refused."""
     with tx(conn):
         t = conn.execute("SELECT * FROM tokens WHERE id=?", (token_id,)).fetchone()
-        if not t or t["status"] != "unused":
+        if (
+            not t or t["status"] != "unused"
+            or (staff and staff["branch_id"] is not None and t["branch_id"] != staff["branch_id"])
+        ):
             raise OrderError("only unused tokens can be revoked")
         conn.execute("UPDATE tokens SET status='revoked' WHERE id=?", (token_id,))
         audit.log(conn, "token.revoked", "token", token_id, {"reason": reason})
