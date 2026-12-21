@@ -179,7 +179,7 @@ class TestOpenSessionIdentityMigration(unittest.TestCase):
             version = int(os.path.basename(path).split("_")[0])
             versions.setdefault(version, []).append(os.path.basename(path))
         duplicates = {version: names for version, names in versions.items() if len(names) > 1}
-        self.assertEqual(duplicates, {}, f"Duplicate migration version numbers: {duplicates}")
+        self.assertEqual(duplicates, {}, f"Duplicate migration version numbers: {duplicates}; migration files: {[os.path.basename(path) for path in files]}")
 
     def test_legacy_duplicate_open_rows_are_closed_before_unique_index_is_created(self):
         with tempfile.TemporaryDirectory() as directory:
