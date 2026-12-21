@@ -55,8 +55,17 @@ def _check_topup(conn, cfg, account_id, amount):
     amount = int(amount or 0)
     if not pol["wallet_enabled"]:
         raise WalletError("اعتبار پولی فعلاً فعال نیست.")
-    if not conn.execute("SELECT 1 FROM accounts WHERE id=? AND status='active'", (account_id,)).fetchone():
-        raise WalletError("حساب پیدا نشد یا غیرفعال است.")
+    account = conn.execute(
+        "SELECT branch_id FROM accounts WHERE id=? AND status='active'", (account_id,)
+    ).fetchone()
+    if (
+        not account
+        or (
+            staff and staff["branch_id"] is not None
+            and account["branch_id"] not in (None, staff["branch_id"])
+        )
+    ):
+        raise WalletError("حساب پیدا نشد یا در شعبهٔ دیگری است.")
     if amount < pol["wallet_min_topup"]:
         raise WalletError(f"حداقل مبلغ شارژ {pol['wallet_min_topup']:,} {cfg.CURRENCY_LABEL} است.")
     if amount > pol["wallet_max_topup"]:
@@ -74,8 +83,23 @@ def topup_counter(conn, cfg, *, account_id, amount, method, staff):
         raise WalletError("روش دریافت نامعتبر است.")
     shifts.require_open(conn, cfg, staff, method, WalletError)
     with tx(conn):
+        account = conn.execute(
+            "SELECT branch_id FROM accounts WHERE id=? AND status='active'", (account_id,)
+        ).fetchone()
+        if (
+            not account
+            or (
+                staff and staff["branch_id"] is not None
+                and account["branch_id"] not in (None, staff["branch_id"])
+            )
+        ):
+            raise WalletError("حساب پیدا نشد یا در شعبهٔ دیگری است.")
         amount = _check_topup(conn, cfg, account_id, amount)
-        e = _entry(conn, account_id, amount, COUNTER[method], note=f"counter {method}", staff=staff)
+        e = _entry(
+            conn, account_id, amount, COUNTER[method],
+            note=f"counter {method}", staff=staff,
+            branch_id=staff["branch_id"] if staff else account["branch_id"]
+        )
         ledger.post_wallet_topup(conn, e, ledger.METHOD_ACCOUNT[method])
     return e
 
@@ -169,7 +193,10 @@ def adjust(conn, cfg, *, account_id, amount, reason, staff):
             ]
         ):
             raise WalletError("موجودی اعتبار از سقف مجاز بیشتر می‌شود.")
-        e = _entry(conn, account_id, amount, "adjust", note=reason[:150], staff=staff)              # refuses to go below zero
+        e = _entry(
+            conn, account_id, amount, "adjust", note=reason[:150], staff=staff,
+            branch_id=staff["branch_id"] if staff else account["branch_id"]
+        )              # refuses to go below zero
         ledger.post_wallet_adjust(conn, e)
     return e
 
