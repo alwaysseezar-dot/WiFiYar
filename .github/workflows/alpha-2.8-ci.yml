@@ -22,9 +22,8 @@ defaults:
   run:
     working-directory: ported-2.8/WiFiYar-alpha-2.8-ported/
 
-concurrency:
-  group: wifiyar-alpha-2-8-ci-v4-${{ github.ref }}
-  cancel-in-progress: false
+# No workflow-level concurrency lock: a queued hosted runner job (especially macOS)
+# must not block other jobs or newer CI runs on this branch.
 
 jobs:
   static-validation:
