@@ -170,6 +170,12 @@ def sell_at_cashier(
     if redeem_days is not None and kind != "token":
         raise OrderError("redeem_days applies to tokens only")
     branch = staff["branch_id"]
+    if account_id and branch is not None:
+        account = conn.execute(
+            "SELECT branch_id FROM accounts WHERE id=?", (account_id,)
+        ).fetchone()
+        if not account or account["branch_id"] not in (None, branch):
+            raise OrderError("customer is not available at this branch")
     o, created = create_order(conn, cfg, channel="cashier", plan_id=plan_id, account_id=account_id,
         quantity=quantity, kind=kind, payment_method=payment_method,
                               discount_code=discount_code, staff=staff, branch_id=branch,
@@ -304,6 +310,8 @@ def refund_order(conn, order_id, amount, reason, method, staff, revoke_credit=Tr
         o = conn.execute("SELECT * FROM orders WHERE id=?", (order_id,)).fetchone()
         if not o or o["status"] not in ("paid", "partially_refunded"):
             raise OrderError("order is not refundable")
+        if staff and staff["branch_id"] is not None and o["branch_id"] != staff["branch_id"]:
+            raise OrderError("order is not available at this branch")
         left = o["amount"] - o["refunded_amount"]
         if amount is None:
             amount = left
@@ -402,6 +410,14 @@ def refund_done(conn, refund_id, staff, method="gateway", cfg=None):
     if staff:
         shifts.require_open(conn, cfg, staff, method, OrderError)
     with tx(conn):
+        rf = conn.execute("SELECT * FROM refunds WHERE id=?", (refund_id,)).fetchone()
+        if not rf or rf["status"] != "due":
+            raise OrderError("این برگشت وجه قبلاً انجام شده یا وجود ندارد.")
+        o = conn.execute("SELECT * FROM orders WHERE id=?", (rf["order_id"],)).fetchone()
+        if not o:
+            raise OrderError("سفارش بازپرداخت پیدا نشد.")
+        if staff and staff["branch_id"] is not None and o["branch_id"] != staff["branch_id"]:
+            raise OrderError("بازپرداخت متعلق به شعبهٔ دیگری است.")
         # compare-and-set on 'due': two people pressing the button cannot both pay it out
         n = conn.execute(
             "UPDATE refunds SET status='done',done_at=?,done_by=?,method=? WHERE id=? AND status='due'",
@@ -409,8 +425,6 @@ def refund_done(conn, refund_id, staff, method="gateway", cfg=None):
         ).rowcount
         if n != 1:
             raise OrderError("این برگشت وجه قبلاً انجام شده یا وجود ندارد.")
-        rf = conn.execute("SELECT * FROM refunds WHERE id=?", (refund_id,)).fetchone()
-        o = conn.execute("SELECT * FROM orders WHERE id=?", (rf["order_id"],)).fetchone()
         ledger.post_order_refund_done(conn, o, refund_id, rf["amount"], method)
         audit.log(
             conn,
@@ -475,6 +489,8 @@ def correct_sale(conn, cfg, order_id, reason, staff, new_plan_id=None):
         o = conn.execute("SELECT * FROM orders WHERE id=?", (order_id,)).fetchone()
         if not o or o["status"] != "paid":
             raise OrderError("این فروش قابل اصلاح نیست.")
+        if staff and staff["branch_id"] is not None and o["branch_id"] != staff["branch_id"]:
+            raise OrderError("این فروش متعلق به شعبهٔ دیگری است.")
         if not _may_correct(conn, staff, o):
             raise OrderError("فقط فروش خودتان در همین شیفت را می‌توانید اصلاح کنید؛ بقیه با مدیر است.")
         if not credit_is_unused(conn, o):
