@@ -175,26 +175,61 @@ def customer_dict(a, detail=False):
         "created_at": a["created_at"],
         "ext_ref": a["ext_ref"]
     }
-    d["credit"] = credits.summary(g.conn, a["id"])
-    d["balance_due"] = g.conn.execute(
-        "SELECT COALESCE(SUM(amount-paid_amount),0) b FROM charges WHERE account_id=? AND status='open'",
-        (a["id"],)
-    ).fetchone()["b"]
+    d["credit"] = credits.summary(g.conn, a["id"], branch_scope())
+    charge_sql = (
+        "SELECT COALESCE(SUM(amount-paid_amount),0) b FROM charges "
+        "WHERE account_id=? AND status='open'"
+    )
+    charge_params = [a["id"]]
+    if branch_scope() is not None:
+        charge_sql += " AND (branch_id IS NULL OR branch_id=?)"
+        charge_params.append(branch_scope())
+    d["balance_due"] = g.conn.execute(charge_sql, charge_params).fetchone()["b"]
     if detail:
+        grant_sql = "SELECT * FROM credit_grants WHERE account_id=?"
+        grant_params = [a["id"]]
+        if branch_scope() is not None:
+            grant_sql += " AND (branch_id IS NULL OR branch_id=?)"
+            grant_params.append(branch_scope())
         d["grants"] = [
-            dict(x) for x in g.conn.execute(
-                "SELECT * FROM credit_grants WHERE account_id=? ORDER BY id DESC LIMIT 50", (a["id"],)
+            dict(row) for row in g.conn.execute(
+                grant_sql + " ORDER BY id DESC LIMIT 50", grant_params
             )
         ]
-        d["devices"] = [dict(x) for x in network.account_devices(g.conn, a["id"])]
+        device_sql = (
+            "SELECT d.* FROM devices d WHERE d.account_id=?"
+        )
+        device_params = [a["id"]]
+        if branch_scope() is not None:
+            device_sql += (
+                " AND EXISTS (SELECT 1 FROM sessions s JOIN routers r ON r.id=s.router_id "
+                "WHERE s.device_id=d.id AND r.branch_id=?)"
+            )
+            device_params.append(branch_scope())
+        d["devices"] = [
+            dict(row) for row in g.conn.execute(device_sql + " ORDER BY d.id DESC", device_params)
+        ]
+        session_sql = (
+            "SELECT s.* FROM sessions s JOIN routers r ON r.id=s.router_id "
+            "WHERE s.account_id=?"
+        )
+        session_params = [a["id"]]
+        if branch_scope() is not None:
+            session_sql += " AND r.branch_id=?"
+            session_params.append(branch_scope())
         d["sessions"] = [
-            dict(x) for x in g.conn.execute(
-                "SELECT * FROM sessions WHERE account_id=? ORDER BY id DESC LIMIT 30", (a["id"],)
+            dict(row) for row in g.conn.execute(
+                session_sql + " ORDER BY s.id DESC LIMIT 30", session_params
             )
         ]
+        order_sql = "SELECT * FROM orders WHERE account_id=?"
+        order_params = [a["id"]]
+        if branch_scope() is not None:
+            order_sql += " AND branch_id=?"
+            order_params.append(branch_scope())
         d["orders"] = [
-            order_dict(o) for o in g.conn.execute(
-                "SELECT * FROM orders WHERE account_id=? ORDER BY id DESC LIMIT 30", (a["id"],)
+            order_dict(row) for row in g.conn.execute(
+                order_sql + " ORDER BY id DESC LIMIT 30", order_params
             )
         ]
     return d
