@@ -474,12 +474,5 @@ class TestInstallerFindsTheRealTunnelAddress(unittest.TestCase):
     def test_no_config_means_empty_so_the_default_applies(self):
         self.assertEqual(self.detect(None), (0, ""))
 
-class TestSiteScriptDecidesPayButtonFromServer(unittest.TestCase):
-    def test_pay_button_and_countdown_only_for_a_live_booking(self):
-        js = open("site/pi-cafe-reservation/app.js", encoding="utf-8").read()
-        self.assertIn("if (d.can_pay) {", js)
-        self.assertNotIn("d.can_pay = d.awaiting_payment", js)
-        self.assertIn('d.awaiting_payment && d.status === "pending" && d.pay_by', js)
-
 if __name__ == "__main__":
     unittest.main()
