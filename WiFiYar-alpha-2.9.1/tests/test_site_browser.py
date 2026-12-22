@@ -460,6 +460,50 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             "the replay must not start a second gateway transaction"
         )
 
+    def test_payment_starting_keeps_the_pending_booking_key_for_replay(self):
+        from unittest.mock import patch
+        from wifiyar.services import prepay
+
+        p = self.open(self.tomorrow())
+        self.open_booking_form(p, "s6", "10:00", "10:30")
+        self.fill_guest(p, "مهمان پرداخت", self.phone())
+        responses = []
+        p.on(
+            "response",
+            lambda response: responses.append(response.status)
+            if "/api/v1/public/reservations" in response.url else None
+        )
+
+        with patch(
+            "wifiyar.web.api_common.prepay.start_ex",
+            side_effect=prepay.PrepayBusy("پرداخت در حال آغاز است؛ چند لحظه بعد دوباره امتحان کنید.")
+        ):
+            p.click("#submitBtn")
+            p.wait_for_function(
+                "document.getElementById('toast').textContent.includes('پرداخت در حال آغاز است')",
+                timeout=10000
+            )
+
+        self.assertIn(409, responses, "a live gateway claim is a retryable conflict, not a rejected booking")
+        pending = p.evaluate("JSON.parse(localStorage.getItem('piCafePendingBooking'))")
+        self.assertIsNotNone(pending, "the idempotency key must be retained while payment initiation is busy")
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
+
+        p.click("#submitBtn")
+        p.wait_for_function(
+            "document.getElementById('mine').textContent.includes(document.querySelector('#mine .item b')?.textContent || '___')",
+            timeout=10000
+        )
+        public_id = self.row()["public_id"]
+        self.assertIn(public_id, p.inner_text("#mine"))
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
+        self.assertIsNone(p.evaluate("localStorage.getItem('piCafePendingBooking')"))
+        self.assertEqual(
+            sum(1 for route, _ in self.e.gw.log if route.endswith("request.json")),
+            0,
+            "an idempotent replay must not create a second gateway transaction"
+        )
+
     def test_wallet_booking_recovery_never_debits_without_a_fresh_click(self):
         from wifiyar.services import wallet
 
