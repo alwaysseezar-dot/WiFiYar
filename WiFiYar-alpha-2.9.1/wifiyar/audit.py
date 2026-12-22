@@ -1,0 +1,99 @@
+"""Tamper-evident audit log: append-only triggers + hash chain (row_hash covers prev_hash)."""
+import hashlib, json
+from . import util
+SENSITIVE = ("password", "secret", "code", "token", "authorization", "pass", "key")
+
+def _redact(d):
+    """Copy of `d` with the values of sensitive keys (password, secret, token, key ...) replaced by '***',
+    recursing into dicts and lists."""
+    if isinstance(d, dict):
+        return {
+            k: (
+                "***" if any(s in k.lower() for s in SENSITIVE)
+                and k.lower() not in ("token_no", "public_no", "key_id") else _redact(v)
+            ) for k,
+            v in d.items()
+        }
+    if isinstance(d, list):
+        return [_redact(x) for x in d]
+    return d
+
+def _ctx():
+    """Who and where the current web request comes from (ip, user agent, request id, staff / API key /
+    customer actor); empty outside a request."""
+    try:
+        from flask import g, request, has_request_context
+    except Exception:
+        return {}
+    if not has_request_context():
+        return {}
+    a = {
+        "ip": request.remote_addr,
+        "ua": (request.user_agent.string or "")[:200],
+        "request_id": getattr(g, "request_id", None)
+    }
+    st = getattr(g, "staff", None)
+    ak = getattr(g, "api_key", None)
+    cu = getattr(g, "customer", None)
+    if st:
+        a.update(actor_type="staff", actor_id=str(st["id"]), actor_name=st["username"])
+    elif ak:
+        a.update(actor_type="api_key", actor_id=str(ak["id"]), actor_name=ak["name"])
+    elif cu:
+        a.update(actor_type="customer", actor_id=str(cu["id"]), actor_name=cu["phone"] or cu["name"])
+    return a
+
+def _hash(prev, row):
+    """One link of the chain: SHA-256 of the previous row hash plus the canonical JSON of this row."""
+    return hashlib.sha256(
+        (prev + json.dumps(row, sort_keys=True, ensure_ascii=False, separators=(",", ":"))).encode()
+    ).hexdigest()
+
+def log(conn, action, target_type=None, target_id=None, detail=None, actor=None):
+    """Append one audit row in a transaction, chained to the previous row's hash; secrets in `detail` are
+    redacted."""
+    a = _ctx()
+    a.update(actor or {})
+    row = dict(ts=util.iso(), actor_type=a.get("actor_type", "system"), actor_id=a.get("actor_id"),
+        actor_name=a.get("actor_name"),
+               action=action, target_type=target_type,
+               target_id=None if target_id is None else str(target_id),
+               detail=json.dumps(_redact(detail or {}), ensure_ascii=False, sort_keys=True), ip=a.get("ip"),
+               ua=a.get("ua"), request_id=a.get("request_id"))
+    from .db import tx
+    with tx(conn):
+        last = conn.execute("SELECT row_hash FROM audit_log ORDER BY id DESC LIMIT 1").fetchone()
+        prev = last["row_hash"] if last else "0" * 64
+        conn.execute("INSERT INTO audit_log(ts,actor_type,actor_id,actor_name,action,target_type,target_id,detail,ip,ua,request_id,prev_hash,row_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                     (*[row[k] for k in (
+                         "ts", "actor_type", "actor_id", "actor_name", "action", "target_type",
+                         "target_id", "detail", "ip", "ua", "request_id",
+                     )],
+                      prev, _hash(prev, row)))
+
+def verify_chain(conn):
+    """Recompute the whole chain; returns (True, row count) or (False, id of the first row that does not
+    match)."""
+    prev = "0" * 64
+    n = 0
+    for r in conn.execute("SELECT * FROM audit_log ORDER BY id"):
+        row = {
+            k: r[k] for k in (
+                "ts",
+                "actor_type",
+                "actor_id",
+                "actor_name",
+                "action",
+                "target_type",
+                "target_id",
+                "detail",
+                "ip",
+                "ua",
+                "request_id"
+            )
+        }
+        if r["prev_hash"] != prev or r["row_hash"] != _hash(prev, row):
+            return False, r["id"]
+        prev = r["row_hash"]
+        n += 1
+    return True, n

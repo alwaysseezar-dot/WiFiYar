@@ -1,0 +1,32 @@
+{% extends "admin/base.html" %}{% block body %}<h1>شیفت صندوق</h1>{# The cash shift of the drawer: open with a count, cash in or out, blind count at close. #}
+{% if sh %}
+{% if late %}<div class="flash error">این شیفت حدود {{ late|round|int }} ساعت است باز مانده. اگر کار تمام شده، آن را ببندید.</div>{% endif %}
+<div class="card"><h2>شیفت باز است</h2>
+<p class="hint">از {{ sh.opened_at|jdt }} · موجودی اول کشو: <b>{{ sh.opening_cash|money }}</b> {{ cfg.CURRENCY_LABEL }}{% if sh.needs_review %} · <span class="pill bad">موجودی اول با شمارش شیفت قبل نمی‌خواند</span>{% endif %}</p>
+<div class="grid"><div><div class="kpi">{{ sm.sales.cash|money }}</div><div class="mut">فروش نقد</div></div>
+<div><div class="kpi">{{ sm.sales.pos|money }}</div><div class="mut">کارتخوان</div></div>
+<div><div class="kpi">{{ sm.sales.transfer|money }}</div><div class="mut">کارت‌به‌کارت</div></div>
+<div><div class="kpi">{{ sm.refunds_total|money }}</div><div class="mut">بازپرداخت</div></div>
+<div><div class="kpi">{{ sm.cash_in|money }} / {{ sm.cash_out|money }}</div><div class="mut">واریز / برداشت نقد</div></div></div>
+{% if reveal %}<p class="mt1">نقدی که باید در کشو باشد: <b>{{ sm.expected_cash|money }}</b> {{ cfg.CURRENCY_LABEL }} <span class="mut">(کارتخوان {{ sm.expected_pos|money }} · کارت‌به‌کارت {{ sm.expected_transfer|money }})</span></p>
+{% else %}<p class="hint mt1">مبلغ مورد انتظار قبل از شمارش نشان داده نمی‌شود. کشو را بشمارید و عدد واقعی را وارد کنید.</p>{% endif %}
+{% if sm.by_staff|length > 1 %}<p class="hint">فروش این شیفت به تفکیک افراد: {% for n, v in sm.by_staff.items() %}{{ n }}: {{ (v.cash + v.pos + v.transfer)|money }} ({{ v.count }} فروش){{ '، ' if not loop.last }}{% endfor %}</p>{% endif %}</div>
+<div class="card"><h2>واریز یا برداشت نقد</h2><p class="hint">برای پولی که بیرون از فروش وارد یا خارج کشو می‌شود (گذاشتن خرد، خرید جنس، انعام، واریز به بانک). دلیل لازم است تا اختلاف شمارش قابل توضیح باشد.</p>
+<form method="post" autocomplete="off">{{ csrf_field() }}<input type="hidden" name="action" value="cash"><div class="row">
+<select name="kind"><option value="in">واریز به کشو</option><option value="out">برداشت از کشو</option></select>
+<input name="amount" inputmode="numeric" placeholder="مبلغ" required><input name="reason" placeholder="دلیل (مثلاً خرید شیر)" required><button class="ghost">ثبت</button></div></form>
+{% if sm.movements %}<table class="mt1"><tr><th>ساعت</th><th>نوع</th><th>مبلغ</th><th>دلیل</th><th>ثبت‌کننده</th></tr>{% for m in sm.movements %}<tr><td>{{ m.created_at|jdt }}</td><td>{{ 'واریز' if m.kind == 'in' else 'برداشت' }}</td><td>{{ m.amount|money }}</td><td>{{ m.reason }}</td><td>{{ m.username }}</td></tr>{% endfor %}</table>{% endif %}</div>
+<div class="card"><h2>بستن شیفت</h2><p class="hint">اول نقد داخل کشو را بشمارید. بعد از ثبت، شیفت تغییر نمی‌کند. کارتخوان و کارت‌به‌کارت اختیاری‌اند: مجموع دستگاه یا بانک را بنویسید تا با برنامه مقایسه شود.</p>
+<form method="post" autocomplete="off">{{ csrf_field() }}<input type="hidden" name="action" value="close"><div class="row">
+<input name="counted_cash" inputmode="numeric" placeholder="نقدِ شمارش‌شده در کشو" required>
+<input name="counted_pos" inputmode="numeric" placeholder="مجموع کارتخوان (اختیاری)"><input name="counted_transfer" inputmode="numeric" placeholder="مجموع کارت‌به‌کارت (اختیاری)"></div>
+<div class="row mt1"><input name="note" placeholder="توضیح (اگر اختلاف داشت اجباری است)"><button>بستن شیفت</button></div></form></div>
+{% else %}
+<div class="card"><h2>شروع شیفت</h2>{% if not required %}<p class="hint">در تنظیمات فعلی فروش بدون شیفت هم ممکن است، ولی بدون شیفت در گزارش صندوق نمی‌آید.</p>{% endif %}
+<p class="hint">کشو را بشمارید و مبلغ واقعی را وارد کنید (خرد اول کار هم حساب می‌شود).{% if prev and prev.counted_cash is not none %} شیفت قبل {{ prev.counted_cash|money }} {{ cfg.CURRENCY_LABEL }} شمارش کرده بود؛ اگر شمارش شما فرق دارد، دلیلش را بنویسید.{% endif %}</p>
+<form method="post" autocomplete="off">{{ csrf_field() }}<input type="hidden" name="action" value="open"><div class="row">
+<input name="opening_cash" inputmode="numeric" placeholder="موجودی اول کشو" required><input name="note" placeholder="توضیح (فقط اگر با شیفت قبل فرق دارد)"><button>شروع شیفت</button></div></form></div>
+{% endif %}
+<div class="card tablewrap"><h2>شیفت‌های اخیر من</h2><table><tr><th>از</th><th>تا</th><th>موجودی اول</th><th>فروش</th><th>نقد (انتظار)</th><th>شمارش</th><th>اختلاف</th></tr>
+{% for s in mine %}{% if s.status == 'closed' %}<tr><td>{{ s.opened_at|jdt }}</td><td>{{ s.closed_at|jdt }}</td><td>{{ s.opening_cash|money }}</td><td>{{ s.orders_count }}</td><td>{{ s.expected_cash|money }}</td><td>{{ s.counted_cash|money if s.counted_cash is not none else '-' }}</td>
+<td>{% if s.difference is none %}-{% elif s.difference == 0 %}<span class="pill ok">صفر</span>{% else %}<span class="pill bad">{{ '%+d' % s.difference }}</span>{% endif %}</td></tr>{% endif %}{% endfor %}</table></div>{% endblock %}

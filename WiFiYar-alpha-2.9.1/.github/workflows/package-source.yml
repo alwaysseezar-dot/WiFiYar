@@ -1,0 +1,23 @@
+name: Package WiFiYar source
+on:
+  push:
+    tags:
+      - "alpha-*"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@v4
+      - name: Build verified source archive
+        run: python tools/make_release.py --out "$RUNNER_TEMP/wifiyar-source.zip"
+      - name: Upload source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: wifiyar-source-${{ github.ref_name }}
+          path: ${{ runner.temp }}/wifiyar-source.zip
+          if-no-files-found: error
+          retention-days: 30

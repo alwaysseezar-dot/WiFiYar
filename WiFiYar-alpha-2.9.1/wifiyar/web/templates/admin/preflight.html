@@ -1,0 +1,4 @@
+{% extends "admin/base.html" %}{% block body %}<h1>پیش‌بررسی روتر «{{ r.name }}» <span class="pill {{ {'ok':'ok','warn':'warn','fail':'bad'}[verdict] }}">{{ {'ok':'آمادهٔ افتتاح','warn':'با هشدار','fail':'مشکل دارد'}[verdict] }}</span></h1>{# Pre-flight check of one router: reachability, certificate pin, hotspot and firewall rules. #}
+<div class="card">{% for c in checks %}<div class="plan"><div><b>{{ '✓' if c.status=='ok' else ('⚠' if c.status=='warn' else '✗') }} {{ c.title }}</b>{% if c.detail %}<div class="mut">{{ c.detail }}</div>{% endif %}{% if c.hint and c.status!='ok' %}<div class="hint ltr">{{ c.hint }}</div>{% endif %}</div>
+<span class="pill {{ 'ok' if c.status=='ok' else ('warn' if c.status=='warn' else 'bad') }}">{{ {'ok':'سالم','warn':'هشدار','fail':'خطا'}[c.status] }}</span></div>{% endfor %}</div>
+<p><a class="btn ghost" href="/admin/routers">بازگشت</a> <a class="btn" href="/admin/routers/{{ r.id }}/preflight">بررسی دوباره</a></p>{% endblock %}
