@@ -367,7 +367,8 @@ def _create_with_payment(
             try:
                 url, due = prepay.start_ex(g.conn, cfg, gw, row, due, ret, mobile)
             except prepay.PrepayBusy:
-                raise resv.ResError("پرداخت در حال آغاز است؛ چند لحظه بعد دوباره امتحان کنید.")
+                # Keep the reservation and expose a retryable conflict to the browser.
+                raise
             except (GatewayRejected, GatewayUnavailable, prepay.PrepayError):
                 if created:
                     resv.decide(
