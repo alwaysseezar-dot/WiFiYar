@@ -158,6 +158,8 @@ def public_reserve():
             mobile=phone,
             skip_gateway=bool(previous)
         )
+    except prepay.PrepayBusy as e:
+        return err(409, "payment_starting", str(e))
     except (resv.ResError, accounts.AccountError, ValueError, TypeError) as e:
         return err(422, "reservation_failed", str(e))
     msg = "برای قطعی‌شدن رزرو، پرداخت را تکمیل کنید." if pay and pay[
@@ -383,6 +385,8 @@ def c_res_create():
                 b.get("pay_with") == "wallet" and wallet_svc.enabled(g.conn)
             )
         )
+    except prepay.PrepayBusy as e:
+        return err(409, "payment_starting", str(e))
     except (resv.ResError, ValueError, TypeError) as e:
         return err(422, "reservation_failed", str(e))
     return ok(res_dict(row) | {"replayed": not created, "payment": pay}, 201 if created else 200)
