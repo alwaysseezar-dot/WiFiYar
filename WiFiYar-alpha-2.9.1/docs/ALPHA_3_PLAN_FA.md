@@ -31,6 +31,23 @@ Alpha 3 مرحلهٔ آزمون عمیق، بازبینی مستقل از ادع
 | سنجش بار پورتال | [Run 50625450120](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/50625450120) پس از اجرای Gunicorn با آرگومان‌های سرویس عملیاتی موفق شد. | فقط از `tools/benchmark_portal.py` استفاده می‌کنیم؛ این ابزار تنظیمات واقعی Gunicorn را از `deploy/wifiyar-web.service` می‌خواند. نتیجه، بار آزمایشی با RouterOS شبیه‌سازی‌شده است، نه ظرفیت VPS واقعی. |
 | Windows و اسکریپت‌ها | workflow موفق Alpha 2.9، نرمال‌سازی CRLF فایل‌های shell را پیش از smoke test اجرا می‌کرد. | همان مرحلهٔ محدود و قابل‌تکرار در Windows job حفظ می‌شود. |
 
+## ۳-الف. سیاست ویژهٔ انتظار و آزمون macOS
+
+آزمون macOS مثل jobهای Linux/Windows تفسیر نمی‌شود. در دو اجرای تاریخی Alpha 2.8/2.9:
+- job مک حدود ۱۵ دقیقه در انتظار runner ماند و سپس `cancelled` شد.
+- API مقدار `runner_id=0` و آرایهٔ `steps=[]` را نشان داد؛ یعنی هیچ مرحله‌ای از تست اجرا نشده بود.
+- job قدیمی retry نیز در همان run با وضعیت `skipped` تمام شد؛ بنابراین صرفِ وجود آن job تضمین retry نیست.
+
+رویهٔ Alpha 3:
+1. job مستقل `macOS / Python 3.12 (full regression)` با همان دستور کامل غیرمرورگری و بدون حذف تست اجرا می‌شود.
+2. پس از پایان job، یک job تشخیصی با `if: always()` اجرا می‌شود تا حتی در صورت لغو job مک، نتیجه را بررسی کند.
+3. retry فقط وقتی مجاز است که همهٔ شرط‌ها هم‌زمان برقرار باشند: `conclusion=cancelled`، `runner_id=0`، تعداد stepها صفر، و فاصلهٔ `started_at` تا `completed_at` حداقل ۸۴۰ ثانیه (۱۴ دقیقه، برای پوشش بازهٔ تخصیص runner حدود ۱۵ دقیقه).
+4. اگر حتی یک step شروع شده باشد یا runner شناسه داشته باشد، این لغو خطای زیرساختیِ تخصیص runner فرض نمی‌شود؛ job خودکار retry نمی‌شود و لاگ آن باید بررسی شود.
+5. Pull requestها خودکار retry نمی‌شوند. روی push/اجرای دستی فقط job مک rerun می‌شود، نه کل workflow. سقف تلاش خودکار بر اساس `run_attempt < 3` است؛ در صورت تکرار کمبود runner، تلاش بعدی فقط با بررسی وضعیت همان job و با سقف سه تلاش کل انجام می‌شود.
+6. تا وقتی نتیجهٔ macOS موفق نشده، وضعیت آن PASS نیست؛ queued، waiting، cancelled، skipped یا retry پذیرفته‌شده همچنان «تأییدنشده» هستند.
+
+این سیاست از شواهد runهای [50866660919](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/50866660919) و [50862800177](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/50862800177) و metadata واقعی jobها استخراج شده است.
+
 ## ۴. مراحل اجرایی
 
 ### مرحلهٔ A — ساخت خط CI قابل‌کشف از ریشهٔ GitHub
@@ -122,7 +139,7 @@ python tools/make_release.py --verify /tmp/wifiyar-alpha-3-baseline.zip
 
 ## ۷. دروازهٔ تکمیل Alpha 3
 
-- [ ] فایل CI در ریشهٔ GitHub کشف شده و تمام jobهای ضروری موفق‌اند.
+- [ ] فایل CI در ریشهٔ GitHub کشف شده و تمام jobهای ضروری موفق‌اند، از جمله macOS پس از اجرای واقعی یا retry محدودِ تخصیص runner.
 - [ ] همهٔ تست‌های غیرمرورگری و مرورگری اجرا شده‌اند؛ هیچ skip حل‌نشده‌ای وجود ندارد.
 - [ ] `reflow --check`, `compileall`, `check_code.py` و release ZIP verification موفق‌اند.
 - [ ] benchmarkها اجرا شده و محدودیت تفسیر نتایج ثبت شده است.
@@ -132,4 +149,4 @@ python tools/make_release.py --verify /tmp/wifiyar-alpha-3-baseline.zip
 - [ ] هیچ تغییری روی `main` ادغام نشده و pull request برای بازبینی مالک آماده است.
 
 ---
-آخرین به‌روزرسانی این برنامه: ۲۰۲۶-۱۲-۲۳.
+آخرین به‌روزرسانی این برنامه: ۲۰۲۶-۱۲-۲۳.\n\n## ۸. یافته و اصلاح نخست Alpha 3\n\n- **Q-301 — زمان‌بندی retry صف روتر:** تست `tests/test_alpha_3_queue_backoff.py` روی Python 3.11/3.12/3.13 شکست را یکسان بازتولید کرد؛ retry به‌جای ۱۰ ثانیه پس از failure، از زمان شروع batch محاسبه می‌شد. اصلاح در `wifiyar/sync/queue.py` انجام شد تا backoff از زمان واقعی failure و deferral از زمان واقعی defer محاسبه شود. نتیجهٔ CI پس از کامیت اصلاح باید ثبت شود؛ تا پیش از آن وضعیت اصلاح «committed / awaiting verification» است.
