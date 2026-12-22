@@ -1,12 +1,13 @@
 name: WiFiYar Alpha 3 CI
 
 on:
+  # Batch mode: ordinary fix commits do not start CI individually.
+  # The owner/maintainer adds or updates this marker after the fix batch is complete.
   push:
     branches:
       - alpha-3
     paths:
-      - "WiFiYar-alpha-2.9.1/**"
-      - ".github/workflows/alpha-3-ci.yml"
+      - ".github/ALPHA3_TESTS_READY"
   pull_request:
     branches:
       - alpha-3
