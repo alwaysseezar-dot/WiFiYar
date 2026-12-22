@@ -1,6 +1,6 @@
 # برنامهٔ اجرایی Alpha 3 — WiFiYar
 
-- وضعیت: در حال اجرا
+- وضعیت: در انتظار تکمیل gate مک و پذیرش بیرونی
 - شاخهٔ توسعه: `alpha-3`
 - شاخهٔ مبنا: `alpha-2.9.2.1`
 - کامیت مبنا: `a01f953664cd2e186ccfc0f02a2c33fd9354ec22`
@@ -43,7 +43,7 @@ Alpha 3 مرحلهٔ آزمون عمیق، بازبینی مستقل از ادع
 2. پس از پایان job، یک job تشخیصی با `if: always()` اجرا می‌شود تا حتی در صورت لغو job مک، نتیجه را بررسی کند.
 3. retry فقط وقتی مجاز است که همهٔ شرط‌ها هم‌زمان برقرار باشند: `conclusion=cancelled`، `runner_id=0`، تعداد stepها صفر، و فاصلهٔ `started_at` تا `completed_at` حداقل ۸۴۰ ثانیه (۱۴ دقیقه، برای پوشش بازهٔ تخصیص runner حدود ۱۵ دقیقه).
 4. اگر حتی یک step شروع شده باشد یا runner شناسه داشته باشد، این لغو خطای زیرساختیِ تخصیص runner فرض نمی‌شود؛ job خودکار retry نمی‌شود و لاگ آن باید بررسی شود.
-5. Pull requestها خودکار rerun نمی‌شوند. job تشخیصی فقط مورد واجدشرایط را در Summary ثبت می‌کند. پس از پایان کامل parent workflow، فقط job مک با GitHub rerun-job action اجرا شود؛ تلاش از داخل همان workflow با HTTP 403 رد می‌شود چون parent هنوز در حال اجراست. سقف کل تلاش‌ها سه بار است و هر بار فقط همان job مک rerun می‌شود.
+5. Pull requestها خودکار rerun نمی‌شوند. job تشخیصی فقط مورد واجدشرایط را در Summary ثبت می‌کند. پس از پایان کامل parent workflow، فقط job مک با GitHub rerun-job action اجرا شود؛ تلاش از داخل همان workflow با HTTP 403 رد می‌شود چون parent هنوز در حال اجراست. سقف کل تلاش‌ها سه بار است و هر بار فقط همان job مک rerun می‌شود. اگر تلاش هدفمند به‌دلیل نبود runner در صف بماند، مالک می‌تواند آن را متوقف کند؛ وضعیت را NOT RUN ثبت می‌کنیم، مستندات را به‌روز می‌کنیم و فقط پس از commit مستندات، job مک را دوباره اجرا می‌کنیم.
 6. تا وقتی نتیجهٔ macOS موفق نشده، وضعیت آن PASS نیست؛ queued، waiting، cancelled، skipped یا retry پذیرفته‌شده همچنان «تأییدنشده» هستند.
 
 این سیاست از شواهد runهای [50866660919](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/50866660919) و [50862800177](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/50862800177) و metadata واقعی jobها استخراج شده است.
@@ -139,7 +139,7 @@ python tools/make_release.py --verify /tmp/wifiyar-alpha-3-baseline.zip
 
 ## ۷. دروازهٔ تکمیل Alpha 3
 
-- [ ] فایل CI در ریشهٔ GitHub کشف شده و تمام jobهای ضروری موفق‌اند، از جمله macOS پس از اجرای واقعی یا retry محدودِ تخصیص runner.
+- [ ] فایل CI در ریشهٔ GitHub کشف شده و تمام jobهای ضروری موفق‌اند؛ job macOS باید واقعاً اجرا و PASS شود و صرف صف، لغو یا پذیرش retry کفایت نمی‌کند.
 - [ ] همهٔ تست‌های غیرمرورگری و مرورگری اجرا شده‌اند؛ هیچ skip حل‌نشده‌ای وجود ندارد.
 - [ ] `reflow --check`, `compileall`, `check_code.py` و release ZIP verification موفق‌اند.
 - [ ] benchmarkها اجرا شده و محدودیت تفسیر نتایج ثبت شده است.
@@ -183,6 +183,6 @@ python tools/make_release.py --verify /tmp/wifiyar-alpha-3-baseline.zip
 
 - تمام تغییرهای این batch روی شاخهٔ `alpha-3` انجام شده‌اند.
 - اجرای CI جامع این batch عمداً هنوز شروع نشده است؛ marker نهایی پس از پایان اصلاحات ساخته می‌شود.
-- تا دریافت نتیجهٔ تازهٔ هر job، هیچ تستی PASS برای این batch اعلام نمی‌شود.
+- نتایج PASS سایر jobها به قوت خود باقی است؛ macOS تا زمان اجرای واقعی و نتیجهٔ موفق، NOT RUN/تأییدنشده می‌ماند و هیچ‌گاه PASS فرض نمی‌شود.
 - MikroTik فیزیکی، gateway sandbox واقعی، VPS واقعی، WireGuard، گوشی واقعی و QA زندهٔ TinyFish همچنان در صورت نبود محیط آزمایش، BLOCKED می‌مانند.
 - نسخهٔ کد در این شاخه `alpha-3` است، اما تا عبور دروازه‌های پذیرش، tag یا release منتشر نمی‌شود.
