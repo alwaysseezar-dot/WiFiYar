@@ -1,5 +1,4 @@
-"""A4: the test runner says clearly when the environment cannot run the tests (BLOCKED, exit 2) and marks skipped
-tests, so a reviewer without Flask or Playwright can never mistake 'nothing ran' for 'everything passed'."""
+"""A4: the runner fails closed on blocked environments, empty selections, skipped tests, and zero-test runs."""
 import contextlib, importlib.util, io, os, sys, tempfile, unittest
 from types import SimpleNamespace
 from unittest import mock
