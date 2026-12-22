@@ -656,6 +656,16 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             1,
             "recovery must not create a second booking"
         )
+        self.assertEqual(
+            sum(1 for path, _ in self.e.gw.log if path.endswith("request.json")),
+            gateway_requests,
+            "replaying the committed booking must not open a second gateway transaction"
+        )
+        self.assertEqual(
+            self.e.conn.execute("SELECT COUNT(*) FROM payments").fetchone()[0],
+            1,
+            "recovery must reuse the original payment claim"
+        )
         self.assertIsNone(p.evaluate("localStorage.getItem('piCafePendingBooking')"))
         self.assertEqual(
             sum(1 for path, _ in self.e.gw.log if path.endswith("request.json")),
@@ -680,9 +690,29 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         gateway_requests_before = sum(
             1 for route, _ in self.e.gw.log if route.endswith("request.json")
         )
+
+        def another_request_owns_the_live_claim(conn, cfg, gw, reservation, amount, return_url=None, mobile=None):
+            """Mirror the durable pending claim held by the concurrent gateway starter."""
+            now = util.iso()
+            conn.execute(
+                "INSERT INTO payments(reservation_id,gateway,authority,amount,gateway_amount,status,"
+                "return_url,created_at,updated_at) VALUES(?,?,?,?,?,'initiated',?,?,?)",
+                (
+                    reservation["id"],
+                    gw.name,
+                    "pending:browser-test-claim",
+                    amount,
+                    gw.to_gateway_amount(amount),
+                    return_url,
+                    now,
+                    now
+                )
+            )
+            raise prepay.PrepayBusy("پرداخت در حال آغاز است؛ چند لحظه بعد دوباره امتحان کنید.")
+
         with patch(
             "wifiyar.web.api_common.prepay.start_ex",
-            side_effect=prepay.PrepayBusy("پرداخت در حال آغاز است؛ چند لحظه بعد دوباره امتحان کنید.")
+            side_effect=another_request_owns_the_live_claim
         ):
             with p.expect_response(
                 lambda response: response.url.endswith("/api/v1/public/reservations") and response.status == 409
@@ -693,6 +723,15 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         pending = p.evaluate("JSON.parse(localStorage.getItem('piCafePendingBooking'))")
         self.assertIsNotNone(pending, "the idempotency key must be retained while payment initiation is busy")
         self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
+        live_claims = self.e.conn.execute(
+            "SELECT authority,status FROM payments WHERE reservation_id=?",
+            (self.row()["id"],)
+        ).fetchall()
+        self.assertEqual(
+            [(item["authority"], item["status"]) for item in live_claims],
+            [("pending:browser-test-claim", "initiated")],
+            "the 409 response represents an existing in-flight claim"
+        )
 
         public_id = self.row()["public_id"]
         with p.expect_response(
@@ -708,9 +747,17 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
         self.assertIsNone(p.evaluate("localStorage.getItem('piCafePendingBooking')"))
         self.assertEqual(
+            self.e.conn.execute(
+                "SELECT COUNT(*) FROM payments WHERE reservation_id=?",
+                (self.row()["id"],)
+            ).fetchone()[0],
+            1,
+            "the replay must not create another payment claim"
+        )
+        self.assertEqual(
             sum(1 for route, _ in self.e.gw.log if route.endswith("request.json")),
             gateway_requests_before,
-            "an idempotent replay must not create a second gateway transaction"
+            "an idempotent replay must not start another gateway transaction"
         )
 
     def test_wallet_booking_recovery_never_debits_without_a_fresh_click(self):
