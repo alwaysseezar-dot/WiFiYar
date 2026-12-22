@@ -691,7 +691,9 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             1 for route, _ in self.e.gw.log if route.endswith("request.json")
         )
 
-        def another_request_owns_the_live_claim(conn, cfg, gw, reservation, amount, return_url=None, mobile=None):
+        def another_request_owns_the_live_claim(
+            conn, cfg, gw, reservation, amount, return_url=None, mobile=None
+        ):
             """Mirror the durable pending claim held by the concurrent gateway starter."""
             now = util.iso()
             conn.execute(
