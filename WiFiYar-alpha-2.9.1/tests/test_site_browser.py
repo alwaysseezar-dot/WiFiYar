@@ -731,6 +731,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             ) as first_response:
                 p.click("#submitBtn")
         self.assertEqual(first_response.value.status, 409)
+        self.assertEqual(first_response.value.json()["error"]["code"], "payment_starting")
         self.assertIn(409, responses, "a live gateway claim is a retryable conflict, not a rejected booking")
         pending = p.evaluate("JSON.parse(localStorage.getItem('piCafePendingBooking'))")
         self.assertIsNotNone(pending, "the idempotency key must be retained while payment initiation is busy")
@@ -746,10 +747,14 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         )
 
         public_id = self.row()["public_id"]
+        # A 409 means the reservation is already committed but gateway startup is still owned
+        # by another request. Recover with the retained key on a fresh page; do not re-submit
+        # the now-held slot through the stale selection in the original modal.
         with p.expect_response(
-            lambda response: response.url.endswith("/api/v1/public/reservations") and response.status == 200
+            lambda response: response.url.endswith("/api/v1/public/reservations") and
+            response.request.method == "POST" and response.status == 200
         ) as replay_response:
-            p.click("#submitBtn")
+            p.reload(wait_until="domcontentloaded")
         self.assertEqual(replay_response.value.status, 200)
         p.wait_for_function(
             "code => Array.from(document.querySelectorAll('#mine [data-reservation-id]')).some(el => el.dataset.reservationId === code)",
