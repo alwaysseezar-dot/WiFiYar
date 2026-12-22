@@ -15,12 +15,7 @@ on:
 permissions:
   contents: read
 
-# Do not cancel a running regression when another commit is pushed.
-concurrency:
-  group: alpha-3-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
-
-jobs:
+# Deliberately no workflow-wide concurrency lock: macOS runner allocation can wait ~15 minutes.\n# A queued macOS job must not block newer commits or replace another pending CI run.\n\njobs:
   static-validation:
     name: Ubuntu 24.04 / Python 3.12 (format, compile, static checks)
     runs-on: ubuntu-24.04
