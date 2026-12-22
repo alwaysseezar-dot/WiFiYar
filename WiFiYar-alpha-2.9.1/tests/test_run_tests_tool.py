@@ -78,7 +78,7 @@ class TestMain(unittest.TestCase):
         self.assertIn("nothing was run", out)
 
     def test_a_failed_file_still_reports_skips_without_double_counting_it(self):
-        fake = lambda n, t: (n, "FAIL", 1.0, "Ran 5 tests in 1s\\n\\nFAILED (failures=1, skipped=1)\\n")
+        fake = lambda n, t: (n, "FAIL", 1.0, "Ran 5 tests in 1s\n\nFAILED (failures=1, skipped=1)\n")
         with mock.patch.object(
             rt, "missing_modules", lambda need_browser: []
         ), mock.patch.object(rt, "run", fake):
