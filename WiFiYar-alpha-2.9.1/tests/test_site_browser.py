@@ -427,7 +427,10 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             "the server commits the reservation before the browser receives the response"
         )
         public_id = self.row()["public_id"]
-        self.assertEqual(len(self.rows()), 1)
+        self.assertEqual(
+            self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0],
+            1
+        )
 
         # The first page is now discarded. A robust client must replay the same
         # pending idempotency key and recover the booking into the guest's list.
@@ -437,7 +440,11 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             timeout=10000
         )
         self.assertIn(public_id, p.inner_text("#mine"))
-        self.assertEqual(len(self.rows()), 1, "recovery must not create a second booking")
+        self.assertEqual(
+            self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0],
+            1,
+            "recovery must not create a second booking"
+        )
 
     def test_an_answer_for_a_closed_dialog_never_moves_the_new_one(self):
         """E-08: close the dialog while the booking is in flight, open another: the late answer must not send the visitor to the bank or clear the new choice."""
