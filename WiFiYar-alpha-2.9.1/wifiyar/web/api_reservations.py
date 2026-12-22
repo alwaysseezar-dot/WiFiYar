@@ -149,7 +149,14 @@ def public_reserve():
 
     try:
         row, created, pay = _create_with_payment(
-            aid, b, "site", scope, key, force_pending=True, mobile=phone
+            aid,
+            b,
+            "site",
+            scope,
+            key,
+            force_pending=True,
+            mobile=phone,
+            skip_gateway=bool(previous)
         )
     except (resv.ResError, accounts.AccountError, ValueError, TypeError) as e:
         return err(422, "reservation_failed", str(e))
@@ -346,10 +353,23 @@ def c_res_create():
     """The logged-in customer books a slot; rate-limited, idempotent, and starts the online payment when one is required."""
     if not g.customer:
         return err(403, "forbidden", "customer token required")
-    if not security.rate_limit(g.conn, f"cr:{g.customer['id']}", 20, 3600):
-        return err(429, "rate_limited", "Too many reservations")
     b = body()
     scope, key = _idem("rv:")
+    previous = None
+    if key:
+        previous = g.conn.execute(
+            "SELECT 1 FROM reservations WHERE idem_scope=? AND idem_key=? AND account_id=? AND source='site'",
+            (scope, key, g.customer["id"])
+        ).fetchone()
+    if previous:
+        replay_checks = [
+            (f"cr:replay:{g.customer['id']}", 100, 3600),
+            (f"cr:ip:{client_ip()}", 300, 3600)
+        ]
+        if not security.rate_limits(g.conn, replay_checks):
+            return err(429, "rate_limited", "Too many reservation retries")
+    elif not security.rate_limit(g.conn, f"cr:{g.customer['id']}", 20, 3600):
+        return err(429, "rate_limited", "Too many reservations")
     try:
         row, created, pay = _create_with_payment(
             g.customer["id"],
@@ -358,7 +378,9 @@ def c_res_create():
             scope,
             key,
             mobile=g.customer["phone"],
-            skip_gateway=b.get("pay_with") == "wallet" and wallet_svc.enabled(g.conn)
+            skip_gateway=bool(previous) or (
+                b.get("pay_with") == "wallet" and wallet_svc.enabled(g.conn)
+            )
         )
     except (resv.ResError, ValueError, TypeError) as e:
         return err(422, "reservation_failed", str(e))
