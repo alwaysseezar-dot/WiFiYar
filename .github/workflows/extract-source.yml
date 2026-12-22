@@ -1,0 +1,75 @@
+name: Extract WiFiYar alpha 2.9.1 archive
+
+on:
+  push:
+    branches:
+      - alpha-2.9.2.1
+    paths:
+      - "WiFiYar-alpha-2_9_1.zip"
+      - ".github/workflows/extract-source.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Safely extract project ZIP
+        run: |
+          python - <<'PY'
+          import stat
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          archive = Path("WiFiYar-alpha-2_9_1.zip")
+          if not archive.is_file():
+              raise SystemExit(f"{archive} not found")
+
+          with zipfile.ZipFile(archive) as zf:
+              for info in zf.infolist():
+                  name = info.filename
+                  rel = PurePosixPath(name)
+                  if (
+                      rel.is_absolute()
+                      or ".." in rel.parts
+                      or "\\" in name
+                      or (rel.parts and ":" in rel.parts[0])
+                  ):
+                      raise SystemExit(f"Unsafe archive path: {name!r}")
+
+                  mode = (info.external_attr >> 16) & 0o170000
+                  if mode == stat.S_IFLNK:
+                      raise SystemExit(f"Symlink entry rejected: {name!r}")
+
+                  if not rel.parts:
+                      continue
+
+                  target = Path(*rel.parts)
+                  if info.is_dir():
+                      target.mkdir(parents=True, exist_ok=True)
+                  else:
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      with zf.open(info) as src, target.open("wb") as dst:
+                          dst.write(src.read())
+
+          print("Archive extracted successfully.")
+          PY
+
+      - name: Commit extracted project
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: extract WiFiYar alpha 2.9.1 source"
+            git push origin HEAD:alpha-2.9.2.1
+          else
+            echo "No extraction changes to commit."
+          fi
