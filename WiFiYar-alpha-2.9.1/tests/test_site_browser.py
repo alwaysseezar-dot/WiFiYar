@@ -450,6 +450,11 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertEqual(p.inner_html("#trackResult"), "")
         self.assertEqual(self.row()["account_id"], account_a)
         self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
+        self.assertEqual(
+            wallet.balance(self.e.conn, account_a),
+            1000000 - row["amount"],
+            "releasing the late response must not debit the wallet twice"
+        )
 
     def test_late_answer_for_the_previous_account_is_never_shown(self):      # sorts after the Telegram-counting payment test
         """E-10: account A's slow 'my reservations' answer arrives after the visitor switched to account B."""
