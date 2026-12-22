@@ -454,6 +454,38 @@ class TestGuestRequests(Base):
         )
         self.assertEqual((a.status_code, b.status_code, len(self.rows())), (201, 200, 1))
 
+    def test_idempotent_guest_replay_is_allowed_at_the_open_request_cap(self):
+        phone = "09129990123"
+        for hour in (9, 11):
+            response = self.guest(phone=phone, resource="s6", start=self.at(hour), hours=1)
+            self.assertEqual(response.status_code, 201, response.get_json())
+
+        body = {
+            "name": "سارا",
+            "phone": phone,
+            "resource": "s6",
+            "start": self.at(13),
+            "hours": 1,
+            "people": 2
+        }
+        headers = {"Idempotency-Key": "lost-response-replay"}
+        first = self.site.jpost(
+            "/api/v1/public/reservations", body, csrf=False, headers=headers
+        )
+        self.assertEqual(first.status_code, 201, first.get_json())
+        self.assertEqual(len(self.rows()), 3)
+
+        replay = self.site.jpost(
+            "/api/v1/public/reservations", body, csrf=False, headers=headers
+        )
+        self.assertEqual(
+            replay.status_code,
+            200,
+            "an exact replay must be resolved before the three-open-booking abuse cap",
+        )
+        self.assertEqual(replay.get_json()["data"]["public_id"], first.get_json()["data"]["public_id"])
+        self.assertEqual(len(self.rows()), 3, "the lost response must not create another booking")
+
 class TestCors(Base):
     def test_only_the_configured_website_origin_gets_cors(self):
         r = self.site.c.get("/api/v1/public/config", headers={"Origin": ORIGIN})
