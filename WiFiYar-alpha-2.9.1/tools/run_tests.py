@@ -92,10 +92,10 @@ def run(name, timeout):
     count = tests_run_count(output) if code == 0 else None
     if code == 0 and count is None:
         status = "EMPTY"
-        output += "\\nTEST RUN INVALID: unittest did not report an executed-test count.\\n"
+        output += "\nTEST RUN INVALID: unittest did not report an executed-test count.\n"
     elif code == 0 and count == 0:
         status = "EMPTY"
-        output += "\\nTEST RUN INVALID: unittest reported zero executed tests.\\n"
+        output += "\nTEST RUN INVALID: unittest reported zero executed tests.\n"
     return name, status, time.time() - started, output
 
 
