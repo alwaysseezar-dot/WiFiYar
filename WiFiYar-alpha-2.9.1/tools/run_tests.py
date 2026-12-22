@@ -142,9 +142,9 @@ def main():
         for name, status, seconds, output in executor.map(
             lambda test_name: run(test_name, args.timeout), names
         ):
-            skip_count = skipped_count(output) if status == "OK" else 0
+            skip_count = skipped_count(output)
             note = f"  [{skip_count} test(s) SKIPPED: a skip is not a pass]" if skip_count else ""
-            shown_status = "SKIP" if skip_count else status
+            shown_status = "SKIP" if status == "OK" and skip_count else status
             print(f"{shown_status:7} {name} ({seconds:.0f}s){note}", flush=True)
             if skip_count:
                 skipped.append(name)
@@ -157,7 +157,7 @@ def main():
                         flush=True,
                     )
 
-    passed = len(names) - len(failed) - len(skipped)
+    passed = len(names) - len(set(failed) | set(skipped))
     print(
         f"\n{passed}/{len(names)} files passed in {time.time() - started:.0f}s"
         + (f"; not OK: {', '.join(failed)}" if failed else "")
