@@ -4,7 +4,7 @@ from datetime import timedelta
 from zoneinfo import ZoneInfo
 from tests.support.web import WebEnv
 from tests.support.fake_telegram import FakeTelegram
-from wifiyar import util, cli, settings
+from wifiyar import util, cli, settings, security
 from wifiyar.services import pricing, reservations as resv
 
 ORIGIN = "https://cafepi.example"
@@ -486,6 +486,54 @@ class TestGuestRequests(Base):
         self.assertEqual(replay.get_json()["data"]["public_id"], first.get_json()["data"]["public_id"])
         self.assertEqual(len(self.rows()), 3, "the lost response must not create another booking")
 
+    def test_idempotency_key_is_scoped_to_the_stable_device(self):
+        browser = self.e.app.test_client(use_cookies=False)
+        body = {
+            "name": "مهمان",
+            "phone": "09129990124",
+            "resource": "s6",
+            "start": self.at(10),
+            "hours": 1,
+            "people": 2
+        }
+        one = {"X-Wifiyar-Device": "device-alpha3-00000001", "Idempotency-Key": "device-scope-key"}
+        other = {"X-Wifiyar-Device": "device-alpha3-00000002", "Idempotency-Key": "device-scope-key"}
+        first = browser.post(
+            "/api/v1/public/reservations", json=body, headers=one
+        )
+        replay = browser.post(
+            "/api/v1/public/reservations", json=body, headers=one
+        )
+        second_device = browser.post(
+            "/api/v1/public/reservations", json=body | {"start": self.at(12)}, headers=other
+        )
+        self.assertEqual((first.status_code, replay.status_code), (201, 200))
+        self.assertEqual(second_device.status_code, 201)
+        self.assertEqual(len(self.rows()), 2, "an idempotency key from one device cannot replay another device's booking")
+
+    def test_replay_with_a_changed_booking_identity_is_rejected(self):
+        body = {
+            "name": "مهمان",
+            "phone": "09129990125",
+            "resource": "s6",
+            "start": self.at(10),
+            "hours": 1,
+            "people": 2
+        }
+        headers = {"Idempotency-Key": "changed-booking-payload"}
+        first = self.site.jpost(
+            "/api/v1/public/reservations", body, csrf=False, headers=headers
+        )
+        changed = self.site.jpost(
+            "/api/v1/public/reservations",
+            body | {"start": self.at(12)},
+            csrf=False,
+            headers=headers
+        )
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(changed.status_code, 422)
+        self.assertEqual(len(self.rows()), 1)
+
 class TestCors(Base):
     def test_only_the_configured_website_origin_gets_cors(self):
         r = self.site.c.get("/api/v1/public/config", headers={"Origin": ORIGIN})
@@ -623,6 +671,54 @@ class TestSiteAccounts(Base):
             ).status_code,
             403
         )
+    def test_customer_idempotent_replay_survives_the_new_booking_rate_cap(self):
+        phone = "09129990126"
+        registered = self.site.jpost(
+            "/api/v1/public/register",
+            {"name": "مشتری", "phone": phone, "password": "customer-pass-1"},
+            csrf=False
+        )
+        self.assertEqual(registered.status_code, 201, registered.get_json())
+        token = registered.get_json()["data"]["access_token"]
+        aid = self.e.conn.execute(
+            "SELECT id FROM accounts WHERE phone=?", (phone,)
+        ).fetchone()["id"]
+        headers = {"Authorization": "Bearer " + token, "Idempotency-Key": "customer-replay-cap"}
+        body = {
+            "resource": "s6",
+            "start": self.at(10),
+            "hours": 1,
+            "people": 2,
+            "note": "مهم"
+        }
+        first = self.site.jpost(
+            "/api/v1/customer/reservations", body, csrf=False, headers=headers
+        )
+        self.assertEqual(first.status_code, 201, first.get_json())
+
+        # Simulate the existing per-customer window being exhausted by other
+        # successful bookings. A replay is not a new booking and must still resolve.
+        for _ in range(19):
+            security.rate_limit(self.e.conn, f"cr:{aid}", 20, 3600)
+        replay = self.site.jpost(
+            "/api/v1/customer/reservations", body, csrf=False, headers=headers
+        )
+        new_request = self.site.jpost(
+            "/api/v1/customer/reservations",
+            body | {"start": self.at(12)},
+            csrf=False,
+            headers={"Authorization": "Bearer " + token, "Idempotency-Key": "customer-new-after-cap"}
+        )
+        self.assertEqual(replay.status_code, 200, replay.get_json())
+        self.assertEqual(replay.get_json()["data"]["public_id"], first.get_json()["data"]["public_id"])
+        self.assertEqual(new_request.status_code, 429)
+        self.assertEqual(
+            self.e.conn.execute(
+                "SELECT COUNT(*) FROM reservations WHERE account_id=?", (aid,)
+            ).fetchone()[0],
+            1
+        )
+
     def test_guest_account_cannot_be_claimed_by_registering(self):
         self.guest()
         self.assertEqual(
