@@ -91,39 +91,63 @@ def _guest_phone(raw):
 @bp.post("/public/reservations")
 @api(public=True)
 def public_reserve():
-    """Guest reservation REQUEST from the website (no login). It always waits for the cashier (Telegram/panel); abuse is limited by rate limits per IP and per phone,
-    a honeypot field, and a cap on open requests per phone."""
+    """Guest reservation request. Exact idempotent replays are resolved before new-request limits."""
     b = body()
     cfg = wy().cfg
-    # honeypot: real visitors never fill it
     if b.get("website"):
         return err(422, "invalid", "درخواست نامعتبر است.")
-    # strict per device, generous per address: a whole food court can share one café/NAT address (the phone
-    # has its own caps below)
-    if nat_limited("gr", (10, 3600)):
-        return err(429, "rate_limited", "تعداد درخواست‌ها زیاد است؛ کمی بعد تلاش کنید.")
-    phone = util.norm_phone(str(b.get("phone", "")))
-    name = str(b.get("name", "")).strip()
-    if not util.valid_phone(phone) or not name or len(name) > 100:
-        return err(422, "invalid_customer", "نام و شمارهٔ تماس معتبر لازم است.")
-    recent = g.conn.execute(
-        "SELECT COUNT(*) n FROM reservations r JOIN accounts a ON a.id=r.account_id WHERE a.phone=? AND r.source='site' AND r.created_at>?",
-        (phone, util.iso(util.now() - __import__("datetime").timedelta(hours=1)))
-    ).fetchone()["n"]
-    # only successful requests count, honest typos never lock anyone out
-    if recent >= 4:
-        return err(429, "rate_limited", "برای این شماره در یک ساعت گذشته درخواست‌های زیادی ثبت شده است.")
-    open_n = g.conn.execute(
-        "SELECT COUNT(*) n FROM reservations r JOIN accounts a ON a.id=r.account_id WHERE a.phone=? AND r.status='pending'",
-        (phone,)
-    ).fetchone()["n"]
-    if open_n >= 3:
-        return err(429, "too_many_open", "شما چند درخواست در انتظار تأیید دارید؛ منتظر تأیید کافه باشید.")
+
     key = request.headers.get("Idempotency-Key", "").strip()[:64] or None
-    try:
+    scope = f"guest:{g.device}" if key else None
+    previous = None
+    if key:
+        previous = g.conn.execute(
+            "SELECT r.account_id,a.phone FROM reservations r "
+            "JOIN accounts a ON a.id=r.account_id "
+            "WHERE r.idem_scope=? AND r.idem_key=? AND r.source='site'",
+            (scope, key)
+        ).fetchone()
+
+    if previous:
+        phone = util.norm_phone(str(b.get("phone", "")))
+        name = str(b.get("name", "")).strip()
+        if not util.valid_phone(phone) or not name or len(name) > 100:
+            return err(422, "invalid_customer", "نام و شمارهٔ تماس معتبر لازم است.")
+        if phone != previous["phone"]:
+            return err(409, "idempotency_conflict", "این کلید درخواست قبلاً برای شمارهٔ دیگری استفاده شده است.")
+        # A replay is not a new reservation: do not spend the per-device budget or
+        # apply the open/hourly booking caps again. Retain the generous IP flood guard.
+        if not security.rate_limits(g.conn, [(f"gr:ip:{client_ip()}", 300, 3600)]):
+            return err(429, "rate_limited", "تعداد درخواست‌ها زیاد است؛ کمی بعد تلاش کنید.")
+        aid = previous["account_id"]
+    else:
+        # A genuinely new request still pays the full per-device, per-phone and IP budgets.
+        if nat_limited("gr", (10, 3600)):
+            return err(429, "rate_limited", "تعداد درخواست‌ها زیاد است؛ کمی بعد تلاش کنید.")
+        phone = util.norm_phone(str(b.get("phone", "")))
+        name = str(b.get("name", "")).strip()
+        if not util.valid_phone(phone) or not name or len(name) > 100:
+            return err(422, "invalid_customer", "نام و شمارهٔ تماس معتبر لازم است.")
+        recent = g.conn.execute(
+            "SELECT COUNT(*) n FROM reservations r JOIN accounts a ON a.id=r.account_id "
+            "WHERE a.phone=? AND r.source='site' AND r.created_at>?",
+            (phone, util.iso(util.now() - __import__("datetime").timedelta(hours=1)))
+        ).fetchone()["n"]
+        # Only successful requests count; honest typos never lock anyone out.
+        if recent >= 4:
+            return err(429, "rate_limited", "برای این شماره در یک ساعت گذشته درخواست‌های زیادی ثبت شده است.")
+        open_n = g.conn.execute(
+            "SELECT COUNT(*) n FROM reservations r JOIN accounts a ON a.id=r.account_id "
+            "WHERE a.phone=? AND r.status='pending'",
+            (phone,)
+        ).fetchone()["n"]
+        if open_n >= 3:
+            return err(429, "too_many_open", "شما چند درخواست در انتظار تأیید دارید؛ منتظر تأیید کافه باشید.")
         aid, _ = accounts.upsert_external(g.conn, cfg, name, phone, None, source="site")
+
+    try:
         row, created, pay = _create_with_payment(
-            aid, b, "site", f"guest:{client_ip()}" if key else None, key, force_pending=True, mobile=phone
+            aid, b, "site", scope, key, force_pending=True, mobile=phone
         )
     except (resv.ResError, accounts.AccountError, ValueError, TypeError) as e:
         return err(422, "reservation_failed", str(e))
