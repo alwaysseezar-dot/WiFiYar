@@ -322,8 +322,7 @@
         resource: body.resource,
         start: body.start,
         minutes: body.minutes,
-        people: body.people,
-        note: body.note
+        people: body.people
       };
       var pending = {
         idem: idem,

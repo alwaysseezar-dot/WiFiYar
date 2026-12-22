@@ -416,7 +416,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.open(day)
         self.open_booking_form(p, "s6", "10:00", "10:30")
         phone = self.phone()
-        self.fill_guest(p, "مهمان بازیابی", phone)
+        self.fill_guest(p, "مهمان بازیابی", phone, "ملاحظهٔ خصوصی")
         p.click("#submitBtn")
         p.wait_for_function(
             "window.__wifiyarE02ResponseHeld === true",
@@ -434,6 +434,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         pending = p.evaluate("JSON.parse(localStorage.getItem('piCafePendingBooking'))")
         self.assertEqual(pending["device"], p.evaluate("localStorage.getItem('piCafeDevice')"))
         self.assertNotIn("return_url", pending["body"])
+        self.assertNotIn("note", pending["body"])
         gateway_requests = sum(1 for path, _ in self.e.gw.log if path.endswith("request.json"))
         self.assertGreater(
             gateway_requests, 0, "the first request created its payment before its response was lost"
