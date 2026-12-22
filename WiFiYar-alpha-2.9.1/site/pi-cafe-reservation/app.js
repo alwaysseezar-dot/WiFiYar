@@ -252,6 +252,7 @@
       pendingBookingClear(p.idem);
       renderMine();
       loadDay();
+      if ($("modal").style.display === "block" && S.sel) S.idem = newIdem();
       banner(
         "payBanner",
         "رزرو قبلی بازیابی شد؛ اگر پرداخت لازم است، آن را از «رزروهای من» به‌صورت دستی ادامه دهید.",
