@@ -63,7 +63,7 @@ class TestMain(unittest.TestCase):
         ), mock.patch.object(rt, "run", fake):
             code, out = call_main(["portal_browser", "--all"])
         self.assertEqual(code, 1)
-        self.assertIn("SKIP    portal_browser", out)
+        self.assertIn("SKIP    test_portal_browser", out)
         self.assertIn("20 test(s) SKIPPED", out)
         self.assertIn("0/1 files passed", out)
         self.assertIn("WITH SKIPS", out)
