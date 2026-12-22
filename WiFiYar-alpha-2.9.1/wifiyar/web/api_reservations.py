@@ -358,7 +358,8 @@ def c_res_create():
     previous = None
     if key:
         previous = g.conn.execute(
-            "SELECT 1 FROM reservations WHERE idem_scope=? AND idem_key=? AND account_id=? AND source='site'",
+            "SELECT 1 FROM reservations "
+            "WHERE idem_scope=? AND idem_key=? AND account_id=? AND source='site'",
             (scope, key, g.customer["id"])
         ).fetchone()
     if previous:
