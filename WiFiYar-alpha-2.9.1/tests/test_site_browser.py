@@ -395,7 +395,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         """E-02: the server commits the guest request, but the browser reloads before the POST response arrives."""
         p = self.page
         p.add_init_script("""
-            () => {
+            (() => {
                 if (sessionStorage.getItem("wifiyar-e02-held")) return;
                 const nativeFetch = window.fetch.bind(window);
                 window.fetch = async function(input, init) {
@@ -410,7 +410,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                     }
                     return response;
                 };
-            }
+            })();
         """)
         day = self.tomorrow()
         self.open(day)
