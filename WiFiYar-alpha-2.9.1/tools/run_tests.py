@@ -9,8 +9,8 @@ Why: unittest discovery runs everything in one process, so one hanging test hide
   python tools/run_tests.py -t 60 -j 6      per-file timeout 60 s, 6 files at a time
   python tools/run_tests.py --check-env     only report the environment and stop
 Logs: <tempdir>/wifiyar-tests/<file>.log (the tail of a failing file is printed).
-Exit code: 0 every file passed; 1 a file failed or timed out; 2 BLOCKED, the environment lacks a required package.
-A file that ends with skipped tests is marked, because a skip is not a pass."""
+Exit code: 0 every selected file passed with no skips; 1 a file failed, timed out, or skipped tests; 2 BLOCKED, a dependency is missing or no test files matched the selection.
+A file that ends with skipped tests is not a pass."""
 import argparse
 import glob
 import importlib.util
@@ -119,6 +119,13 @@ def main():
             parser.error("--chunk must be in the form N/M with 1 <= N <= M")
         names = names[(index - 1)::count]
 
+    if not names:
+        print(
+            "BLOCKED: no test files matched the requested selection; nothing was run. "
+            "Check the filter and use --all when selecting browser tests."
+        )
+        sys.exit(2)
+
     needs_browser = any(browser in name for name in names for browser in BROWSER)
     missing = missing_modules(needs_browser)
     if missing:
@@ -137,7 +144,8 @@ def main():
         ):
             skip_count = skipped_count(output) if status == "OK" else 0
             note = f"  [{skip_count} test(s) SKIPPED: a skip is not a pass]" if skip_count else ""
-            print(f"{status:7} {name} ({seconds:.0f}s){note}", flush=True)
+            shown_status = "SKIP" if skip_count else status
+            print(f"{shown_status:7} {name} ({seconds:.0f}s){note}", flush=True)
             if skip_count:
                 skipped.append(name)
             if status != "OK":
@@ -149,12 +157,13 @@ def main():
                         flush=True,
                     )
 
+    passed = len(names) - len(failed) - len(skipped)
     print(
-        f"\n{len(names) - len(failed)}/{len(names)} files passed in {time.time() - started:.0f}s"
+        f"\n{passed}/{len(names)} files passed in {time.time() - started:.0f}s"
         + (f"; not OK: {', '.join(failed)}" if failed else "")
         + (f"; WITH SKIPS: {', '.join(skipped)}" if skipped else "")
     )
-    sys.exit(1 if failed else 0)
+    sys.exit(1 if failed or skipped else 0)
 
 
 if __name__ == "__main__":
