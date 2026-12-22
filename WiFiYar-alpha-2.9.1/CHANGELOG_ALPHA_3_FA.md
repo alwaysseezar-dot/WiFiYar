@@ -1,6 +1,6 @@
 # تغییرات WiFiYar Alpha 3
 
-وضعیت: **کاندیدای توسعه Alpha 3؛ jobهای Linux/Windows/Browser، زیرساخت و release archive پاس شده‌اند؛ آزمون macOS به‌علت ندادن runner اجرا نشده و عمداً تا پس از ثبت این به‌روزرسانی مستندات به تعویق افتاده است؛ انتشار/tag انجام نشده است.**
+وضعیت: **کاندیدای توسعه Alpha 3؛ jobهای Linux/Windows/Browser، زیرساخت و release archive پاس شده‌اند؛ تلاش قبلی macOS با درخواست مالک لغو شد و یک اجرای هدفمند تازه با job ID `158140879162` در صف است؛ هنوز هیچ نتیجهٔ macOS وجود ندارد؛ انتشار/tag انجام نشده است.**
 
 ## اصلاح‌های موجود در batch — در انتظار تأیید CI نهایی
 
@@ -75,7 +75,7 @@
 - **Infrastructure / VPS:** deterministic failure simulations و Ubuntu 24.04 deployment-resilience smoke PASS.
 - **Performance:** occupancy، SQLite و concurrent rate-limit benchmarkها PASS؛ load test با ۵۰ و ۱۰۰ مشتری مجازی PASS.
 - **Release archive:** بررسی ایمنی ZIP ساخته‌شده PASS.
-- **macOS:** **NOT RUN / تأییدنشده**؛ تلاش نخست با `runner_id=0` و صفر step به‌دلیل تخصیص‌ندادن runner لغو شد. تلاش هدفمند بعدی با job ID `158132609678` در صف ماند و هیچ runner یا step نگرفت. این انتظار طبق درخواست مالک متوقف/به تعویق انداخته می‌شود؛ پس از ثبت این تغییرات مستندات، تنها همان job برای تلاش بعدی rerun خواهد شد. تا زمان اجرای واقعی و PASS، پذیرش macOS باز می‌ماند.
+- **macOS:** **NOT RUN / تأییدنشده**؛ تلاش نخست با `runner_id=0` و صفر step به‌دلیل تخصیص‌ندادن runner لغو شد. تلاش هدفمند بعدی با job ID `158132609678` بنا به درخواست مالک لغو شد. پس از ثبت تغییرات مستندات، فقط job مک دوباره اجرا شد و job جدید `158140879162` در صف قرار گرفت؛ تا تخصیص runner و اجرای واقعی هنوز نتیجه‌ای ندارد. تا زمان اجرای واقعی و PASS، پذیرش macOS باز می‌ماند.
 - **وضعیت انتشار:** Alpha 3 همچنان candidate است؛ نه tag و نه release و نه merge به `main` انجام نشده است.
 
 ## پذیرش بیرونی
