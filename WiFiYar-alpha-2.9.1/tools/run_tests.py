@@ -9,8 +9,8 @@ Why: unittest discovery runs everything in one process, so one hanging test hide
   python tools/run_tests.py -t 60 -j 6      per-file timeout 60 s, 6 files at a time
   python tools/run_tests.py --check-env     only report the environment and stop
 Logs: <tempdir>/wifiyar-tests/<file>.log (the tail of a failing file is printed).
-Exit code: 0 every selected file passed with no skips; 1 a file failed, timed out, or skipped tests; 2 BLOCKED, a dependency is missing or no test files matched the selection.
-A file that ends with skipped tests is not a pass."""
+Exit code: 0 every selected file ran at least one test and passed with no skips; 1 a file failed, timed out, skipped tests, or executed zero tests; 2 BLOCKED, a dependency is missing or no test files matched the selection.
+A file without a unittest test-count summary, or with zero executed tests, is not a pass."""
 import argparse
 import glob
 import importlib.util
