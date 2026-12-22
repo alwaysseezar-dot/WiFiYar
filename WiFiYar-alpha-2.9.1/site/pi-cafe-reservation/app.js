@@ -356,7 +356,9 @@
           renderMine();
         } else if (r.status === 401) {
           logout();
-        } else if (r.status >= 400 && r.status < 500 && r.status !== 429) {
+        } else if (
+          r.status >= 400 && r.status < 500 && r.status !== 429 && r.code !== "payment_starting"
+        ) {
           pendingBookingClear(requestIdem);
         }
         loadDay();
