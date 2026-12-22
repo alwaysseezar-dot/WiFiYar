@@ -307,6 +307,45 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             "the ticket can be reopened from 'my reservations'"
         )
 
+    def test_optional_prepayment_button_uses_server_payable_state(self):
+        """An optional deposit is payable without an active payment hold; cancellation removes that action."""
+        from wifiyar import settings
+        from wifiyar.services import reservations as resv
+
+        settings.set_many(self.e.conn, {"prepay_mode": 1, "deposit_percent": 50})
+        phone = self.phone()
+        account_id = self.e.customer(phone)
+        day = self.tomorrow()
+        booking, created = resv.create(
+            self.e.conn,
+            self.e.cfg,
+            account_id=account_id,
+            resource_id="s6",
+            start=f"{day}T10:00",
+            hours=1,
+            source="site"
+        )
+        self.assertTrue(created)
+        self.assertFalse(booking["awaiting_payment"])
+
+        p = self.open(day)
+        self.ui_login(p, phone)
+        row = f'#mine [data-reservation-id="{booking["public_id"]}"]'
+        p.wait_for_selector(row + " [data-pay]")
+        self.assertEqual(
+            p.locator(row + " .cd").count(),
+            0,
+            "an optional payment has no mandatory-payment countdown"
+        )
+
+        p.click(row + " [data-cancel]")
+        p.wait_for_selector(row + " .badge.s-cancelled")
+        self.assertEqual(
+            p.locator(row + " [data-pay]").count(),
+            0,
+            "the server no longer marks a cancelled reservation as payable"
+        )
+
     def test_unpaid_booking_shows_a_live_countdown(self):
         d = self.tomorrow()
         p = self.open(d)
