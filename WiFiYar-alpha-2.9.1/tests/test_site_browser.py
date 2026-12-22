@@ -218,6 +218,26 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
 
     def test_abandoned_payment_can_be_retried_from_my_reservations(self):
         d = self.tomorrow()
+        phone_b = self.phone()
+        self.e.customer(phone_b)
+        p = self.page
+        p.add_init_script("""
+            (() => {
+                const nativeFetch = window.fetch.bind(window);
+                window.fetch = async function(input, init) {
+                    const url = typeof input === "string" ? input : input.url;
+                    const method = String((init && init.method) || "GET").toUpperCase();
+                    const response = await nativeFetch(input, init);
+                    if (method === "POST" && url.includes("/api/v1/public/reservations/") &&
+                        url.endsWith("/pay") && !sessionStorage.getItem("wifiyar-late-pay-held")) {
+                        sessionStorage.setItem("wifiyar-late-pay-held", "1");
+                        window.__wifiyarLatePayHeld = true;
+                        await new Promise(resolve => { window.__wifiyarLatePayRelease = resolve; });
+                    }
+                    return response;
+                };
+            })();
+        """)
         p = self.open(d)
         self.pick(p, "s6", "10:00", "10:30")
         p.click("#sumGo")
@@ -231,7 +251,21 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertIn("انجام نشد", p.inner_text("#payBanner"))
         p.wait_for_selector("#trackResult [data-pay]")
         p.click("#trackResult [data-pay]")
-        p.wait_for_url("https://pay.example/**")
+        p.wait_for_function("window.__wifiyarLatePayHeld === true", timeout=15000)
+
+        # The gateway request has started, but the visitor signs into another account
+        # before its response can redirect the browser.
+        p.click("#accountBtn")
+        p.fill("#aPhone", phone_b)
+        p.fill("#aPass", "customer-pass-1")
+        p.click("#acctSubmit")
+        p.wait_for_function("document.getElementById('whoName').textContent === 'Ali'")
+        p.wait_for_function("document.getElementById('mine').textContent.includes('هنوز رزروی ندارید')")
+        p.evaluate("window.__wifiyarLatePayRelease()")
+        p.wait_for_timeout(800)
+        self.assertTrue(p.url.startswith(self.origin))
+        self.assertEqual(p.inner_text("#whoName"), "Ali")
+        self.assertIn("هنوز رزروی ندارید", p.inner_text("#mine"))
         self.assertEqual(self.e.conn.execute("SELECT COUNT(*) n FROM reservations").fetchone()["n"], 1)
 
     def test_rules_are_shown_before_paying_and_a_paid_booking_becomes_a_ticket(self):
