@@ -435,7 +435,9 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertEqual(pending["device"], p.evaluate("localStorage.getItem('piCafeDevice')"))
         self.assertNotIn("return_url", pending["body"])
         gateway_requests = sum(1 for path, _ in self.e.gw.log if path.endswith("request.json"))
-        self.assertGreater(gateway_requests, 0, "the first request created its payment before its response was lost")
+        self.assertGreater(
+            gateway_requests, 0, "the first request created its payment before its response was lost"
+        )
 
         # The first page is now discarded. A robust client must replay the same
         # pending idempotency key and recover the booking into the guest's list.
