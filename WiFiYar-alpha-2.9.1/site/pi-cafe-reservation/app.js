@@ -345,15 +345,20 @@
     $("submitBtn").disabled = true;
     t.className = "toast";
     t.textContent = "در حال ثبت…";
-    var gen = S.gen, requestIdem = idem;
+    var gen = S.gen, requestIdem = idem, tokenSnapshot = S.token;
+    var customerSnapshot = S.customer && S.customer.id != null ? String(S.customer.id) : null;
     call(path, { body: body, idem: idem, auth: auth }).then(function (r) {
       S.busy = false;
-      if (gen !== S.gen) {
+      var accountStillSame = tokenSnapshot === S.token &&
+        customerSnapshot === (S.customer && S.customer.id != null ? String(S.customer.id) : null);
+      if (gen !== S.gen || !accountStillSame) {
         if (r.ok) {
-          mineAdd({ id: r.data.public_id, phone: phone, name: resourceName, at: r.data.starts_at });
           pendingBookingClear(requestIdem);
-          renderMine();
-        } else if (r.status === 401) {
+          if (accountStillSame) {
+            mineAdd({ id: r.data.public_id, phone: phone, name: resourceName, at: r.data.starts_at });
+            renderMine();
+          }
+        } else if (r.status === 401 && accountStillSame) {
           logout();
         } else if (
           r.status >= 400 && r.status < 500 && r.status !== 429 && r.code !== "payment_starting"
