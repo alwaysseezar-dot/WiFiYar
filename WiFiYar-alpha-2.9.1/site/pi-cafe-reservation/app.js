@@ -355,13 +355,10 @@
       if (gen !== S.gen || !customerStillSame || !sessionStillSame) {
         if (r.ok) {
           pendingBookingClear(requestIdem);
-          if (customerStillSame) {
-            if (!tokenSnapshot) {
-              mineAdd({ id: r.data.public_id, phone: phone, name: resourceName, at: r.data.starts_at });
-            }
-            renderMine();
-          }
-        } else if (r.status === 401 && customerStillSame && sessionStillSame) {
+          if (customerStillSame || !auth) {
+            mineAdd({ id: r.data.public_id, phone: phone, name: resourceName, at: r.data.starts_at });
+            if (customerStillSame) renderMine();
+          } } else if (r.status === 401 && customerStillSame && sessionStillSame) {
           logout();
         } else if (
           r.status >= 400 && r.status < 500 && r.status !== 429 && r.code !== "payment_starting"
