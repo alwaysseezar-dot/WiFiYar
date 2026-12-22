@@ -90,9 +90,13 @@ def run_due(conn, cfg, pool, limit=100):
     for c in rows:
         router = conn.execute("SELECT * FROM routers WHERE id=?", (c["router_id"],)).fetchone()
         if router["id"] in down:
+            # A previous command may have spent seconds talking to a failing router.
+            # Start this command's deferral from the actual defer time, not the batch start.
+            deferred_at = util.now()
+            deferred_at_iso = util.iso(deferred_at)
             conn.execute(
                 "UPDATE router_commands SET next_attempt_at=?,updated_at=? WHERE id=?",
-                (util.iso(now + timedelta(seconds=10)), util.iso(now), c["id"])
+                (util.iso(deferred_at + timedelta(seconds=10)), deferred_at_iso, c["id"])
             )
             stats["deferred"] += 1
             continue
@@ -115,9 +119,13 @@ def run_due(conn, cfg, pool, limit=100):
                 pool.drop(router)
             att = c["attempts"] + 1
             dead = att >= c["max_attempts"]
+            # A RouterOS request can block until its socket timeout. Exponential backoff
+            # must begin when the failure is observed, not when this batch was selected.
+            failed_at = util.now()
+            failed_at_iso = util.iso(failed_at)
             conn.execute("UPDATE router_commands SET status=?,attempts=?,last_error=?,next_attempt_at=?,updated_at=? WHERE id=?",
                          ("dead" if dead else "pending", att, str(e)[:300],
-                          util.iso(now + timedelta(seconds=_backoff(att))), util.iso(), c["id"]))
+                          util.iso(failed_at + timedelta(seconds=_backoff(att))), failed_at_iso, c["id"]))
             if dead:
                 audit.log(
                     conn,
