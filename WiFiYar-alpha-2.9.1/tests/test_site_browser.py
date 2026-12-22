@@ -335,6 +335,58 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p.click("#acctSubmit")
         p.wait_for_function("document.getElementById('whoName').textContent==='Ali'")
 
+    def test_late_booking_response_after_account_switch_never_redirects_new_account(self):
+        phone_a, phone_b = self.phone(), self.phone()
+        account_a = self.e.customer(phone_a)
+        self.e.customer(phone_b)
+        p = self.page
+        p.add_init_script("""
+            (() => {
+                const nativeFetch = window.fetch.bind(window);
+                window.fetch = async function(input, init) {
+                    const url = typeof input === "string" ? input : input.url;
+                    const method = String((init && init.method) || "GET").toUpperCase();
+                    const response = await nativeFetch(input, init);
+                    if (method === "POST" && url.includes("/api/v1/customer/reservations") &&
+                        !sessionStorage.getItem("wifiyar-account-switch-held")) {
+                        sessionStorage.setItem("wifiyar-account-switch-held", "1");
+                        window.__wifiyarAccountSwitchHeld = true;
+                        await new Promise(resolve => { window.__wifiyarAccountSwitchRelease = resolve; });
+                    }
+                    return response;
+                };
+            })();
+        """)
+        p = self.open(self.tomorrow())
+        self.ui_login(p, phone_a)
+        self.pick(p, "s6", "18:00", "19:30")
+        p.click("#sumGo")
+        p.wait_for_function("document.getElementById('total').textContent.includes('٬')")
+        p.click("#submitBtn")
+        p.wait_for_function("window.__wifiyarAccountSwitchHeld === true", timeout=15000)
+        self.until(
+            lambda: self.row() is not None and self.row()["account_id"] == account_a,
+            "account A's reservation is committed before its response is released"
+        )
+
+        # Switch to account B while account A's successful response is still withheld.
+        p.evaluate("document.getElementById('accountBtn').click()")
+        p.wait_for_function("document.getElementById('whoName').textContent === ''")
+        p.evaluate("document.getElementById('accountBtn').click()")
+        p.fill("#aPhone", phone_b)
+        p.fill("#aPass", "customer-pass-1")
+        p.click("#acctSubmit")
+        p.wait_for_function("document.getElementById('whoName').textContent === 'Ali'")
+        p.wait_for_function("document.getElementById('mine').textContent.includes('هنوز رزروی ندارید')")
+
+        p.evaluate("window.__wifiyarAccountSwitchRelease()")
+        p.wait_for_timeout(1000)
+        self.assertTrue(p.url.startswith(self.origin), "account B must not be redirected to account A's gateway flow")
+        self.assertEqual(p.evaluate("document.getElementById('whoName').textContent"), "Ali")
+        self.assertIn("هنوز رزروی ندارید", p.inner_text("#mine"))
+        self.assertEqual(self.row()["account_id"], account_a)
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
+
     def test_late_answer_for_the_previous_account_is_never_shown(self):      # sorts after the Telegram-counting payment test
         """E-10: account A's slow 'my reservations' answer arrives after the visitor switched to account B."""
         d = self.tomorrow()
