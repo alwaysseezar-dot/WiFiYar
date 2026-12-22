@@ -349,16 +349,19 @@
     var customerSnapshot = S.customer && S.customer.id != null ? String(S.customer.id) : null;
     call(path, { body: body, idem: idem, auth: auth }).then(function (r) {
       S.busy = false;
-      var accountStillSame = tokenSnapshot === S.token &&
-        customerSnapshot === (S.customer && S.customer.id != null ? String(S.customer.id) : null);
-      if (gen !== S.gen || !accountStillSame) {
+      var customerStillSame = customerSnapshot ===
+        (S.customer && S.customer.id != null ? String(S.customer.id) : null);
+      var sessionStillSame = tokenSnapshot === S.token;
+      if (gen !== S.gen || !customerStillSame || !sessionStillSame) {
         if (r.ok) {
           pendingBookingClear(requestIdem);
-          if (accountStillSame) {
-            mineAdd({ id: r.data.public_id, phone: phone, name: resourceName, at: r.data.starts_at });
+          if (customerStillSame) {
+            if (!tokenSnapshot) {
+              mineAdd({ id: r.data.public_id, phone: phone, name: resourceName, at: r.data.starts_at });
+            }
             renderMine();
           }
-        } else if (r.status === 401 && accountStillSame) {
+        } else if (r.status === 401 && customerStillSame && sessionStillSame) {
           logout();
         } else if (
           r.status >= 400 && r.status < 500 && r.status !== 429 && r.code !== "payment_starting"
@@ -544,7 +547,7 @@
   function setCustomer(tok, c) {
     var oldCustomerId = S.customer && S.customer.id != null ? String(S.customer.id) : null;
     var newCustomerId = c && c.id != null ? String(c.id) : null;
-    var identityChanged = tok !== S.token || oldCustomerId !== newCustomerId;
+    var identityChanged = oldCustomerId !== newCustomerId;
     S.wallet = undefined;
     S.token = tok;
     S.customer = c;
