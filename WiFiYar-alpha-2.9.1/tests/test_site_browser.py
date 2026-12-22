@@ -391,6 +391,54 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertRegex(posts[0] or "", r"^[A-Za-z0-9_-]{16,64}$")
         self.assertEqual(p.evaluate("localStorage.getItem('piCafeDevice')"), posts[0])
 
+    def test_guest_booking_is_recovered_after_commit_when_the_response_is_lost(self):
+        """E-02: the server commits the guest request, but the browser reloads before the POST response arrives."""
+        p = self.page
+        p.add_init_script("""
+            () => {
+                if (sessionStorage.getItem("wifiyar-e02-held")) return;
+                const nativeFetch = window.fetch.bind(window);
+                window.fetch = async function(input, init) {
+                    const url = typeof input === "string" ? input : input.url;
+                    const method = String((init && init.method) || "GET").toUpperCase();
+                    const response = await nativeFetch(input, init);
+                    if (method === "POST" && url.includes("/api/v1/public/reservations") &&
+                        !sessionStorage.getItem("wifiyar-e02-held")) {
+                        sessionStorage.setItem("wifiyar-e02-held", "1");
+                        window.__wifiyarE02ResponseHeld = true;
+                        await new Promise(resolve => { window.__wifiyarE02Release = resolve; });
+                    }
+                    return response;
+                };
+            }
+        """)
+        day = self.tomorrow()
+        self.open(day)
+        self.open_booking_form(p, "s6", "10:00", "10:30")
+        phone = self.phone()
+        self.fill_guest(p, "مهمان بازیابی", phone)
+        p.click("#submitBtn")
+        p.wait_for_function(
+            "window.__wifiyarE02ResponseHeld === true",
+            timeout=10000
+        )
+        self.until(
+            lambda: self.row() is not None,
+            "the server commits the reservation before the browser receives the response"
+        )
+        public_id = self.row()["public_id"]
+        self.assertEqual(len(self.rows()), 1)
+
+        # The first page is now discarded. A robust client must replay the same
+        # pending idempotency key and recover the booking into the guest's list.
+        p.reload(wait_until="domcontentloaded")
+        p.wait_for_function(
+            "document.getElementById('mine').textContent.includes('درخواست‌های اخیر')",
+            timeout=10000
+        )
+        self.assertIn(public_id, p.inner_text("#mine"))
+        self.assertEqual(len(self.rows()), 1, "recovery must not create a second booking")
+
     def test_an_answer_for_a_closed_dialog_never_moves_the_new_one(self):
         """E-08: close the dialog while the booking is in flight, open another: the late answer must not send the visitor to the bank or clear the new choice."""
         d = self.tomorrow()
