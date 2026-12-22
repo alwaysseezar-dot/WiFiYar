@@ -55,6 +55,12 @@ def skipped_count(out):
     return int(match.group(1)) if match else 0
 
 
+def tests_run_count(out):
+    """The test count from unittest's final summary, or None when no summary exists."""
+    match = re.search(r"^Ran (\d+) tests? in ", out, re.MULTILINE)
+    return int(match.group(1)) if match else None
+
+
 def run(name, timeout):
     started = time.time()
     log = os.path.join(LOGDIR, name + ".log")
@@ -83,6 +89,13 @@ def run(name, timeout):
     with open(log, "w", encoding="utf-8") as stream:
         stream.write(output)
     status = "TIMEOUT" if code is None else "OK" if code == 0 else "FAIL"
+    count = tests_run_count(output) if code == 0 else None
+    if code == 0 and count is None:
+        status = "EMPTY"
+        output += "\\nTEST RUN INVALID: unittest did not report an executed-test count.\\n"
+    elif code == 0 and count == 0:
+        status = "EMPTY"
+        output += "\\nTEST RUN INVALID: unittest reported zero executed tests.\\n"
     return name, status, time.time() - started, output
 
 
