@@ -436,7 +436,8 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         # pending idempotency key and recover the booking into the guest's list.
         p.reload(wait_until="domcontentloaded")
         p.wait_for_function(
-            "document.getElementById('mine').textContent.includes('درخواست‌های اخیر')",
+            "code => document.getElementById('mine').textContent.includes(code)",
+            arg=public_id,
             timeout=10000
         )
         self.assertIn(public_id, p.inner_text("#mine"))
