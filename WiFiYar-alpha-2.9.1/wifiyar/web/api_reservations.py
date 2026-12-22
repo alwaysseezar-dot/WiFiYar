@@ -114,7 +114,9 @@ def public_reserve():
         if not util.valid_phone(phone) or not name or len(name) > 100:
             return err(422, "invalid_customer", "نام و شمارهٔ تماس معتبر لازم است.")
         if phone != previous["phone"]:
-            return err(409, "idempotency_conflict", "این کلید درخواست قبلاً برای شمارهٔ دیگری استفاده شده است.")
+            return err(
+                409, "idempotency_conflict", "این کلید درخواست قبلاً برای شمارهٔ دیگری استفاده شده است."
+            )
         # A replay is not a new reservation: do not spend the per-device budget or
         # apply the open/hourly booking caps again. Retain the generous IP flood guard.
         if not security.rate_limits(g.conn, [(f"gr:ip:{client_ip()}", 300, 3600)]):
