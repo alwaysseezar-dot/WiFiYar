@@ -1,6 +1,6 @@
 # تغییرات WiFiYar Alpha 3
 
-وضعیت: **کاندیدای توسعه Alpha 3؛ CI نهایی روی Linux/Windows/Browser و release archive پاس شده، macOS هنوز به‌علت تخصیص‌ندادن runner اجرا نشده؛ انتشار/tag انجام نشده است.**
+وضعیت: **کاندیدای توسعه Alpha 3؛ jobهای Linux/Windows/Browser، زیرساخت و release archive پاس شده‌اند؛ آزمون macOS به‌علت ندادن runner اجرا نشده و عمداً تا پس از ثبت این به‌روزرسانی مستندات به تعویق افتاده است؛ انتشار/tag انجام نشده است.**
 
 ## اصلاح‌های موجود در batch — در انتظار تأیید CI نهایی
 
@@ -43,10 +43,12 @@
 - **تست‌ها:** `test_late_wallet_payment_response_after_account_switch_is_not_shown`، `test_late_public_tracking_response_is_cleared_after_account_switch` و `test_abandoned_payment_can_be_retried_from_my_reservations` (پاسخ پرداخت آنلاین پس از ورود حساب دیگر).
 
 ## زیرساخت CI و lessons learned
+
+> **به‌روزرسانی وضعیت:** به‌دلیل انتظار طولانی GitHub برای runner مک، تلاش فعلی macOS متوقف/به تعویق گذاشته می‌شود. این کار هیچ نتیجهٔ تستی تولید نمی‌کند؛ پس از commit این به‌روزرسانی مستندات، فقط job macOS دوباره اجرا خواهد شد.
 - workflow ریشه‌ای `.github/workflows/alpha-3-ci.yml` با trigger batch ساخته شده است؛ commitهای عادی ماتریس کامل را اجرا نمی‌کنند. marker `.github/ALPHA3_TESTS_READY` تنها پس از تمام‌شدن fix batch ایجاد می‌شود.
 - ماتریس شامل static checks، Python 3.11–3.13، Playwright، Windows smoke، macOS، SQLite/rate-limit/occupancy benchmark، بار ۵۰/۱۰۰ کاربر، beta fault simulations، Ubuntu deployment resilience (systemd/Gunicorn/Nginx/backup/restore/SQLite) و release ZIP verification است.
 - workflowهای beta simulation و VPS resilience که قبلاً زیر پوشهٔ پروژه بودند، در workflow ریشه فعال شده‌اند؛ GitHub قبلاً آن فایل‌های تو‌در‌تو را به‌عنوان workflow کشف نمی‌کرد.
-- **macOS:** run تاریخی `51175923750` پس از ۹۰۶ ثانیه، با `runner_id=0` و صفر step لغو شد. rerun در همان parent با HTTP 403 رد شد؛ پس از پایان parent فقط همان Mac job rerun شد (attempt 2، job ID `158068394339`). در batch نهایی نیز فقط پس از اتمام parent، job مک جداگانه rerun می‌شود؛ هیچ retry برای jobی که step اجرا کرده باشد مجاز نیست.
+- **macOS:** run تاریخی `51175923750` پس از ۹۰۶ ثانیه، با `runner_id=0` و صفر step لغو شد. rerun در همان parent با HTTP 403 رد شد؛ پس از پایان parent فقط همان Mac job rerun شد. در CI نهایی run `51194785040` نیز تلاش نخست به‌دلیل تخصیص‌ندادن runner بدون اجرای step لغو شد. تلاش هدفمند دوم (job ID `158132609678`) در صف ماند و runner/step دریافت نکرد؛ طبق درخواست مالک باید متوقف شود، این وضعیت به‌عنوان NOT RUN ثبت بماند، و فقط پس از commit به‌روزرسانی مستندات یک بار دیگر همان job اجرا شود. هیچ retry برای jobی که step اجرا کرده باشد مجاز نیست.
 
 ## شواهد CI پیش از این batch
 - [Run 51173220034](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/51173220034): خط مبنای pre-Q-301؛ تمام ۱۲ job پاس شدند و 70/70 فایل روی Python 3.11/3.12/3.13 اجرا شد.
@@ -73,7 +75,7 @@
 - **Infrastructure / VPS:** deterministic failure simulations و Ubuntu 24.04 deployment-resilience smoke PASS.
 - **Performance:** occupancy، SQLite و concurrent rate-limit benchmarkها PASS؛ load test با ۵۰ و ۱۰۰ مشتری مجازی PASS.
 - **Release archive:** بررسی ایمنی ZIP ساخته‌شده PASS.
-- **macOS:** **NOT RUN / queued**؛ job با `runner_id=null` و صفر step در صف GitHub مانده است. این مورد PASS نیست. اگر GitHub آن را به‌علت نبود runner و پس از حداقل ۸۴۰ ثانیه لغو کند، فقط همان job بعد از پایان parent workflow rerun می‌شود؛ تا آن زمان پذیرش macOS باز می‌ماند.
+- **macOS:** **NOT RUN / تأییدنشده**؛ تلاش نخست با `runner_id=0` و صفر step به‌دلیل تخصیص‌ندادن runner لغو شد. تلاش هدفمند بعدی با job ID `158132609678` در صف ماند و هیچ runner یا step نگرفت. این انتظار طبق درخواست مالک متوقف/به تعویق انداخته می‌شود؛ پس از ثبت این تغییرات مستندات، تنها همان job برای تلاش بعدی rerun خواهد شد. تا زمان اجرای واقعی و PASS، پذیرش macOS باز می‌ماند.
 - **وضعیت انتشار:** Alpha 3 همچنان candidate است؛ نه tag و نه release و نه merge به `main` انجام نشده است.
 
 ## پذیرش بیرونی
