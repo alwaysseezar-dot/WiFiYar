@@ -1,0 +1,7 @@
+WiFiYar Alpha 3 final fix batch is ready for comprehensive CI verification.
+
+Batch head before marker commit: 73a489264e54d6ae666a533f164ff795e5fa2c49
+Branch: alpha-3
+Scope: Q-301 through Q-306, guest reservation response recovery, account/session isolation, static checks, Python 3.11-3.13, Playwright, Windows, macOS, load/benchmark jobs, deterministic failure simulations, Ubuntu deployment resilience, and release ZIP verification.
+
+Do not treat Alpha 3 as released until all required CI gates pass and external hardware/provider acceptance is documented.
