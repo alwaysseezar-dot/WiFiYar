@@ -381,7 +381,9 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
 
         p.evaluate("window.__wifiyarAccountSwitchRelease()")
         p.wait_for_timeout(1000)
-        self.assertTrue(p.url.startswith(self.origin), "account B must not be redirected to account A's gateway flow")
+        self.assertTrue(
+            p.url.startswith(self.origin), "account B must not be redirected to account A's gateway flow"
+        )
         self.assertEqual(p.evaluate("document.getElementById('whoName').textContent"), "Ali")
         self.assertIn("هنوز رزروی ندارید", p.inner_text("#mine"))
         self.assertEqual(self.row()["account_id"], account_a)
