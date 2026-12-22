@@ -1,6 +1,7 @@
 """A4: the test runner says clearly when the environment cannot run the tests (BLOCKED, exit 2) and marks skipped
 tests, so a reviewer without Flask or Playwright can never mistake 'nothing ran' for 'everything passed'."""
-import contextlib, importlib.util, io, os, sys, unittest
+import contextlib, importlib.util, io, os, sys, tempfile, unittest
+from types import SimpleNamespace
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -34,6 +35,33 @@ class TestEnvironment(unittest.TestCase):
         text = "\n".join(rt.env_report())
         for part in ("Python", "Flask", "requests", "cryptography", "playwright"):
             self.assertIn(part, text)
+
+
+class TestRunOutput(unittest.TestCase):
+    def run_with_successful_process(self, output):
+        with tempfile.TemporaryDirectory() as log_dir:
+            proc = SimpleNamespace(returncode=0, stdout=output, stderr="")
+            with mock.patch.object(
+                rt.subprocess, "run", return_value=proc
+            ), mock.patch.object(rt, "LOGDIR", log_dir):
+                result = rt.run("empty_module", 10)
+            self.assertTrue(os.path.isfile(os.path.join(log_dir, "empty_module.log")))
+        return result
+
+    def test_unittest_summary_count_is_parsed(self):
+        self.assertEqual(rt.tests_run_count("Ran 1 test in 0s\\n"), 1)
+        self.assertEqual(rt.tests_run_count("Ran 12 tests in 1s\\n"), 12)
+        self.assertIsNone(rt.tests_run_count("OK\\n"))
+
+    def test_zero_discovered_tests_are_not_a_success(self):
+        _, status, _, output = self.run_with_successful_process("Ran 0 tests in 0s\\n\\nOK\\n")
+        self.assertEqual(status, "EMPTY")
+        self.assertIn("zero executed tests", output)
+
+    def test_missing_unittest_summary_is_not_a_success(self):
+        _, status, _, output = self.run_with_successful_process("process exited successfully\\n")
+        self.assertEqual(status, "EMPTY")
+        self.assertIn("did not report an executed-test count", output)
 
 
 class TestMain(unittest.TestCase):
