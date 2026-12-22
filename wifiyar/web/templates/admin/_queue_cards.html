@@ -1,9 +1,0 @@
-<div id="cards" data-max="{{ max_id }}" data-new="{% for o, it in orders if o.status == 'paid' %}{{ o.id }}{{ ',' if not loop.last }}{% endfor %}">{# Fragment only: the kitchen cards. data-new lists the ids of paid orders not started yet, which queue.js uses to spot new ones. #}
-{% for o, it in orders %}<div class="qcard q-{{ o.status }}"><div class="qhead"><span class="qnum">{{ o.number }}</span><span class="qname">{{ o.name }}</span><span class="qtime">{{ o.paid_at|jtime }}</span>{% if o.channel == 'counter' %}<span class="tag">پیشخان</span>{% endif %}</div>
-<ul class="qitems">{% for i in it %}<li>{{ i.name }} × <b>{{ i.qty }}</b></li>{% endfor %}</ul>{% if o.note %}<p class="qnote">📝 {{ o.note }}</p>{% endif %}
-<div class="qact">{% if o.status == 'paid' %}<form method="post" action="/admin/queue/{{ o.id }}/status">{{ csrf_field() }}<input type="hidden" name="to" value="preparing"><button>شروع آماده‌سازی</button></form>{% endif %}
-{% if o.status in ('paid', 'preparing') %}<form method="post" action="/admin/queue/{{ o.id }}/status">{{ csrf_field() }}<input type="hidden" name="to" value="ready"><button class="ok">آماده شد</button></form>{% endif %}
-{% if o.status == 'ready' %}<form method="post" action="/admin/queue/{{ o.id }}/status">{{ csrf_field() }}<input type="hidden" name="to" value="delivered"><button class="ok">تحویل شد</button></form>{% endif %}
-<a class="alt" href="/admin/queue/{{ o.id }}/label" target="_blank" rel="noopener">برچسب</a></div>
-{% if can('food.cancel') %}<details class="fold"><summary>لغو سفارش</summary><form method="post" action="/admin/queue/{{ o.id }}/cancel">{{ csrf_field() }}<input name="reason" maxlength="120" placeholder="علت لغو" required><button class="danger">لغو و ثبت برگشت وجه</button></form></details>{% endif %}</div>
-{% else %}<p class="mut">سفارشی در صف نیست.</p>{% endfor %}</div>

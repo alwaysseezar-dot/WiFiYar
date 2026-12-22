@@ -1,6 +1,0 @@
-<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>رسید نشستن</title><link rel="stylesheet" href="/static/app.css"></head>{# Printable receipt of a seated customer. Standalone page, same look as the order label. #}
-<body class="labelpage"><div class="label receipt"><h2>{{ cfg.BRAND or 'کافه' }}</h2><div class="rrows"><div><span>جا</span><b>{{ s.resource }}</b></div>{% if s.name %}<div><span>نام</span><b>{{ s.name }}</b></div>{% endif %}
-{% if s.people > 1 %}<div><span>نفرات</span><b>{{ s.people }}</b></div>{% endif %}<div><span>ورود</span><b>{{ start }}</b></div><div><span>خروج</span><b>{{ end }}</b></div><div><span>مدت قابل پرداخت</span><b>{{ s.billed_minutes }} دقیقه</b></div>
-{% for rate, rule in rates %}<div><span>نرخ هر ساعت{{ ' (' ~ rule ~ ')' if rule }}</span><b>{{ rate|money }}{{ ' × نفر' if s.per_person and not s.whole_only }}</b></div>{% endfor %}</div>
-<div class="rtotal">{{ s.amount|money }} <small>{{ cfg.CURRENCY_LABEL }}</small></div><div class="ltime">{% if s.paid_with %}پرداخت: {{ methods[s.paid_with] }}{% else %}منتظر پرداخت{% endif %} · {{ s.public_id }}</div></div>
-<p class="noprint"><button type="button" id="printbtn">چاپ</button></p><script src="/static/label.js"></script></body></html>

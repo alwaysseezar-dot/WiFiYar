@@ -1,8 +1,0 @@
-{% extends "admin/base.html" %}{% block body %}<h1>پرداخت‌های نیازمند بررسی</h1>{# Payments that wait for a person (amount mismatch, duplicates, out of automatic attempts). See payments/service.py. #}
-<p class="mut">پرداخت‌هایی که سامانه نتوانسته خودکار تعیین تکلیف کند. پیش از «تأیید» یا «رد»، وضعیت را در پنل درگاه ببینید. هر اقدام با یادداشت شما در ممیزی ثبت می‌شود.</p>
-<div class="card tablewrap"><table><tr><th>شناسه</th><th>نوع</th><th>مبلغ</th><th>وضعیت</th><th>علت</th><th>آخرین خطا</th><th>تلاش</th><th>ایجاد</th><th>اقدام</th></tr>
-{% for r in rows %}<tr><td class="ltr">{{ r.id }}<br><span class="mut small">{{ r.authority[:14] }}</span></td><td>{{ r.kind }}<br><span class="mut small">{{ r.subject or r.subject_id }} ({{ r.subject_status }})</span></td><td>{{ r.amount|money }}</td><td>{{ r.status }}</td><td class="wrap">{{ r.reason }}</td><td class="ltr mut wrap">{{ r.last_error }}</td><td>{{ r.attempts }}</td><td>{{ r.created_at|jdt }}</td>
-<td><form method="post" action="/admin/payments/{{ r.id }}/resolve">{{ csrf_field() }}<input name="note" placeholder="یادداشت (الزامی)" class="w9">
-{% if r.status == 'verified' %}<button class="small" name="action" value="handled">تکراری برگردانده شد</button>
-{% else %}<button class="small" name="action" value="retry">استعلام دوباره</button> <button class="small" name="action" value="accept">پول رسیده؛ تأیید</button> <button class="small danger" name="action" value="reject">پول نرسیده؛ رد</button>{% endif %}</form></td></tr>
-{% else %}<tr><td colspan="9" class="mut">موردی نیست.</td></tr>{% endfor %}</table></div>{% endblock %}

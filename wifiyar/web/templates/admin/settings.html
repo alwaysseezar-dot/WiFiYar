@@ -1,6 +1,0 @@
-{% extends "admin/base.html" %}{% block body %}<h1>تنظیمات و سیاست‌ها</h1>{# Policies that the manager can change; the website reads the same values. #}
-<p class="hint">این قوانین برای سایت، صندوق، ربات تلگرام و حسابداری یکی است. هر تغییر همین الان اعمال می‌شود (نسخهٔ تنظیمات: {{ version }}).</p>
-<div class="quick"><a class="alt" href="/admin/plans">بسته‌ها و قیمت اینترنت</a><a class="alt" href="/admin/menu">منوی کافه</a><a class="alt" href="/admin/resources">اتاق‌ها و میزها</a><a class="alt" href="/admin/pricing">قیمت‌گذاری شناور</a></div>
-<form method="post">{{ csrf_field() }}{% for gk, gl in groups %}<div class="card"><h2>{{ gl }}</h2>{% for k, s in spec.items() if s[3] == gk %}
-{% if s[1].__name__ == '_bool' %}<label><input type="checkbox" name="{{ k }}" {{ 'checked' if vals[k] }}> {{ s[4] }}</label>{% else %}<label>{{ s[4] }}</label><input name="{{ k }}" value="{{ vals[k] }}" {{ 'class=ltr' if k in ('open_time','close_time','food_open_time','food_close_time') }}>{% endif %}{% endfor %}</div>{% endfor %}
-<button class="big">ذخیره تنظیمات</button></form>{% endblock %}
