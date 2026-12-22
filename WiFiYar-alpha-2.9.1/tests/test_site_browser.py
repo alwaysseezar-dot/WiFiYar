@@ -489,12 +489,13 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertIsNotNone(pending, "the idempotency key must be retained while payment initiation is busy")
         self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
 
+        public_id = self.row()["public_id"]
         p.click("#submitBtn")
         p.wait_for_function(
-            "document.getElementById('mine').textContent.includes(document.querySelector('#mine .item b')?.textContent || '___')",
+            "code => document.getElementById('mine').textContent.includes(code)",
+            arg=public_id,
             timeout=10000
         )
-        public_id = self.row()["public_id"]
         self.assertIn(public_id, p.inner_text("#mine"))
         self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
         self.assertIsNone(p.evaluate("localStorage.getItem('piCafePendingBooking')"))
