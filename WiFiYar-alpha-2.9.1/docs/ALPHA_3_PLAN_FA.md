@@ -43,7 +43,7 @@ Alpha 3 مرحلهٔ آزمون عمیق، بازبینی مستقل از ادع
 2. پس از پایان job، یک job تشخیصی با `if: always()` اجرا می‌شود تا حتی در صورت لغو job مک، نتیجه را بررسی کند.
 3. retry فقط وقتی مجاز است که همهٔ شرط‌ها هم‌زمان برقرار باشند: `conclusion=cancelled`، `runner_id=0`، تعداد stepها صفر، و فاصلهٔ `started_at` تا `completed_at` حداقل ۸۴۰ ثانیه (۱۴ دقیقه، برای پوشش بازهٔ تخصیص runner حدود ۱۵ دقیقه).
 4. اگر حتی یک step شروع شده باشد یا runner شناسه داشته باشد، این لغو خطای زیرساختیِ تخصیص runner فرض نمی‌شود؛ job خودکار retry نمی‌شود و لاگ آن باید بررسی شود.
-5. Pull requestها خودکار retry نمی‌شوند. روی push/اجرای دستی فقط job مک rerun می‌شود، نه کل workflow. سقف تلاش خودکار بر اساس `run_attempt < 3` است؛ در صورت تکرار کمبود runner، تلاش بعدی فقط با بررسی وضعیت همان job و با سقف سه تلاش کل انجام می‌شود.
+5. Pull requestها خودکار rerun نمی‌شوند. job تشخیصی فقط مورد واجدشرایط را در Summary ثبت می‌کند. پس از پایان کامل parent workflow، فقط job مک با GitHub rerun-job action اجرا شود؛ تلاش از داخل همان workflow با HTTP 403 رد می‌شود چون parent هنوز در حال اجراست. سقف کل تلاش‌ها سه بار است و هر بار فقط همان job مک rerun می‌شود.
 6. تا وقتی نتیجهٔ macOS موفق نشده، وضعیت آن PASS نیست؛ queued، waiting، cancelled، skipped یا retry پذیرفته‌شده همچنان «تأییدنشده» هستند.
 
 این سیاست از شواهد runهای [50866660919](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/50866660919) و [50862800177](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/50862800177) و metadata واقعی jobها استخراج شده است.
@@ -149,4 +149,11 @@ python tools/make_release.py --verify /tmp/wifiyar-alpha-3-baseline.zip
 - [ ] هیچ تغییری روی `main` ادغام نشده و pull request برای بازبینی مالک آماده است.
 
 ---
-آخرین به‌روزرسانی این برنامه: ۲۰۲۶-۱۲-۲۳.\n\n## ۸. یافته و اصلاح نخست Alpha 3\n\n- **Q-301 — زمان‌بندی retry صف روتر:** تست `tests/test_alpha_3_queue_backoff.py` روی Python 3.11/3.12/3.13 شکست را یکسان بازتولید کرد؛ retry به‌جای ۱۰ ثانیه پس از failure، از زمان شروع batch محاسبه می‌شد. اصلاح در `wifiyar/sync/queue.py` انجام شد تا backoff از زمان واقعی failure و deferral از زمان واقعی defer محاسبه شود. نتیجهٔ CI پس از کامیت اصلاح باید ثبت شود؛ تا پیش از آن وضعیت اصلاح «committed / awaiting verification» است.
+آخرین به‌روزرسانی این برنامه: ۲۰۲۶-۱۲-۲۳.
+
+## ۸. یافته‌ها و اصلاح‌های Alpha 3
+
+- **Q-301 — زمان‌بندی retry صف روتر:** تست `tests/test_alpha_3_queue_backoff.py` پیش از اصلاح روی Python 3.11/3.12/3.13 شکست یکسان داشت. اصلاح در `wifiyar/sync/queue.py` اعمال شد و در اجرای CI پس از اصلاح روی هر سه نسخه، **71/71 فایل** پاس شد؛ اجرای کامل شامل تست جدید و تأیید رزرو، پرداخت، صف و سایر رگرسیون‌ها بود. شاهد: [run 51175923750](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/51175923750). تنها macOS runner در آن اجرا تخصیص نیافت و جداگانه rerun می‌شود.
+- **E-02 — بازیابی رزرو مهمان پس از گم‌شدن پاسخ:** دو تست رگرسیون تازه به `tests/test_site_public_api.py` و `tests/test_site_browser.py` اضافه شده‌اند. هدف: idempotency replay نباید پشت سقف سه رزرو باز رد شود، و رزرو committed پس از reload باید بدون ایجاد رزرو دوم بازیابی شود. وضعیت در این revision: تست‌های تازه committed و CI آن‌ها queued؛ تا زمان مشاهدهٔ شکستِ مورد انتظار و سپس پاس پس از اصلاح، هیچ رفعی برای E-02 ادعا نمی‌شود.
+- **macOS — محدودیت rerun:** run `51175923750` job مک را پس از 906 ثانیه، با `runner_id=0` و صفر step لغو کرد. job تشخیصی همین وضعیت را درست تشخیص داد؛ اما GitHub API هنگام اجرای همان parent workflow پاسخ HTTP 403 داد. پس از پایان parent، rerun فقط job مک با ابزار GitHub پذیرفته شد (attempt 2، job ID `158068394339`). این روش صحیح است: تشخیص داخل workflow؛ rerun دستی/ابزاری پس از اتمام parent؛ بدون تکرار کل workflow.
+

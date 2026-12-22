@@ -117,31 +117,26 @@ jobs:
           retention-days: 14
 
   retry-unstarted-macos:
-    name: Retry macOS only after a runner-allocation timeout
+    name: Report macOS runner timeout for post-run targeted retry
     runs-on: ubuntu-24.04
     needs: macos-regression
     if: always()
     permissions:
-      actions: write
+      actions: read
       contents: read
     timeout-minutes: 5
     steps:
-      - name: Retry only an infrastructure-cancelled macOS job
+      - name: Report only an eligible runner-allocation timeout
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
           EVENT_NAME: ${{ github.event_name }}
-          RUN_ATTEMPT: ${{ github.run_attempt }}
         shell: bash
         run: |
           set -euo pipefail
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
-            echo "Pull-request runs do not automatically retry unavailable macOS runners."
-            exit 0
-          fi
-          if (( RUN_ATTEMPT >= 3 )); then
-            echo "Maximum workflow attempt reached; macOS remains unverified."
+            echo "Pull-request runs are not automatically retried."
             exit 0
           fi
 
@@ -156,7 +151,7 @@ jobs:
             | last // empty
           ')"
           if [[ -z "$mac_job" ]]; then
-            echo "macOS either ran, failed after starting, or was cancelled for another reason; no retry."
+            echo "No qualifying runner-allocation cancellation; no retry is recommended."
             exit 0
           fi
 
@@ -167,16 +162,25 @@ jobs:
           wait_seconds=$((completed_epoch - started_epoch))
           echo "macOS runner-allocation wait: $wait_seconds seconds."
 
-          # GitHub's hosted macOS runner allocation commonly expires after ~15 minutes.
-          # Require at least 14 minutes so a quick/manual cancellation is never retried.
+          # The historical hosted macOS allocation window is about 15 minutes.
+          # 840 seconds excludes quick/manual cancellations.
           if (( wait_seconds < 840 )); then
-            echo "Cancellation did not reach the runner-allocation wait threshold; no retry."
+            echo "Cancellation was shorter than the 14-minute threshold; no retry."
             exit 0
           fi
 
           job_id="$(printf '%s' "$mac_job" | jq -r '.id')"
-          echo "No macOS runner was assigned (runner_id=0, zero steps); retrying only job $job_id."
-          gh api --method POST "repos/$GH_REPO/actions/jobs/$job_id/rerun"
+          {
+            echo "## macOS runner allocation timed out"
+            echo ""
+            echo "- Job ID: $job_id"
+            echo "- Waited: $wait_seconds seconds"
+            echo "- Runner ID: 0; steps executed: 0"
+            echo ""
+            echo "After this parent workflow has fully completed, rerun **only** this macOS job (job ID $job_id)."
+            echo "GitHub rejects a job rerun while its containing workflow is still running (HTTP 403); do not attempt it from this job."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=macOS runner unavailable::Eligible for a post-run targeted rerun of job $job_id after this workflow completes."
 
   browser-regression:
     name: Ubuntu 24.04 / Python 3.12 (Playwright browser regression)
