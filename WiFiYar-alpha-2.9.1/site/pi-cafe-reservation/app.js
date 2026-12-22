@@ -15,8 +15,14 @@
   function pendingBookingLoad() {
     var raw = lsGet(PENDING_BOOKING_KEY), p = lsJson(PENDING_BOOKING_KEY);
     if (!raw) return null;
-    if (!p || !p.idem || !p.path || !p.body || !p.savedAt ||
-        Date.now() - p.savedAt > PENDING_BOOKING_TTL_MS) {
+    var age = p && typeof p.savedAt === "number" ? Date.now() - p.savedAt : -1;
+    var validPath = p && (p.path === "/public/reservations" || p.path === "/customer/reservations");
+    var validBody = p && p.body && p.body.name && p.body.phone && p.body.resource &&
+      p.body.start && p.body.minutes && p.body.people;
+    if (!p || !p.idem || !validPath || !validBody || !p.device ||
+        !/^[A-Za-z0-9_-]{16,64}$/.test(p.device) || p.device !== deviceId() ||
+        age < 0 || age > PENDING_BOOKING_TTL_MS ||
+        (p.auth && !p.customerId)) {
       lsSet(PENDING_BOOKING_KEY, null);
       return null;
     }
@@ -25,20 +31,36 @@
   function pendingBookingSave(p) {
     lsSet(PENDING_BOOKING_KEY, JSON.stringify(p));
     var saved = lsJson(PENDING_BOOKING_KEY);
-    return !!(saved && saved.idem === p.idem);
+    return !!(saved && saved.idem === p.idem && saved.device === deviceId());
   }
   function pendingBookingClear(idem) {
     var p = lsJson(PENDING_BOOKING_KEY);
     if (!p || !idem || p.idem === idem) lsSet(PENDING_BOOKING_KEY, null);
   }
-  function deviceId() {      // R-206: this site lives on another origin than the API, so the API's cookie never reaches it; a stable random id of our own tells the API which device a request comes from
-    if (S.dev) return S.dev; var id = lsGet("piCafeDevice");
+  function deviceId() {
+    // This site is on another origin, so it sends its own stable device ID to the API.
+    if (S.dev) return S.dev;
+    var id = lsGet("piCafeDevice");
     if (!id || !/^[A-Za-z0-9_-]{16,64}$/.test(id)) {
-      try { var a = new Uint8Array(18); crypto.getRandomValues(a); id = Array.prototype.map.call(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
-      catch (e) { id = (String(Date.now()) + Math.random().toString(16).slice(2) + "0000000000000000").replace(/[^0-9a-f]/g, "").slice(0, 32); }
+      var pending = lsJson(PENDING_BOOKING_KEY);
+      if (pending && /^[A-Za-z0-9_-]{16,64}$/.test(pending.device || "")) {
+        id = pending.device;
+      } else {
+        try {
+          var a = new Uint8Array(18);
+          crypto.getRandomValues(a);
+          id = Array.prototype.map.call(a, function (b) {
+            return ("0" + b.toString(16)).slice(-2);
+          }).join("");
+        } catch (e) {
+          id = (String(Date.now()) + Math.random().toString(16).slice(2) + "0000000000000000")
+            .replace(/[^0-9a-f]/g, "").slice(0, 32);
+        }
+      }
       lsSet("piCafeDevice", id);
     }
-    S.dev = id; return id;
+    S.dev = id;
+    return id;
   }
   function call(path, o) {
     o = o || {}; var init = { method: o.method || "GET", headers: {} };
@@ -179,13 +201,23 @@
   function mineLoad() { return lsJson("piCafeMine") || []; }
   function mineAdd(x) { var l = mineLoad().filter(function (y) { return y.id !== x.id; }); l.unshift(x); lsSet("piCafeMine", JSON.stringify(l.slice(0, 20))); }
   var pendingRecoveryBusy = false;
+  function pendingResourceName(p) {
+    var id = String(p.body.resource);
+    var resources = S.config && S.config.resources || [];
+    var resource = resources.find(function (x) {
+      return String(x.code || x.id) === id || String(x.id) === id;
+    });
+    return resource ? resource.name : id;
+  }
   function recoverPendingBooking() {
     var p = pendingBookingLoad();
     if (!p || pendingRecoveryBusy) return;
-    if (p.auth && (!S.token || !S.customer || S.customer.phone !== p.customerPhone)) {
+    if (p.auth && (
+      !S.token || !S.customer || String(S.customer.id) !== String(p.customerId)
+    )) {
       banner(
         "payBanner",
-        "یک درخواست رزرو ناتمام برای این حساب وجود دارد؛ برای بازیابی آن دوباره وارد همان حساب شوید.",
+        "یک درخواست رزرو ناتمام برای حساب دیگری وجود دارد؛ برای بازیابی آن وارد همان حساب شوید.",
         "warn"
       );
       return;
@@ -196,43 +228,27 @@
     call(p.path, { body: p.body, idem: p.idem, auth: !!p.auth }).then(function (r) {
       if (!r.ok) {
         if (r.status === 401) {
-          banner("payBanner", "برای بازیابی رزرو قبلی دوباره وارد حساب خود شوید.", "warn");
+          banner("payBanner", "برای بازیابی رزرو قبلی دوباره وارد همان حساب شوید.", "warn");
         } else if (r.status === 0 || r.status === 429 || r.status >= 500) {
-          banner("payBanner", "نتیجهٔ رزرو هنوز از سرور دریافت نشده است؛ درخواست در مرورگر نگه داشته شده و دوباره قابل بازیابی است.", "warn");
+          banner(
+            "payBanner",
+            "نتیجهٔ رزرو هنوز از سرور دریافت نشده است؛ درخواست موقتاً در مرورگر نگه داشته شده است.",
+            "warn"
+          );
         } else {
           pendingBookingClear(p.idem);
           banner("payBanner", r.error || "بازیابی رزرو ممکن نشد.", "warn");
         }
         return;
       }
-      var d = r.data;
-      mineAdd({ id: d.public_id, phone: p.phone, name: p.resourceName, at: d.starts_at });
+      var d = r.data, phone = p.body.phone, resourceName = pendingResourceName(p);
+      mineAdd({ id: d.public_id, phone: phone, name: resourceName, at: d.starts_at });
+      pendingBookingClear(p.idem);
       renderMine();
       loadDay();
-      if (p.useWallet && p.auth) {
-        return call(
-          "/customer/reservations/" + encodeURIComponent(d.public_id) + "/pay-wallet",
-          { body: {}, auth: true }
-        ).then(function (pay) {
-          loadWallet();
-          renderMine();
-          loadDay();
-          if (pay.ok) {
-            pendingBookingClear(p.idem);
-            showTicket(pay.data, p.phone, true);
-            banner("payBanner", "رزرو و پرداخت اعتباری شما پس از بازگشت ارتباط بازیابی شد.", "good");
-          } else if (pay.status === 0 || pay.status === 429 || pay.status >= 500 || pay.status === 401) {
-            banner("payBanner", "رزرو بازیابی شد؛ نتیجهٔ پرداخت اعتباری هنوز مشخص نیست و برای بررسی نگه داشته شده است.", "warn");
-          } else {
-            pendingBookingClear(p.idem);
-            banner("payBanner", "رزرو بازیابی شد؛ پرداخت اعتباری انجام نشد. از «رزروهای من» ادامه دهید.", "warn");
-          }
-        });
-      }
-      pendingBookingClear(p.idem);
       banner(
         "payBanner",
-        "رزرو قبلی پس از بازگشت ارتباط بازیابی شد؛ وضعیت و ادامهٔ پرداخت احتمالی را در «رزروهای من» ببینید.",
+        "رزرو قبلی بازیابی شد؛ اگر پرداخت لازم است، آن را از «رزروهای من» به‌صورت دستی ادامه دهید.",
         "good"
       );
     }).then(function () {
@@ -242,7 +258,7 @@
     }).catch(function () {
       pendingRecoveryBusy = false;
       S.busy = false;
-      banner("payBanner", "بازیابی رزرو هنوز کامل نشده است؛ درخواست موقتاً در مرورگر نگه داشته شد.", "warn");
+      banner("payBanner", "بازیابی رزرو کامل نشد؛ درخواست موقتاً در مرورگر نگه داشته شد.", "warn");
     });
   }
   function submitBooking(e) {
@@ -265,17 +281,17 @@
       return;
     }
     if (previous && previous.auth &&
-        (!S.token || !S.customer || S.customer.phone !== previous.customerPhone)) {
+        (!S.token || !S.customer || String(S.customer.id) !== String(previous.customerId))) {
       banner("payBanner", "برای ادامهٔ رزرو قبلی ابتدا وارد همان حساب شوید.", "warn");
       return;
     }
     if (previous) {
       body = previous.body;
-      useWallet = !!previous.useWallet;
+      useWallet = false;
       path = previous.path;
       auth = !!previous.auth;
-      phone = previous.phone;
-      resourceName = previous.resourceName;
+      phone = body.phone;
+      resourceName = pendingResourceName(previous);
       idem = previous.idem;
     } else {
       body = {
@@ -294,15 +310,22 @@
       path = S.token ? "/customer/reservations" : "/public/reservations";
       auth = !!S.token;
       resourceName = i.r.name;
+      var pendingBody = {
+        name: name,
+        phone: phone,
+        resource: body.resource,
+        start: body.start,
+        minutes: body.minutes,
+        people: body.people,
+        note: body.note
+      };
       var pending = {
         idem: idem,
         path: path,
         auth: auth,
-        customerPhone: auth && S.customer ? S.customer.phone : null,
-        body: body,
-        phone: phone,
-        resourceName: resourceName,
-        useWallet: useWallet,
+        customerId: auth && S.customer ? S.customer.id : null,
+        device: deviceId(),
+        body: pendingBody,
         savedAt: Date.now()
       };
       if (!pendingBookingSave(pending)) {
@@ -347,8 +370,10 @@
       var d = r.data;
       mineAdd({ id: d.public_id, phone: phone, name: resourceName, at: d.starts_at });
       if (useWallet) {
-        call("/customer/reservations/" + encodeURIComponent(d.public_id) + "/pay-wallet",
-          { body: {}, auth: true }).then(function (p) {
+        call(
+          "/customer/reservations/" + encodeURIComponent(d.public_id) + "/pay-wallet",
+          { body: {}, auth: true }
+        ).then(function (p) {
           if (p.ok || (p.status >= 400 && p.status < 500 && p.status !== 401 && p.status !== 429)) {
             pendingBookingClear(requestIdem);
           }
@@ -360,7 +385,7 @@
           }
           if (!p.ok) {
             t.className = "toast err";
-            t.textContent = p.error + " رزرو شما ثبت شده و تا پایان مهلت نگه داشته می‌شود؛ از «رزروهای من» آنلاین پرداخت کنید یا اعتبار را شارژ کنید.";
+            t.textContent = p.error + " رزرو شما ثبت شده و تا پایان مهلت نگه داشته می‌شود؛ از «رزروهای من» ادامه دهید.";
             $("submitBtn").disabled = false;
             loadWallet();
             loadDay();
@@ -393,7 +418,6 @@
       renderMine();
     });
   }
-
   /* ---------- tracking / my reservations ---------- */
   function badge(d) { var label = d.status_label || (d.awaiting_payment && d.status === "pending" ? "منتظر پرداخت" : STATUS[d.status] || d.status), cls = d.awaiting_payment && d.status === "pending" ? "pending" : d.status; return '<span class="badge s-' + esc(cls) + '">' + esc(label) + "</span>"; }
   var LIVE = { confirmed: 1, checked_in: 1, completed: 1 }, TK = {};
@@ -429,7 +453,13 @@
   function oneRow(d, phone, viaAccount) {
     TK[d.public_id] = d; var act = "";
     if (d.awaiting_payment && d.status === "pending" && d.pay_by) act += ' <span class="cd" data-by="' + esc(d.pay_by) + '"></span>';
-    if (LIVE[d.status]) act += ' <button class="btn alt" data-ticket="' + esc(d.public_id) + '" data-phone="' + esc(phone) + '" data-acct="' + (viaAccount ? 1 : 0) + '" type="button">بلیت</button>'; if (d.can_pay) act += ' <button class="btn" data-pay="' + esc(d.public_id) + '" data-phone="' + esc(phone) + '" data-acct="' + (viaAccount ? 1 : 0) + '" type="button">پرداخت آنلاین</button>';
+    if (LIVE[d.status]) act += ' <button class="btn alt" data-ticket="' + esc(d.public_id) + '" data-phone="' + esc(phone) + '" data-acct="' + (viaAccount ? 1 : 0) + '" type="button">بلیت</button>';
+    if (d.can_pay) {
+      act += ' <button class="btn" data-pay="' + esc(d.public_id) + '" data-phone="' + esc(phone) + '" data-acct="' + (viaAccount ? 1 : 0) + '" type="button">پرداخت آنلاین</button>';
+      if (viaAccount && S.wallet && S.wallet.enabled && S.wallet.balance >= d.amount_due) {
+        act += ' <button class="btn alt" data-pay-wallet="' + esc(d.public_id) + '" type="button">پرداخت از اعتبار</button>';
+      }
+    }
     if (d.status === "pending" || d.status === "confirmed") act += ' <button class="btn alt" data-cancel="' + esc(d.public_id) + '" data-phone="' + esc(phone) + '" data-acct="' + (viaAccount ? 1 : 0) + '" type="button">لغو</button>';
     return '<div class="item"><span><b>' + esc(d.resource || "") + "</b> · " + esc(fmtDate(d.starts_at)) + " · " + money(d.amount) + (d.paid_amount ? ' · <span class="okmsg">پرداخت‌شده ' + money(d.paid_amount) + "</span>" : "") + '</span><span>' + badge(d) + act + "</span></div>";
   }
@@ -455,6 +485,24 @@
       if (r.ok && r.data.payment) location.href = r.data.payment.url; else window.alert(r.error || "پرداخت ممکن نیست.");
     });
   }
+  function payWalletAgain(id) {
+    if (!S.token || !S.customer) return;
+    call(
+      "/customer/reservations/" + encodeURIComponent(id) + "/pay-wallet",
+      { body: {}, auth: true }
+    ).then(function (r) {
+      if (!r.ok) {
+        window.alert(r.error || "پرداخت از اعتبار ممکن نیست.");
+        loadWallet();
+        renderMine();
+        return;
+      }
+      loadWallet();
+      renderMine();
+      loadDay();
+      showTicket(r.data, S.customer.phone, true);
+    });
+  }
   function cancelRes(id, phone, acct) {
     if (!window.confirm("این رزرو لغو شود؟ (طبق قوانین لغو ممکن است بخشی از مبلغ کسر شود.)")) return;
     call(acct ? "/customer/reservations/" + encodeURIComponent(id) + "/cancel" : "/public/reservations/" + encodeURIComponent(id) + "/cancel", { body: { phone: phone }, auth: !!acct }).then(function (r) { if (!r.ok) window.alert(r.error); $("trackResult").innerHTML = ""; renderMine(); loadDay(); });
@@ -473,7 +521,9 @@
     S.wallet = null;
     call("/customer/wallet", { auth: true }).then(function (r) {
       if (tokenSnapshot !== S.token) return;
-      S.wallet = r.ok ? r.data : null; syncPayHow();
+      S.wallet = r.ok ? r.data : null;
+      syncPayHow();
+      renderMine();
     });
   }
   function setCustomer(tok, c) {
@@ -523,10 +573,12 @@
     var tk = e.target.closest("[data-ticket]"), ics = e.target.closest("[data-ics]"), cp = e.target.closest("[data-copy]"), pr = e.target.closest("[data-print]");
     if (tk) { var dd = TK[tk.dataset.ticket]; if (dd) showTicket(dd, tk.dataset.phone, tk.dataset.acct === "1"); return; }
     if (ics) { var d2 = TK[ics.dataset.ics]; if (d2) icsDownload(d2); return; } if (cp) { copyCode(cp.dataset.copy, cp); return; } if (pr) { window.print(); return; }
-    var chip = e.target.closest(".dchip"), slot = e.target.closest(".slot"), pin = e.target.closest(".pin[data-code]"), row = e.target.closest(".rname"), pay = e.target.closest("[data-pay]"), can = e.target.closest("[data-cancel]");
+    var chip = e.target.closest(".dchip"), slot = e.target.closest(".slot"), pin = e.target.closest(".pin[data-code]"), row = e.target.closest(".rname"), pay = e.target.closest("[data-pay]"), walletPay = e.target.closest("[data-pay-wallet]"), can = e.target.closest("[data-cancel]");
     if (chip) setDate(chip.dataset.date); else if (slot && !slot.disabled) clickSlot(slot.dataset.code, +slot.dataset.i);
     else if (pin || row) { var code = (pin || row).dataset.code || (pin || row).dataset.rowcode, el = $("grid").querySelector('.rname[data-rowcode="' + code + '"]'); if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.add("hl"); setTimeout(function () { el.classList.remove("hl"); }, 1500); } }
-    else if (pay) payAgain(pay.dataset.pay, pay.dataset.phone, pay.dataset.acct === "1"); else if (can) cancelRes(can.dataset.cancel, can.dataset.phone, can.dataset.acct === "1");
+    else if (walletPay) payWalletAgain(walletPay.dataset.payWallet);
+    else if (pay) payAgain(pay.dataset.pay, pay.dataset.phone, pay.dataset.acct === "1");
+    else if (can) cancelRes(can.dataset.cancel, can.dataset.phone, can.dataset.acct === "1");
   });
   $("otherDate").addEventListener("change", function () { setDate($("otherDate").value); });
   $("sumGo").addEventListener("click", openBooking); $("sumClear").addEventListener("click", function () { S.sel = null; S.quote = null; renderGrid(); renderSummary(); });
