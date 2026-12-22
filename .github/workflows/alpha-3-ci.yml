@@ -44,6 +44,8 @@ jobs:
         run: python tools/reflow.py --check
       - name: Compile application, tests, and tools
         run: python -m compileall -q wifiyar tests tools
+      - name: Check reservation-site JavaScript syntax
+        run: node --check site/pi-cafe-reservation/app.js
       - name: Run project and SQL static checks
         run: python tools/check_code.py
 
