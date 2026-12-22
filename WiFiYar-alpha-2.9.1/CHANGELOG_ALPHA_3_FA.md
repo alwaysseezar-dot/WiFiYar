@@ -44,11 +44,11 @@
 
 ## زیرساخت CI و lessons learned
 
-> **به‌روزرسانی وضعیت:** به‌دلیل انتظار طولانی GitHub برای runner مک، مالک درخواست توقف تلاش فعلی را داده است. job هنوز در صف است و لغو آن تا این لحظه در GitHub تأیید نشده؛ بنابراین در این گزارش به‌عنوان queued/NOT RUN باقی می‌ماند. پس از لغو تأییدشده و commit این به‌روزرسانی مستندات، فقط job macOS دوباره اجرا خواهد شد.
+> **به‌روزرسانی وضعیت:** مالک تلاش صف‌شدهٔ قبلی را لغو کرد و GitHub لغو آن را تأیید کرده است. پس از ثبت تغییرات مستندات، فقط job macOS دوباره اجرا شد؛ job جدید `158140879162` در حال حاضر queued است. تا زمان تخصیص runner و اجرای واقعی تست، نتیجه NOT RUN/تأییدنشده است.
 - workflow ریشه‌ای `.github/workflows/alpha-3-ci.yml` با trigger batch ساخته شده است؛ commitهای عادی ماتریس کامل را اجرا نمی‌کنند. marker `.github/ALPHA3_TESTS_READY` تنها پس از تمام‌شدن fix batch ایجاد می‌شود.
 - ماتریس شامل static checks، Python 3.11–3.13، Playwright، Windows smoke، macOS، SQLite/rate-limit/occupancy benchmark، بار ۵۰/۱۰۰ کاربر، beta fault simulations، Ubuntu deployment resilience (systemd/Gunicorn/Nginx/backup/restore/SQLite) و release ZIP verification است.
 - workflowهای beta simulation و VPS resilience که قبلاً زیر پوشهٔ پروژه بودند، در workflow ریشه فعال شده‌اند؛ GitHub قبلاً آن فایل‌های تو‌در‌تو را به‌عنوان workflow کشف نمی‌کرد.
-- **macOS:** run تاریخی `51175923750` پس از ۹۰۶ ثانیه، با `runner_id=0` و صفر step لغو شد. rerun در همان parent با HTTP 403 رد شد؛ پس از پایان parent فقط همان Mac job rerun شد. در CI نهایی run `51194785040` نیز تلاش نخست به‌دلیل تخصیص‌ندادن runner بدون اجرای step لغو شد. تلاش هدفمند دوم (job ID `158132609678`) در صف مانده و runner/step دریافت نکرد؛ مالک توقف آن را درخواست کرده، اما لغو واقعی هنوز در GitHub تأیید نشده است. این وضعیت NOT RUN باقی می‌ماند؛ پس از لغو تأییدشده و commit به‌روزرسانی مستندات، فقط همان job دوباره اجرا شود. هیچ retry برای jobی که step اجرا کرده باشد مجاز نیست.
+- **macOS:** run تاریخی `51175923750` پس از ۹۰۶ ثانیه، با `runner_id=0` و صفر step لغو شد. rerun در همان parent با HTTP 403 رد شد؛ پس از پایان parent فقط همان Mac job rerun شد. در CI نهایی run `51194785040` نیز تلاش نخست به‌دلیل تخصیص‌ندادن runner بدون اجرای step لغو شد. تلاش هدفمند دوم (job ID `158132609678`) بنا به درخواست مالک لغو شد و GitHub وضعیت `completed / cancelled` با صفر step را ثبت کرد. پس از commit به‌روزرسانی مستندات، فقط job مک دوباره اجرا شد؛ job جدید `158140879162` اکنون queued است و نتیجهٔ تست هنوز در دسترس نیست.
 
 ## شواهد CI پیش از این batch
 - [Run 51173220034](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/51173220034): خط مبنای pre-Q-301؛ تمام ۱۲ job پاس شدند و 70/70 فایل روی Python 3.11/3.12/3.13 اجرا شد.
