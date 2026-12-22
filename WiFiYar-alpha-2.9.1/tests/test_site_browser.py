@@ -769,6 +769,53 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertEqual(self.row()["account_id"], aid)
         self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
 
+    def test_late_public_tracking_response_is_cleared_after_account_switch(self):
+        from wifiyar.services import reservations as resv
+
+        phone_a, phone_b = self.phone(), self.phone()
+        account_a = self.e.customer(phone_a)
+        self.e.customer(phone_b)
+        d = self.tomorrow()
+        row, _ = resv.create(
+            self.e.conn, self.e.cfg, account_id=account_a, resource_id="s6",
+            start=f"{d}T10:00", hours=1, source="cashier"
+        )
+        p = self.open(d)
+        p.add_init_script("""
+            (() => {
+                const nativeFetch = window.fetch.bind(window);
+                window.fetch = async function(input, init) {
+                    const url = typeof input === "string" ? input : input.url;
+                    const method = String((init && init.method) || "GET").toUpperCase();
+                    const response = await nativeFetch(input, init);
+                    if (method === "GET" && url.includes("/api/v1/public/reservations/") &&
+                        url.includes("?phone=") && !sessionStorage.getItem("wifiyar-track-switch-held")) {
+                        sessionStorage.setItem("wifiyar-track-switch-held", "1");
+                        window.__wifiyarTrackSwitchHeld = true;
+                        await new Promise(resolve => { window.__wifiyarTrackSwitchRelease = resolve; });
+                    }
+                    return response;
+                };
+            })();
+        """)
+        p.fill("#trackCode", row["public_id"])
+        p.fill("#trackPhone", phone_a)
+        p.locator("#trackForm").evaluate("form => form.requestSubmit()")
+        p.wait_for_function("window.__wifiyarTrackSwitchHeld === true", timeout=10000)
+
+        p.click("#accountBtn")
+        p.fill("#aPhone", phone_b)
+        p.fill("#aPass", "customer-pass-1")
+        p.click("#acctSubmit")
+        p.wait_for_function("document.getElementById('whoName').textContent === 'Ali'")
+        p.wait_for_function("document.getElementById('mine').textContent.includes('هنوز رزروی ندارید')")
+        self.assertEqual(p.inner_html("#trackResult"), "")
+        p.evaluate("window.__wifiyarTrackSwitchRelease()")
+        p.wait_for_timeout(800)
+        self.assertEqual(p.inner_html("#trackResult"), "")
+        self.assertNotIn(row["public_id"], p.inner_text("#mine"))
+        self.assertEqual(p.inner_text("#whoName"), "Ali")
+
     def test_an_answer_for_a_closed_dialog_never_moves_the_new_one(self):
         """E-08: close the dialog while the booking is in flight, open another: the late answer must not send the visitor to the bank or clear the new choice."""
         d = self.tomorrow()
