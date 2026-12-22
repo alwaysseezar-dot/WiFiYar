@@ -161,12 +161,13 @@ python tools/make_release.py --verify /tmp/wifiyar-alpha-3-baseline.zip
 - **E-02 — بازیابی رزرو پس از گم‌شدن پاسخ:** کلید idempotency و حداقل اطلاعات لازم برای بازسازی همان رزرو در local storage با مهلت ۳۰ دقیقه نگه‌داری می‌شود؛ device ID و حساب مشتری بررسی می‌شوند. payload موقت، یادداشت خصوصی، `return_url`، فیلد honeypot و انتخاب پرداخت را ذخیره نمی‌کند. پس از reload همان کلید replay می‌شود؛ رزرو به «رزروهای من» برمی‌گردد و پرداخت فقط با انتخاب صریح کاربر ادامه می‌یابد.
 - **Q-304 — شروع پرداخت هم‌زمان:** `PrepayBusy` دیگر به خطای عمومی 422 تبدیل نمی‌شود. API پاسخ retryable با وضعیت 409 و کد `payment_starting` می‌دهد و مرورگر کلید/درخواست موقت را حفظ می‌کند. replay، پرداخت جدید یا برداشت تکراری ایجاد نمی‌کند. تست `test_payment_starting_keeps_the_pending_booking_key_for_replay`.
 - **Q-305 — پاسخ رزرو دیرهنگام پس از تغییر حساب:** callback رزرو، نسل پنجره، شناسهٔ مشتری و session token را بررسی می‌کند. پاسخ حساب قبلی نمی‌تواند در صفحهٔ حساب جدید نمایش داده شود یا مرورگر را به درگاه پرداخت رزرو قبلی هدایت کند. هنگام تغییر مشتری، فرم قدیمی و اطلاعات شخصی آن پاک می‌شود. تست `test_late_booking_response_after_account_switch_never_redirects_new_account`.
+- **Q-306 — پاسخ دیرهنگام پرداخت wallet پس از تعویض حساب:** پاسخ `/pay-wallet` پس از تغییر customer/session دیگر ticket خصوصی را در صفحهٔ مشتری جدید نمایش نمی‌دهد؛ پرداختی که کاربر قبلاً صریحاً آغاز کرده، اگر سرور ثبت کرده باشد، دوباره اجرا یا reverse نمی‌شود. تست `test_late_wallet_payment_response_after_account_switch_is_not_shown`.
 
 ### پوشش تست جدید
 
 - `tests/test_alpha_3_queue_backoff.py`
 - `tests/test_site_public_api.py`: replay مهمان روی سقف سه رزرو باز، scope دستگاه، payload متفاوت، replay مشتری پس از سقف جدید.
-- `tests/test_site_browser.py`: پاسخ گم‌شده پس از commit، جلوگیری از gateway transaction دوم، عدم برداشت خودکار از wallet، ادامهٔ wallet با کلیک صریح، پاسخ 409 شروع پرداخت، و تعویض حساب در حین درخواست رزرو.
+- `tests/test_site_browser.py`: پاسخ گم‌شده پس از commit، جلوگیری از gateway transaction دوم، عدم برداشت خودکار از wallet، ادامهٔ wallet با کلیک صریح، پاسخ 409 شروع پرداخت، تعویض حساب حین درخواست رزرو و پاسخ دیرهنگام debit wallet.
 
 ### روش اجرای CI در انتهای batch
 

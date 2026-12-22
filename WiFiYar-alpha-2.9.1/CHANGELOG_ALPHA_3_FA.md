@@ -37,6 +37,11 @@
 - **اصلاح:** پاسخ فقط برای customer و session snapshot صحیح قابل اعمال است؛ هنگام تعویض مشتری، فرم رزرو و اطلاعات خصوصی قبلی پاک می‌شود.
 - **تست:** `test_late_booking_response_after_account_switch_never_redirects_new_account`.
 
+### Q-306 — پاسخ دیرهنگام پرداخت wallet پس از تعویض حساب
+- **ریشه:** callback مرحلهٔ دوم `/pay-wallet` پس از انجام برداشت، نسل پنجره را بررسی می‌کرد اما شناسهٔ مشتری و session جاری را دوباره تطبیق نمی‌داد؛ کاربر می‌توانست حین انتظار از حساب A به B عوض شود و بلیت A در صفحهٔ B نمایش داده شود.
+- **اصلاح:** callback wallet نتیجه را با customer ID و token snapshot مقایسه می‌کند. اگر هویت عوض شده باشد، وضعیت عمومی refresh می‌شود اما ticket خصوصی نمایش داده نمی‌شود؛ برداشت انجام‌شده دوباره اجرا یا خودکار reverse نمی‌شود.
+- **تست:** `test_late_wallet_payment_response_after_account_switch_is_not_shown`.
+
 ## زیرساخت CI و lessons learned
 - workflow ریشه‌ای `.github/workflows/alpha-3-ci.yml` با trigger batch ساخته شده است؛ commitهای عادی ماتریس کامل را اجرا نمی‌کنند. marker `.github/ALPHA3_TESTS_READY` تنها پس از تمام‌شدن fix batch ایجاد می‌شود.
 - ماتریس شامل static checks، Python 3.11–3.13، Playwright، Windows smoke، macOS، SQLite/rate-limit/occupancy benchmark، بار ۵۰/۱۰۰ کاربر، beta fault simulations، Ubuntu deployment resilience (systemd/Gunicorn/Nginx/backup/restore/SQLite) و release ZIP verification است.
