@@ -387,6 +387,68 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertEqual(self.row()["account_id"], account_a)
         self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
 
+    def test_late_wallet_payment_response_after_account_switch_is_not_shown(self):
+        from wifiyar.services import wallet
+
+        phone_a, phone_b = self.phone(), self.phone()
+        account_a = self.e.customer(phone_a)
+        self.e.customer(phone_b)
+        if not self.e.conn.execute("SELECT 1 FROM staff WHERE username='wcash'").fetchone():
+            self.e.add_staff("wcash", "cashier")
+        staff = self.e.conn.execute("SELECT * FROM staff WHERE username='wcash'").fetchone()
+        wallet.topup_counter(
+            self.e.conn, self.e.cfg, account_id=account_a, amount=1000000,
+            method="cash", staff=staff
+        )
+        p = self.open(self.tomorrow())
+        self.ui_login(p, phone_a)
+        p.add_init_script("""
+            (() => {
+                const nativeFetch = window.fetch.bind(window);
+                window.fetch = async function(input, init) {
+                    const url = typeof input === "string" ? input : input.url;
+                    const method = String((init && init.method) || "GET").toUpperCase();
+                    const response = await nativeFetch(input, init);
+                    if (method === "POST" && url.includes("/pay-wallet") &&
+                        !sessionStorage.getItem("wifiyar-wallet-switch-held")) {
+                        sessionStorage.setItem("wifiyar-wallet-switch-held", "1");
+                        window.__wifiyarWalletSwitchHeld = true;
+                        await new Promise(resolve => { window.__wifiyarWalletSwitchRelease = resolve; });
+                    }
+                    return response;
+                };
+            })();
+        """)
+        p.reload(wait_until="domcontentloaded")
+        p.wait_for_function("document.getElementById('whoName').textContent === 'Ali'")
+        self.pick(p, "s4", "14:00", "14:30")
+        p.click("#sumGo")
+        p.wait_for_function("document.getElementById('total').textContent.includes('٬')")
+        p.wait_for_selector("#payHowBox:not([hidden])")
+        p.click("#payWallet")
+        p.click("#submitBtn")
+        p.wait_for_function("window.__wifiyarWalletSwitchHeld === true", timeout=15000)
+        row = self.row()
+        self.assertEqual((row["account_id"], row["paid_from"]), (account_a, "wallet"))
+        self.assertEqual(wallet.balance(self.e.conn, account_a), 1000000 - row["amount"])
+
+        # The wallet debit has committed, but its response is still held while B signs in.
+        p.click("#accountBtn")
+        p.wait_for_function("document.getElementById('whoName').textContent === ''")
+        p.click("#accountBtn")
+        p.fill("#aPhone", phone_b)
+        p.fill("#aPass", "customer-pass-1")
+        p.click("#acctSubmit")
+        p.wait_for_function("document.getElementById('whoName').textContent === 'Ali'")
+        p.wait_for_function("document.getElementById('mine').textContent.includes('هنوز رزروی ندارید')")
+        p.evaluate("window.__wifiyarWalletSwitchRelease()")
+        p.wait_for_timeout(800)
+        self.assertEqual(p.inner_text("#whoName"), "Ali")
+        self.assertIn("هنوز رزروی ندارید", p.inner_text("#mine"))
+        self.assertEqual(p.inner_html("#trackResult"), "")
+        self.assertEqual(self.row()["account_id"], account_a)
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
+
     def test_late_answer_for_the_previous_account_is_never_shown(self):      # sorts after the Telegram-counting payment test
         """E-10: account A's slow 'my reservations' answer arrives after the visitor switched to account B."""
         d = self.tomorrow()
