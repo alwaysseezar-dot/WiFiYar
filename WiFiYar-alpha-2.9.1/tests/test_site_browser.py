@@ -601,11 +601,16 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
 
         # The first page is now discarded. A robust client must replay the same
         # pending idempotency key and recover the booking into the guest's list.
-        p.reload(wait_until="domcontentloaded")
+        with p.expect_response(
+            lambda response: response.url.endswith("/api/v1/public/reservations") and
+            response.request.method == "POST" and response.status == 200
+        ) as replay_response:
+            p.reload(wait_until="domcontentloaded")
+        self.assertEqual(replay_response.value.status, 200)
         p.wait_for_function(
             "code => Array.from(document.querySelectorAll('#mine [data-reservation-id]')).some(el => el.dataset.reservationId === code)",
             arg=public_id,
-            timeout=10000
+            timeout=15000
         )
         self.assertEqual(
             self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0],
@@ -734,7 +739,12 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertEqual((row["status"], row["paid_amount"]), ("pending", 0))
         self.assertEqual(wallet.balance(self.e.conn, aid), 1000000)
 
-        p.reload(wait_until="domcontentloaded")
+        with p.expect_response(
+            lambda response: response.url.endswith("/api/v1/customer/reservations") and
+            response.request.method == "POST" and response.status == 200
+        ) as replay_response:
+            p.reload(wait_until="domcontentloaded")
+        self.assertEqual(replay_response.value.status, 200)
         p.wait_for_function(
             "code => Array.from(document.querySelectorAll('#mine [data-reservation-id]')).some(el => el.dataset.reservationId === code)",
             arg=row["public_id"],
