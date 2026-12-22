@@ -15,7 +15,10 @@ on:
 permissions:
   contents: read
 
-# Deliberately no workflow-wide concurrency lock: macOS runner allocation can wait ~15 minutes.\n# A queued macOS job must not block newer commits or replace another pending CI run.\n\njobs:
+# Deliberately no workflow-wide concurrency lock: macOS runner allocation can wait ~15 minutes.
+# A queued macOS job must not block newer commits or replace another pending CI run.
+
+jobs:
   static-validation:
     name: Ubuntu 24.04 / Python 3.12 (format, compile, static checks)
     runs-on: ubuntu-24.04
