@@ -5,5 +5,7 @@ Branch: alpha-3
 Scope: Q-301 through Q-306, guest reservation response recovery, account/session isolation, static checks, Python 3.11-3.13, Playwright, Windows, macOS, load/benchmark jobs, deterministic failure simulations, Ubuntu deployment resilience, and release ZIP verification.
 
 Do not treat Alpha 3 as released until all required CI gates pass and external hardware/provider acceptance is documented.
-Latest application fix commit: 47204a627e554e47a62b64095a6d5ff6563df057
-Updated after review of run #51189949645: corrected browser-test gateway-log baseline and reinstalled the wallet-response interceptor after reload.
+Latest application fix commit: e113c6185a9557aae60599569ec1c32f2c26b6b3
+Latest test-audit commit: ba4db8f956f3eb7c7354ff8dee53264404e15d6e
+Audit scope: fail-closed test runner (skip/empty selection handling), realistic pending payment-claim simulation, no-duplicate-gateway assertions on recovery, and browser-level optional-payment UI verification.
+Run the full Alpha 3 CI matrix against this audited batch before release decisions.
