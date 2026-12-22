@@ -4,7 +4,11 @@
 
 - **شاخهٔ کاری:** `alpha-3` (مبنای کد: `alpha-2.9.2.1`، پروژه در `WiFiYar-alpha-2.9.1/`).
 - **نسخهٔ کد کاندیدا:** `alpha-3`. این صرفاً برچسب کاندیدای شاخه است؛ هنوز tag/release منتشر نشده و تا قبولی gateهای نهایی، تحویل Alpha 3 اعلام نمی‌شود.
-- **وضعیت تست:** batch نهایی هنوز اجرا نشده است. workflow ریشهٔ `.github/workflows/alpha-3-ci.yml` برای جلوگیری از اجرای کامل پس از هر fix فقط با marker `.github/ALPHA3_TESTS_READY` اجرا می‌شود؛ marker پس از پایان تمام تغییرهای کد/مستندات ایجاد خواهد شد.
+- **وضعیت تست:** اجرای نهایی CI شمارهٔ [51194785040](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/51194785040) روی commit `0f0bb9ced4158d28c9e40f6f144c7d8e02acb2dc` تکمیل شده است، به‌جز macOS که در زمان ثبت این گزارش هنوز بدون runner در صف بود.
+- **Regression:** هر سه ماتریس Linux روی Python 3.11، 3.12 و 3.13 با نتیجهٔ 71/71 فایل PASS شدند؛ تست‌های fail-closed runner نیز اجرا شدند. Playwright با 2/2 فایل و Windows smoke نیز PASS شدند.
+- **سایر gateهای CI:** static/compile/reflow، Ubuntu 24.04 VPS deployment-resilience smoke، deterministic failure simulations، benchmarkهای occupancy/SQLite/rate-limit، بار ۵۰/۱۰۰ مشتری و release archive safety همگی PASS شدند.
+- **macOS:** NOT RUN / queued؛ GitHub هنوز runner تخصیص نداده و هیچ step اجرا نشده است. این وضعیت PASS محسوب نمی‌شود؛ در صورت لغو به‌علت timeout تخصیص runner، فقط همان job پس از پایان parent workflow به‌صورت هدفمند rerun خواهد شد.
+- **روش اجرا:** workflow ریشهٔ `.github/workflows/alpha-3-ci.yml` با marker `.github/ALPHA3_TESTS_READY` اجرا می‌شود تا ماتریس کامل پس از هر fix تکرار نشود.
 - **اصلاح‌های این batch:** Q-301 (زمان‌بندی retry صف روتر)، Q-302 (idempotency رزرو مهمان)، Q-303 (idempotency رزرو مشتری)، E-02 (بازیابی رزرو پس از گم‌شدن پاسخ)، Q-304 (409 برای شروع پرداخت هم‌زمان)، Q-305 (محافظت از پاسخ دیرهنگام پس از تغییر حساب)، Q-306 (محافظت از بلیت/پرداخت/رهگیری پس از تعویض حساب).
 - **تست‌های تازه:** `tests/test_alpha_3_queue_backoff.py`، موارد جدید `tests/test_site_public_api.py` و `tests/test_site_browser.py`.
 - **CI نهایی:** static/reflow/compile، ماتریس Python 3.11–3.13، Playwright، Windows، macOS با انتظار تخصیص runner و rerun هدفمند پس از اتمام parent، benchmarkها، بار ۵۰/۱۰۰ مشتری، beta fault simulations، Ubuntu 24.04 systemd/Gunicorn/Nginx و backup/restore smoke، ساخت و بررسی ZIP.
