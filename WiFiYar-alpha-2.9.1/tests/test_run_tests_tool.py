@@ -49,17 +49,17 @@ class TestRunOutput(unittest.TestCase):
         return result
 
     def test_unittest_summary_count_is_parsed(self):
-        self.assertEqual(rt.tests_run_count("Ran 1 test in 0s\\n"), 1)
-        self.assertEqual(rt.tests_run_count("Ran 12 tests in 1s\\n"), 12)
-        self.assertIsNone(rt.tests_run_count("OK\\n"))
+        self.assertEqual(rt.tests_run_count("Ran 1 test in 0s\n"), 1)
+        self.assertEqual(rt.tests_run_count("Ran 12 tests in 1s\n"), 12)
+        self.assertIsNone(rt.tests_run_count("OK\n"))
 
     def test_zero_discovered_tests_are_not_a_success(self):
-        _, status, _, output = self.run_with_successful_process("Ran 0 tests in 0s\\n\\nOK\\n")
+        _, status, _, output = self.run_with_successful_process("Ran 0 tests in 0s\n\nOK\n")
         self.assertEqual(status, "EMPTY")
         self.assertIn("zero executed tests", output)
 
     def test_missing_unittest_summary_is_not_a_success(self):
-        _, status, _, output = self.run_with_successful_process("process exited successfully\\n")
+        _, status, _, output = self.run_with_successful_process("process exited successfully\n")
         self.assertEqual(status, "EMPTY")
         self.assertIn("did not report an executed-test count", output)
 
