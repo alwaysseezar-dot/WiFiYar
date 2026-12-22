@@ -470,7 +470,6 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
 
         # The wallet debit has committed, but its response is still held while B signs in.
         p.click("#closeBtn")
-        p.click("#closeBtn")
         p.click("#accountBtn")
         p.wait_for_function("document.getElementById('whoName').textContent === ''")
         p.click("#accountBtn")
@@ -758,6 +757,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertEqual(wallet.balance(self.e.conn, aid), 1000000 - paid["amount"])
 
         # The explicit wallet payment has committed; switch accounts before its response returns.
+        p.click("#closeBtn")
         p.click("#accountBtn")
         p.wait_for_function("document.getElementById('whoName').textContent === ''")
         p.click("#accountBtn")
