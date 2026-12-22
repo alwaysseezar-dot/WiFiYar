@@ -77,6 +77,17 @@ class TestMain(unittest.TestCase):
         self.assertIn("BLOCKED: no test files matched", out)
         self.assertIn("nothing was run", out)
 
+    def test_a_failed_file_still_reports_skips_without_double_counting_it(self):
+        fake = lambda n, t: (n, "FAIL", 1.0, "Ran 5 tests in 1s\\n\\nFAILED (failures=1, skipped=1)\\n")
+        with mock.patch.object(
+            rt, "missing_modules", lambda need_browser: []
+        ), mock.patch.object(rt, "run", fake):
+            code, out = call_main(["seats"])
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL    test_seats", out)
+        self.assertIn("1 test(s) SKIPPED", out)
+        self.assertIn("0/1 files passed", out)
+
     def test_a_timeout_prints_a_hint_about_slow_machines(self):
         fake = lambda n, t: (n, "TIMEOUT", 40.0, "...\nTIMEOUT")
         with mock.patch.object(
