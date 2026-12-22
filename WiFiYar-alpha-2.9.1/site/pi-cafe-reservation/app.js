@@ -509,16 +509,35 @@
     l.forEach(function (x, i) { trackOne(x.id, x.phone, $("mine" + i)); });
   }
   function payAgain(id, phone, acct) {
+    var tokenSnapshot = S.token;
+    var customerSnapshot = S.customer && S.customer.id != null ? String(S.customer.id) : null;
     call(acct ? "/customer/reservations/" + encodeURIComponent(id) + "/pay" : "/public/reservations/" + encodeURIComponent(id) + "/pay", { body: { phone: phone, return_url: location.origin + location.pathname }, auth: !!acct }).then(function (r) {
-      if (r.ok && r.data.payment) location.href = r.data.payment.url; else window.alert(r.error || "پرداخت ممکن نیست.");
+      var customerStillSame = customerSnapshot ===
+        (S.customer && S.customer.id != null ? String(S.customer.id) : null);
+      if (tokenSnapshot !== S.token || !customerStillSame) {
+        renderMine();
+        return;
+      }
+      if (r.ok && r.data.payment) location.href = r.data.payment.url;
+      else window.alert(r.error || "پرداخت ممکن نیست.");
     });
   }
   function payWalletAgain(id) {
     if (!S.token || !S.customer) return;
+    var tokenSnapshot = S.token;
+    var customerSnapshot = String(S.customer.id);
     call(
       "/customer/reservations/" + encodeURIComponent(id) + "/pay-wallet",
       { body: {}, auth: true }
     ).then(function (r) {
+      var customerStillSame = customerSnapshot ===
+        (S.customer && S.customer.id != null ? String(S.customer.id) : null);
+      if (tokenSnapshot !== S.token || !customerStillSame) {
+        loadWallet();
+        renderMine();
+        loadDay();
+        return;
+      }
       if (!r.ok) {
         window.alert(r.error || "پرداخت از اعتبار ممکن نیست.");
         loadWallet();
