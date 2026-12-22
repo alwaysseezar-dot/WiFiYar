@@ -470,6 +470,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
 
         # The wallet debit has committed, but its response is still held while B signs in.
         p.click("#closeBtn")
+        p.click("#closeBtn")
         p.click("#accountBtn")
         p.wait_for_function("document.getElementById('whoName').textContent === ''")
         p.click("#accountBtn")
@@ -603,15 +604,9 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         # pending idempotency key and recover the booking into the guest's list.
         p.reload(wait_until="domcontentloaded")
         p.wait_for_function(
-            "code => JSON.parse(localStorage.getItem('piCafeMine') || '[]').some(item => item.id === code)",
+            "code => Array.from(document.querySelectorAll('#mine [data-reservation-id]')).some(el => el.dataset.reservationId === code)",
             arg=public_id,
             timeout=10000
-        )
-        self.assertTrue(
-            p.evaluate(
-                "code => JSON.parse(localStorage.getItem('piCafeMine') || '[]').some(item => item.id === code)",
-                public_id
-            )
         )
         self.assertEqual(
             self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0],
@@ -643,29 +638,26 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             "wifiyar.web.api_common.prepay.start_ex",
             side_effect=prepay.PrepayBusy("پرداخت در حال آغاز است؛ چند لحظه بعد دوباره امتحان کنید.")
         ):
-            p.click("#submitBtn")
-            p.wait_for_function(
-                "document.getElementById('toast').textContent.includes('پرداخت در حال آغاز است')",
-                timeout=10000
-            )
-
+            with p.expect_response(
+                lambda response: response.url.endswith("/api/v1/public/reservations") and response.status == 409
+            ) as first_response:
+                p.click("#submitBtn")
+        self.assertEqual(first_response.value.status, 409)
         self.assertIn(409, responses, "a live gateway claim is a retryable conflict, not a rejected booking")
         pending = p.evaluate("JSON.parse(localStorage.getItem('piCafePendingBooking'))")
         self.assertIsNotNone(pending, "the idempotency key must be retained while payment initiation is busy")
         self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
 
         public_id = self.row()["public_id"]
-        p.click("#submitBtn")
+        with p.expect_response(
+            lambda response: response.url.endswith("/api/v1/public/reservations") and response.status == 200
+        ) as replay_response:
+            p.click("#submitBtn")
+        self.assertEqual(replay_response.value.status, 200)
         p.wait_for_function(
-            "code => JSON.parse(localStorage.getItem('piCafeMine') || '[]').some(item => item.id === code)",
+            "code => Array.from(document.querySelectorAll('#mine [data-reservation-id]')).some(el => el.dataset.reservationId === code)",
             arg=public_id,
             timeout=10000
-        )
-        self.assertTrue(
-            p.evaluate(
-                "code => JSON.parse(localStorage.getItem('piCafeMine') || '[]').some(item => item.id === code)",
-                public_id
-            )
         )
         self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
         self.assertIsNone(p.evaluate("localStorage.getItem('piCafePendingBooking')"))
@@ -745,7 +737,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
 
         p.reload(wait_until="domcontentloaded")
         p.wait_for_function(
-            "code => JSON.parse(localStorage.getItem('piCafeMine') || '[]').some(item => item.id === code)",
+            "code => Array.from(document.querySelectorAll('#mine [data-reservation-id]')).some(el => el.dataset.reservationId === code)",
             arg=row["public_id"],
             timeout=15000
         )

@@ -490,7 +490,7 @@
       }
     }
     if (d.status === "pending" || d.status === "confirmed") act += ' <button class="btn alt" data-cancel="' + esc(d.public_id) + '" data-phone="' + esc(phone) + '" data-acct="' + (viaAccount ? 1 : 0) + '" type="button">لغو</button>';
-    return '<div class="item"><span><b>' + esc(d.resource || "") + "</b> · " + esc(fmtDate(d.starts_at)) + " · " + money(d.amount) + (d.paid_amount ? ' · <span class="okmsg">پرداخت‌شده ' + money(d.paid_amount) + "</span>" : "") + '</span><span>' + badge(d) + act + "</span></div>";
+    return '<div class="item" data-reservation-id="' + esc(d.public_id) + '"><span><b>' + esc(d.resource || "") + "</b> · " + esc(fmtDate(d.starts_at)) + " · " + money(d.amount) + (d.paid_amount ? ' · <span class="okmsg">پرداخت‌شده ' + money(d.paid_amount) + "</span>" : "") + '</span><span>' + badge(d) + act + "</span></div>";
   }
   function trackOne(id, phone, target) {
     var generation = trackGeneration, tokenSnapshot = S.token;

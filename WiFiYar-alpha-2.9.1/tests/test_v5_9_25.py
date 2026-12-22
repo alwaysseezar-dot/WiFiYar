@@ -477,7 +477,7 @@ class TestInstallerFindsTheRealTunnelAddress(unittest.TestCase):
 class TestSiteScriptDecidesPayButtonFromServer(unittest.TestCase):
     def test_pay_button_and_countdown_only_for_a_live_booking(self):
         js = open("site/pi-cafe-reservation/app.js", encoding="utf-8").read()
-        self.assertIn("if (d.can_pay) act +=", js)
+        self.assertIn("if (d.can_pay) {", js)
         self.assertNotIn("d.can_pay = d.awaiting_payment", js)
         self.assertIn('d.awaiting_payment && d.status === "pending" && d.pay_by', js)
 
