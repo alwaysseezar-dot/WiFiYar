@@ -215,7 +215,7 @@
   }
   function recoverPendingBooking() {
     var p = pendingBookingLoad();
-    if (!p || pendingRecoveryBusy) return;
+    if (!p || pendingRecoveryBusy || S.busy) return;
     if (p.auth && (
       !S.token || !S.customer || String(S.customer.id) !== String(p.customerId)
     )) {
@@ -542,6 +542,22 @@
     });
   }
   function setCustomer(tok, c) {
+    var oldCustomerId = S.customer && S.customer.id != null ? String(S.customer.id) : null;
+    var newCustomerId = c && c.id != null ? String(c.id) : null;
+    if (tok !== S.token || oldCustomerId !== newCustomerId) {
+      // A booking form belongs to the identity that opened it. Do not leave one
+      // customer's name, phone or selection visible after switching accounts.
+      $("modal").style.display = "none";
+      $("customer").value = c ? (c.name || "") : "";
+      $("phone").value = c ? (c.phone || "") : "";
+      $("note").value = "";
+      $("website").value = "";
+      S.sel = null;
+      S.quote = null;
+      S.idem = null;
+      renderGrid();
+      renderSummary();
+    }
     S.wallet = undefined;
     S.token = tok;
     S.customer = c;
