@@ -526,7 +526,11 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             arg=row["public_id"],
             timeout=15000
         )
-        self.assertEqual(wallet.balance(self.e.conn, aid), 1000000, "recovery must not silently debit the wallet")
+        self.assertEqual(
+            wallet.balance(self.e.conn, aid),
+            1000000,
+            "recovery must not silently debit the wallet"
+        )
         self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
         p.wait_for_selector('#mine [data-pay-wallet]')
         p.click("#mine [data-pay-wallet]")
