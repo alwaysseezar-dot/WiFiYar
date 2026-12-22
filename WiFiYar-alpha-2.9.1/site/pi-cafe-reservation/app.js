@@ -395,6 +395,17 @@
           if (p.ok || (p.status >= 400 && p.status < 500 && p.status !== 401 && p.status !== 429)) {
             pendingBookingClear(requestIdem);
           }
+          var walletCustomerSame = customerSnapshot ===
+            (S.customer && S.customer.id != null ? String(S.customer.id) : null);
+          var walletSessionSame = tokenSnapshot === S.token;
+          if (!walletCustomerSame || !walletSessionSame) {
+            // The explicit wallet spend may already have committed, but its private
+            // ticket must never be rendered in a different customer's session.
+            loadWallet();
+            loadDay();
+            renderMine();
+            return;
+          }
           if (gen !== S.gen) {
             loadWallet();
             loadDay();
