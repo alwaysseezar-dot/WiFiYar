@@ -431,6 +431,11 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0],
             1
         )
+        pending = p.evaluate("JSON.parse(localStorage.getItem('piCafePendingBooking'))")
+        self.assertEqual(pending["device"], p.evaluate("localStorage.getItem('piCafeDevice')"))
+        self.assertNotIn("return_url", pending["body"])
+        gateway_requests = sum(1 for path, _ in self.e.gw.log if path.endswith("request.json"))
+        self.assertGreater(gateway_requests, 0, "the first request created its payment before its response was lost")
 
         # The first page is now discarded. A robust client must replay the same
         # pending idempotency key and recover the booking into the guest's list.
@@ -446,6 +451,91 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             1,
             "recovery must not create a second booking"
         )
+        self.assertIsNone(p.evaluate("localStorage.getItem('piCafePendingBooking')"))
+        self.assertEqual(
+            sum(1 for path, _ in self.e.gw.log if path.endswith("request.json")),
+            gateway_requests,
+            "the replay must not start a second gateway transaction"
+        )
+
+    def test_wallet_booking_recovery_never_debits_without_a_fresh_click(self):
+        from wifiyar.services import wallet
+
+        phone = "09125550127"
+        d = self.tomorrow()
+        self.e.conn.execute("DELETE FROM accounts WHERE phone=?", (phone,))
+        if not self.e.conn.execute("SELECT 1 FROM staff WHERE username='wcash'").fetchone():
+            self.e.add_staff("wcash", "cashier")
+
+        p = self.page
+        p.add_init_script("""
+            (() => {
+                if (sessionStorage.getItem("wifiyar-wallet-e02-held")) return;
+                const nativeFetch = window.fetch.bind(window);
+                window.fetch = async function(input, init) {
+                    const url = typeof input === "string" ? input : input.url;
+                    const method = String((init && init.method) || "GET").toUpperCase();
+                    const response = await nativeFetch(input, init);
+                    if (method === "POST" && url.includes("/api/v1/customer/reservations") &&
+                        !sessionStorage.getItem("wifiyar-wallet-e02-held")) {
+                        sessionStorage.setItem("wifiyar-wallet-e02-held", "1");
+                        window.__wifiyarWalletE02Held = true;
+                        await new Promise(resolve => { window.__wifiyarWalletE02Release = resolve; });
+                    }
+                    return response;
+                };
+            })();
+        """)
+        p = self.open(d)
+        p.click("#accountBtn")
+        p.click("#tabReg")
+        p.fill("#aName", "مریم")
+        p.fill("#aPhone", phone)
+        p.fill("#aPass", "customer-pass-1")
+        p.click("#acctSubmit")
+        p.wait_for_function("document.getElementById('whoName').textContent==='مریم'")
+        aid = self.e.conn.execute("SELECT id FROM accounts WHERE phone=?", (phone,)).fetchone()["id"]
+        wallet.topup_counter(
+            self.e.conn,
+            self.e.cfg,
+            account_id=aid,
+            amount=1000000,
+            method="cash",
+            staff=self.e.conn.execute("SELECT * FROM staff WHERE username='wcash'").fetchone()
+        )
+
+        p = self.open(d)
+        p.wait_for_function("document.getElementById('whoName').textContent==='مریم'")
+        self.pick(p, "s4", "14:00", "14:30")
+        p.click("#sumGo")
+        p.wait_for_function("document.getElementById('total').textContent.includes('٬')")
+        p.wait_for_selector("#payHowBox:not([hidden])")
+        p.click("#payWallet")
+        p.click("#submitBtn")
+        p.wait_for_function("window.__wifiyarWalletE02Held === true", timeout=10000)
+
+        row = self.row()
+        self.assertEqual((row["status"], row["paid_amount"]), ("pending", 0))
+        self.assertEqual(wallet.balance(self.e.conn, aid), 1000000)
+
+        p.reload(wait_until="domcontentloaded")
+        p.wait_for_function(
+            "code => document.getElementById('mine').textContent.includes(code)",
+            arg=row["public_id"],
+            timeout=15000
+        )
+        self.assertEqual(wallet.balance(self.e.conn, aid), 1000000, "recovery must not silently debit the wallet")
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
+        p.wait_for_selector('#mine [data-pay-wallet]')
+        p.click("#mine [data-pay-wallet]")
+        p.wait_for_selector("#trackResult .ticketcard", timeout=15000)
+        paid = self.row()
+        self.assertEqual(
+            (paid["status"], paid["paid_from"], paid["paid_amount"]),
+            ("confirmed", "wallet", paid["amount"])
+        )
+        self.assertEqual(wallet.balance(self.e.conn, aid), 1000000 - paid["amount"])
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
 
     def test_an_answer_for_a_closed_dialog_never_moves_the_new_one(self):
         """E-08: close the dialog while the booking is in flight, open another: the late answer must not send the visitor to the bank or clear the new choice."""
