@@ -54,7 +54,7 @@ class TestMain(unittest.TestCase):
             code, out = call_main(["--check-env"])
         self.assertEqual((code, "environment complete" in out), (0, True))
 
-    def test_skipped_tests_are_marked_and_counted_in_the_summary(self):
+    def test_skipped_tests_are_reported_and_never_count_as_a_pass(self):
         self.assertEqual(rt.skipped_count("Ran 20 tests in 1s\n\nOK (skipped=20)\n"), 20)
         self.assertEqual(rt.skipped_count("Ran 5 tests in 1s\n\nOK\n"), 0)
         fake = lambda n, t: (n, "OK", 1.0, "Ran 20 tests in 1s\n\nOK (skipped=20)\n")
@@ -62,9 +62,20 @@ class TestMain(unittest.TestCase):
             rt, "missing_modules", lambda need_browser: []
         ), mock.patch.object(rt, "run", fake):
             code, out = call_main(["portal_browser", "--all"])
-        self.assertEqual(code, 0)
+        self.assertEqual(code, 1)
+        self.assertIn("SKIP    portal_browser", out)
         self.assertIn("20 test(s) SKIPPED", out)
+        self.assertIn("0/1 files passed", out)
         self.assertIn("WITH SKIPS", out)
+
+    def test_a_filter_that_selects_no_files_is_blocked_not_a_green_run(self):
+        with mock.patch.object(
+            rt.glob, "glob", return_value=[os.path.join(ROOT, "tests", "test_site_browser.py")]
+        ):
+            code, out = call_main(["browser"])
+        self.assertEqual(code, 2)
+        self.assertIn("BLOCKED: no test files matched", out)
+        self.assertIn("nothing was run", out)
 
     def test_a_timeout_prints_a_hint_about_slow_machines(self):
         fake = lambda n, t: (n, "TIMEOUT", 40.0, "...\nTIMEOUT")
