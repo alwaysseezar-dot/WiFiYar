@@ -631,6 +631,8 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         from wifiyar.services import wallet
 
         phone = "09125550127"
+        phone_b = "09125550128"
+        self.e.customer(phone_b)
         d = self.tomorrow()
         self.e.conn.execute("DELETE FROM accounts WHERE phone=?", (phone,))
         if not self.e.conn.execute("SELECT 1 FROM staff WHERE username='wcash'").fetchone():
@@ -650,6 +652,12 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                         sessionStorage.setItem("wifiyar-wallet-e02-held", "1");
                         window.__wifiyarWalletE02Held = true;
                         await new Promise(resolve => { window.__wifiyarWalletE02Release = resolve; });
+                    }
+                    if (method === "POST" && url.includes("/pay-wallet") &&
+                        !sessionStorage.getItem("wifiyar-wallet-e02-pay-held")) {
+                        sessionStorage.setItem("wifiyar-wallet-e02-pay-held", "1");
+                        window.__wifiyarWalletE02PayHeld = true;
+                        await new Promise(resolve => { window.__wifiyarWalletE02PayRelease = resolve; });
                     }
                     return response;
                 };
@@ -701,13 +709,30 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
         p.wait_for_selector('#mine [data-pay-wallet]')
         p.click("#mine [data-pay-wallet]")
-        p.wait_for_selector("#trackResult .ticketcard", timeout=15000)
+        p.wait_for_function("window.__wifiyarWalletE02PayHeld === true", timeout=15000)
         paid = self.row()
         self.assertEqual(
             (paid["status"], paid["paid_from"], paid["paid_amount"]),
             ("confirmed", "wallet", paid["amount"])
         )
         self.assertEqual(wallet.balance(self.e.conn, aid), 1000000 - paid["amount"])
+
+        # The explicit wallet payment has committed; switch accounts before its response returns.
+        p.click("#accountBtn")
+        p.wait_for_function("document.getElementById('whoName').textContent === ''")
+        p.click("#accountBtn")
+        p.fill("#aPhone", phone_b)
+        p.fill("#aPass", "customer-pass-1")
+        p.click("#acctSubmit")
+        p.wait_for_function("document.getElementById('whoName').textContent === 'Ali'")
+        p.wait_for_function("document.getElementById('mine').textContent.includes('هنوز رزروی ندارید')")
+        p.evaluate("window.__wifiyarWalletE02PayRelease()")
+        p.wait_for_timeout(800)
+        self.assertEqual(p.inner_text("#whoName"), "Ali")
+        self.assertIn("هنوز رزروی ندارید", p.inner_text("#mine"))
+        self.assertEqual(p.inner_html("#trackResult"), "")
+        self.assertEqual(wallet.balance(self.e.conn, aid), 1000000 - paid["amount"])
+        self.assertEqual(self.row()["account_id"], aid)
         self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
 
     def test_an_answer_for_a_closed_dialog_never_moves_the_new_one(self):
