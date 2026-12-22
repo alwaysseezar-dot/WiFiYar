@@ -11,6 +11,10 @@
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } }
   function lsJson(k) { try { return JSON.parse(lsGet(k) || "null"); } catch (e) { return null; } }
+  function newIdem() {
+    return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() :
+      String(Date.now()) + Math.random().toString(16).slice(2);
+  }
   var PENDING_BOOKING_KEY = "piCafePendingBooking", PENDING_BOOKING_TTL_MS = 30 * 60 * 1000;
   function pendingBookingLoad() {
     var raw = lsGet(PENDING_BOOKING_KEY), p = lsJson(PENDING_BOOKING_KEY);
@@ -67,7 +71,7 @@
     if (o.body) { init.method = "POST"; init.headers["Content-Type"] = "application/json"; init.headers["X-Wifiyar-Device"] = deviceId(); init.body = JSON.stringify(o.body); }
     if (o.idem) init.headers["Idempotency-Key"] = o.idem; if (o.auth && S.token) init.headers.Authorization = "Bearer " + S.token;
     return fetch(API + path, init).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, data: j.data, error: j.error ? j.error.message : (r.ok ? null : "خطای ارتباط با سرور") }; });
+      return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, code: j.error ? j.error.code : null, data: j.data, error: j.error ? j.error.message : (r.ok ? null : "خطای ارتباط با سرور") }; });
     }, function () { return { ok: false, status: 0, error: "ارتباط با سرور کافه برقرار نشد. اینترنت خود را بررسی کنید و دوباره تلاش کنید." }; });
   }
   function banner(id, msg, cls) { var b = $(id); b.hidden = !msg; b.className = "banner" + (cls ? " " + cls : ""); b.textContent = msg || ""; }
@@ -189,7 +193,7 @@
     var pm = payMode(), note; if (pm && pm.mode === 2) note = "برای قطعی‌شدن رزرو " + (pm.pct >= 100 ? "کل مبلغ" : fa(pm.pct) + "٪ مبلغ") + " را آنلاین پرداخت می‌کنید؛ تا " + fa(policy().pay_hold_minutes || 15) + " دقیقه جای شما نگه داشته می‌شود."; else if (pm) note = "می‌توانید پیش‌پرداخت آنلاین کنید یا در کافه پرداخت کنید."; else note = "درخواست شما برای کافه ارسال می‌شود و پس از تأیید با شما تماس گرفته می‌شود. پرداخت هنگام حضور در کافه است.";
     if (i.r.needs_approval) note += " این فضا پس از پرداخت هم باید توسط کافه تأیید شود (در صورت رد، پول برگردانده می‌شود).";
     $("payNote").textContent = note + " " + rulesText(); $("submitBtn").textContent = pm && pm.mode === 2 ? "پرداخت و رزرو" : "ثبت رزرو"; $("toast").style.display = "none"; $("website").value = "";
-    S.idem = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random(); $("modal").style.display = "block"; if (S.token && S.wallet === undefined) loadWallet(); syncPayHow(); requestQuote(true);
+    S.idem = newIdem(); $("modal").style.display = "block"; if (S.token && S.wallet === undefined) loadWallet(); syncPayHow(); requestQuote(true);
   }
   function syncPayHow() {
     var box = $("payHowBox"); if (!box) return; var pm = payMode(), w = S.wallet, q = S.quote, show = !!(S.token && w && w.enabled && pm && pm.mode === 2);
@@ -229,7 +233,9 @@
       if (!r.ok) {
         if (r.status === 401) {
           banner("payBanner", "برای بازیابی رزرو قبلی دوباره وارد همان حساب شوید.", "warn");
-        } else if (r.status === 0 || r.status === 429 || r.status >= 500) {
+        } else if (
+          r.code === "payment_starting" || r.status === 0 || r.status === 429 || r.status >= 500
+        ) {
           banner(
             "payBanner",
             "نتیجهٔ رزرو هنوز از سرور دریافت نشده است؛ درخواست موقتاً در مرورگر نگه داشته شده است.",
@@ -358,8 +364,11 @@
       }
       if (!r.ok) {
         if (r.status === 401) logout();
-        else if (r.status >= 400 && r.status < 500 && r.status !== 429) {
+        else if (
+          r.status >= 400 && r.status < 500 && r.status !== 429 && r.code !== "payment_starting"
+        ) {
           pendingBookingClear(requestIdem);
+          S.idem = newIdem();
         }
         t.className = "toast err";
         t.textContent = r.error;
