@@ -638,6 +638,9 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             if "/api/v1/public/reservations" in response.url else None
         )
 
+        gateway_requests_before = sum(
+            1 for route, _ in self.e.gw.log if route.endswith("request.json")
+        )
         with patch(
             "wifiyar.web.api_common.prepay.start_ex",
             side_effect=prepay.PrepayBusy("پرداخت در حال آغاز است؛ چند لحظه بعد دوباره امتحان کنید.")
@@ -667,7 +670,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertIsNone(p.evaluate("localStorage.getItem('piCafePendingBooking')"))
         self.assertEqual(
             sum(1 for route, _ in self.e.gw.log if route.endswith("request.json")),
-            0,
+            gateway_requests_before,
             "an idempotent replay must not create a second gateway transaction"
         )
 
@@ -685,7 +688,8 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p = self.page
         p.add_init_script("""
             (() => {
-                if (sessionStorage.getItem("wifiyar-wallet-e02-held")) return;
+                // Each navigation creates a new window; re-install the interceptor after reload.
+                // sessionStorage still prevents the original booking request from being held twice.
                 const nativeFetch = window.fetch.bind(window);
                 window.fetch = async function(input, init) {
                     const url = typeof input === "string" ? input : input.url;
