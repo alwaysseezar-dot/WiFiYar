@@ -1,6 +1,6 @@
 # تغییرات WiFiYar Alpha 3
 
-وضعیت: **کاندیدای توسعه Alpha 3؛ ماتریس نهایی این batch هنوز اجرا نشده و انتشار/tag انجام نشده است.**
+وضعیت: **کاندیدای توسعه Alpha 3؛ CI نهایی روی Linux/Windows/Browser و release archive پاس شده، macOS هنوز به‌علت تخصیص‌ندادن runner اجرا نشده؛ انتشار/tag انجام نشده است.**
 
 ## اصلاح‌های موجود در batch — در انتظار تأیید CI نهایی
 
@@ -62,8 +62,19 @@
 - **دکمهٔ پرداخت اختیاری:** بررسی متن خام JavaScript حذف و با تست مرورگر end-to-end جایگزین شد: رزرو دارای `can_pay` از سمت API حتی با `awaiting_payment=0` دکمهٔ پرداخت دارد، countdown اجباری ندارد و بعد از لغو دیگر قابل پرداخت نیست.
 - تست‌های مربوط به runner در `tests/test_run_tests_tool.py` رفتار skip و انتخاب خالی را قفل می‌کنند.
 
-## وضعیت نهایی تست‌ها
-**هنوز اجرا نشده برای آخرین commit batch.** هیچ‌یک از نتایج فوق جایگزین CI نهایی نیستند. نتیجهٔ jobها، شمارش فایل‌های تست، skipها، artifact ZIP و Mac targeted rerun پس از پایان اجرا در این بخش ثبت خواهند شد.
+## وضعیت نهایی تست‌ها — ۲۰۲۶-۱۲-۲۳
+[اجرای نهایی CI شمارهٔ 51194785040](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/51194785040)
+
+- **Commit بررسی‌شده:** `0f0bb9ced4158d28c9e40f6f144c7d8e02acb2dc` روی شاخهٔ `alpha-3`.
+- **Python regression:** Python 3.11، 3.12 و 3.13 هرکدام **71/71 فایل PASS**؛ در هر سه log، `test_run_tests_tool` نیز PASS شد. این مجموعه شامل سنجش zero-tests، نبود unittest summary، skipها و انتخاب خالی است.
+- **Browser:** Playwright **2/2 فایل PASS**.
+- **Windows:** smoke regression PASS.
+- **Static:** compile، JavaScript syntax و reflow/style check PASS؛ `reflow.py --check` بدون فایل نیازمند تغییر.
+- **Infrastructure / VPS:** deterministic failure simulations و Ubuntu 24.04 deployment-resilience smoke PASS.
+- **Performance:** occupancy، SQLite و concurrent rate-limit benchmarkها PASS؛ load test با ۵۰ و ۱۰۰ مشتری مجازی PASS.
+- **Release archive:** بررسی ایمنی ZIP ساخته‌شده PASS.
+- **macOS:** **NOT RUN / queued**؛ job با `runner_id=null` و صفر step در صف GitHub مانده است. این مورد PASS نیست. اگر GitHub آن را به‌علت نبود runner و پس از حداقل ۸۴۰ ثانیه لغو کند، فقط همان job بعد از پایان parent workflow rerun می‌شود؛ تا آن زمان پذیرش macOS باز می‌ماند.
+- **وضعیت انتشار:** Alpha 3 همچنان candidate است؛ نه tag و نه release و نه merge به `main` انجام نشده است.
 
 ## پذیرش بیرونی
 تست فیزیکی MikroTik/RouterOS، درگاه واقعی یا sandbox رسمی، VPS واقعی Ubuntu 24.04، WireGuard، گوشی iOS/Android و QA زندهٔ TinyFish به محیط خارجی نیاز دارند؛ تا تأمین آن‌ها BLOCKED/NOT RUN باقی می‌مانند. شبیه‌سازی و Ubuntu hosted runner ادعای پذیرش واقعی سخت‌افزار نیست.
