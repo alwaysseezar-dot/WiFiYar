@@ -449,6 +449,7 @@
   /* ---------- tracking / my reservations ---------- */
   function badge(d) { var label = d.status_label || (d.awaiting_payment && d.status === "pending" ? "منتظر پرداخت" : STATUS[d.status] || d.status), cls = d.awaiting_payment && d.status === "pending" ? "pending" : d.status; return '<span class="badge s-' + esc(cls) + '">' + esc(label) + "</span>"; }
   var LIVE = { confirmed: 1, checked_in: 1, completed: 1 }, TK = {};
+  var trackGeneration = 0;
   function ticketHtml(d, phone, acct) {
     var p = policy(), net = p.rsv_internet_enabled ? '<p class="tk-net">🌐 <b>اینترنت همراه رزرو:</b> در ساعت رزرو به وای‌فای کافه وصل شوید، در صفحهٔ باز‌شده «رزرو دارم» را بزنید و شمارهٔ موبایل و کد بالا را وارد کنید.</p>' : "";
     var cancel = d.status === "pending" || d.status === "confirmed" ? '<button class="btn alt" type="button" data-cancel="' + esc(d.public_id) + '" data-phone="' + esc(phone) + '" data-acct="' + (acct ? 1 : 0) + '">لغو رزرو</button>' : "";
@@ -492,7 +493,19 @@
     return '<div class="item"><span><b>' + esc(d.resource || "") + "</b> · " + esc(fmtDate(d.starts_at)) + " · " + money(d.amount) + (d.paid_amount ? ' · <span class="okmsg">پرداخت‌شده ' + money(d.paid_amount) + "</span>" : "") + '</span><span>' + badge(d) + act + "</span></div>";
   }
   function trackOne(id, phone, target) {
-    return call("/public/reservations/" + encodeURIComponent(id) + "?phone=" + encodeURIComponent(phone)).then(function (r) { target.innerHTML = r.ok ? (LIVE[r.data.status] && target.id === "trackResult" ? (TK[r.data.public_id] = r.data, ticketHtml(r.data, phone, false)) : oneRow(r.data, phone, false)) : '<p class="err">' + esc(r.status === 404 ? "رزروی با این کد و شماره پیدا نشد." : r.error) + "</p>"; return r; });
+    var generation = trackGeneration, tokenSnapshot = S.token;
+    var customerSnapshot = S.customer && S.customer.id != null ? String(S.customer.id) : null;
+    return call("/public/reservations/" + encodeURIComponent(id) + "?phone=" + encodeURIComponent(phone)).then(function (r) {
+      var customerStillSame = customerSnapshot ===
+        (S.customer && S.customer.id != null ? String(S.customer.id) : null);
+      if (generation !== trackGeneration || tokenSnapshot !== S.token || !customerStillSame) return r;
+      target.innerHTML = r.ok
+        ? (LIVE[r.data.status] && target.id === "trackResult"
+          ? (TK[r.data.public_id] = r.data, ticketHtml(r.data, phone, false))
+          : oneRow(r.data, phone, false))
+        : '<p class="err">' + esc(r.status === 404 ? "رزروی با این کد و شماره پیدا نشد." : r.error) + "</p>";
+      return r;
+    });
   }
   var mineGeneration = 0;
   function renderMine() {
@@ -583,8 +596,11 @@
     lsSet("piCafeToken", tok);
     lsSet("piCafeCustomer", c ? JSON.stringify(c) : null);
     if (identityChanged) {
-      // A booking form belongs to the identity that opened it. Do not leave one
-      // customer's name, phone or selection visible after switching accounts.
+      // A booking form and tracking result belong to the identity that opened them.
+      // Do not leave one customer's name, phone, selection or ticket visible.
+      trackGeneration++;
+      $("trackResult").innerHTML = "";
+      banner("payBanner", null);
       $("modal").style.display = "none";
       $("customer").value = c ? (c.name || "") : "";
       $("phone").value = c ? (c.phone || "") : "";
