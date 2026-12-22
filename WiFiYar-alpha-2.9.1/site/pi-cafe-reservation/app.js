@@ -544,7 +544,13 @@
   function setCustomer(tok, c) {
     var oldCustomerId = S.customer && S.customer.id != null ? String(S.customer.id) : null;
     var newCustomerId = c && c.id != null ? String(c.id) : null;
-    if (tok !== S.token || oldCustomerId !== newCustomerId) {
+    var identityChanged = tok !== S.token || oldCustomerId !== newCustomerId;
+    S.wallet = undefined;
+    S.token = tok;
+    S.customer = c;
+    lsSet("piCafeToken", tok);
+    lsSet("piCafeCustomer", c ? JSON.stringify(c) : null);
+    if (identityChanged) {
       // A booking form belongs to the identity that opened it. Do not leave one
       // customer's name, phone or selection visible after switching accounts.
       $("modal").style.display = "none";
@@ -558,11 +564,6 @@
       renderGrid();
       renderSummary();
     }
-    S.wallet = undefined;
-    S.token = tok;
-    S.customer = c;
-    lsSet("piCafeToken", tok);
-    lsSet("piCafeCustomer", c ? JSON.stringify(c) : null);
     renderWho();
     renderMine();
     recoverPendingBooking();
