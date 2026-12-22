@@ -798,6 +798,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 };
             })();
         """)
+        p.reload(wait_until="domcontentloaded")
         p.fill("#trackCode", row["public_id"])
         p.fill("#trackPhone", phone_a)
         p.locator("#trackForm").evaluate("form => form.requestSubmit()")
