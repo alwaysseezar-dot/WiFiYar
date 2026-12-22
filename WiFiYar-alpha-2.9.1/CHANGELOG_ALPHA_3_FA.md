@@ -1,55 +1,56 @@
 # تغییرات WiFiYar Alpha 3
 
-وضعیت: در حال توسعه و آزمون؛ این فایل به معنی اعلام انتشار Alpha 3 نیست.
+وضعیت: **کاندیدای توسعه Alpha 3؛ ماتریس نهایی این batch هنوز اجرا نشده و انتشار/tag انجام نشده است.**
 
-## رفع‌شده در کد — در انتظار تأیید CI نهایی
+## اصلاح‌های موجود در batch — در انتظار تأیید CI نهایی
 
-### Q-301 — زمان‌بندی نادرست retry صف فرمان‌های RouterOS
+### Q-301 — زمان‌بندی retry صف فرمان‌های RouterOS
+- **ریشه:** `run_due()` زمان شروع batch را برای زمان retry و defer استفاده می‌کرد. درخواست RouterOS که تا پایان socket timeout طول می‌کشید ممکن بود قبل از ثبت failure، کل backoff ده‌ثانیه‌ای خود را مصرف کند.
+- **تست قرمز پیش از اصلاح:** `tests/test_alpha_3_queue_backoff.py` روی Python 3.11، 3.12 و 3.13 همان assertion را شکست داد.
+- **اصلاح:** موعد retry از زمان واقعی failure و موعد defer از زمان واقعی defer محاسبه می‌شود.
+- **شاهد تاریخی پس از اصلاح:** run `51175923750` روی هر سه Python، 71/71 فایل را پاس کرد. این run قبل از تغییرات بعدی reservation/account بوده و جایگزین CI نهایی batch نیست.
 
-- **مشکل:** `run_due()` زمان شروع batch را برای محاسبهٔ `next_attempt_at` پس از خطا و برای فرمان‌های همان روتر که defer می‌شوند استفاده می‌کرد. اگر درخواست RouterOS تا timeout طول می‌کشید، بخشی یا تمام backoff پیش از ثبت خطا مصرف شده بود.
-- **شاهد بازتولید:** تست `tests/test_alpha_3_queue_backoff.py` با ساعت مجازی، فرمان اول را ۲۰ ثانیه معطل می‌کند و سپس خطای اتصال می‌دهد. اجرای پیش از اصلاح روی Python 3.11، 3.12 و 3.13 در هر سه مورد شکست یکسان داد: زمان retry برابر 09:00:10 بود، در حالی که failure در 09:00:20 رخ داده بود و موعد درست حداقل 09:00:30 است. فرمان دوم همان روتر نیز باید از زمان defer واقعی ۱۰ ثانیه فاصله بگیرد.
-- **اصلاح:** زمان واقعی failure برای محاسبهٔ backoff و زمان واقعی defer برای فرمان بعدی ثبت می‌شود؛ زمان شروع batch همچنان فقط برای انتخاب اولیهٔ ردیف‌های سررسید و بازیابی lease استفاده می‌شود.
-- **فایل‌های تغییرکرده:** `wifiyar/sync/queue.py`، تست رگرسیون `tests/test_alpha_3_queue_backoff.py`.
-- **وضعیت:** اصلاح commit شده؛ اجرای CI روی کامیت اصلاح برای تأیید PASS لازم است.
+### Q-302 — replay رزرو مهمان پس از رسیدن به سقف درخواست‌ها
+- **ریشه:** endpoint رزرو مهمان قبل از lookup کلید idempotency، سقف سه رزرو باز/سقف‌های درخواست جدید را اعمال می‌کرد؛ replay همان درخواست 429 می‌گرفت.
+- **تست قرمز پیش از اصلاح:** run `51178627531` روی Python 3.11/3.12/3.13 خطای `429 != 200` را ثبت کرد.
+- **اصلاح:** replay بر اساس `guest:<device-id>` قبل از محدودیت‌های درخواست جدید تشخیص داده می‌شود؛ phone و payload identity بررسی می‌شود؛ سقف سیل IP باقی است؛ replay دروازهٔ پرداخت تازه ایجاد نمی‌کند.
+- **تست‌های افزوده:** replay در سقف سه درخواست، scope مجزای device، و رد payload متفاوت با همان کلید.
 
-## زیرساخت CI
+### Q-303 — replay رزرو مشتری پس از سقف ۲۰ درخواست در ساعت
+- **ریشه:** endpoint مشتری واردشده سهمیهٔ ۲۰ رزرو را قبل از lookup idempotency مصرف می‌کرد.
+- **اصلاح:** replay دقیق همان رزرو مشتری پیش از سهمیهٔ درخواست جدید resolve می‌شود؛ replay خودش سقف‌های جداگانهٔ محدود حساب/IP دارد؛ درخواست تازه همچنان سهمیهٔ ۲۰تایی را رعایت می‌کند.
+- **تست:** `test_customer_idempotent_replay_survives_the_new_booking_rate_cap`.
 
-- workflow ریشهٔ مخزن `.github/workflows/alpha-3-ci.yml` برای ساختار پروژهٔ تو‌در‌تو اضافه شد.
-- ماتریس Linux/Python 3.11–3.13، Playwright، Windows smoke، benchmarkها و بار پورتال ۵۰/۱۰۰ کاربر مجازی حفظ شده است.
-- تست کامل macOS/Python 3.12 اضافه شد. job تشخیصی فقط لغو پس از حداقل ۱۴ دقیقه انتظار، با `runner_id=0` و صفر step را گزارش می‌کند؛ خودش rerun نمی‌کند.
-- **درس عملی macOS:** run `51175923750` پس از 906 ثانیه و صفر step لغو شد. تلاش برای rerun از داخل همان workflow با HTTP 403 رد شد، چون parent هنوز در حال اجرا بود. پس از اتمام parent، GitHub rerun-job فقط برای job مک را پذیرفت (attempt 2؛ job ID `158068394339`). از این پس rerun باید فقط بعد از اتمام parent و فقط برای همان job انجام شود؛ کل workflow دوباره اجرا نمی‌شود.
+### E-02 — بازیابی رزرو پس از commit و گم‌شدن پاسخ مرورگر
+- **ریشه:** شناسه و کلید idempotency فقط در حافظهٔ JavaScript بودند؛ reload پس از commit می‌توانست رزرو را از فهرست «رزروهای من» جا بیندازد.
+- **اصلاح:** pending record با مهلت ۳۰ دقیقه، device ID و customer ID ذخیره می‌شود. فقط اطلاعات لازم برای بازپخش رزرو نگه‌داری می‌شود؛ note خصوصی، `return_url`، فیلد honeypot و payment choice ذخیره نمی‌شوند. پس از reload همان کلید replay می‌شود و booking به لیست بازمی‌گردد.
+- **ایمنی پرداخت:** replay پرداخت درگاه تازه ایجاد نمی‌کند و wallet را خودکار debit نمی‌کند؛ ادامهٔ پرداخت wallet/online با اقدام صریح کاربر انجام می‌شود.
+- **تست‌ها:** `test_guest_booking_is_recovered_after_commit_when_the_response_is_lost` و `test_wallet_booking_recovery_never_debits_without_a_fresh_click`.
 
-## آزمون‌های تازهٔ رزرو مهمان (E-02) — در انتظار اجرای TDD
+### Q-304 — وضعیت شروع پرداخت هم‌زمان
+- **ریشه:** `PrepayBusy` به خطای عمومی 422 تبدیل می‌شد، درحالی‌که reservation و claim پرداخت ممکن بود وجود داشته باشند.
+- **اصلاح:** سرور `409 payment_starting` برمی‌گرداند؛ مرورگر pending key را حفظ می‌کند و پس از رفع رقابت، همان رزرو را replay می‌کند. هیچ پرداخت درگاه یا wallet تکراری ایجاد نمی‌شود.
+- **تست:** `test_payment_starting_keeps_the_pending_booking_key_for_replay`.
 
-دو تست تازه روی شاخهٔ `alpha-3` افزوده شده‌اند:
-- `tests/test_site_public_api.py`: replay همان `Idempotency-Key` در زمانی که سه رزرو باز وجود دارد باید همان رزرو اول را برگرداند، نه 429 و نه رزرو جدید.
-- `tests/test_site_browser.py`: API رزرو را commit می‌کند اما پاسخ در مرورگر معلق نگه داشته می‌شود؛ سپس صفحه reload می‌شود و باید رزرو قبلی بدون ایجاد duplicate در «رزروهای من» بازیابی شود.
-- این دو تست در حال حاضر فقط committed و منتظر اجرا هستند؛ هنوز شکست قبل از اصلاح یا پاس بعد از اصلاح مشاهده نشده و هیچ‌گونه fix برای E-02 ثبت نمی‌شود.
+### Q-305 — پاسخ رزرو دیرهنگام پس از تعویض حساب
+- **ریشه:** callback رزرو، نسل modal را بررسی می‌کرد اما هویت مشتری و session جاری را مقایسه نمی‌کرد؛ پاسخ حساب A می‌توانست پس از ورود حساب B به UI/درگاه اثر بگذارد.
+- **اصلاح:** پاسخ فقط برای customer و session snapshot صحیح قابل اعمال است؛ هنگام تعویض مشتری، فرم رزرو و اطلاعات خصوصی قبلی پاک می‌شود.
+- **تست:** `test_late_booking_response_after_account_switch_never_redirects_new_account`.
 
-## شواهد اجرا
+## زیرساخت CI و lessons learned
+- workflow ریشه‌ای `.github/workflows/alpha-3-ci.yml` با trigger batch ساخته شده است؛ commitهای عادی ماتریس کامل را اجرا نمی‌کنند. marker `.github/ALPHA3_TESTS_READY` تنها پس از تمام‌شدن fix batch ایجاد می‌شود.
+- ماتریس شامل static checks، Python 3.11–3.13، Playwright، Windows smoke، macOS، SQLite/rate-limit/occupancy benchmark، بار ۵۰/۱۰۰ کاربر، beta fault simulations، Ubuntu deployment resilience (systemd/Gunicorn/Nginx/backup/restore/SQLite) و release ZIP verification است.
+- workflowهای beta simulation و VPS resilience که قبلاً زیر پوشهٔ پروژه بودند، در workflow ریشه فعال شده‌اند؛ GitHub قبلاً آن فایل‌های تو‌در‌تو را به‌عنوان workflow کشف نمی‌کرد.
+- **macOS:** run تاریخی `51175923750` پس از ۹۰۶ ثانیه، با `runner_id=0` و صفر step لغو شد. rerun در همان parent با HTTP 403 رد شد؛ پس از پایان parent فقط همان Mac job rerun شد (attempt 2، job ID `158068394339`). در batch نهایی نیز فقط پس از اتمام parent، job مک جداگانه rerun می‌شود؛ هیچ retry برای jobی که step اجرا کرده باشد مجاز نیست.
 
-### خط مبنا — پیش از افزودن تست Q-301
+## شواهد CI پیش از این batch
+- [Run 51173220034](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/51173220034): خط مبنای pre-Q-301؛ تمام ۱۲ job پاس شدند و 70/70 فایل روی Python 3.11/3.12/3.13 اجرا شد.
+- [Run 51173646975](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/51173646975): تست قرمز Q-301 پیش از اصلاح.
+- [Run 51178627531](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/51178627531): تست قرمز Q-302 پیش از اصلاح.
+- [Run 51179438118](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/51179438118): تست مرورگر E-02 قبل از اصلاح زمان انتظار recovery را timeout کرد؛ یکی از اجراهای اولیهٔ این تست فقط harness typo داشت که بعداً اصلاح شد.
 
-- Commit: `207ea78ae9e4c059deaef1d5a7da04b913fa8cef`
-- [GitHub Actions run 51173220034](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/51173220034): تمام ۱۲ job موفق شدند.
-- Linux non-browser: 70/70 فایل روی Python 3.11، 3.12 و 3.13.
-- Browser: 2/2 فایل Playwright؛ Windows smoke؛ benchmarkها و بار پورتال ۵۰/۱۰۰ کاربر مجازی؛ ساخت و بررسی ZIP همگی موفق.
-- این خط مبنا **قبل از تست Q-301 و اصلاح آن** است و برای اثبات اصلاح Q-301 استفاده نمی‌شود.
+## وضعیت نهایی تست‌ها
+**هنوز اجرا نشده برای آخرین commit batch.** هیچ‌یک از نتایج فوق جایگزین CI نهایی نیستند. نتیجهٔ jobها، شمارش فایل‌های تست، skipها، artifact ZIP و Mac targeted rerun پس از پایان اجرا در این بخش ثبت خواهند شد.
 
-### اجرای تستِ پیش از اصلاح — شکست مورد انتظار
-
-- Commit: `fa6c4528f0b424264b1cba677b497372eae879e7`
-- [GitHub Actions run 51173646975](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/51173646975).
-- Python 3.11، 3.12 و 3.13 هر سه تست تازه را با assertion مربوط به backoff قدیمی شکست دادند؛ هر نسخه 70/71 فایل را پاس کرد.
-- این شکست عمدی و شاهد TDD است، نه نتیجهٔ نهایی.
-
-### اجراهای پس از اصلاح
-
-- کد اصلاحی: `8842b16c4ff192cb3f03b9d0d06f89332de3de07`
-- workflow/macOS: `583dd18f6b27849fb3fb8ec978c3c27f0c78e0db`
-- برنامهٔ فارسی: `45bf2531fadd37d2d325c588058f1f7101a185a1`
-- نتیجهٔ نهایی CI و شناسهٔ run باید پس از تکمیل اجراها در این بخش ثبت شود؛ تا آن زمان PASS ادعا نمی‌شود.
-
-## محدودیت‌های پذیرش بیرونی
-
-اتصال MikroTik فیزیکی، درگاه واقعی، VPS Ubuntu 24.04، WireGuard، captive portal روی گوشی واقعی و QA زندهٔ TinyFish همچنان تا زمان ارائهٔ محیط آزمایشی عمومی، **BLOCKED / NOT RUN** هستند. benchmark و FakeRouterOS محلی جایگزین این پذیرش‌ها نیستند.
+## پذیرش بیرونی
+تست فیزیکی MikroTik/RouterOS، درگاه واقعی یا sandbox رسمی، VPS واقعی Ubuntu 24.04، WireGuard، گوشی iOS/Android و QA زندهٔ TinyFish به محیط خارجی نیاز دارند؛ تا تأمین آن‌ها BLOCKED/NOT RUN باقی می‌مانند. شبیه‌سازی و Ubuntu hosted runner ادعای پذیرش واقعی سخت‌افزار نیست.

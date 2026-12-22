@@ -153,7 +153,35 @@ python tools/make_release.py --verify /tmp/wifiyar-alpha-3-baseline.zip
 
 ## ۸. یافته‌ها و اصلاح‌های Alpha 3
 
-- **Q-301 — زمان‌بندی retry صف روتر:** تست `tests/test_alpha_3_queue_backoff.py` پیش از اصلاح روی Python 3.11/3.12/3.13 شکست یکسان داشت. اصلاح در `wifiyar/sync/queue.py` اعمال شد و در اجرای CI پس از اصلاح روی هر سه نسخه، **71/71 فایل** پاس شد؛ اجرای کامل شامل تست جدید و تأیید رزرو، پرداخت، صف و سایر رگرسیون‌ها بود. شاهد: [run 51175923750](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/51175923750). تنها macOS runner در آن اجرا تخصیص نیافت و جداگانه rerun می‌شود.
-- **E-02 — بازیابی رزرو مهمان پس از گم‌شدن پاسخ:** دو تست رگرسیون تازه به `tests/test_site_public_api.py` و `tests/test_site_browser.py` اضافه شده‌اند. هدف: idempotency replay نباید پشت سقف سه رزرو باز رد شود، و رزرو committed پس از reload باید بدون ایجاد رزرو دوم بازیابی شود. وضعیت در این revision: تست‌های تازه committed و CI آن‌ها queued؛ تا زمان مشاهدهٔ شکستِ مورد انتظار و سپس پاس پس از اصلاح، هیچ رفعی برای E-02 ادعا نمی‌شود.
-- **macOS — محدودیت rerun:** run `51175923750` job مک را پس از 906 ثانیه، با `runner_id=0` و صفر step لغو کرد. job تشخیصی همین وضعیت را درست تشخیص داد؛ اما GitHub API هنگام اجرای همان parent workflow پاسخ HTTP 403 داد. پس از پایان parent، rerun فقط job مک با ابزار GitHub پذیرفته شد (attempt 2، job ID `158068394339`). این روش صحیح است: تشخیص داخل workflow؛ rerun دستی/ابزاری پس از اتمام parent؛ بدون تکرار کل workflow.
+### اصلاح‌های کد در این batch
 
+- **Q-301 — retry صف فرمان RouterOS:** زمان شروع retry پس از timeout/خطای روتر از زمان واقعی مشاهدهٔ failure محاسبه می‌شود، نه زمان شروع batch. فرمان‌های دیگر همان روتر نیز از زمان واقعی defer، ۱۰ ثانیه مهلت می‌گیرند. تست `tests/test_alpha_3_queue_backoff.py` خطای قبلی را روی Python 3.11/3.12/3.13 بازتولید کرد. اجرای قبلی پس از اصلاح، 71/71 فایل را در هر سه نسخه پاس کرد (run `51175923750`)، اما CI جامع نهایی این batch هنوز اجرا نشده است.
+- **Q-302 — replay رزرو مهمان:** lookup کلید idempotency و scope دستگاه قبل از سقف‌های رزرو جدید انجام می‌شود. replay دقیق، رزرو قبلی را برمی‌گرداند و سقف‌های دستگاه/ساعت/سه رزرو باز را دوباره مصرف نمی‌کند؛ سقف سیل IP همچنان برقرار است. replay کلید دستگاه دیگر پذیرفته نمی‌شود و payload متفاوت با همان کلید رد می‌شود. تست‌ها در `tests/test_site_public_api.py`.
+- **Q-303 — replay رزرو مشتری واردشده:** درخواست تکراری همان مشتری قبل از سهمیهٔ ۲۰ رزرو جدید resolve می‌شود. برای replay سهمیهٔ جداگانه و محدود ۱۰۰ بار در ساعت برای حساب و سقف ۳۰۰ بار در ساعت برای IP باقی می‌ماند؛ درخواست تازه همچنان سقف عادی را دارد. تست `test_customer_idempotent_replay_survives_the_new_booking_rate_cap`.
+- **E-02 — بازیابی رزرو پس از گم‌شدن پاسخ:** کلید idempotency و حداقل اطلاعات لازم برای بازسازی همان رزرو در local storage با مهلت ۳۰ دقیقه نگه‌داری می‌شود؛ device ID و حساب مشتری بررسی می‌شوند. payload موقت، یادداشت خصوصی، `return_url`، فیلد honeypot و انتخاب پرداخت را ذخیره نمی‌کند. پس از reload همان کلید replay می‌شود؛ رزرو به «رزروهای من» برمی‌گردد و پرداخت فقط با انتخاب صریح کاربر ادامه می‌یابد.
+- **Q-304 — شروع پرداخت هم‌زمان:** `PrepayBusy` دیگر به خطای عمومی 422 تبدیل نمی‌شود. API پاسخ retryable با وضعیت 409 و کد `payment_starting` می‌دهد و مرورگر کلید/درخواست موقت را حفظ می‌کند. replay، پرداخت جدید یا برداشت تکراری ایجاد نمی‌کند. تست `test_payment_starting_keeps_the_pending_booking_key_for_replay`.
+- **Q-305 — پاسخ رزرو دیرهنگام پس از تغییر حساب:** callback رزرو، نسل پنجره، شناسهٔ مشتری و session token را بررسی می‌کند. پاسخ حساب قبلی نمی‌تواند در صفحهٔ حساب جدید نمایش داده شود یا مرورگر را به درگاه پرداخت رزرو قبلی هدایت کند. هنگام تغییر مشتری، فرم قدیمی و اطلاعات شخصی آن پاک می‌شود. تست `test_late_booking_response_after_account_switch_never_redirects_new_account`.
+
+### پوشش تست جدید
+
+- `tests/test_alpha_3_queue_backoff.py`
+- `tests/test_site_public_api.py`: replay مهمان روی سقف سه رزرو باز، scope دستگاه، payload متفاوت، replay مشتری پس از سقف جدید.
+- `tests/test_site_browser.py`: پاسخ گم‌شده پس از commit، جلوگیری از gateway transaction دوم، عدم برداشت خودکار از wallet، ادامهٔ wallet با کلیک صریح، پاسخ 409 شروع پرداخت، و تعویض حساب در حین درخواست رزرو.
+
+### روش اجرای CI در انتهای batch
+
+برای جلوگیری از اجرای ماتریس کامل پس از هر commit، workflow ریشهٔ `.github/workflows/alpha-3-ci.yml` فقط با تغییر marker `.github/ALPHA3_TESTS_READY` در pushهای شاخهٔ `alpha-3` اجرا می‌شود. پس از تکمیل تمام تغییرهای کد و مستندات، marker ایجاد و فقط یک ماتریس جامع اجرا خواهد شد.
+
+این ماتریس شامل static/reflow/compile، Python 3.11/3.12/3.13، Playwright، Windows smoke، macOS، benchmarkهای SQLite/rate-limit/occupancy، بار پورتال ۵۰/۱۰۰ کاربر، شبیه‌سازی شکست زیرساخت، استقرار واقعی‌مانند Ubuntu/systemd/Gunicorn/Nginx، backup/restore و ساخت/اعتبارسنجی ZIP است.
+
+### روش ویژهٔ macOS
+
+در run تاریخی `51175923750`، job مک پس از ۹۰۶ ثانیه با `runner_id=0` و صفر step لغو شد. GitHub rerun داخل همان parent workflow با HTTP 403 رد شد. روش صحیح: job تشخیصی فقط واجدشرایط‌بودن لغو را ثبت می‌کند؛ پس از پایان کامل parent، فقط job مک با GitHub rerun-job اجرا می‌شود. لغو پس از شروع حتی یک step، شکست واقعی یا cancellation عادی است و retry زیرساختی محسوب نمی‌شود. حداکثر تلاش کل سه بار است.
+
+### وضعیت فعلی
+
+- تمام تغییرهای این batch روی شاخهٔ `alpha-3` انجام شده‌اند.
+- اجرای CI جامع این batch عمداً هنوز شروع نشده است؛ marker نهایی پس از پایان اصلاحات ساخته می‌شود.
+- تا دریافت نتیجهٔ تازهٔ هر job، هیچ تستی PASS برای این batch اعلام نمی‌شود.
+- MikroTik فیزیکی، gateway sandbox واقعی، VPS واقعی، WireGuard، گوشی واقعی و QA زندهٔ TinyFish همچنان در صورت نبود محیط آزمایش، BLOCKED می‌مانند.
+- نسخهٔ کد در این شاخه `alpha-3` است، اما تا عبور دروازه‌های پذیرش، tag یا release منتشر نمی‌شود.
