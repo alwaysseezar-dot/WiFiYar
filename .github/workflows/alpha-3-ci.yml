@@ -83,6 +83,103 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  macos-regression:
+    name: macOS / Python 3.12 (full regression)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: WiFiYar-alpha-2.9.1
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: WiFiYar-alpha-2.9.1/requirements-lock.txt
+      - name: Install locked dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+      - name: Verify source formatting without modifying files
+        run: python tools/reflow.py --check
+      - name: Compile application, tests, and tools
+        run: python -m compileall -q wifiyar tests tools
+      - name: Run complete non-browser regression suite
+        run: python tools/run_tests.py -t 240 -j 4
+      - name: Upload per-file test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha-3-macos-test-logs
+          path: /tmp/wifiyar-tests/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  retry-unstarted-macos:
+    name: Retry macOS only after a runner-allocation timeout
+    runs-on: ubuntu-24.04
+    needs: macos-regression
+    if: always()
+    permissions:
+      actions: write
+      contents: read
+    timeout-minutes: 5
+    steps:
+      - name: Retry only an infrastructure-cancelled macOS job
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            echo "Pull-request runs do not automatically retry unavailable macOS runners."
+            exit 0
+          fi
+          if (( RUN_ATTEMPT >= 3 )); then
+            echo "Maximum workflow attempt reached; macOS remains unverified."
+            exit 0
+          fi
+
+          jobs_json="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100")"
+          mac_job="$(printf '%s' "$jobs_json" | jq -c '
+            [.jobs[]
+              | select(.name == "macOS / Python 3.12 (full regression)")
+              | select(.conclusion == "cancelled")
+              | select(.runner_id == 0)
+              | select((.steps // [] | length) == 0)]
+            | sort_by(.completed_at)
+            | last // empty
+          ')"
+          if [[ -z "$mac_job" ]]; then
+            echo "macOS either ran, failed after starting, or was cancelled for another reason; no retry."
+            exit 0
+          fi
+
+          started_at="$(printf '%s' "$mac_job" | jq -r '.started_at')"
+          completed_at="$(printf '%s' "$mac_job" | jq -r '.completed_at')"
+          started_epoch="$(date -u -d "$started_at" +%s)"
+          completed_epoch="$(date -u -d "$completed_at" +%s)"
+          wait_seconds=$((completed_epoch - started_epoch))
+          echo "macOS runner-allocation wait: $wait_seconds seconds."
+
+          # GitHub's hosted macOS runner allocation commonly expires after ~15 minutes.
+          # Require at least 14 minutes so a quick/manual cancellation is never retried.
+          if (( wait_seconds < 840 )); then
+            echo "Cancellation did not reach the runner-allocation wait threshold; no retry."
+            exit 0
+          fi
+
+          job_id="$(printf '%s' "$mac_job" | jq -r '.id')"
+          echo "No macOS runner was assigned (runner_id=0, zero steps); retrying only job $job_id."
+          gh api --method POST "repos/$GH_REPO/actions/jobs/$job_id/rerun"
+
   browser-regression:
     name: Ubuntu 24.04 / Python 3.12 (Playwright browser regression)
     runs-on: ubuntu-24.04
