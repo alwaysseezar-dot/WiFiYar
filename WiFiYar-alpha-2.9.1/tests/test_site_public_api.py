@@ -509,7 +509,11 @@ class TestGuestRequests(Base):
         )
         self.assertEqual((first.status_code, replay.status_code), (201, 200))
         self.assertEqual(second_device.status_code, 201)
-        self.assertEqual(len(self.rows()), 2, "an idempotency key from one device cannot replay another device's booking")
+        self.assertEqual(
+            len(self.rows()),
+            2,
+            "an idempotency key from one device cannot replay another device's booking"
+        )
 
     def test_replay_with_a_changed_booking_identity_is_rejected(self):
         body = {
