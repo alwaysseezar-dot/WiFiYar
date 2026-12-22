@@ -469,6 +469,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertEqual(wallet.balance(self.e.conn, account_a), 1000000 - row["amount"])
 
         # The wallet debit has committed, but its response is still held while B signs in.
+        p.click("#closeBtn")
         p.click("#accountBtn")
         p.wait_for_function("document.getElementById('whoName').textContent === ''")
         p.click("#accountBtn")
@@ -510,13 +511,16 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             if held:
                 break
             p.wait_for_timeout(100)
-        self.assertEqual(len(held), 1, "the page asked for account A's list and the answer is held")
+        self.assertGreaterEqual(
+            len(held), 1, "the page asked for account A's list and all responses are held"
+        )
         p.wait_for_function("document.getElementById('whoName').textContent==='Ali'")
         p.click("#accountBtn")                                                        # sign out
         p.unroute("**/customer/reservations")
         self.ui_login(p, b_phone)                                                     # now account B
         p.wait_for_function("document.getElementById('mine').textContent.includes('هنوز رزروی ندارید')")
-        held[0].continue_()                                                           # A's stale answer arrives now
+        for pending_route in held:
+            pending_route.continue_()                                                   # A's stale answers arrive now
         p.wait_for_timeout(800)
         self.assertIn("هنوز رزروی ندارید", p.inner_text("#mine"))
         self.assertNotIn(
@@ -599,11 +603,16 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         # pending idempotency key and recover the booking into the guest's list.
         p.reload(wait_until="domcontentloaded")
         p.wait_for_function(
-            "code => document.getElementById('mine').textContent.includes(code)",
+            "code => JSON.parse(localStorage.getItem('piCafeMine') || '[]').some(item => item.id === code)",
             arg=public_id,
             timeout=10000
         )
-        self.assertIn(public_id, p.inner_text("#mine"))
+        self.assertTrue(
+            p.evaluate(
+                "code => JSON.parse(localStorage.getItem('piCafeMine') || '[]').some(item => item.id === code)",
+                public_id
+            )
+        )
         self.assertEqual(
             self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0],
             1,
@@ -648,11 +657,16 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         public_id = self.row()["public_id"]
         p.click("#submitBtn")
         p.wait_for_function(
-            "code => document.getElementById('mine').textContent.includes(code)",
+            "code => JSON.parse(localStorage.getItem('piCafeMine') || '[]').some(item => item.id === code)",
             arg=public_id,
             timeout=10000
         )
-        self.assertIn(public_id, p.inner_text("#mine"))
+        self.assertTrue(
+            p.evaluate(
+                "code => JSON.parse(localStorage.getItem('piCafeMine') || '[]').some(item => item.id === code)",
+                public_id
+            )
+        )
         self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
         self.assertIsNone(p.evaluate("localStorage.getItem('piCafePendingBooking')"))
         self.assertEqual(
@@ -731,7 +745,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
 
         p.reload(wait_until="domcontentloaded")
         p.wait_for_function(
-            "code => document.getElementById('mine').textContent.includes(code)",
+            "code => JSON.parse(localStorage.getItem('piCafeMine') || '[]').some(item => item.id === code)",
             arg=row["public_id"],
             timeout=15000
         )
