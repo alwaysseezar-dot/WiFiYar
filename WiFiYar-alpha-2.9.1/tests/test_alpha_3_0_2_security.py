@@ -40,14 +40,15 @@ class TestOverflowLogging(unittest.TestCase):
         self.e.close()
 
     def test_overflow_log_omits_untrusted_path_and_exception_message(self):
-        handler = self.e.app.error_handler_spec[None][OverflowError][None]
         with self.e.app.test_request_context(
-            "/normal",
-            method="GET",
-            environ_overrides={"PATH_INFO": "/normal\r\nFORGED-LOG-ENTRY"}
+            "/normal%0D%0AFORGED-LOG-ENTRY",
+            method="GET"
         ):
             with mock.patch.object(self.e.app.logger, "warning") as warning:
-                response = handler(OverflowError("SECRET-ERROR-MARKER\r\nFORGED"))
+                result = self.e.app.handle_user_exception(
+                    OverflowError("SECRET-ERROR-MARKER\\r\\nFORGED")
+                )
+                response = self.e.app.make_response(result)
         self.assertEqual(response.status_code, 400)
         logged = repr(warning.call_args)
         self.assertNotIn("FORGED-LOG-ENTRY", logged)
