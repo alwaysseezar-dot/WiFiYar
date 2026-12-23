@@ -43,5 +43,10 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements-lock.txt
-      - name: Run only branch-access regression tests
-        run: python -m unittest tests.test_api_branch_access -v
+      - name: Run branch-access and related authorization regressions
+        run: |
+          python -m unittest \
+            tests.test_api_branch_access \
+            tests.test_branch_isolation \
+            tests.test_security_rbac.RBAC.test_api_key_lifecycle \
+            -v
