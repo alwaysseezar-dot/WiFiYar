@@ -1,4 +1,7 @@
-"""Regressions for missing-row handling in the shared branch_access() guard."""
+"""Regressions for missing-row handling in the shared branch_access() guard.
+
+These cases are intentionally run separately from the full project suite.
+"""
 import unittest
 from unittest.mock import patch
 
