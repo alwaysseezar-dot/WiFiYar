@@ -76,7 +76,7 @@ jobs:
           app_script = re.search(r"""<script\b[^>]*\bsrc=["'][^"']*app\.js(?:\?[^"']*)?["'][^>]*>\s*</script>""", html, re.I)
           if not app_script:
               raise SystemExit("Could not locate the app.js script in the archive's index.html.")
-          insertion = '<script src="preview-api.js"></script>\\n'
+          insertion = '<script src="preview-api.js"></script>'
           html = html[:app_script.start()] + insertion + html[app_script.start():]
           index.write_text(html, encoding="utf-8")
           PY
