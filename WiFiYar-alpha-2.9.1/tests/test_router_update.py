@@ -3,6 +3,7 @@ so the existing router row has to be updated in place (same id) instead of faili
 import os, unittest
 from tests.support.web import WebEnv
 from wifiyar import routers, secrets_store
+from wifiyar.routeros.api import RouterOSConnectionError
 
 class TestRouterUpdate(unittest.TestCase):
     def setUp(self):
@@ -47,7 +48,7 @@ class TestRouterUpdate(unittest.TestCase):
     def test_production_rejects_plain_router_on_create_update_and_adapter_build(self):
         self.e.cfg.PRODUCTION = True
         existing = self.e.conn.execute("SELECT * FROM routers WHERE id=?", (self.e.router_id,)).fetchone()
-        with self.assertRaisesRegex(ValueError, "TLS"):
+        with self.assertRaisesRegex(RouterOSConnectionError, "TLS"):
             routers.build_adapter(self.e.cfg, existing)
         with self.assertRaisesRegex(ValueError, "TLS"):
             routers.update_router_connection(
