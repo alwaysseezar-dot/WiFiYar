@@ -620,7 +620,7 @@ def reservation_action(rid, action):
         )
     except resv.ResError as e:
         flash(str(e), "error")
-    return redirect(request.referrer or url_for("admin.reservations_page"))
+    return redirect(url_for("admin.reservations_page"))
 
 @bp.post("/reservation-refunds/<int:fid>/done")
 @staff_page("sales.refund")
