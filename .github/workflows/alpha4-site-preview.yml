@@ -1,0 +1,230 @@
+name: Alpha 4 website preview
+
+on:
+  push:
+    branches:
+      - alpha_4_site_preview
+    paths:
+      - "site/pi-cafe-reservation/**"
+      - ".github/workflows/alpha4-site-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: alpha-4-site-preview
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out preview branch
+        uses: actions/checkout@v4
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Build isolated demo site
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp -R site/pi-cafe-reservation/. dist/
+
+          python - <<'PY'
+          from pathlib import Path
+
+          config = Path("dist/config.js")
+          source = config.read_text(encoding="utf-8")
+          old = 'API_BASE: "https://portal.example.com/api/v1"'
+          new = 'API_BASE: "/__preview_api"'
+          if old not in source:
+              raise SystemExit("Expected placeholder API_BASE was not found; refusing to publish a site that might call a real API.")
+          config.write_text(source.replace(old, new), encoding="utf-8")
+
+          index = Path("dist/index.html")
+          html = index.read_text(encoding="utf-8")
+          marker = '<div class="banner" id="payBanner" hidden></div>'
+          notice = (
+              marker
+              + '<div class="banner good" role="status">'
+              + 'پیش‌نمایش تعاملی Alpha 4 — موجودی و قیمت‌ها نمونه هستند؛ '
+              + 'ثبت رزرو، ورود و پرداخت واقعی غیرفعال است.'
+              + '</div>'
+          )
+          if marker not in html:
+              raise SystemExit("Could not find the expected preview notice insertion point.")
+          html = html.replace(marker, notice, 1)
+          scripts = '<script src="config.js"></script><script src="app.js"></script>'
+          replacement = (
+              '<script src="config.js"></script>'
+              '<script src="preview-api.js"></script>'
+              '<script src="app.js"></script>'
+          )
+          if scripts not in html:
+              raise SystemExit("Could not find the expected script insertion point.")
+          index.write_text(html.replace(scripts, replacement, 1), encoding="utf-8")
+          PY
+
+          cat > dist/preview-api.js <<'EOF'
+          (function () {
+            "use strict";
+
+            // All API calls in this preview are handled locally in this file.
+            // Nothing is sent to the WiFiYar server and no booking/payment is created.
+            var BASE = "/__preview_api";
+            var spaces = [
+              { code: "s1", name: "اتاق ۱ (دونفره)", kind: "room", capacity: 2, base_rate: 220000, peak_rate: 330000, price_per_hour: 220000, whole_only: true, needs_approval: false, map_x: 54.0, map_y: 70.5, description: "فضای دونفره برای کار و جلسه" },
+              { code: "s2", name: "اتاق ۲ (تک‌نفره)", kind: "room", capacity: 1, base_rate: 150000, peak_rate: 220000, price_per_hour: 150000, whole_only: true, needs_approval: false, map_x: 71.0, map_y: 70.0, description: "فضای اختصاصی یک‌نفره" },
+              { code: "s3", name: "اتاق ۳ (تک‌نفره)", kind: "room", capacity: 1, base_rate: 150000, peak_rate: 220000, price_per_hour: 150000, whole_only: true, needs_approval: false, map_x: 85.5, map_y: 70.0, description: "فضای اختصاصی یک‌نفره" },
+              { code: "s4", name: "اتاق ۴ (دونفره)", kind: "room", capacity: 2, base_rate: 200000, peak_rate: 300000, price_per_hour: 200000, whole_only: true, needs_approval: false, map_x: 68.5, map_y: 13.5, description: "فضای دونفره برای کار و جلسه" },
+              { code: "s5", name: "اتاق ۵ (دونفره)", kind: "room", capacity: 2, base_rate: 200000, peak_rate: 300000, price_per_hour: 200000, whole_only: true, needs_approval: false, map_x: 48.0, map_y: 13.5, description: "فضای دونفره برای کار و جلسه" },
+              { code: "s6", name: "اتاق ۶ (۵ نفره)", kind: "room", capacity: 5, base_rate: 250000, peak_rate: 350000, price_per_hour: 250000, whole_only: true, needs_approval: false, map_x: 18.0, map_y: 21.0, description: "فضای گروهی پنج‌نفره" },
+              { code: "s7", name: "میز بزرگ ۷ (سالن)", kind: "event", capacity: 11, base_rate: 1500000, peak_rate: 2200000, price_per_hour: 1500000, whole_only: true, needs_approval: true, map_x: 68.5, map_y: 42.0, description: "فضای ایونت؛ نیازمند تأیید کافه" }
+            ];
+
+            var config = {
+              version: "alpha4-preview-demo",
+              timezone: "Asia/Tehran",
+              payments_enabled: false,
+              resources: spaces.map(function (r) {
+                return {
+                  code: r.code, name: r.name, kind: r.kind, capacity: r.capacity,
+                  price_per_hour: r.price_per_hour, whole_only: r.whole_only,
+                  needs_approval: r.needs_approval, description: r.description
+                };
+              }),
+              price_rules: [
+                { text: "قیمت‌های این نسخه نمونه‌اند و برای فروش واقعی نیستند." },
+                { text: "تعرفه نمونه ساعت‌های شلوغ: ۱۸:۰۰ تا ۲۲:۰۰؛ مبلغ واقعی باید از پنل کافه خوانده شود." }
+              ],
+              policies: {
+                welcome_text: "روز، فضای موردنظر و ساعت‌ها را انتخاب کنید. این نسخه فقط برای بررسی ظاهر و جریان رزرو است.",
+                max_days_ahead: 14,
+                min_slots: 2,
+                max_hours: 8,
+                cancel_free_minutes: 120,
+                cancel_late_fee_percent: 0,
+                noshow_fee_percent: 0,
+                prepay_mode: 0
+              }
+            };
+
+            function response(status, payload) {
+              return Promise.resolve({
+                ok: status >= 200 && status < 300,
+                status: status,
+                json: function () { return Promise.resolve(payload); }
+              });
+            }
+
+            function localMinutes() {
+              var parts = new Intl.DateTimeFormat("en-GB", {
+                timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+              }).format(new Date()).split(":");
+              return Number(parts[0]) * 60 + Number(parts[1]);
+            }
+
+            function isToday(date) {
+              var today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tehran" }).format(new Date());
+              return date === today;
+            }
+
+            function makeDay(date) {
+              var weekday = new Intl.DateTimeFormat("fa-IR", {
+                timeZone: "Asia/Tehran", weekday: "long"
+              }).format(new Date(date + "T12:00:00+03:30"));
+              var now = localMinutes();
+
+              var resources = spaces.map(function (r, ri) {
+                var slots = [];
+                for (var mins = 600, si = 0; mins < 1380; mins += 30, si++) {
+                  var rate = mins >= 1080 && mins < 1320 ? r.peak_rate : r.base_rate;
+                  var state;
+                  if (isToday(date) && mins < now) {
+                    state = "past";
+                  } else if (ri === 2 || (si + ri * 3) % 13 === 5 || (ri === 6 && si % 4 === 1)) {
+                    state = "taken";
+                  } else {
+                    state = "free";
+                  }
+                  slots.push({
+                    local: String(Math.floor(mins / 60)).padStart(2, "0") + ":" + String(mins % 60).padStart(2, "0"),
+                    state: state,
+                    rate: rate,
+                    price: Math.round(rate / 2),
+                    rule: rate > r.base_rate ? "ساعت شلوغ" : ""
+                  });
+                }
+                return {
+                  code: r.code, name: r.name, kind: r.kind, capacity: r.capacity,
+                  base_rate: r.base_rate, whole_only: r.whole_only, needs_approval: r.needs_approval,
+                  map_x: r.map_x, map_y: r.map_y, slots: slots
+                };
+              });
+              return { date: date, weekday: weekday, slot_minutes: 30, resources: resources };
+            }
+
+            var nativeFetch = window.fetch.bind(window);
+            window.fetch = function (input, init) {
+              var raw = typeof input === "string" ? input : input.url;
+              var url;
+              try { url = new URL(raw, window.location.href); }
+              catch (_) { return nativeFetch(input, init); }
+
+              if (url.pathname.indexOf(BASE + "/") !== 0) {
+                return nativeFetch(input, init);
+              }
+
+              var path = url.pathname.slice(BASE.length);
+              var method = String(init && init.method || "GET").toUpperCase();
+
+              if (method === "GET" && path === "/public/config") {
+                return response(200, { data: config });
+              }
+
+              if (method === "GET" && path === "/public/day") {
+                return response(200, { data: makeDay(url.searchParams.get("date") || new Date().toISOString().slice(0, 10)) });
+              }
+
+              if (method === "GET" && path === "/public/quote") {
+                var code = url.searchParams.get("resource");
+                var resource = spaces.filter(function (r) { return r.code === code; })[0];
+                var minutes = Math.max(0, Number(url.searchParams.get("minutes") || 0));
+                if (!resource || minutes < 30) {
+                  return response(400, { error: { message: "درخواست نمونه معتبر نیست." } });
+                }
+                var start = url.searchParams.get("start") || "";
+                var hour = Number(start.slice(11, 13));
+                var rate = hour >= 18 && hour < 22 ? resource.peak_rate : resource.base_rate;
+                return response(200, { data: { valid: true, available: true, amount: Math.round(rate * minutes / 60), adjusted_minutes: minutes } });
+              }
+
+              return response(503, {
+                error: { message: "این نسخه فقط پیش‌نمایش است؛ ثبت رزرو، ورود، پیگیری زنده و پرداخت واقعی به سرور متصل نیست." }
+              });
+            };
+          })();
+          EOF
+
+          touch dist/.nojekyll
+
+      - name: Upload website artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Publish preview
+        id: deployment
+        uses: actions/deploy-pages@v4
