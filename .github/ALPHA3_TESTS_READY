@@ -1,12 +1,9 @@
-WiFiYar Alpha 3 final fix batch is ready for comprehensive CI verification.
+WiFiYar Alpha 3.0.2 security-hardening batch is ready for comprehensive CI verification.
 
-Batch head before marker commit: 73a489264e54d6ae666a533f164ff795e5fa2c49
-Branch: alpha-3
-Scope: Q-301 through Q-306, guest reservation response recovery, account/session isolation, static checks, Python 3.11-3.13, Playwright, Windows, macOS, load/benchmark jobs, deterministic failure simulations, Ubuntu deployment resilience, and release ZIP verification.
-
-Do not treat Alpha 3 as released until all required CI gates pass and external hardware/provider acceptance is documented.
-Latest application fix commit: e113c6185a9557aae60599569ec1c32f2c26b6b3
-Latest test-audit commit: 9c29bc60854957c86e76e2053c1372cad97ed25e
-Additional runner safeguard: a successful subprocess with zero discovered tests or no unittest summary is reported as EMPTY and fails closed; unit tests cover both cases.
-Audit scope: fail-closed runner (empty selection, skips, zero tests, missing summary), realistic pending payment-claim simulation, no-duplicate-gateway assertions on recovery, live-browser optional-payment UI verification, policy restoration between tests, and reload-based recovery from payment_starting.
-Run the full Alpha 3 CI matrix against this final audited batch before release decisions.
+Batch head before marker commit: 921cde1a36a74829865d08a4a4ec444d9e9251a6
+Branch: alpha-3.0.2
+Base: alpha-3.0.1
+Scope: production RouterOS TLS enforcement with CA verification or SHA-256 pinning (including persisted router rows), fixed internal admin redirects, safe overflow logging, secure temporary database handling, version metadata, and regression tests.
+Focused verification: GitHub Actions run 51276771072 completed successfully with 40 tests passing and zero failures.
+Preserved behavior: development/test fake-router TCP and the legacy RouterOS pre-6.43 MD5 challenge-response protocol.
+Do not treat Alpha 3.0.2 as released until the full CI matrix, CodeQL scan, and external hardware/provider acceptance have been checked.
