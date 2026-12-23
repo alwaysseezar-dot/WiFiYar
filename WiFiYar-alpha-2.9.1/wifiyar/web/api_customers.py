@@ -273,7 +273,12 @@ def staff_active(sid):
         active = flag(body(), "active", False)
     except BadFlag as e:
         return err(422, "invalid", str(e))
-    accounts.set_staff_active(g.conn, sid, active, branch_id=branch_scope())
+    try:
+        accounts.set_staff_active(g.conn, sid, active, branch_id=branch_scope())
+    except accounts.AccountError:
+        # The row may disappear after branch_access() checked it; keep the API
+        # contract stable and report a not-found result rather than HTTP 500.
+        return err(404, "not_found", "staff not found")
     return ok({"id": sid})
 
 # ---- site accounts: the website registers/finds customers HERE; one account serves internet, tab and
