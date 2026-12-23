@@ -191,12 +191,15 @@ def r002c():
 def r201():
     import tempfile
     from wifiyar import db, security
-    p = tempfile.mktemp(suffix=".db")
-    c = db.connect(p)
-    db.migrate(c)
-    a = security.check_key_fingerprint(c, "A" * 40)[0]
-    b = security.check_key_fingerprint(c, "B" * 40)[0]
-    c.close()
+    with tempfile.TemporaryDirectory(prefix="wifiyar-review-r201-") as temp_dir:
+        p = os.path.join(temp_dir, "probe.db")
+        c = db.connect(p)
+        try:
+            db.migrate(c)
+            a = security.check_key_fingerprint(c, "A" * 40)[0]
+            b = security.check_key_fingerprint(c, "B" * 40)[0]
+        finally:
+            c.close()
     out = subprocess.run(
         [sys.executable, "-m", "wifiyar.cli", "--help"], capture_output=True, text=True, timeout=60
     )
