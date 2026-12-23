@@ -120,7 +120,7 @@ def create_router(conn, cfg, *, branch_id, code, name, host, username, password=
         raise ValueError("password or secret_ref required")
     _validate_production_transport(cfg, use_tls, tls_verify, tls_fingerprint)
     ref = secret_ref or secrets_store.encrypt(cfg.MASTER_KEY, password)
-    if not re.fullmatch(r"[a-z0-9\\-]{2,32}", code):
+    if not re.fullmatch(r"[a-z0-9-]{2,32}", code):
         raise ValueError("router code must be lowercase letters/digits/-")
     cur = conn.execute(
         """INSERT INTO routers(branch_id,code,name,host,port,use_tls,tls_verify,tls_fingerprint,username,
