@@ -6,11 +6,13 @@ on:
   push:
     branches:
       - alpha-3
+      - alpha-3.0.1
     paths:
       - ".github/ALPHA3_TESTS_READY"
   pull_request:
     branches:
       - alpha-3
+      - alpha-3.0.1
   workflow_dispatch:
 
 permissions:
