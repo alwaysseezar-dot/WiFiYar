@@ -118,17 +118,17 @@ def branch_access(entity, row_id, allow_global=True):
 
     NULL branch rows are intentionally shared and remain visible by default. Pass
     allow_global=False for operations that must never mutate shared/global records.
-    Owner sessions and API-key callers have no branch scope and retain global access.
+    Owner sessions and API-key callers have no branch scope and retain access to all existing rows.
     """
-    branch_id = branch_scope()
-    if branch_id is None:
-        return True
     query = _BRANCH_LOOKUPS.get(entity)
     if query is None:
         raise ValueError(f"unknown branch-scoped entity: {entity}")
     row = g.conn.execute(query, (row_id,)).fetchone()
     if row is None:
         return False
+    branch_id = branch_scope()
+    if branch_id is None:
+        return True
     if entity in ("reservation", "reservation_refund"):
         values = (row["resource_branch"], row["account_branch"])
         return all(value == branch_id or (allow_global and value is None) for value in values)
