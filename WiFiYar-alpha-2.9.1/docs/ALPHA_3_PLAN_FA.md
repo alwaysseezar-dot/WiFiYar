@@ -183,8 +183,8 @@ python tools/make_release.py --verify /tmp/wifiyar-alpha-3-baseline.zip
 ### وضعیت فعلی
 
 - تمام تغییرهای این batch روی شاخهٔ `alpha-3` انجام شده‌اند.
-- CI جامع این batch در run `51194785040` اجرا شده است؛ jobهای داخلی به‌جز macOS موفق شدند. macOS ابتدا به‌دلیل تخصیص‌ندادن runner اجرا نشد؛ تلاش صف‌شدهٔ بعدی با job ID `158132609678` به درخواست مالک لغو شد. پس از commit تغییرات مستندات، فقط job macOS دوباره اجرا شد و job جدید `158140879162` در صف است.
-- نتایج PASS سایر jobها به قوت خود باقی است؛ macOS تا زمان اجرای واقعی و نتیجهٔ موفق، NOT RUN/تأییدنشده می‌ماند و هیچ‌گاه PASS فرض نمی‌شود.
+- CI جامع این batch در run `51194785040` اجرا شد؛ jobهای داخلی به‌جز macOS موفق شدند. macOS ابتدا به‌دلیل تخصیص‌ندادن runner اجرا نشد؛ تلاش صف‌شدهٔ بعدی با job ID `158132609678` به درخواست مالک لغو شد. job بعدی با ID `158140879162` نیز بعداً با وضعیت `cancelled` پایان یافت؛ هیچ‌یک نتیجهٔ PASS برای macOS تولید نکردند.
+- نتایج PASS سایر jobها به قوت خود باقی‌اند؛ macOS هنوز تأییدنشده است. وضعیت `cancelled` به معنی PASS نیست و gate macOS همچنان باز می‌ماند.
 - MikroTik فیزیکی، gateway sandbox واقعی، VPS واقعی، WireGuard، گوشی واقعی و QA زندهٔ TinyFish همچنان در صورت نبود محیط آزمایش، BLOCKED می‌مانند.
 - نسخهٔ کد در این شاخه `alpha-3` است، اما تا عبور دروازه‌های پذیرش، tag یا release منتشر نمی‌شود.
 
@@ -204,7 +204,7 @@ python tools/make_release.py --verify /tmp/wifiyar-alpha-3-baseline.zip
 - `tests/test_api_branch_access.py`: شش تست برای router/staff ناموجود، نبود side effect صف، API-key با scope، owner محدود به شعبه، race کارمند و حفظ رفتار router معتبر.
 - `tests/test_version.py`: assert روی `__version__ == "alpha-3.0.1"`.
 - workflow هدفمند `.github/workflows/alpha-3-branch-access.yml` برای `alpha-3.0.1` نیز فعال شده است؛ مجموعهٔ هدفمند شامل تست‌های تازه، `test_branch_isolation` و چرخهٔ API-key است.
-- اجرای هدفمند پیش از ساخت شاخهٔ نسخهٔ اصلاحی، ۳۰ تست را PASS کرده است (run `51206034224`). پس از تغییر version و ایجاد شاخه، اجرای مجدد روی commit نهایی `alpha-3.0.1` لازم است.
+- اجرای هدفمند روی شاخهٔ `alpha-3.0.1` در run [51206568780](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/51206568780)، commit `a67bb5e63f91e2b71421c69ef28123e81024aa91`، شامل شش regression API، یک تست نسخه، ۲۳ تست branch isolation و یک تست چرخهٔ API-key بود: **۳۱ تست PASS و صفر شکست**. commitهای بعدی تا head مستندات و trigger workflow کامل را تغییر داده‌اند؛ فایل‌های برنامه و تست‌ها تغییر نکرده‌اند.
 
 ### وضعیت پذیرش و انتشار
 
