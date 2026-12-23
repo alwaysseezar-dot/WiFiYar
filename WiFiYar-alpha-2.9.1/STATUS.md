@@ -1,17 +1,19 @@
-# وضعیت WiFiYar — کاندیدای توسعه Alpha 3
+# وضعیت WiFiYar — کاندیدای اصلاحی Alpha 3.0.1
 
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۳
 
-- **شاخهٔ کاری:** `alpha-3` (مبنای کد: `alpha-2.9.2.1`، پروژه در `WiFiYar-alpha-2.9.1/`).
-- **نسخهٔ کد کاندیدا:** `alpha-3`. این صرفاً برچسب کاندیدای شاخه است؛ هنوز tag/release منتشر نشده و تا قبولی gateهای نهایی، تحویل Alpha 3 اعلام نمی‌شود.
-- **وضعیت تست:** اجرای CI شمارهٔ [51194785040](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/51194785040) روی commit `0f0bb9ced4158d28c9e40f6f144c7d8e02acb2dc` برای jobهای Linux، Windows، مرورگر، زیرساخت و بسته‌بندی تکمیل شده است؛ macOS هنوز اجرا و تأیید نشده و gate آن باز است.
-- **Regression:** هر سه ماتریس Linux روی Python 3.11، 3.12 و 3.13 با نتیجهٔ 71/71 فایل PASS شدند؛ تست‌های fail-closed runner نیز اجرا شدند. Playwright با 2/2 فایل و Windows smoke نیز PASS شدند.
-- **سایر gateهای CI:** static/compile/reflow، Ubuntu 24.04 VPS deployment-resilience smoke، deterministic failure simulations، benchmarkهای occupancy/SQLite/rate-limit، بار ۵۰/۱۰۰ مشتری و release archive safety همگی PASS شدند.
-- **macOS:** NOT RUN / تأییدنشده. تلاش نخست به‌دلیل ندادن runner (`runner_id=0` و صفر step) لغو شد. تلاش هدفمند بعدی با job ID `158132609678` بنا به درخواست مالک لغو شد و GitHub وضعیت `completed / cancelled` با صفر step را ثبت کرد. پس از commit تغییرات مستندات، فقط همان job دوباره اجرا شد؛ job جدید `158140879162` اکنون queued است و هنوز runner/step ندارد. queued/cancelled به معنی PASS نیستند.
-- **روش اجرا:** workflow ریشهٔ `.github/workflows/alpha-3-ci.yml` با marker `.github/ALPHA3_TESTS_READY` اجرا می‌شود تا ماتریس کامل پس از هر fix تکرار نشود.
-- **اصلاح‌های این batch:** Q-301 (زمان‌بندی retry صف روتر)، Q-302 (idempotency رزرو مهمان)، Q-303 (idempotency رزرو مشتری)، E-02 (بازیابی رزرو پس از گم‌شدن پاسخ)، Q-304 (409 برای شروع پرداخت هم‌زمان)، Q-305 (محافظت از پاسخ دیرهنگام پس از تغییر حساب)، Q-306 (محافظت از بلیت/پرداخت/رهگیری پس از تعویض حساب).
-- **تست‌های تازه:** `tests/test_alpha_3_queue_backoff.py`، موارد جدید `tests/test_site_public_api.py` و `tests/test_site_browser.py`.
-- **CI نهایی:** static/reflow/compile، ماتریس Python 3.11–3.13، Playwright، Windows، benchmarkها، بار ۵۰/۱۰۰ مشتری، beta fault simulations، Ubuntu 24.04 systemd/Gunicorn/Nginx و backup/restore smoke، ساخت و بررسی ZIP موفق‌اند. macOS تنها gate داخلی باقی‌مانده است؛ job تازه `158140879162` در صف است و پس از تخصیص runner باید اجرا و ارزیابی شود.
-- **فایل محافظت‌شده:** `wifiyar/selftest.py` با SHA `01dfe293d67dadb983cfba238a0af2c3d28f2091` دقیقاً با مبنای `alpha-2.9.2.1` یکسان است.
-- **تصمیم‌های باز مالک:** R-203 و B324 (fallback MD5 برای RouterOS قدیمی‌تر از 6.43). سیاست قفل IP کارکنان تصمیم D انتخاب‌شدهٔ مالک است و باز نیست.
-- **پذیرش بیرونی BLOCKED تا زمان تأمین محیط:** MikroTik فیزیکی، gateway sandbox واقعی، VPS عمومی و دامنه/HTTPS، WireGuard، captive portal روی گوشی واقعی و URL عمومی staging برای TinyFish.
+- **شاخهٔ کاری فعلی:** `alpha-3.0.1`؛ شاخه از commit `8ca5bab6b79a29aa4edbd286b4bd8258adeae90b` روی `alpha-3` ساخته شده است. پوشهٔ پروژه برای سازگاری با working-directory در CI همچنان `WiFiYar-alpha-2.9.1/` است.
+- **نسخهٔ کد:** `alpha-3.0.1` در `wifiyar/__init__.py`. این یک کاندیدای توسعه/اصلاحی است، نه tag یا release منتشرشده.
+- **اصلاح اصلی BA-301:** `branch_access()` ابتدا وجود رکورد را با lookup ثابت `_BRANCH_LOOKUPS` بررسی می‌کند و فقط سپس scope شعبه را اعمال می‌کند. owner و API-key همچنان به همهٔ رکوردهای موجود دسترسی سراسری دارند؛ شناسه‌های ناموجود دیگر از guard عبور نمی‌کنند.
+- **اصلاح BA-302:** خطای `AccountError` در مسیر فعال/غیرفعال‌سازی کارمند، از جمله race حذف هم‌زمان، با پاسخ 404 مدیریت می‌شود.
+- **تست‌های تازه:** `tests/test_api_branch_access.py` شامل شش regression برای شناسهٔ ناموجود، عدم side effect صف، API-key، owner شعبه، race و دسترسی معتبر؛ `tests/test_version.py` شناسهٔ نسخهٔ `alpha-3.0.1` را قفل می‌کند.
+- **شاهد TDD:** تست قرمز پیش از اصلاح، چهار شکست از پنج تست اولیه را ثبت کرد. پس از اصلاح، ۵/۵ تست اولیه PASS شدند. اجرای گسترده‌تر شامل تست‌های جدید، کل `test_branch_isolation` و تست چرخهٔ API-key در run [51206034224](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/51206034224) با **۳۰ تست PASS و صفر شکست** تمام شد. این run پیش از ساخت شاخهٔ نسخهٔ اصلاحی، روی کد پایهٔ همان اصلاح انجام شده است؛ اجرای مجدد روی commit نهایی `alpha-3.0.1` باید جداگانه تأیید شود.
+- **workflow هدفمند:** `.github/workflows/alpha-3-branch-access.yml` اکنون برای شاخهٔ `alpha-3.0.1` هم فعال است و تست‌های branch access، branch isolation، API-key و version را اجرا می‌کند.
+- **CI کامل Alpha 3:** run [51194785040](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/51194785040) بیشتر jobهای Linux، Windows، Browser، static، benchmark، load، زیرساخت و archive را با موفقیت گذراند؛ نتیجهٔ کل workflow سبز نبود.
+- **macOS:** job ID `158140879162` در run کامل قبلی با نتیجهٔ `cancelled` پایان یافت. این نتیجه PASS نیست؛ gate مک همچنان تأییدنشده است و برای اعلام نسخهٔ کاملاً پذیرفته‌شده باید job واقعاً اجرا و موفق شود.
+- **پذیرش بیرونی BLOCKED/NOT RUN تا تأمین محیط واقعی:** MikroTik فیزیکی، درگاه واقعی یا sandbox رسمی، VPS عمومی Ubuntu 24.04، دامنه/HTTPS، WireGuard، captive portal روی گوشی واقعی و QA زندهٔ TinyFish.
+- **فایل محافظت‌شده:** `wifiyar/selftest.py` در batch قبلی Alpha 3 دست‌نخورده ماند؛ در تغییرهای این نسخه نیز ویرایش نشده است.
+- **تصمیم‌های باز مالک:** R-203 و B324 (fallback MD5 برای RouterOS قدیمی‌تر از 6.43). سیاست قفل IP کارکنان همچنان تصمیم D انتخاب‌شدهٔ مالک است و باز نیست.
+- **محدودیت انتشار:** هیچ merge به `main`، tag، GitHub Release یا deployment برای `alpha-3.0.1` انجام نشده است.
+
+گزارش جزئیات: [`CHANGELOG_ALPHA_3_0_1_FA.md`](CHANGELOG_ALPHA_3_0_1_FA.md). برنامهٔ اصلی Alpha 3 و سابقهٔ gateها: [`docs/ALPHA_3_PLAN_FA.md`](docs/ALPHA_3_PLAN_FA.md).
