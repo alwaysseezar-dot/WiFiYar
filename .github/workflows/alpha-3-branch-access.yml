@@ -48,5 +48,5 @@ jobs:
           python -m unittest \
             tests.test_api_branch_access \
             tests.test_branch_isolation \
-            tests.test_security_rbac.RBAC.test_api_key_lifecycle \
+            tests.test_security_rbac.Hardening.test_api_key_lifecycle \
             -v
