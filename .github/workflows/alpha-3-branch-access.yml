@@ -1,0 +1,47 @@
+name: WiFiYar Alpha 3 - branch access regressions
+
+on:
+  push:
+    branches:
+      - alpha-3
+    paths:
+      - ".github/workflows/alpha-3-branch-access.yml"
+      - "WiFiYar-alpha-2.9.1/wifiyar/web/api_common.py"
+      - "WiFiYar-alpha-2.9.1/wifiyar/web/api_customers.py"
+      - "WiFiYar-alpha-2.9.1/tests/test_api_branch_access.py"
+  pull_request:
+    branches:
+      - alpha-3
+    paths:
+      - ".github/workflows/alpha-3-branch-access.yml"
+      - "WiFiYar-alpha-2.9.1/wifiyar/web/api_common.py"
+      - "WiFiYar-alpha-2.9.1/wifiyar/web/api_customers.py"
+      - "WiFiYar-alpha-2.9.1/tests/test_api_branch_access.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  branch-access-regression:
+    name: Ubuntu 24.04 / Python 3.12 (branch-access regressions only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: WiFiYar-alpha-2.9.1
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: WiFiYar-alpha-2.9.1/requirements-lock.txt
+      - name: Install locked dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+      - name: Run only branch-access regression tests
+        run: python -m unittest tests.test_api_branch_access -v
