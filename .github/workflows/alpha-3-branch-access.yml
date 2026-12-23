@@ -1,14 +1,17 @@
-name: WiFiYar Alpha 3 - branch access regressions
+name: WiFiYar Alpha 3.0.1 - focused regressions
 
 on:
   push:
     branches:
       - alpha-3
+      - alpha-3.0.1
     paths:
       - ".github/workflows/alpha-3-branch-access.yml"
       - "WiFiYar-alpha-2.9.1/wifiyar/web/api_common.py"
       - "WiFiYar-alpha-2.9.1/wifiyar/web/api_customers.py"
       - "WiFiYar-alpha-2.9.1/tests/test_api_branch_access.py"
+      - "WiFiYar-alpha-2.9.1/tests/test_version.py"
+      - "WiFiYar-alpha-2.9.1/wifiyar/__init__.py"
   pull_request:
     branches:
       - alpha-3
@@ -24,7 +27,7 @@ permissions:
 
 jobs:
   branch-access-regression:
-    name: Ubuntu 24.04 / Python 3.12 (branch-access regressions only)
+    name: Ubuntu 24.04 / Python 3.12 (focused regressions)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -43,10 +46,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements-lock.txt
-      - name: Run branch-access and related authorization regressions
+      - name: Run branch-access, authorization, and version regressions
         run: |
           python -m unittest \
             tests.test_api_branch_access \
+            tests.test_version \
             tests.test_branch_isolation \
             tests.test_security_rbac.Hardening.test_api_key_lifecycle \
             -v
