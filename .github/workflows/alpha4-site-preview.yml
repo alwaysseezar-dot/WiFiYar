@@ -5,7 +5,7 @@ on:
     branches:
       - alpha_4_site_preview
     paths:
-      - "site/pi-cafe-reservation/**"
+      - "WiFiYar-alpha-4-site.zip"
       - ".github/workflows/alpha4-site-preview.yml"
   workflow_dispatch:
 
@@ -29,8 +29,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p dist
-          cp -R site/pi-cafe-reservation/. dist/
+          mkdir -p dist .preview-source
+          test -s WiFiYar-alpha-4-site.zip
+          unzip -q WiFiYar-alpha-4-site.zip -d .preview-source
+
+          # Build only from the site folder INSIDE the uploaded ZIP archive.
+          # Do not use the repository's loose site/ directory as a source.
+          SITE_ROOT=".preview-source/WiFiYar-alpha-3.0.2/WiFiYar-alpha-3.0.2/WiFiYar-alpha-2.9.1/site/pi-cafe-reservation"
+          test -f "$SITE_ROOT/index.html"
+          test -f "$SITE_ROOT/app.js"
+          test -f "$SITE_ROOT/config.js"
+          test -f "$SITE_ROOT/floorplan.jpg"
+          cp -R "$SITE_ROOT"/. dist/
+
+          {
+            echo "source_archive=WiFiYar-alpha-4-site.zip"
+            echo "archive_sha256=$(sha256sum WiFiYar-alpha-4-site.zip | cut -d " " -f 1)"
+            echo "archive_internal_site_path=$SITE_ROOT"
+          } > dist/preview-source.txt
 
           python - <<'PY'
           from pathlib import Path
