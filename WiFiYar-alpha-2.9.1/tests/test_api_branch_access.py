@@ -12,6 +12,9 @@ class BranchAccessMissingRows(unittest.TestCase):
         self.owner_id = self.e.add_staff("global-owner", "owner", branch_id=None)
         self.owner = self.e.client()
         self.owner.staff_login("global-owner")
+        self.e.add_staff("branch-owner", "owner", branch_id=1)
+        self.branch_owner = self.e.client()
+        self.branch_owner.staff_login("branch-owner")
 
     def tearDown(self):
         self.e.close()
@@ -69,6 +72,21 @@ class BranchAccessMissingRows(unittest.TestCase):
             )
 
         self.assertEqual(response.status_code, 404, response.get_data(as_text=True))
+
+    def test_branch_scoped_owner_still_gets_404_for_unknown_router_and_staff(self):
+        router_response = self.branch_owner.jpost(
+            "/api/v1/routers/999999/sync", {}
+        )
+        staff_response = self.branch_owner.jpost(
+            "/api/v1/staff/999999/active", {"active": False}
+        )
+
+        self.assertEqual(
+            router_response.status_code, 404, router_response.get_data(as_text=True)
+        )
+        self.assertEqual(
+            staff_response.status_code, 404, staff_response.get_data(as_text=True)
+        )
 
     def test_global_owner_can_still_sync_an_existing_router(self):
         response = self.owner.jpost(
