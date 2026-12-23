@@ -128,7 +128,7 @@ def customer_kick(aid):
         branch_id=_bs()
     )
     flash("قطع شد.", "success")
-    return redirect(request.referrer or url_for("admin.sessions"))
+    return redirect(url_for("admin.sessions"))
 
 @bp.post("/devices/<int:did>/block")
 @staff_page("devices.manage")
