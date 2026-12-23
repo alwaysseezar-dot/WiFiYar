@@ -15,11 +15,14 @@ on:
   pull_request:
     branches:
       - alpha-3
+      - alpha-3.0.1
     paths:
       - ".github/workflows/alpha-3-branch-access.yml"
       - "WiFiYar-alpha-2.9.1/wifiyar/web/api_common.py"
       - "WiFiYar-alpha-2.9.1/wifiyar/web/api_customers.py"
       - "WiFiYar-alpha-2.9.1/tests/test_api_branch_access.py"
+      - "WiFiYar-alpha-2.9.1/tests/test_version.py"
+      - "WiFiYar-alpha-2.9.1/wifiyar/__init__.py"
   workflow_dispatch:
 
 permissions:
