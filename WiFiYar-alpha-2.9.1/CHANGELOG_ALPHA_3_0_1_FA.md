@@ -22,7 +22,8 @@
 - `tests/test_api_branch_access.py` شش حالت را پوشش می‌دهد: router ناموجود و نبود side effect در صف، staff ناموجود، API-key بدون scope با customer ID ناموجود، caller دارای scope شعبه، race در به‌روزرسانی staff و حفظ امکان sync برای router معتبر.
 - `tests/test_version.py` شناسهٔ `alpha-3.0.1` را قفل می‌کند.
 - تست قرمز پیش از اصلاح، چهار شکست از پنج مورد را بازتولید کرد.
-- پس از اصلاح، پنج تست اولیه PASS شدند. سپس اجرای هدفمند شامل تست‌های تازه، کل `test_branch_isolation` و تست چرخهٔ API-key با **۳۰ تست PASS و صفر شکست** پایان یافت (run `51206034224`). اجرای نهایی روی شاخهٔ `alpha-3.0.1` نیز باید از workflow همین شاخه تأیید شود.
+- پس از اصلاح، پنج تست اولیه PASS شدند. اجرای نهایی روی شاخهٔ `alpha-3.0.1` در run [51206568780](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/51206568780)، commit `a67bb5e63f91e2b71421c69ef28123e81024aa91`، شامل ۶ regression API، یک تست نسخه، ۲۳ تست branch isolation و یک تست چرخهٔ API-key بود: **۳۱ تست PASS و صفر شکست**.
+- شش commit پس از اجرای موفق، فقط README/STATUS/plan/changelog و trigger workflow کامل را تغییر داده‌اند؛ فایل‌های برنامه و تست‌ها از زمان PASS تغییر نکرده‌اند.
 
 ## وضعیت پذیرش
 
