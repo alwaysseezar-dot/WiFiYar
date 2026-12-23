@@ -331,11 +331,9 @@ def create_app(overrides=None, adapter_factory=None, gateway=None, env=None):
     def _overflow(e):
         """A number in the request is too large to store (e.g. 10**30 as an amount or an id): a bad request, not a server error."""
         app.logger.warning(
-            "number out of range request_id=%s %s %s: %s",
+            "number out of range request_id=%s error_type=%s",
             g.get("request_id"),
-            request.method,
-            request.path,
-            e
+            type(e).__name__
         )
         if request.path.startswith("/api/"):
             return _json_err(422, "invalid_input", "A number is out of the allowed range")
