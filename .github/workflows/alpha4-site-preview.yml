@@ -44,7 +44,7 @@ jobs:
 
           {
             echo "source_archive=WiFiYar-alpha-4-site.zip"
-            echo "archive_sha256=$(sha256sum WiFiYar-alpha-4-site.zip | cut -d " " -f 1)"
+            echo "archive_sha256=$(sha256sum WiFiYar-alpha-4-site.zip | cut -d ' ' -f 1)"
             echo "archive_internal_site_path=$SITE_ROOT"
           } > dist/preview-source.txt
 
@@ -72,15 +72,13 @@ jobs:
           if marker not in html:
               raise SystemExit("Could not find the expected preview notice insertion point.")
           html = html.replace(marker, notice, 1)
-          scripts = '<script src="config.js"></script><script src="app.js"></script>'
-          replacement = (
-              '<script src="config.js"></script>'
-              '<script src="preview-api.js"></script>'
-              '<script src="app.js"></script>'
-          )
-          if scripts not in html:
-              raise SystemExit("Could not find the expected script insertion point.")
-          index.write_text(html.replace(scripts, replacement, 1), encoding="utf-8")
+          import re
+          app_script = re.search(r"""<script\b[^>]*\bsrc=["'][^"']*app\.js(?:\?[^"']*)?["'][^>]*>\s*</script>""", html, re.I)
+          if not app_script:
+              raise SystemExit("Could not locate the app.js script in the archive's index.html.")
+          insertion = '<script src="preview-api.js"></script>\\n'
+          html = html[:app_script.start()] + insertion + html[app_script.start():]
+          index.write_text(html, encoding="utf-8")
           PY
 
           cat > dist/preview-api.js <<'EOF'
