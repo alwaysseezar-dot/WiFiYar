@@ -227,16 +227,31 @@ jobs:
   ubuntu-deployment-smoke:
     name: Ubuntu 24.04 (installer, service and VPS self-test smoke)
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update
-      - run: sudo apt-get install -y systemd shellcheck nginx rsync
+      - run: sudo apt-get install -y systemd shellcheck nginx rsync python3-venv
       - name: Check installer and deployment shell
         run: |
           bash -n deploy/install-server.sh
           shellcheck -S error deploy/install-server.sh
           bash deploy/install-server.sh --help
+      - name: Prepare actual service execution paths for systemd validation
+        run: |
+          set -euo pipefail
+          sudo useradd --system --home-dir /opt/wifiyar --create-home --shell /usr/sbin/nologin wifiyar
+          sudo install -d -o wifiyar -g wifiyar -m 750 /opt/wifiyar /var/lib/wifiyar /var/lib/wifiyar/backups
+          sudo install -d -o root -g wifiyar -m 750 /etc/wifiyar
+          sudo touch /etc/wifiyar/wifiyar.env
+          sudo chown root:wifiyar /etc/wifiyar/wifiyar.env
+          sudo chmod 640 /etc/wifiyar/wifiyar.env
+          sudo -u wifiyar python3 -m venv /opt/wifiyar/venv
+          sudo -u wifiyar /opt/wifiyar/venv/bin/python -m pip install --upgrade pip
+          sudo -u wifiyar /opt/wifiyar/venv/bin/pip install -r requirements-lock.txt
+          sudo -u wifiyar /opt/wifiyar/venv/bin/pip check
+          sudo rsync -a --exclude='.git/' ./ /opt/wifiyar/
+          sudo chown -R wifiyar:wifiyar /opt/wifiyar
       - name: Check service definitions and Nginx syntax
         run: |
           sudo systemd-analyze verify deploy/wifiyar-web.service deploy/wifiyar-worker.service
