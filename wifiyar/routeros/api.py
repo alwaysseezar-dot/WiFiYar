@@ -5,6 +5,11 @@ class RouterOSError(Exception):
     pass
 class RouterOSConnectionError(RouterOSError):
     pass
+class RouterOSOutcomeUnknown(RouterOSConnectionError):
+    def __init__(self, command):
+        """A non-read command may have taken effect although its response was lost."""
+        self.command = command
+        super().__init__(f"RouterOS command {command!r} may have executed; its response was lost")
 class RouterOSTrap(RouterOSError):
     def __init__(self, message, category=None):
         """Keep the router's error message and its category."""

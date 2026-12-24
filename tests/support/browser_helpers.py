@@ -73,12 +73,15 @@ class BrowserHelpers:
         return p
 
     def slot(self, code, hhmm):
-        i = (int(hhmm[:2]) - 8) * 2 + (1 if hhmm[3:] == "30" else 0)
+        i = (int(hhmm[:2]) - 10) * 2 + (1 if hhmm[3:] == "30" else 0)
         return f'.slot[data-code="{code}"][data-i="{i}"]'
 
     def pick(self, p, code, start, end_last_slot):
-        p.click(self.slot(code, start))
-        p.click(self.slot(code, end_last_slot))
+        for hhmm in (start, end_last_slot):    # centre it first: the sticky header and name column can lie over a cell
+            p.eval_on_selector(
+                self.slot(code, hhmm), "e => e.scrollIntoView({block: 'center', inline: 'center'})"
+            )
+            p.click(self.slot(code, hhmm))
 
     def open_booking_form(self, p, code="s6", start="18:00", end_last_slot="19:30"):
         """Pick the range and open the booking form (the modal)."""

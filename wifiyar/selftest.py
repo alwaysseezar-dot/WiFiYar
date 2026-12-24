@@ -393,7 +393,7 @@ def _sec0_vps(ctx, host, port):
             "Without it the backups die with the server's disk.", S)
     st, d = security.check_key_fingerprint(ctx.conn, cfg.SECRET_KEY)
     rep.add("secret_key", "SECRET_KEY is the one used so far", "ok" if st == "ok" else "warn", str(d or "same key"),
-            "Restore the old key from the backup of .env, or tell customers their unused tokens must be reissued.", S)
+            "Restore the old key from the backup of .env; if the change was on purpose, tell customers their unused tokens must be reissued and run: python -m wifiyar.cli accept-key --yes", S)
 
 
 # ================================================================ 1. router + network
@@ -646,7 +646,7 @@ def sec2(ctx):
         if ctx.vps and sid == "admin" and code == 200:
             # from the server itself the panel should be closed; open means the address list does not apply
             rep.add("http_admin", f"GET {path}", "warn", "HTTP 200: the panel answers this address",
-                    "Check ADMIN_ALLOW / the nginx allow list: only the cafe's fixed IP may open /admin.", S)
+                    "Check ADMIN_ALLOW / the nginx allow list: only localhost, the WireGuard network and an address guests cannot use may open /admin (never the cafe's own public IP).", S)
             continue
         rep.add(
             "http_" + sid,

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 440" role="img" aria-labelledby="t d">
+<title id="t">بازسازی تصویری نانوایی مصر باستان</title><desc id="d">تنور، قالب‌های نان و شیرینی و ظروف سفالی با الهام از هنر مصر باستان</desc>
+<defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#d9b780"/><stop offset="1" stop-color="#8d5739"/></linearGradient><linearGradient id="clay" x2="0" y2="1"><stop stop-color="#c87543"/><stop offset="1" stop-color="#7e3e2e"/></linearGradient></defs>
+<rect width="640" height="440" rx="18" fill="#241b14"/><rect x="22" y="22" width="596" height="396" rx="13" fill="url(#bg)" stroke="#e8cb91" stroke-width="3"/>
+<path d="M50 329h540v45H50z" fill="#6c3e2a"/><path d="M95 320q15-115 105-115t105 115z" fill="#9c5b37" stroke="#f2d5a0" stroke-width="7"/><path d="M128 313q10-70 72-70t72 70z" fill="#3d241b"/>
+<path d="M285 330q22-95 110-95t110 95z" fill="url(#clay)" stroke="#f1d29a" stroke-width="6"/><path d="M316 317q12-55 79-55t79 55z" fill="#4a271b"/>
+<g fill="#d68b45" stroke="#7c402d" stroke-width="5"><ellipse cx="170" cy="145" rx="63" ry="25"/><ellipse cx="318" cy="137" rx="69" ry="27"/><ellipse cx="467" cy="147" rx="64" ry="25"/></g><g fill="#f2c77c"><path d="M130 145q40-32 80 0-40 23-80 0"/><path d="M275 137q43-37 86 0-43 26-86 0"/><path d="M428 147q40-33 79 0-39 24-79 0"/></g>
+<g fill="#7e3e2e"><path d="M67 70h506v13H67z"/><path d="M74 89h10v255H74zM556 89h10v255h-10z"/></g><g fill="#f7e2bb" font-family="serif" font-size="24" text-anchor="middle"><text x="320" y="55">نانوایی و شیرینی‌پزی در مصر باستان</text></g>
+<g stroke="#f2d5a0" stroke-width="4" fill="none"><path d="M105 95l22 33M535 95l-22 33M300 190l20 22 20-22"/></g>
+</svg>

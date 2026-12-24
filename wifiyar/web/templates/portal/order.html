@@ -1,9 +1,12 @@
 {% extends "portal/base.html" %}{% block body %}{# Café menu and online order. Payment is taken in full before the kitchen sees the order. #}
+<header class="cafe-order-header"><a class="cafe-order-brand" href="{{ cfg.SITE_ORIGINS[0] if cfg.SITE_ORIGINS else '/' }}"><img src="/static/mark.webp" alt="" width="48"><b>کافه پای</b><small>فضای اشتراکی</small></a><nav><a href="{{ cfg.SITE_ORIGINS[0] if cfg.SITE_ORIGINS else '/' }}">رزرو فضای کار</a><a href="/order" aria-current="page">منو و سفارش</a></nav></header>
+<div class="cafe-order-title"><span>PI CAFE · MENU</span><h1>منوی کافه پای</h1><p>از منوی روز انتخاب کن، تعداد را مشخص کن و سفارش را ثبت کن.</p></div>
 <div class="card"><h2>سفارش از کافه</h2>
 {% if not open %}<div class="flash error">{{ closed_msg }}</div>{% else %}<p class="hint">سفارش را انتخاب کنید و آنلاین پرداخت کنید. بعد از پرداخت، شمارهٔ سفارش و نام شما نمایش داده می‌شود و سفارش آماده روی پیشخان گذاشته می‌شود. زمان تقریبی آماده‌سازی: حدود {{ prep }} دقیقه.</p>{% endif %}
 {% if error %}<div class="flash error">{{ error }}</div>{% endif %}</div>
 <form method="post" action="/order" id="order-form" data-currency="{{ cfg.CURRENCY_LABEL }}">{{ csrf_field() }}<input type="hidden" name="idem" value="{{ idem }}">
-{% for cat, rows in groups %}<div class="card"><h3>{{ cat }}</h3>
+<nav class="cats" aria-label="دسته‌های منو">{% for cat, rows in groups %}<a href="#cat{{ loop.index }}">{{ cat }}</a>{% endfor %}</nav>
+{% for cat, rows in groups %}<div class="card cat" id="cat{{ loop.index }}"><h3>{{ cat }}</h3>
 {% for m in rows %}<div class="mrow{{ ' soldout' if m.sold_out }}"><div class="mname">{{ m.name }}<small>{{ m.price|money }} {{ cfg.CURRENCY_LABEL }}</small></div>
 {% if m.sold_out %}<span class="tag">تمام شد</span>{% else %}<div class="stepper"><button type="button" class="step" data-d="-1" aria-label="کم">−</button><input class="qty ltr" type="number" inputmode="numeric" min="0" max="10" name="qty_{{ m.id }}" value="{{ form.get('qty_' ~ m.id, 0) or 0 }}" data-price="{{ m.price }}"><button type="button" class="step" data-d="1" aria-label="زیاد">+</button></div>{% endif %}</div>{% endfor %}</div>
 {% else %}<div class="card"><p>منو هنوز تکمیل نشده است.</p></div>{% endfor %}

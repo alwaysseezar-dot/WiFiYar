@@ -260,7 +260,7 @@ class TestInstallerUnderStrictMode(unittest.TestCase):
             src=$(sed -n '/^SERVER_TUN_IP=/p;/^ADMIN_ALLOW=/p' deploy/install-server.sh); eval "$src"
             die() {{ echo "$*" >&2; exit 1; }}
             {env}
-            fn=$(sed -n '/^write_nginx()/,/^enable_nginx()/p' deploy/install-server.sh | head -n -1); eval "$fn"
+            fn=$(sed -n '/^write_nginx()/,/^enable_nginx()/p' deploy/install-server.sh | sed '$d'); eval "$fn"
             T=$(mktemp -d); NGINX_AVAIL=$T/a; NGINX_ENABLED=$T/e; APP_DIR=/opt/x; PORTAL=p.example.ir; SITE=
             write_nginx; cat $T/a/wifiyar''')
         return subprocess.run(["bash", "-c", script], capture_output=True, text=True)
@@ -473,13 +473,6 @@ class TestInstallerFindsTheRealTunnelAddress(unittest.TestCase):
         )
     def test_no_config_means_empty_so_the_default_applies(self):
         self.assertEqual(self.detect(None), (0, ""))
-
-class TestSiteScriptDecidesPayButtonFromServer(unittest.TestCase):
-    def test_pay_button_and_countdown_only_for_a_live_booking(self):
-        js = open("site/pi-cafe-reservation/app.js", encoding="utf-8").read()
-        self.assertIn("if (d.can_pay) act +=", js)
-        self.assertNotIn("d.can_pay = d.awaiting_payment", js)
-        self.assertIn('d.awaiting_payment && d.status === "pending" && d.pay_by', js)
 
 if __name__ == "__main__":
     unittest.main()

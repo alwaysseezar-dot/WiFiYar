@@ -56,11 +56,11 @@ class TestEngine(Base):
         )
 
     def test_time_window_percent_and_absolute(self):
-        self.rule(from_time="08:00", to_time="12:00", value=-20, name="صبح")
+        self.rule(from_time="10:00", to_time="12:00", value=-20, name="صبح")
         self.rule(from_time="18:00", to_time="22:00", mode="price", value=250000, name="عصر")
         d = self.day(2)
         self.assertEqual(
-            (self.amount("a", d, "09:00"), self.amount("a", d, "14:00"), self.amount("a", d, "19:00")),
+            (self.amount("a", d, "10:00"), self.amount("a", d, "14:00"), self.amount("a", d, "19:00")),
             (80000, 100000, 250000)
         )
         self.assertEqual(
@@ -134,7 +134,7 @@ class TestGridAndConfig(Base):
         d = self.day(5)
         self.rule(days="5", from_time="18:00", to_time="23:00", value=50, name="پنجشنبه شب")
         g = self.site.get(f"/api/v1/public/day?date={d}").get_json()["data"]
-        self.assertEqual((g["weekday"], g["slot_minutes"], g["open_time"]), ("پنجشنبه", 30, "08:00"))
+        self.assertEqual((g["weekday"], g["slot_minutes"], g["open_time"]), ("پنجشنبه", 30, "10:00"))
         a = next(r for r in g["resources"] if r["code"] == "a")
         by = {s["local"]: s for s in a["slots"]}
         self.assertEqual(

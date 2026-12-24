@@ -8,7 +8,8 @@ os.chdir(ROOT)
 sys.path.insert(0, ROOT)
 
 def modname(path):
-    return path[:-3].replace("/", ".").replace(".__init__", "")
+    """Convert either POSIX or Windows file paths to a dotted Python module name."""
+    return path.replace("\\", "/")[:-3].replace("/", ".").replace(".__init__", "")
 
 def toplevel(tree):
     names = set()
@@ -36,6 +37,40 @@ def toplevel(tree):
                         names.add((a.asname or a.name).split(".")[0])
     return names
 
+def import_target(module, path, node):
+    """Resolve the module named by an ImportFrom AST node."""
+    pkg = module if path.endswith("__init__.py") else module.rsplit(".", 1)[0]
+    parts = pkg.split(".")
+    if node.level:
+        parts = parts[: len(parts) - (node.level - 1)]
+        return ".".join(parts + ([node.module] if node.module else []))
+    return node.module or ""
+
+
+def star_exports(tree, names):
+    """Names made available by star import, respecting a literal or dynamic __all__."""
+    all_value = None
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == "__all__" for target in node.targets
+        ):
+            all_value = node.value
+        elif (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == "__all__"
+        ):
+            all_value = node.value
+    if isinstance(all_value, (ast.List, ast.Tuple, ast.Set)):
+        return {
+            item.value for item in all_value.elts
+            if isinstance(item, ast.Constant) and isinstance(item.value, str)
+        }
+    if isinstance(all_value, ast.ListComp):
+        # The project uses [name for name in globals() if not name.startswith("__")].
+        return {name for name in names if not name.startswith("__")}
+    return {name for name in names if not name.startswith("_")}
+
 def check_names():
     trees = {
         modname(f): (
@@ -43,6 +78,23 @@ def check_names():
         ) for f in glob.glob("wifiyar/**/*.py", recursive=True)
     }
     tops = {m: toplevel(t) for m, (f, t) in trees.items()}
+    star_sources = {m: set() for m in trees}
+    for m, (f, tree) in trees.items():
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and any(a.name == "*" for a in node.names):
+                target = import_target(m, f, node)
+                if target in trees:
+                    star_sources[m].add(target)
+    # Resolve local star imports to a fixed point so facade modules can re-export
+    # names that are themselves imported from other local modules.
+    changed = True
+    while changed:
+        changed = False
+        for module, sources in star_sources.items():
+            before = len(tops[module])
+            for source in sources:
+                tops[module].update(star_exports(trees[source][1], tops[source]))
+            changed = changed or len(tops[module]) != before
     problems = set()
     for m, (f, tree) in trees.items():
         bound = set(dir(builtins)) | {"__file__", "__name__"}
@@ -68,20 +120,18 @@ def check_names():
                 bound.add(n.name)
             elif isinstance(n, (ast.Global, ast.Nonlocal)):
                 bound.update(n.names)
+        for source in star_sources[m]:
+            bound.update(star_exports(trees[source][1], tops[source]))
         for n in ast.walk(tree):
             if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id not in bound:
                 problems.add((f, n.lineno, "undefined name " + n.id))
         alias = {}
         for n in ast.walk(tree):
             if isinstance(n, ast.ImportFrom):
-                pkg = m if f.endswith("__init__.py") else m.rsplit(".", 1)[0]
-                parts = pkg.split(".")
-                if n.level:
-                    parts = parts[: len(parts) - (n.level - 1)]
-                    full = ".".join(parts + ([n.module] if n.module else []))
-                else:
-                    full = n.module or ""
+                full = import_target(m, f, n)
                 for a in n.names:
+                    if a.name == "*":
+                        continue
                     cand = (full + "." + a.name).strip(".")
                     if cand in trees:
                         alias.setdefault(a.asname or a.name, set()).add(cand)

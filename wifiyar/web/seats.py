@@ -204,8 +204,11 @@ def seats_receipt(sid):
     cfg = wy().cfg
     steps = json.loads(s["breakdown"] or "[]")
     rates = sorted({(b["rate"], b.get("rule")) for b in steps}, key=lambda x: x[0])
+    orders = g.conn.execute(
+        "SELECT o.* FROM food_orders o JOIN seat_orders l ON l.order_id=o.id WHERE l.session_id=?", (sid,)).fetchall()
     return render_template(
         "admin/seat_receipt.html",
+        orders=orders,
         s=s,
         start=seats.local_hm(cfg, s["started_at"]),
         end=seats.local_hm(cfg, s["ended_at"]),

@@ -1,4 +1,4 @@
 <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ cfg.BRAND }}</title><link rel="stylesheet" href="/static/app.css"></head>{# Layout of the guest Wi-Fi pages (phone first, no staff menu). Flash messages are shown here. #}
-<body class="portal"><div class="wrap narrow"><h1 class="brand">{{ cfg.BRAND }}</h1>
+<body class="portal{% if request.endpoint in ('order.order_page', 'order.order_submit', 'order.order_status', 'order.order_state') %} cafe-order{% endif %}"><div class="wrap narrow"><h1 class="brand">{{ cfg.BRAND }}</h1>
 {% for c,m in get_flashed_messages(with_categories=true) %}<div class="flash {{ c }}">{{ m }}</div>{% endfor %}
 {% block body %}{% endblock %}</div>{% block scripts %}{% endblock %}</body></html>

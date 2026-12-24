@@ -1,0 +1,21 @@
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#19160e;color:#f3ead8;font:15px Tahoma,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:8px 12px}a{color:#e4b458}
+button,select,input{font:inherit;min-height:44px;border-radius:8px;border:1px solid #c99a3a;background:#2a2517;color:inherit;padding:4px 10px}
+.map{position:relative;direction:ltr;margin:auto;width:min(100%,calc((100vh - 70px)*1.34))}.map img{width:100%;display:block}
+/* a small see-through ring around the number printed on the plan, so the chairs stay visible.
+   green: free for the chosen time; amber: booked before that; red: occupied. ::after keeps it easy to tap */
+.pin{position:absolute;transform:translate(-50%,-50%);width:clamp(28px,4.4%,46px);aspect-ratio:1;min-height:0;padding:0;border-radius:50%;background:transparent;border:3px solid #c77c00;direction:rtl}
+.pin::after{content:"";position:absolute;inset:-8px}
+.pin.free{border-color:#17804d}.pin.busy{border-color:#b3243b;background:#b3243b55}
+.pin b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.chips{position:absolute;top:100%;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:1px;white-space:nowrap;font-size:11px;pointer-events:none}
+.chips>*{background:#19160ee6;border-radius:6px;padding:0 6px}
+section{position:fixed;inset:0 0 0 auto;width:min(420px,100%);overflow:auto;background:#211d12;padding:14px;box-shadow:0 0 30px #000;z-index:5}
+section form{display:flex;flex-direction:column;gap:8px;margin-block:10px}section label{display:flex;justify-content:space-between;align-items:center;gap:8px}
+input[type=number]{width:80px}.stop{background:#e4b458;color:#19130a}.msg,.bills{margin:8px 12px}.msg.error{color:#ffb4a8}
+@media(max-width:720px){.map small{display:none}}
+@media(orientation:portrait){.map{width:100%}}
+fieldset{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}fieldset label{min-height:44px;justify-content:center}input[type=checkbox]{width:22px;min-height:22px}
+.due{display:block;width:calc(100% - 24px);margin:6px 12px;text-align:start;background:#f0a020;border-color:#f0a020;color:#19130a}
+.pin.soon{animation:soon 1s ease-in-out infinite alternate}@keyframes soon{to{box-shadow:0 0 0 7px #f0a020}}
+@media(prefers-reduced-motion:reduce){.pin.soon{animation:none;box-shadow:0 0 0 5px #f0a020}}

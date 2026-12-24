@@ -251,6 +251,8 @@ def close(
         ).fetchone() if shift_id else get_open(conn, drawer_of(staff))
         if not sh:
             raise ShiftError("شیفتی باز نیست.")
+        if staff and staff["branch_id"] is not None and sh["branch_id"] != staff["branch_id"]:
+            raise ShiftError("شیفت پیدا نشد.")
         sm = summary(conn, sh)
         unknown = counted_cash is None or str(counted_cash).strip() == ""
         if unknown and not forced:
@@ -295,7 +297,10 @@ def review(conn, staff, shift_id, comment):
         raise ShiftError("نظر مدیر را بنویسید.")
     with tx(conn):
         sh = get_shift(conn, shift_id)
-        if not sh or sh["status"] != "closed":
+        if (
+            not sh or sh["status"] != "closed"
+            or (staff["branch_id"] is not None and sh["branch_id"] != staff["branch_id"])
+        ):
             raise ShiftError("شیفت پیدا نشد یا هنوز بسته نشده است.")
         conn.execute(
             "UPDATE cash_shifts SET needs_review=0, review_note=?, reviewed_by=?, reviewed_at=? WHERE id=?",
@@ -323,7 +328,7 @@ def list_shifts(conn, staff_id=None, branch_id=None, limit=50, review_only=False
     if staff_id:
         q += " AND (c.staff_id=? OR c.closed_by=?)"
         p += [staff_id, staff_id]
-    if branch_id:
+    if branch_id is not None:
         q += " AND c.branch_id=?"
         p.append(branch_id)
     if review_only:

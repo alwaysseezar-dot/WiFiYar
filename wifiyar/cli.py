@@ -1,6 +1,6 @@
 """Operations CLI:  python -m wifiyar.cli <command>   (run `--help`)."""
 import argparse, getpass, json, os, sqlite3, sys
-from . import db, util, audit, backup, routers, secrets_store
+from . import db, util, audit, backup, routers, secrets_store, security
 from .config import Config
 from .services import accounts, plans
 
@@ -77,6 +77,10 @@ def main(argv=None):
         "--cleanup", action="store_true", help="only remove leftover zz_selftest_* users from the router"
     )
     s = sub.add_parser("backup")
+    s = sub.add_parser(
+        "accept-key", help="after changing SECRET_KEY on purpose: stop the health warning (needs --yes)"
+    )
+    s.add_argument("--yes", action="store_true")
     s = sub.add_parser("restore")
     s.add_argument("file")
     s.add_argument("--yes", action="store_true")
@@ -208,6 +212,15 @@ def main(argv=None):
                 print("skip", d["code"], e)
     elif a.cmd == "backup":
         print(json.dumps(backup.create(cfg, "manual", c), indent=2))
+    elif a.cmd == "accept-key":
+        if not a.yes:
+            sys.exit("refusing without --yes. This tells the system the new SECRET_KEY is intended: unused tokens and "
+                     "login codes made with the old key stay unusable (reissue them); nothing else changes.")
+        changed = security.accept_key_fingerprint(c, cfg.SECRET_KEY)
+        audit.log(c, "system.secret_key_accepted", "system", None, {"changed": changed})
+        print(
+            "the current SECRET_KEY is now the accepted one" if changed else "already the accepted key; nothing changed"
+        )
     elif a.cmd == "verify-audit":
         ok, info = audit.verify_chain(c)
         print("INTACT rows=%s" % info if ok else "TAMPERED at id=%s" % info)
@@ -308,18 +321,21 @@ PI_CAFE = [
     # are bookable.
     # The desk by the entrance and the SafeBox have no number and are NOT bookable. Prices below are SAMPLES -
     # set the real ones in the panel.
-    ("s1", "اتاق ۱ (دونفره)", 2, 220000, 330000, "18:00", "22:00", 1, 0, "room", 54.0, 70.5),
-    ("s2", "اتاق ۲ (تک‌نفره)", 1, 150000, 220000, "18:00", "22:00", 1, 0, "room", 71.0, 70.0),
-    ("s3", "اتاق ۳ (تک‌نفره)", 1, 150000, 220000, "18:00", "22:00", 1, 0, "room", 85.5, 70.0),
-    ("s4", "اتاق ۴ (دونفره)", 2, 200000, 300000, "18:00", "22:00", 1, 0, "room", 68.5, 13.5),
-    ("s5", "اتاق ۵ (دونفره)", 2, 200000, 300000, "18:00", "22:00", 1, 0, "room", 48.0, 13.5),
-    ("s6", "اتاق ۶ (۵ نفره)", 5, 250000, 350000, "18:00", "22:00", 1, 0, "room", 18.0, 21.0),
-    ("s7", "میز بزرگ ۷ (سالن)", 11, 1500000, 2200000, "18:00", "23:00", 1, 1, "event", 68.5, 42.0)]
+    ("s1", "اتاق ۱ (دونفره)", 2, 220000, 330000, "18:00", "22:00", 1, 0, "room", 49.3, 77.6),
+    ("s2", "اتاق ۲ (تک‌نفره)", 1, 150000, 220000, "18:00", "22:00", 1, 0, "room", 66.3, 77.6),
+    ("s3", "اتاق ۳ (تک‌نفره)", 1, 150000, 220000, "18:00", "22:00", 1, 0, "room", 80.9, 77.6),
+    ("s4", "اتاق ۴ (دونفره)", 2, 200000, 300000, "18:00", "22:00", 1, 0, "room", 68.6, 7.6),
+    ("s5", "اتاق ۵ (دونفره)", 2, 200000, 300000, "18:00", "22:00", 1, 0, "room", 49.1, 7.6),
+    ("s6", "اتاق ۶ (۵ نفره)", 5, 250000, 350000, "18:00", "22:00", 1, 0, "room", 31.3, 15.4),
+    ("s7", "میز وسط ۷ · انتخاب صندلی", 13, 1500000, 2200000, "18:00", "22:00", 0, 1, "event", 83.4, 45.1)]
+# where the earlier floor plan had them: a space still there was never moved, so it follows the new plan
+_OLD_MAP = {"s1": (54.0, 70.5), "s2": (71.0, 70.0), "s3": (85.5, 70.0), "s4": (68.5, 13.5), "s5": (48.0, 13.5),
+            "s6": (18.0, 21.0), "s7": (68.5, 42.0)}
 # places for WALK-INS only (not on the reservation website). Prices are SAMPLES: set the real ones in the
 # panel. Middle seats are priced per PERSON, the middle table as a whole.
 WALK_IN = [  # code, name, capacity, base/hour, peak/hour, per_person, whole_only
-    ("mid-seat", "صندلی‌های میز وسط (هر نفر)", 10, 40000, 60000, 1, 0),
-    ("mid-table", "میز وسط (کامل)", 10, 250000, 350000, 0, 1)]
+    ("mid-seat", "صندلی‌های میز وسط (هر نفر)", 13, 40000, 60000, 1, 0),
+    ("mid-table", "میز وسط (کامل)", 13, 250000, 350000, 0, 1)]
 # spaces created by earlier seed versions (different numbering; one included the unnumbered entrance desk)
 _OLD_SEED = {"اتاق ۱ · بالا چپ", "اتاق ۲ · بالا میانی", "اتاق ۳ · بالا راست", "اتاق ۴ · پایین چپ",
     "میز کنار ورودی · پایین چپ", "اتاق ۵ · پایین (دونفره)", "اتاق ۵ · پایین میانی",
@@ -343,6 +359,12 @@ def seed_pi_cafe(c):
     for i, (code, name, cap, base, peak, pf, pt, whole, appr, kind, mx, my) in enumerate(PI_CAFE):
         ex = c.execute("SELECT id FROM resources WHERE code=?", (code,)).fetchone()
         if ex:
+            old = _OLD_MAP[code]
+            if code == "s7":
+                c.execute("UPDATE resources SET capacity=13, whole_only=0, name='میز وسط ۷ · انتخاب صندلی' WHERE id=? AND capacity IN (10,11,13) AND whole_only=1",
+                          (ex["id"],))
+            c.execute("UPDATE resources SET map_x=?, map_y=? WHERE id=? AND map_x=? AND map_y=?",
+                      (mx, my, ex["id"], *old))
             c.execute(
                 "UPDATE resources SET map_x=COALESCE(map_x,?), map_y=COALESCE(map_y,?) WHERE id=?",
                 (mx, my, ex["id"])
@@ -357,7 +379,10 @@ def seed_pi_cafe(c):
         )
         n += 1
     for i, (code, name, cap, base, peak, pp, whole) in enumerate(WALK_IN):
-        if c.execute("SELECT 1 FROM resources WHERE code=?", (code,)).fetchone():
+        old_resource = c.execute("SELECT id,capacity FROM resources WHERE code=?", (code,)).fetchone()
+        if old_resource:
+            if code in ("mid-seat", "mid-table") and old_resource["capacity"] == 10:
+                c.execute("UPDATE resources SET capacity=13 WHERE id=?", (old_resource["id"],))
             continue
         rid = c.execute(
             "INSERT INTO resources(code,name,kind,capacity,price_per_hour,per_person,whole_only,walkin_only,sort_order,created_at,updated_at) VALUES(?,?,'desk',?,?,?,?,1,?,?,?)",
