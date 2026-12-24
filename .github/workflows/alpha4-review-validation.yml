@@ -6,6 +6,7 @@ on:
       - alpha-4.0.1
     paths:
       - ".github/ALPHA4_REVIEW_RUN"
+      - ".github/workflows/alpha4-review-validation.yml"
   pull_request:
     branches:
       - alpha-4.0.1
