@@ -413,7 +413,8 @@ jobs:
         run: |
           python - <<'PY'
           from wifiyar import settings, util
-          from wifiyar.services import reservations as resv
+          from wifiyar.services import reservations as resv, accounts, seats
+          from tests.test_floor import TestFloor
           from tests.support.web import WebEnv
           from tests.test_reservation_wallet import TestPayReservationFromCredit
           from tests.test_v5_9_35 import TestPriceAndHours
@@ -547,6 +548,62 @@ jobs:
               )
           finally:
               idem_test.tearDown()
+
+          # 1e) A branch-A cashier must not be able to mutate a branch-B session
+          #     by replaying branch B's globally indexed idempotency key.
+          branch_test = TestFloor()
+          branch_test.setUp()
+          try:
+              conn = branch_test.e.conn
+              branch_b = conn.execute(
+                  "INSERT INTO branches(code,name,created_at) VALUES('proof-b','Proof Branch B',?)",
+                  (util.iso(),)
+              ).lastrowid
+              aid = accounts.create_staff(
+                  conn, branch_test.e.cfg, "proof-a-cash", "Branch A Cashier", "cashier",
+                  "a-very-long-passphrase", branch_id=1, must_change=False
+              )
+              bid = accounts.create_staff(
+                  conn, branch_test.e.cfg, "proof-b-cash", "Branch B Cashier", "cashier",
+                  "a-very-long-passphrase", branch_id=branch_b, must_change=False
+              )
+              staff_a = conn.execute("SELECT * FROM staff WHERE id=?", (aid,)).fetchone()
+              staff_b = conn.execute("SELECT * FROM staff WHERE id=?", (bid,)).fetchone()
+              settings.set_many(
+                  conn, {"chair_booking_enabled": 1, "seat_block_minutes": 60}, "triage-branch-idem"
+              )
+              mid_seat_id = conn.execute(
+                  "SELECT id FROM resources WHERE code='mid-seat'"
+              ).fetchone()["id"]
+              victim, created = seats.start(
+                  conn, branch_test.e.cfg, resource_id=mid_seat_id, people=1, name="Branch B customer",
+                  phone="", note="", staff=staff_b, idem_key="branch-b-private-idem", force=True
+              )
+              assert created and victim["branch_id"] == branch_b
+              conn.execute(
+                  "UPDATE seat_sessions SET chairs='8' WHERE id=?", (victim["id"],)
+              )
+              branch_a_client = branch_test.e.client()
+              branch_a_client.staff_login("proof-a-cash")
+              response = branch_a_client.post(
+                  "/admin/floor/start",
+                  {"resource": mid_seat_id, "chair": ["3"], "planned": "60", "idem": "branch-b-private-idem"}
+              )
+              after = conn.execute(
+                  "SELECT id,branch_id,chairs FROM seat_sessions WHERE id=?", (victim["id"],)
+              ).fetchone()
+              print(
+                  "CROSS_BRANCH_IDEMPOTENT_REPLAY:",
+                  {"http": response.status_code, "session_before_branch": branch_b,
+                   "session_after": dict(after)}
+              )
+              assert after["id"] == victim["id"] and after["branch_id"] == branch_b and after["chairs"] == "3"
+              print(
+                  "::warning::R-005 CONFIRMED: branch-A cashier changed branch-B active session chairs "
+                  "by supplying its idempotency key to the shared walk-in endpoint."
+              )
+          finally:
+              branch_test.tearDown()
 
           # 2) Wallet cancellation test: its fixture books 30 minutes ahead while
           #    the actual default minimum notice is 60 minutes.
