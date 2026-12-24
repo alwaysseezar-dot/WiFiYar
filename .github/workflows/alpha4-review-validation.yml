@@ -215,6 +215,98 @@ jobs:
       - run: python -m pip install -r requirements-lock.txt
       - run: python tools/benchmark_portal.py --devices ${{ matrix.devices }} --rounds 1
 
+  walk-in-chair-race-demonstration:
+    name: Demonstrate reported walk-in chair race (expected finding)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-lock.txt
+      - name: Reproduce two cashier requests selecting the same chair
+        run: |
+          python - <<'PY'
+          import os
+          import shutil
+          import tempfile
+          from datetime import timedelta
+          from wifiyar import cli, config, db, settings, util
+          from wifiyar.services import accounts, reservations, seats
+
+          root = tempfile.mkdtemp(prefix="wifiyar-chair-race-")
+          path = os.path.join(root, "race.sqlite3")
+          factory = db.connect(path)
+          connections = []
+          try:
+              cfg = config.Config(env={}, DB_PATH=path, BACKUP_DIR=os.path.join(root, "backups"))
+              db.migrate(factory)
+              factory.execute(
+                  "INSERT INTO branches(code,name,created_at) VALUES('main','Main',?)",
+                  (util.iso(),)
+              )
+              cli.seed_pi_cafe(factory)
+              settings.set_many(factory, {"chair_booking_enabled": 1}, "ci-race-proof")
+              staff_id = accounts.create_staff(
+                  factory, cfg, "cash1", "Cashier", "cashier",
+                  "a-very-long-passphrase", branch_id=1, must_change=False
+              )
+              staff = factory.execute("SELECT * FROM staff WHERE id=?", (staff_id,)).fetchone()
+              table = factory.execute("SELECT * FROM resources WHERE code='s7'").fetchone()
+              chair_resource_id = factory.execute(
+                  "SELECT id FROM resources WHERE code='mid-seat'"
+              ).fetchone()["id"]
+
+              # Two independent request connections both check before either starts.
+              first, second = db.connect(path), db.connect(path)
+              connections.extend((first, second))
+              start, end = util.now(), util.now() + timedelta(minutes=60)
+              checks = [
+                  reservations._seat_selection_free(first, table, start, end, [3]),
+                  reservations._seat_selection_free(second, table, start, end, [3]),
+              ]
+              assert checks == [True, True], f"unexpected preflight result: {checks}"
+
+              made = []
+              for conn, key in ((first, "cashier-a"), (second, "cashier-b")):
+                  session, created = seats.start(
+                      conn, cfg, resource_id=chair_resource_id, people=1,
+                      name="Walk-in", phone="", note="race-proof",
+                      staff=staff, idem_key=key, force=True
+                  )
+                  conn.execute(
+                      "UPDATE seat_sessions SET chairs=? WHERE id=?", ("3", session["id"])
+                  )
+                  made.append((session["id"], created))
+
+              active = factory.execute(
+                  "SELECT id,chairs,status FROM seat_sessions "
+                  "WHERE resource_id=? AND status='active' ORDER BY id",
+                  (chair_resource_id,)
+              ).fetchall()
+              duplicates = [dict(row) for row in active if row["chairs"] == "3"]
+              print(f"preflight_checks={checks}")
+              print(f"created_sessions={made}")
+              print(f"active_sessions_for_chair_3={duplicates}")
+              if len(duplicates) < 2:
+                  raise SystemExit(
+                      "Race not reproduced; the implementation may have changed. "
+                      "Re-evaluate this finding instead of treating this as a pass."
+                  )
+              print(
+                  "::warning::R-001 CONFIRMED: two active walk-in sessions were assigned chair 3."
+              )
+          finally:
+              for conn in connections + [factory]:
+                  try:
+                      conn.close()
+                  except Exception:
+                      pass
+              shutil.rmtree(root, ignore_errors=True)
+
+          PY
+
   beta-simulations:
     name: Ubuntu 24.04 / deterministic infrastructure failure simulations
     runs-on: ubuntu-24.04
