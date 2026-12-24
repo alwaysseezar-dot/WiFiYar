@@ -413,6 +413,7 @@ jobs:
               api = [r for r in rules if r.rule.startswith("/api/v1")]
               admin = [r for r in rules if r.rule.startswith("/admin")]
               print(f"ROUTES: api={len(api)}, admin={len(admin)}")
+              all_duplicates = {}
               for label, selected in (("api", api), ("admin", admin)):
                   seen, duplicate = set(), []
                   for rule in selected:
@@ -422,11 +423,8 @@ jobs:
                           duplicate.append(key)
                       seen.add(key)
                   print(f"{label.upper()}_DUPLICATES: {duplicate}")
-              assert not any(
-                  (r.rule, tuple(sorted(r.methods - {"HEAD", "OPTIONS"}))) in set()
-                  for r in []
-              )
-              assert not duplicate, f"duplicate {label} routes: {duplicate}"
+                  all_duplicates[label] = duplicate
+              assert not any(all_duplicates.values()), f"duplicate routes: {all_duplicates}"
           finally:
               env.close()
 
