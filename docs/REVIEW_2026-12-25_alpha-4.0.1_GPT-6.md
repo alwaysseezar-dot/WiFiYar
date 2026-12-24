@@ -267,3 +267,56 @@
 - [x] README جاری بی‌جهت به‌عنوان finding گزارش نشده است.
 - [x] هیچ رمز، توکن یا دادهٔ مشتری در گزارش ثبت نشده است.
 - [x] هیچ کد برنامه یا دیتابیس برای اصلاح یافته‌ها تغییر داده نشده است.
+
+
+## ۱۱. تکمیل بررسی GitHub Actions — اجرای ۲۰۲۶-۱۲-۲۴ روی سورس Alpha 4
+
+**اجرای جامع:** [GitHub Actions run #13](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/51675064346)  
+**SHA اجرا:** `e836a711ac4117c2ec21f44992684ad597dab81c` (این commit نسخهٔ کد برنامه‌ای است که در شاخهٔ بررسی حاضر قرار دارد؛ بعد از آن فقط متن همین گزارش تغییر کرده است.)
+
+### نتیجه‌های تأییدشده
+
+| Job | نتیجه | خروجی قابل‌مشاهده |
+|---|---|---|
+| static / compile / JavaScript / static-analysis | PASS | هر سه مرحله با موفقیت؛ compileall و `node --check` پاس |
+| formatting | PASS | reflow check بدون فایل نیازمند تغییر |
+| Windows smoke | PASS | ۶۶ تست در ۵۵٫۷ ثانیه |
+| Playwright Chromium | PASS | ۲/۲ فایل تست در ۶۳ ثانیه |
+| VPS / Ubuntu 24.04 | PASS | ShellCheck، systemd verify، nginx -t و ۳ تست `test_selftest_vps` |
+| focused branch/router/payment security | PASS | ۴۰ تست |
+| deterministic infrastructure simulations | PASS | موفق |
+| race demonstration | PASS | دو pre-check مثبت و دو نشست فعال برای صندلی ۳ |
+| diagnostic proofs | PASS | همهٔ assertهای تشخیصی زیر با موفقیت اجرا شدند |
+| pip-audit | PASS | `No known vulnerabilities found` برای `requirements-lock.txt` |
+| portal load — 50 clients | PASS | صفر 5xx/network error و صفر 429؛ p95 کلی ۰٫۷۲ ثانیه |
+| portal load — 100 clients | PASS | صفر 5xx/network error و صفر 429؛ p95 کلی ۱٫۱۷ ثانیه |
+| occupancy benchmark | PASS | ۵ تست، parity برابر؛ sweep حدود ۳٫۲۵ برابر سریع‌تر از reference در workload مصنوعی |
+| SQLite setup microbenchmark | اجرا شد | throughput در این اجرا: baseline ۲۹۰۵٫۶۵ در برابر مسیر بدون ensure_wal برابر ۳۴۵۳٫۲۲ درخواست/ثانیه؛ نسبت ۱٫۱۸۸×، معیار end-to-end نیست |
+| rate-limit microbenchmark | اجرا شد؛ بهبود نشان نداد | legacy برابر ۵۳۸٫۲۷ و RETURNING برابر ۵۳۲٫۱۲ درخواست/ثانیه؛ نسبت ۰٫۹۸۹× |
+
+### خروجی تشخیصی route/fixture و پنج finding
+
+- route inventory: `api=107`, `admin=90`; مجموعهٔ duplicateهای path+methods برای API و admin هر دو `[]` بودند. بنابراین T-001 صرفاً شمارش ثابت قدیمی در تست است، نه duplicate route.
+- invalid chair: ارسال شمارهٔ ۹۹ از مسیر واقعی `/admin/floor/start` پاسخ redirect داد و نشست فعال با `chairs='99'` در دیتابیس ایجاد شد؛ R-005 تأیید شد.
+- `seat_block_minutes=0`: دو نشست فعال با `chairs='3'` ثبت شدند؛ R-004 تأیید شد.
+- idempotency replay: نشست با همان ID ابتدا `chairs='3'` و پس از replay `chairs='4'` داشت؛ R-003 تأیید شد.
+- cross-branch replay: درخواست کارمند A با کلید نشست B، نشست branch B را برگرداند و فیلد chairs آن از ۸ به ۳ تغییر کرد؛ `branch_id` همچنان ۲ باقی ماند. R-002 تأیید شد.
+- race job: `preflight_checks=[True, True]`، دو نشست مجزا ایجاد شدند و هر دو در `active_sessions_for_chair_3` ظاهر شدند؛ R-001 تأیید شد.
+- wallet fixture: بدون تغییر تنظیم، رزرو ۳۰ دقیقه جلوتر با HTTP 422 رد شد و پیام حداقل ۶۰ دقیقه را داد. با `min_notice_minutes=0` همان fixture با HTTP 201 ساخته شد؛ پرداخت و لغو موفق بود و balance پس از جریمهٔ ۵۰٪ برابر ۴۵۰٬۰۰۰ شد. رفتار production با policy سازگار است؛ fixture پیش‌فرض را رعایت نمی‌کند.
+- midnight: با مقدار پیش‌فرض ۲۲:۳۰، رزرو ۲۲ تا ۲۳ نامعتبر بود. پس از `close_time=24:00`، ۲۲–۲۳ و ۲۳–۲۴ معتبر شدند، ۲۳:۳۰–۰۰:۳۰ نامعتبر ماند و آخرین slot برابر ۲۳:۳۰ بود. ترتیب assertion فعلی تست نادرست است.
+
+### Bandit — مورد واقعی برای تصمیم محصول/سازگاری
+
+- اجرای `bandit -r wifiyar -ll -ii -x wifiyar/migrations` شکست خورد: ۱ High، ۷۳ Medium و ۱۷ Low (۹ Low، ۶۹ Medium و ۱۳ High بر اساس confidence).
+- یک High با اطمینان High گزارش شد: **B324 / MD5** در `wifiyar/routeros/api.py:163`. این همان fallback احراز هویت legacy challenge-response برای RouterOS قدیمی‌تر از 6.43 است و استفاده از MD5 در این پروتکل قدیمی الزام سازگاری است؛ بنابراین آن را با password hashing عمومی یا MD5 برای فایل‌ها یکی نمی‌دانم. با این حال استفاده از پروتکل قدیمی یک سطح رمزنگاری ضعیف‌تر باقی می‌گذارد. این موضوع در `docs/BANDIT_TRIAGE_2026-12-20_FA.md` نیز به‌عنوان تصمیم باز ثبت شده است.
+- اگر هیچ دستگاهی پایین‌تر از RouterOS 6.43 پشتیبانی نمی‌شود، fallback را می‌توان در تغییر مجزا حذف کرد. در غیر این صورت، باید صریحاً به‌عنوان سازگاری legacy مستند شود و ارتباط روتر حتماً روی TLS معتبر یا تونل امن برقرار باشد. این بازبینی fallback را حذف نکرده است.
+- ۷۳ مورد Medium عمدتاً شامل B608 برای SQL پویا هستند؛ تعداد زیادی از آن‌ها ممکن است نام جدول/ستون ثابت از کد داشته باشند، نه ورودی مهاجم. ابزار داخلی `tools/check_code.py` هم ۸۲۳ عبارت SQL را بدون ایراد گزارش کرد. این به‌تنهایی همهٔ یافته‌های Bandit را بی‌خطر اثبات نمی‌کند؛ موارد B608 باید با منبع هر identifier و محل پارامترگذاری بازبینی شوند. یک هشدار B704 مربوط به MarkupSafe نیز در triage تاریخی پروژه به‌عنوان خروجی HMAC hex در input پنهان بررسی شده است.
+
+### موارد هنوز در صف یا تأییدنشده در این لحظه
+
+- مجموعهٔ کامل غیرمرورگری Python 3.11، 3.12 و 3.13 هنوز در حال اجرا بودند؛ تا وقتی وضعیت terminal و log نهایی در دسترس نباشد، نتیجهٔ فعلی آن‌ها PASS نیست.
+- macOS full suite در صف runner بود.
+- release archive validation به علت شرط `needs: success()` در صورت شکست full-suite یا Bandit اجرا نخواهد شد؛ بنابراین build/verify نهایی release در این اجرا تأیید نشده است.
+- CodeQL برای Actions، Python و JavaScript در همین SHA `e836a711...` با نتیجهٔ success تکمیل شد.
+
+**نتیجه:** این CI طیف وسیعی از مسیرها را سبز کرده، اما نسخه برای انتشار تأیید نمی‌شود: R-001 تا R-005 defects قابل‌بازتولیدند؛ full-suite و Bandit همچنان blockerهای تست/امنیت هستند؛ پشتیبانی از RouterOS قدیمی نیازمند تصمیم مالک است.
