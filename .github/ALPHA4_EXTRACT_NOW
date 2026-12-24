@@ -1,1 +1,1 @@
-Materialize the SHA-256-verified uploaded Alpha 4.0.1 archive on the isolated review branch. Retry 2: workflow files are committed separately via the connected GitHub API.
+Materialize the SHA-256-verified Alpha 4.0.1 archive. Retry 3: preserve original whitespace; formatting is measured by Alpha 4 CI.
