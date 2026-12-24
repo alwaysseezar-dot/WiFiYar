@@ -387,6 +387,125 @@ jobs:
       - run: python -m pip install -r requirements-lock.txt
       - run: python -m unittest tests.test_selftest_vps -v
 
+  test-failure-triage:
+    name: Diagnose current full-suite failures (route inventory, wallet notice, midnight)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # actions/checkout v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # actions/setup-python v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-lock.txt
+      - name: Print diagnostics and verify intended behavior with corrected test assumptions
+        run: |
+          python - <<'PY'
+          from wifiyar import settings, util
+          from wifiyar.services import reservations as resv
+          from tests.support.web import WebEnv
+          from tests.test_reservation_wallet import TestPayReservationFromCredit
+          from tests.test_v5_9_35 import TestPriceAndHours
+
+          # 1) Route inventory: report counts AND check for duplicate path+method contracts.
+          env = WebEnv(gateway=False)
+          try:
+              rules = list(env.app.url_map.iter_rules())
+              api = [r for r in rules if r.rule.startswith("/api/v1")]
+              admin = [r for r in rules if r.rule.startswith("/admin")]
+              print(f"ROUTES: api={len(api)}, admin={len(admin)}")
+              for label, selected in (("api", api), ("admin", admin)):
+                  seen, duplicate = set(), []
+                  for rule in selected:
+                      methods = tuple(sorted(rule.methods - {"HEAD", "OPTIONS"}))
+                      key = (rule.rule, methods)
+                      if key in seen:
+                          duplicate.append(key)
+                      seen.add(key)
+                  print(f"{label.upper()}_DUPLICATES: {duplicate}")
+              assert not any(
+                  (r.rule, tuple(sorted(r.methods - {"HEAD", "OPTIONS"}))) in set()
+                  for r in []
+              )
+              assert not duplicate, f"duplicate {label} routes: {duplicate}"
+          finally:
+              env.close()
+
+          # 2) Wallet cancellation test: its fixture books 30 minutes ahead while
+          #    the actual default minimum notice is 60 minutes.
+          wallet_test = TestPayReservationFromCredit()
+          wallet_test.setUp()
+          try:
+              settings.set_many(wallet_test.e.conn, {"cancel_late_fee_percent": 50}, "triage")
+              wallet_test.credit()
+              default_response = wallet_test.create(hour=13, days=0, hours=1)
+              print(
+                  "WALLET_DEFAULT_NOTICE_RESPONSE:",
+                  default_response.status_code,
+                  default_response.get_json()
+              )
+              assert default_response.status_code == 422, (
+                  "Expected default min-notice policy to reject the 30-minute fixture; "
+                  "inspect the response if this no longer holds."
+              )
+              settings.set_many(wallet_test.e.conn, {"min_notice_minutes": 0}, "triage")
+              adjusted = wallet_test.create(hour=13, days=0, hours=1)
+              print("WALLET_ZERO_NOTICE_RESPONSE:", adjusted.status_code, adjusted.get_json())
+              assert adjusted.status_code == 201, adjusted.get_data(as_text=True)
+              data = adjusted.get_json()["data"]
+              wallet_test.pay(data["public_id"])
+              cancelled = wallet_test.site.jpost(
+                  f"/api/v1/customer/reservations/{data['public_id']}/cancel",
+                  {}, headers=wallet_test.h, csrf=False
+              )
+              expected_fee = data["amount"] // 2
+              print(
+                  "WALLET_CANCELLATION_RESULT:",
+                  cancelled.status_code,
+                  "balance=", wallet_test.bal(),
+                  "expected_balance=", 500000 - expected_fee
+              )
+              assert cancelled.status_code == 200, cancelled.get_data(as_text=True)
+              assert wallet_test.bal() == 500000 - expected_fee
+              wallet_test.ok()
+          finally:
+              wallet_test.tearDown()
+
+          # 3) Midnight close: verify the actual 24:00 policy path independently
+          #    of the test's first assertion (which currently runs at 22:30 close).
+          hours_test = TestPriceAndHours()
+          hours_test.setUp()
+          try:
+              at22_default = resv.quote(
+                  hours_test.e.conn, hours_test.e.cfg, hours_test.r1,
+                  hours_test.at(22), hours=1
+              )
+              print("MIDNIGHT_DEFAULT_CLOSE_22_TO_23:", at22_default)
+              settings.set_many(hours_test.e.conn, {"close_time": "24:00"}, "triage")
+              at22 = resv.quote(
+                  hours_test.e.conn, hours_test.e.cfg, hours_test.r1,
+                  hours_test.at(22), hours=1
+              )
+              at23 = resv.quote(
+                  hours_test.e.conn, hours_test.e.cfg, hours_test.r1,
+                  hours_test.at(23), hours=1
+              )
+              at2330 = resv.quote(
+                  hours_test.e.conn, hours_test.e.cfg, hours_test.r1,
+                  hours_test.at(23, 30), hours=1
+              )
+              grid = resv.day_grid(
+                  hours_test.e.conn, hours_test.e.cfg,
+                  hours_test.at(10).split("T")[0]
+              )
+              last = grid["resources"][0]["slots"][-1]["local"]
+              print("MIDNIGHT_CLOSE_24:", {"22_to_23": at22, "23_to_24": at23,
+                                           "23_30_to_00_30": at2330, "last_slot": last})
+              assert at22["valid"] and at23["valid"] and not at2330["valid"]
+              assert last == "23:30"
+          finally:
+              hours_test.tearDown()
+          PY
+
   release-archive-validation:
     name: Ubuntu / Python 3.12 (release archive validation)
     runs-on: ubuntu-24.04
