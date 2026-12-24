@@ -428,6 +428,38 @@ jobs:
           finally:
               env.close()
 
+          # 1b) Walk-in floor route: test untrusted chair IDs against the real Flask route.
+          from tests.test_floor import TestFloor
+          floor_test = TestFloor()
+          floor_test.setUp()
+          try:
+              settings.set_many(floor_test.e.conn, {"chair_booking_enabled": 1}, "triage")
+              floor_client = floor_test.e.client()
+              floor_client.staff_login("cash")
+              mid_seat_id = floor_test.e.conn.execute(
+                  "SELECT id FROM resources WHERE code='mid-seat'"
+              ).fetchone()["id"]
+              response = floor_client.post(
+                  "/admin/floor/start",
+                  {"resource": mid_seat_id, "chair": ["99"], "planned": "60", "idem": "invalid-chair-proof"}
+              )
+              invalid = floor_test.e.conn.execute(
+                  "SELECT id,chairs,status FROM seat_sessions WHERE idem_key='invalid-chair-proof'"
+              ).fetchone()
+              print(
+                  "INVALID_WALKIN_CHAIR_99:",
+                  {"http": response.status_code, "session": dict(invalid) if invalid else None}
+              )
+              assert invalid is not None and invalid["chairs"] == "99" and invalid["status"] == "active", (
+                  "Invalid chair ID was not accepted; re-evaluate the finding."
+              )
+              print(
+                  "::warning::R-002 CONFIRMED: the cashier floor endpoint accepts chair number 99; "
+                  "the server does not apply the 1..13 seat-number validation."
+              )
+          finally:
+              floor_test.tearDown()
+
           # 2) Wallet cancellation test: its fixture books 30 minutes ahead while
           #    the actual default minimum notice is 60 minutes.
           wallet_test = TestPayReservationFromCredit()
