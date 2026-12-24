@@ -472,6 +472,82 @@ jobs:
           finally:
               floor_test.tearDown()
 
+          # 1c) The online-reservation block setting must not disable live cashier occupancy.
+          occupancy_test = TestFloor()
+          occupancy_test.setUp()
+          try:
+              settings.set_many(
+                  occupancy_test.e.conn,
+                  {"chair_booking_enabled": 1, "seat_block_minutes": 0},
+                  "triage-zero-online-block"
+              )
+              occupancy_client = occupancy_test.e.client()
+              occupancy_client.staff_login("cash")
+              mid_seat_id = occupancy_test.e.conn.execute(
+                  "SELECT id FROM resources WHERE code='mid-seat'"
+              ).fetchone()["id"]
+              for key in ("zero-block-first", "zero-block-second"):
+                  occupancy_client.post(
+                      "/admin/floor/start",
+                      {"resource": mid_seat_id, "chair": ["3"], "planned": "60", "idem": key}
+                  )
+              same_chair = occupancy_test.e.conn.execute(
+                  "SELECT id,chairs,status FROM seat_sessions "
+                  "WHERE resource_id=? AND status='active' AND chairs='3' ORDER BY id",
+                  (mid_seat_id,)
+              ).fetchall()
+              print("ZERO_ONLINE_BLOCK_CASHIER_SESSIONS:", [dict(x) for x in same_chair])
+              assert len(same_chair) >= 2, (
+                  "Expected the online-only block setting not to suppress live cashier occupancy; "
+                  "if the implementation changed, re-evaluate this proof."
+              )
+              print(
+                  "::warning::R-003 CONFIRMED: seat_block_minutes=0 disables active-chair "
+                  "exclusion in the cashier floor route, despite being described as an online-reservation setting."
+              )
+          finally:
+              occupancy_test.tearDown()
+
+          # 1d) Replaying an idempotency key must not mutate the first walk-in's chairs.
+          idem_test = TestFloor()
+          idem_test.setUp()
+          try:
+              settings.set_many(
+                  idem_test.e.conn,
+                  {"chair_booking_enabled": 1, "seat_block_minutes": 60},
+                  "triage-idem"
+              )
+              idem_client = idem_test.e.client()
+              idem_client.staff_login("cash")
+              mid_seat_id = idem_test.e.conn.execute(
+                  "SELECT id FROM resources WHERE code='mid-seat'"
+              ).fetchone()["id"]
+              idem_client.post(
+                  "/admin/floor/start",
+                  {"resource": mid_seat_id, "chair": ["3"], "planned": "60", "idem": "chair-idem-key"}
+              )
+              before = idem_test.e.conn.execute(
+                  "SELECT id,chairs FROM seat_sessions WHERE idem_key='chair-idem-key'"
+              ).fetchone()
+              idem_client.post(
+                  "/admin/floor/start",
+                  {"resource": mid_seat_id, "chair": ["4"], "planned": "60", "idem": "chair-idem-key"}
+              )
+              after = idem_test.e.conn.execute(
+                  "SELECT id,chairs FROM seat_sessions WHERE idem_key='chair-idem-key'"
+              ).fetchone()
+              print("IDEMPOTENT_CHAIR_REPLAY:", {"before": dict(before), "after": dict(after)})
+              assert before["id"] == after["id"] and before["chairs"] == "3" and after["chairs"] == "4", (
+                  "Expected the idempotency replay not to alter the first persisted chair selection; "
+                  "if the implementation changed, re-evaluate this proof."
+              )
+              print(
+                  "::warning::R-004 CONFIRMED: a repeated walk-in form token changes an existing "
+                  "session's chair assignment from 3 to 4."
+              )
+          finally:
+              idem_test.tearDown()
+
           # 2) Wallet cancellation test: its fixture books 30 minutes ahead while
           #    the actual default minimum notice is 60 minutes.
           wallet_test = TestPayReservationFromCredit()
