@@ -1,5 +1,9 @@
 name: WiFiYar Alpha 4 review validation
 
+concurrency:
+  group: alpha4-review-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
