@@ -15,8 +15,19 @@ permissions:
   contents: read
 
 jobs:
+  format-check:
+    name: Ubuntu / Python 3.12 (formatting gate)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python tools/reflow.py --check
+
   static-validation:
-    name: Ubuntu / Python 3.12 (format, compile, static)
+    name: Ubuntu / Python 3.12 (compile, JavaScript and static analysis)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -28,7 +39,6 @@ jobs:
           cache-dependency-path: requirements-lock.txt
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -r requirements-lock.txt
-      - run: python tools/reflow.py --check
       - run: python -m compileall -q wifiyar tests tools
       - run: node --check site/pi-cafe-reservation/app.js
       - run: python tools/check_code.py
@@ -213,12 +223,37 @@ jobs:
       - run: python3 -m py_compile tests/beta_simulation/test_infrastructure_simulations.py
       - run: python3 -m unittest discover -s tests/beta_simulation -p 'test_*.py' -v
 
+  ubuntu-deployment-smoke:
+    name: Ubuntu 24.04 (installer, service and VPS self-test smoke)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update
+      - run: sudo apt-get install -y systemd shellcheck nginx rsync
+      - name: Check installer and deployment shell
+        run: |
+          bash -n deploy/install-server.sh
+          shellcheck -S error deploy/install-server.sh
+          bash deploy/install-server.sh --help
+      - name: Check service definitions and Nginx syntax
+        run: |
+          sudo systemd-analyze verify deploy/wifiyar-web.service deploy/wifiyar-worker.service
+          sudo nginx -t
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-lock.txt
+      - run: python -m unittest tests.test_selftest_vps -v
+
   release-archive-validation:
     name: Ubuntu / Python 3.12 (release archive validation)
     runs-on: ubuntu-24.04
     needs:
+      - format-check
       - static-validation
       - linux-regression
+      - macos-regression
       - browser-regression
       - windows-smoke
       - focused-security
@@ -227,6 +262,7 @@ jobs:
       - occupancy-benchmark
       - portal-load
       - beta-simulations
+      - ubuntu-deployment-smoke
     if: success()
     timeout-minutes: 20
     steps:
