@@ -26,15 +26,18 @@ def _ctx_router():
         "SELECT * FROM routers WHERE code=? AND enabled=1", (code,)
     ).fetchone() if code else None
 
-def _limited(key, rate, ident=None):
-    """NAT-safe throttling. In a café every customer may reach the portal through the SAME source IP, so the strict budget is per device (MAC from the
-    hotspot redirect) and per identifier (phone), while the per-IP budget is only a generous flood ceiling (30x)."""
+def _limited(key, rate, ident=None, include_ip=True, device_only=False):
+    """NAT-safe throttling. Authentication can omit the shared-IP ceiling and use the
+    anonymous device cookie when a hotspot MAC is unavailable. Other portal actions retain
+    the existing generous per-IP ceiling.
+    """
     n, w = rate
-    who = g.portal.get("mac") or client_ip()
+    who = g.portal.get("mac") or (g.device if device_only else client_ip())
     checks = [(f"{key}:c:{who}", n, w)]
     if ident:
         checks.append((f"{key}:i:{ident}", n, w))
-    checks.append((f"{key}:ip:{client_ip()}", n * 30, w))
+    if include_ip:
+        checks.append((f"{key}:ip:{client_ip()}", n * 30, w))
     return not security.rate_limits(g.conn, checks)
 
 def _login_allow(router):
@@ -165,19 +168,25 @@ def reservation_login():
     so an unpaid request or an old code never opens an account. The internet itself still depends on the booking's reserved hours."""
     cfg = wy().cfg
     phone = util.norm_phone(request.form.get("phone", ""))
-    if _limited("rl", cfg.LOGIN_RATE, phone[:20]):
+    if _limited("rl", cfg.LOGIN_RATE, include_ip=False, device_only=True):
+        abort(429)
+    blocked, delay = security.login_throttle(g.conn, cfg, client_ip(), phone, "reservation")
+    if blocked:
         abort(429)
     code = (request.form.get("code", "") or "").strip()[:40]
     row = g.conn.execute("""SELECT a.* FROM reservations r JOIN accounts a ON a.id=r.account_id WHERE r.public_id=? AND a.phone=? AND a.status='active'
                             AND r.status IN ('confirmed','checked_in') AND r.ends_at>?""", (code, phone, util.iso())).fetchone() if phone and code else None
     if not row:
-        audit.log(
-            g.conn,
-            "customer.login_failed",
-            "account",
-            None,
-            {"reason": "reservation_code", "phone": phone[:20]}
-        )
+        security.login_failed(g.conn, cfg, client_ip(), phone, "reservation")
+        security.login_delay(delay)
+        if security.login_audit_allowed(g.conn, cfg, client_ip(), "reservation"):
+            audit.log(
+                g.conn,
+                "customer.login_failed",
+                "account",
+                None,
+                {"reason": "reservation_code", "identifier_ref": security.login_audit_ref(cfg, phone, "reservation")}
+            )
         flash("شماره یا کد رزرو درست نیست، یا رزرو هنوز قطعی نشده/تمام شده است.", "error")
         return redirect(url_for("portal.home"))
     _login_ok(row, "reservation")
@@ -190,26 +199,27 @@ def reservation_login():
 def login():
     """Phone and password sign-in; rate-limited per phone."""
     cfg = wy().cfg
-    if _limited("cl", cfg.LOGIN_RATE, util.norm_phone(request.form.get("phone", ""))[:20]):
+    phone = util.norm_phone(request.form.get("phone", ""))
+    if _limited("cl", cfg.LOGIN_RATE, include_ip=False, device_only=True):
+        abort(429)
+    blocked, delay = security.login_throttle(g.conn, cfg, client_ip(), phone, "customer")
+    if blocked:
         abort(429)
     st, acc = accounts.customer_login(
-        g.conn, cfg, request.form.get("phone", ""), request.form.get("password", "")
+        g.conn, cfg, phone, request.form.get("password", "")
     )
     if st != "ok":
-        audit.log(
-            g.conn,
-            "customer.login_failed",
-            "account",
-            None,
-            {"reason": st, "phone": util.norm_phone(request.form.get("phone", ""))[:20]}
-        )
-        flash(
-            {
-                "locked": "ورود موقتاً محدود شده است؛ چند دقیقه بعد تلاش کنید.",
-                "suspended": "حساب شما مسدود است."
-            }.get(st, "شماره یا رمز عبور نادرست است."),
-            "error"
-        )
+        security.login_failed(g.conn, cfg, client_ip(), phone, "customer")
+        security.login_delay(delay)
+        if security.login_audit_allowed(g.conn, cfg, client_ip(), "customer"):
+            audit.log(
+                g.conn,
+                "customer.login_failed",
+                "account",
+                None,
+                {"reason": "invalid_credentials", "identifier_ref": security.login_audit_ref(cfg, phone, "customer")}
+            )
+        flash("شماره یا رمز عبور نادرست است.", "error")
         return redirect(url_for("portal.home"))
     _login_ok(acc, "password")
     if acc["pw_reset_pending"]:
@@ -604,7 +614,7 @@ def internet_buy(plan_id):
             max_age=guest_svc.CLAIM_HOURS * 3600,
             httponly=True,
             samesite="Lax",
-            secure=request.is_secure,
+            secure=cfg.COOKIE_SECURE,
             path="/portal"
         )
     return resp

@@ -51,17 +51,17 @@ def flag(b, key, default=False):
             return False
     raise BadFlag(f"'{key}' must be true or false")
 
-def nat_limited(key, rate, ident=None):
-    """True when this request is over budget. NAT-safe: in a cafe every customer reaches the API through the SAME public IP, so the strict budget is per device
-    (anonymous cookie, or the website's own device header when it lives on another origin) and per identifier (phone / customer id); the per-IP budget is only a generous flood ceiling (30x). Same idea as portal._limited."""
+def nat_limited(key, rate, ident=None, include_ip=True):
+    """True when this request is over budget. Strict limits are device/identifier scoped; the optional
+    generous IP ceiling is retained for ordinary public endpoints, but authentication deliberately omits it
+    so one café guest cannot exhaust the login budget for everyone behind the same NAT.
+    """
     n, w = rate
     checks = [(f"{key}:d:{g.device}", n, w)]
     if ident:
         checks.append((f"{key}:i:{ident}", n, w))
-    checks.append((f"{key}:ip:{client_ip()}", n * 30, w))
-    # one write transaction (one commit) instead of up to three; the order and the stop-at-first-rejection
-    # rule are unchanged,
-    # so a request refused by the device budget never spends the address's flood ceiling
+    if include_ip:
+        checks.append((f"{key}:ip:{client_ip()}", n * 30, w))
     return not security.rate_limits(g.conn, checks)
 
 def branch_scope():
@@ -268,13 +268,20 @@ def _customer_token(acc):
     )
 
 def _do_customer_login():
-    """Customer login by phone and password, rate-limited per IP and per phone; returns a Bearer token."""
+    """Customer login: pair-scoped hard limit; shared-NAT and global identifier limits only add a small delay."""
     cfg = wy().cfg
     b = body()
-    if nat_limited("cl", cfg.LOGIN_RATE, util.norm_phone(str(b.get("phone", "")))[:20]):
+    phone = util.norm_phone(str(b.get("phone", "")))
+    if nat_limited("cl", cfg.LOGIN_RATE, include_ip=False):
         return err(429, "rate_limited", "Too many attempts")
-    st, acc = accounts.customer_login(g.conn, cfg, str(b.get("phone", "")), str(b.get("password", "")))
+    ip = client_ip()
+    blocked, delay = security.login_throttle(g.conn, cfg, ip, phone, "customer")
+    if blocked:
+        return err(429, "rate_limited", "Too many attempts")
+    st, acc = accounts.customer_login(g.conn, cfg, phone, str(b.get("password", "")))
     if st != "ok":
+        security.login_failed(g.conn, cfg, ip, phone, "customer")
+        security.login_delay(delay)
         return err(401, "invalid_credentials", "شماره یا رمز عبور نادرست است.")
     return ok(
         {
@@ -284,6 +291,7 @@ def _do_customer_login():
             "customer": {"id": acc["id"], "name": acc["name"], "phone": acc["phone"]}
         }
     )
+
 
 def _staff_or_owner():
     """The signed-in staff member, or the first active owner when the call comes from an API key or a

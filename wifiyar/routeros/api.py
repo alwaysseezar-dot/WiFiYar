@@ -1,5 +1,5 @@
 """RouterOS API client (binary protocol; plain login on RouterOS 6.43+), TLS with pinning."""
-import hashlib, socket, ssl
+import hashlib, socket, ssl, time
 
 class RouterOSError(Exception):
     pass
@@ -16,9 +16,22 @@ class RouterOSTrap(RouterOSError):
         super().__init__(message)
         self.message = message
         self.category = category
+        self._deadline = None
+        self._budget = None
+
+
+# Bounds include generous headroom for bulk hotspot-user print responses.
+MAX_WORD_BYTES = 1 * 1024 * 1024
+MAX_SENTENCE_BYTES = 16 * 1024 * 1024
+MAX_SENTENCE_WORDS = 4096
+MAX_COMMAND_BYTES = 64 * 1024 * 1024
+MAX_COMMAND_WORDS = 250000
+MAX_COMMAND_SENTENCES = 100000
 
 def encode_length(n):
-    """Encode a word length in the RouterOS API's variable-length format (1 to 5 bytes)."""
+    """Encode a non-negative uint32 word length in RouterOS variable-length format."""
+    if isinstance(n, bool) or not isinstance(n, int) or n < 0 or n > 0xFFFFFFFF:
+        raise ValueError("RouterOS word length must be between 0 and 0xFFFFFFFF")
     if n < 0x80:
         return bytes([n])
     if n < 0x4000:
@@ -30,10 +43,20 @@ def encode_length(n):
     return b"\xf0" + n.to_bytes(4, "big")
 
 def encode_sentence(words):
-    """Encode words as an API sentence: length-prefixed UTF-8 words ended by an empty word."""
+    """Encode one bounded API sentence without first allocating an unbounded payload."""
     out = bytearray()
+    count = 0
     for w in words:
         b = w.encode("utf-8")
+        count += 1
+        if len(b) > MAX_WORD_BYTES:
+            raise ValueError("RouterOS outbound word exceeds maximum size")
+        if count > MAX_SENTENCE_WORDS:
+            raise ValueError("RouterOS outbound sentence exceeds word count limit")
+        if len(out) + len(b) + 5 > MAX_SENTENCE_BYTES:
+            raise ValueError("RouterOS outbound sentence exceeds maximum size")
+        if len(out) + len(b) + 5 > MAX_COMMAND_BYTES:
+            raise ValueError("RouterOS outbound command exceeds byte limit")
         out += encode_length(len(b)) + b
     return bytes(out) + b"\x00"
 
@@ -111,46 +134,113 @@ class RouterOSClient:
         """Close the connection."""
         self.close()
 
-    def _read_exact(self, n):
-        """Read exactly `n` bytes; a closed or failed connection raises RouterOSConnectionError."""
+    def _remaining(self, deadline):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise RouterOSConnectionError("RouterOS command deadline exceeded")
+        return remaining
+
+    def _read_exact(self, n, deadline=None, budget=None):
+        """Read exactly n bytes under the absolute command deadline and response budgets."""
+        if isinstance(n, bool) or not isinstance(n, int) or n < 0 or n > MAX_WORD_BYTES:
+            raise RouterOSConnectionError("RouterOS announced an invalid or oversized read")
+        if budget is not None:
+            if budget["bytes"] + n > MAX_COMMAND_BYTES:
+                raise RouterOSConnectionError("RouterOS command response exceeded byte limit")
         buf = bytearray()
-        while len(buf) < n:
-            try:
-                chunk = self.sock.recv(n - len(buf))
-            except (OSError, ssl.SSLError) as e:
-                raise RouterOSConnectionError(f"read failed: {e}") from e
-            if not chunk:
-                raise RouterOSConnectionError("connection closed by router")
-            buf += chunk
-        return bytes(buf)
-    def _read_length(self):
-        """Decode one word length in the API's variable-length format."""
-        c = self._read_exact(1)[0]
+        original_timeout = self.sock.gettimeout() if hasattr(self.sock, "gettimeout") else None
+        try:
+            while len(buf) < n:
+                if deadline is not None:
+                    self.sock.settimeout(self._remaining(deadline))
+                try:
+                    chunk = self.sock.recv(n - len(buf))
+                except (OSError, ssl.SSLError) as e:
+                    if (
+                        isinstance(e, (socket.timeout, TimeoutError))
+                        or (deadline is not None and time.monotonic() >= deadline)
+                    ):
+                        raise RouterOSConnectionError("RouterOS command deadline exceeded") from e
+                    raise RouterOSConnectionError(f"read failed: {e}") from e
+                if not chunk:
+                    raise RouterOSConnectionError("connection closed by router")
+                buf += chunk
+            if budget is not None:
+                budget["bytes"] += n
+            return bytes(buf)
+        finally:
+            if self.sock is not None and hasattr(self.sock, "settimeout"):
+                try:
+                    self.sock.settimeout(original_timeout)
+                except OSError:
+                    pass
+
+    def _read_length(self, deadline=None, budget=None):
+        """Decode a bounded word length; only 0xF0 is the five-byte marker."""
+        c = self._read_exact(1, deadline, budget)[0]
         if c & 0x80 == 0:
             return c
         if c & 0xC0 == 0x80:
-            return ((c & 0x3F) << 8) | self._read_exact(1)[0]
+            return ((c & 0x3F) << 8) | self._read_exact(1, deadline, budget)[0]
         if c & 0xE0 == 0xC0:
-            return ((c & 0x1F) << 16) | int.from_bytes(self._read_exact(2), "big")
+            return ((c & 0x1F) << 16) | int.from_bytes(self._read_exact(2, deadline, budget), "big")
         if c & 0xF0 == 0xE0:
-            return ((c & 0x0F) << 24) | int.from_bytes(self._read_exact(3), "big")
+            return ((c & 0x0F) << 24) | int.from_bytes(self._read_exact(3, deadline, budget), "big")
         if c == 0xF0:
-            return int.from_bytes(self._read_exact(4), "big")
-        raise RouterOSError("invalid length prefix")
-    def _read_sentence(self):
-        """Read words up to the empty word that ends a sentence."""
+            return int.from_bytes(self._read_exact(4, deadline, budget), "big")
+        raise RouterOSConnectionError(f"invalid RouterOS length prefix 0x{c:02x}")
+
+    def _read_sentence(self, deadline=None, budget=None):
+        """Read one sentence while bounding bytes and word counts before allocation."""
         words = []
+        sentence_bytes = 0
         while True:
-            n = self._read_length()
+            n = self._read_length(deadline, budget)
             if n == 0:
+                if budget is not None:
+                    budget["sentences"] += 1
+                    if budget["sentences"] > MAX_COMMAND_SENTENCES:
+                        raise RouterOSConnectionError("RouterOS command exceeded sentence count limit")
                 return words
-            words.append(self._read_exact(n).decode("utf-8", "replace"))
-    def _send(self, words):
-        """Send one sentence; write errors raise RouterOSConnectionError."""
+            if n > MAX_WORD_BYTES:
+                raise RouterOSConnectionError("RouterOS word exceeds maximum size")
+            if sentence_bytes + n > MAX_SENTENCE_BYTES:
+                raise RouterOSConnectionError("RouterOS sentence exceeds maximum size")
+            if len(words) >= MAX_SENTENCE_WORDS:
+                raise RouterOSConnectionError("RouterOS sentence exceeds word count limit")
+            if budget is not None and budget["words"] >= MAX_COMMAND_WORDS:
+                raise RouterOSConnectionError("RouterOS command exceeded word count limit")
+            word = self._read_exact(n, deadline, budget).decode("utf-8", "replace")
+            sentence_bytes += n
+            words.append(word)
+            if budget is not None:
+                budget["words"] += 1
+
+    def _send(self, words, deadline=None):
+        """Send one bounded sentence under the command deadline."""
         try:
-            self.sock.sendall(encode_sentence(words))
-        except (OSError, ssl.SSLError) as e:
-            raise RouterOSConnectionError(f"write failed: {e}") from e
+            payload = encode_sentence(words)
+        except (ValueError, UnicodeError) as exc:
+            raise RouterOSConnectionError(f"invalid outbound RouterOS command: {exc}") from exc
+        original_timeout = self.sock.gettimeout() if hasattr(self.sock, "gettimeout") else None
+        try:
+            if deadline is not None:
+                self.sock.settimeout(self._remaining(deadline))
+            try:
+                self.sock.sendall(payload)
+            except (OSError, ssl.SSLError) as e:
+                if (
+                    isinstance(e, (socket.timeout, TimeoutError))
+                    or (deadline is not None and time.monotonic() >= deadline)
+                ):
+                    raise RouterOSConnectionError("RouterOS command deadline exceeded") from e
+                raise RouterOSConnectionError(f"write failed: {e}") from e
+        finally:
+            if self.sock is not None and hasattr(self.sock, "settimeout"):
+                try:
+                    self.sock.settimeout(original_timeout)
+                except OSError:
+                    pass
 
     # ---- protocol ----
     def _login(self):
@@ -166,34 +256,44 @@ class RouterOSClient:
                 "RouterOS legacy MD5 challenge-response is not supported; use RouterOS 6.43 or newer"
             )
 
-    def _talk_raw(self, words):
-        """Send a command's words and read the reply sentences until it is finished."""
-        self._send(words)
+    def _talk_raw(self, words, deadline=None, budget=None):
+        """Run one bounded command with one absolute deadline covering send and all replies."""
+        if deadline is None:
+            deadline = time.monotonic() + float(self.timeout)
+        if budget is None:
+            budget = {"bytes": 0, "words": 0, "sentences": 0}
+        self._send(words, deadline)
         replies = []
-        while True:
-            s = self._read_sentence()
-            if not s:
-                continue
-            kind, attrs = s[0], {}
-            for w in s[1:]:
-                if w.startswith("="):
-                    k, _, v = w[1:].partition("=")
-                    attrs[k] = v
-                elif w.startswith("."):
-                    k, _, v = w.partition("=")
-                    attrs[k] = v
-            if kind == "!re":
-                replies.append(attrs)
-            elif kind == "!done":
-                if attrs:
+        try:
+            while True:
+                s = self._read_sentence(deadline, budget)
+                if not s:
+                    continue
+                kind, attrs = s[0], {}
+                for w in s[1:]:
+                    if w.startswith("="):
+                        k, _, v = w[1:].partition("=")
+                        attrs[k] = v
+                    elif w.startswith("."):
+                        k, _, v = w.partition("=")
+                        attrs[k] = v
+                if kind == "!re":
                     replies.append(attrs)
-                return replies
-            # NB: !done follows; connection is re-synced below
-            elif kind == "!trap":
-                raise RouterOSTrap(attrs.get("message", "trap"), attrs.get("category"))
-            elif kind == "!fatal":
-                self.close()
-                raise RouterOSConnectionError("fatal: " + " ".join(s[1:]))
+                elif kind == "!done":
+                    if attrs:
+                        replies.append(attrs)
+                    return replies
+                elif kind == "!trap":
+                    exc = RouterOSTrap(attrs.get("message", "trap"), attrs.get("category"))
+                    exc._deadline = deadline
+                    exc._budget = budget
+                    raise exc
+                elif kind == "!fatal":
+                    self.close()
+                    raise RouterOSConnectionError("fatal: " + " ".join(s[1:]))
+        except RouterOSConnectionError:
+            self.close()
+            raise
 
     def talk(self, path, attrs=None, query=None, proplist=None):
         """Run one command. attrs -> '=k=v'; query -> ['name=x'] -> '?name=x'. Returns list of dict rows."""
@@ -208,16 +308,24 @@ class RouterOSClient:
             words.append("?" + q)
         try:
             return self._talk_raw(words)
-        except RouterOSTrap:
-            self._drain_done()
+        except RouterOSTrap as exc:
+            try:
+                self._drain_done(exc._deadline, exc._budget)
+            except RouterOSConnectionError:
+                self.close()
+                raise
             raise
-    def _drain_done(self):
-        """After a !trap read up to RouterOS's closing !done so the stream stays in sync."""
-        # after !trap RouterOS always sends !done; consume it so the stream stays in sync
+        except RouterOSConnectionError:
+            self.close()
+            raise
+
+    def _drain_done(self, deadline=None, budget=None):
+        """Consume the !done following !trap using the same command deadline and budgets."""
         try:
             while True:
-                s = self._read_sentence()
+                s = self._read_sentence(deadline, budget)
                 if s and s[0] == "!done":
                     return
         except RouterOSConnectionError:
-            pass
+            self.close()
+            raise

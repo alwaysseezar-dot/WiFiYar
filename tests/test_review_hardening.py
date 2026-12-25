@@ -142,13 +142,31 @@ class TestWebhookSsrf(Base):
             self.assertEqual(self.post(url).status_code, 422, url)
     def test_a_public_address_is_accepted(self):
         self.assertEqual(self.post("https://8.8.8.8/hook").status_code, 201)
-    def test_the_owner_can_opt_in_to_private_addresses(self):
-        self.cfg.WEBHOOK_ALLOW_PRIVATE = True
+    def test_url_path_and_query_are_not_written_to_audit_or_owner_listing(self):
+        secret_path = "/hook/whsec-secret"
+        query = "?token=query-secret"
+        self.assertEqual(self.post("https://8.8.8.8" + secret_path + query).status_code, 201)
+        detail = self.e.conn.execute(
+            "SELECT detail FROM audit_log WHERE action='webhook.created' ORDER BY id DESC LIMIT 1"
+        ).fetchone()["detail"]
+        self.assertNotIn("whsec-secret", detail)
+        self.assertNotIn("query-secret", detail)
+        self.assertIn("endpoint_name", detail)
+        self.assertIn("hostname", detail)
+        listing = self._o.get("/api/v1/webhooks").get_json()["data"][-1]["url"]
+        self.assertNotIn("whsec-secret", listing)
+        self.assertNotIn("query-secret", listing)
+    def test_private_accounting_endpoint_requires_explicit_allowlist(self):
+        self.cfg.WEBHOOK_ALLOW_PRIVATE = True  # legacy flag is not a global bypass
+        self.assertEqual(self.post("http://127.0.0.1:9/hook").status_code, 422)
+        self.cfg.WEBHOOK_PRIVATE_ALLOWLIST = ["127.0.0.1"]
         self.assertEqual(self.post("http://127.0.0.1:9/hook").status_code, 201)
+        row = self.e.conn.execute("SELECT url FROM webhook_endpoints ORDER BY id DESC LIMIT 1").fetchone()
+        self.assertTrue(row["url"].startswith("enc:"), "full endpoint URL is encrypted at rest")
     def test_delivery_rechecks_the_address(self):
-        self.cfg.WEBHOOK_ALLOW_PRIVATE = True
+        self.cfg.WEBHOOK_PRIVATE_ALLOWLIST = ["127.0.0.1"]
         self.assertEqual(self.post("http://127.0.0.1:9/hook").status_code, 201)
-        self.cfg.WEBHOOK_ALLOW_PRIVATE = False
+        self.cfg.WEBHOOK_PRIVATE_ALLOWLIST = []
         self.e.conn.execute(
             "INSERT INTO webhook_outbox(endpoint_id,event_id,event_type,payload,next_attempt_at,created_at) VALUES(1,'e1','t','{}',?,?)",
             (util.iso(), util.iso())
@@ -157,7 +175,9 @@ class TestWebhookSsrf(Base):
             st = webhooks.deliver_due(self.e.conn, self.cfg)
         post.assert_not_called()
         self.assertEqual(st["retry"], 1)
-        self.assertIn("private", self.e.conn.execute("SELECT last_error FROM webhook_outbox").fetchone()[0])
+        self.assertIn(
+            "ValueError", self.e.conn.execute("SELECT last_error FROM webhook_outbox").fetchone()[0]
+        )
 
 class TestStalledDestinationsDoNotStallTheWorker(Base):
     def add_outbox(self, ep_url="https://8.8.8.8/hook", n=3):
@@ -208,6 +228,9 @@ class TestStalledDestinationsDoNotStallTheWorker(Base):
         with mock.patch("wifiyar.webhooks.requests.post", return_value=ok) as post:
             st = webhooks.deliver_due(self.e.conn, self.cfg)
         self.assertEqual((post.call_count, st["delivered"]), (4, 4))
+        stored = self.e.conn.execute("SELECT url FROM webhook_endpoints ORDER BY id").fetchall()
+        self.assertTrue(all(row["url"].startswith("enc:") for row in stored),
+                        "legacy plaintext endpoint URLs are encrypted before delivery")
 
 class TestTelegramCircuitBreaker(unittest.TestCase):
     def setUp(self):

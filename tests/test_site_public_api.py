@@ -656,8 +656,8 @@ class TestSiteAccounts(Base):
                 json={"name": "x", "phone": "09121234567", "password": "another-pass-12"},
                 headers=h
             ).status_code,
-            409,
-            "an existing phone can never be claimed"
+            422,
+            "an existing phone can never be claimed; public response is uniform"
         )
         self.assertEqual(
             self.site.c.post(
@@ -683,6 +683,53 @@ class TestSiteAccounts(Base):
             ).status_code,
             403
         )
+    def test_duplicate_and_invalid_registration_responses_are_identical(self):
+        headers = {"Origin": ORIGIN}
+        created = self.site.c.post(
+            "/api/v1/public/register",
+            json={"name": "Customer", "phone": "09129990001", "password": "customer-pass-1"},
+            headers=headers
+        )
+        self.assertEqual(created.status_code, 201)
+        duplicate = self.site.c.post(
+            "/api/v1/public/register",
+            json={"name": "Customer", "phone": "09129990001", "password": "customer-pass-1"},
+            headers=headers
+        )
+        invalid = self.site.c.post(
+            "/api/v1/public/register",
+            json={"name": "Customer", "phone": "12", "password": "customer-pass-1"},
+            headers=headers
+        )
+        self.assertEqual(
+            (duplicate.status_code, duplicate.get_data()), (invalid.status_code, invalid.get_data())
+        )
+        self.assertEqual(duplicate.status_code, 422)
+
+    def test_registration_velocity_is_audit_only_and_does_not_tighten_shared_ip_limits(self):
+        self.site.jpost(
+            "/api/v1/public/register",
+            {"name": "Customer", "phone": "09129990002", "password": "customer-pass-1"},
+            csrf=False
+        )
+        client = self.e.app.test_client(use_cookies=False)
+        for i in range(25):
+            response = client.post(
+                "/api/v1/public/register",
+                data=__import__("json").dumps({
+                    "name": "Customer", "phone": "09129990002", "password": "customer-pass-1"
+                }),
+                content_type="application/json",
+                headers={"Origin": ORIGIN, "X-Wifiyar-Device": f"velocity-{i:02d}-" + "x" * 24}
+            )
+            self.assertEqual(response.status_code, 422)
+        self.assertEqual(
+            self.e.conn.execute(
+                "SELECT COUNT(*) FROM audit_log WHERE action='customer.registration_velocity'"
+            ).fetchone()[0],
+            1
+        )
+
     def test_customer_idempotent_replay_survives_the_new_booking_rate_cap(self):
         phone = "09129990126"
         registered = self.site.jpost(
@@ -739,7 +786,7 @@ class TestSiteAccounts(Base):
                 json={"name": "x", "phone": "09121234567", "password": "customer-pass-1"},
                 headers={"Origin": ORIGIN}
             ).status_code,
-            409
+            422
         )
 
 

@@ -28,29 +28,20 @@ def create_staff(conn, cfg, username, name, role, password, branch_id=None, must
         raise
     return cur.lastrowid
 
-def _locked(row):
-    """True while the row's lockout (locked_until) is still in the future."""
-    return bool(row["locked_until"] and util.parse(row["locked_until"]) > util.now())
-
 def _check_credentials(conn, cfg, table, row, password):
-    """-> 'ok' | 'bad' | 'locked' | 'inactive'. Applies lockout counters."""
+    """Check a password. Hard lockouts are intentionally not account-wide; request-level IP/identifier
+    throttling is applied by the web boundary so one attacker cannot lock the account for every network.
+    Returns 'ok' | 'bad' | 'inactive'.
+    """
     if row is None:
         security.dummy_verify(password)
         return "bad"
-    if _locked(row):
-        return "locked"
     ok, rehash = security.verify_password(password, row["password_hash"] or "x$y")
     if not ok:
-        n = row["failed_attempts"] + 1
-        lock = util.iso(
-            util.now() + timedelta(minutes=cfg.LOCKOUT_MINUTES)
-        ) if n >= cfg.LOCKOUT_AFTER else None
         conn.execute(
-            f"UPDATE {table} SET failed_attempts=?,locked_until=? WHERE id=?",
-            (0 if lock else n, lock, row["id"])
+            f"UPDATE {table} SET failed_attempts=MIN(failed_attempts+1,1000) WHERE id=?",
+            (row["id"],)
         )
-        if lock:
-            audit.log(conn, f"{table}.locked", table, row["id"], {"minutes": cfg.LOCKOUT_MINUTES})
         return "bad"
     if rehash:
         conn.execute(
@@ -74,16 +65,11 @@ def staff_login(conn, cfg, username, password, totp=None):
         step = security.totp_verify(
             secrets_store.resolve(cfg.MASTER_KEY, row["totp_secret"]), totp, row["totp_last_step"]
         )
-        # wrong/missing code counts like a wrong password (lockout applies) and is indistinguishable to the
-        # caller
+        # A failed TOTP is a failed authentication attempt, but never reinstates an account-wide lockout.
         if step is None:
-            n = row["failed_attempts"] + 1
-            lock = util.iso(
-                util.now() + timedelta(minutes=cfg.LOCKOUT_MINUTES)
-            ) if n >= cfg.LOCKOUT_AFTER else None
             conn.execute(
-                "UPDATE staff SET failed_attempts=?,locked_until=? WHERE id=?",
-                (0 if lock else n, lock, row["id"])
+                "UPDATE staff SET failed_attempts=MIN(failed_attempts+1,1000) WHERE id=?",
+                (row["id"],)
             )
             return "bad", None
         conn.execute("UPDATE staff SET totp_last_step=? WHERE id=?", (step, row["id"]))

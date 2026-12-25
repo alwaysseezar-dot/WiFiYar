@@ -170,6 +170,13 @@ def rate_limit(conn, key, limit, window_s):
         count = _increment_rate_limit(conn, key, ws)
     return count <= limit
 
+def increment_rate_limit(conn, key, window_s):
+    """Atomically increment one fixed-window counter and return the resulting count."""
+    ws = int(util.now().timestamp()) // window_s * window_s
+    with tx(conn):
+        return _increment_rate_limit(conn, key, ws)
+
+
 def rate_limits(conn, checks):
     """Count several fixed-window limits under one write lock; stop at the first rejection."""
     now = int(util.now().timestamp())
@@ -186,53 +193,98 @@ def rate_blocked(conn, key, limit, window_s):
     ws = int(util.now().timestamp()) // window_s * window_s
     r = conn.execute("SELECT count FROM rate_limits WHERE key=? AND window_start=?", (key, ws)).fetchone()
     return bool(r and r["count"] >= limit)
-def staff_name_exists(conn, username):
-    """True when `username` is a real staff user name (same normalisation as the login itself)."""
-    return conn.execute(
-        "SELECT 1 FROM staff WHERE username=?", (username.strip().lower(),)
-    ).fetchone() is not None
+def _login_counter_key(cfg, kind, value):
+    """Opaque, bounded-size key for login counters; raw IPs/phones/usernames never enter rate_limits."""
+    raw = str(value or "")[:160].strip().lower()
+    digest = hmac.new(
+        cfg.SECRET_KEY.encode(), ("wifiyar-login|" + kind + "|" + raw).encode(), hashlib.sha256
+    ).hexdigest()
+    return "auth:" + kind + ":" + digest[:40]
+
+
+def _login_count(conn, key, window_s):
+    ws = int(util.now().timestamp()) // window_s * window_s
+    row = conn.execute("SELECT count FROM rate_limits WHERE key=? AND window_start=?", (key, ws)).fetchone()
+    return int(row["count"]) if row else 0
+
+
+def login_throttle(conn, cfg, ip, identifier, kind="staff"):
+    """Return (pair_blocked, delay_seconds). The hard limit is per (IP, identifier) only.
+
+    Shared-IP and global-identifier counters can add a small capped delay, but never block a whole NAT
+    or a username across networks. The same identifier derivation is used for real and invented names.
+    """
+    ident = str(identifier or "").strip().lower()[:80]
+    pair_key = _login_counter_key(cfg, "pair", f"{kind}|{ip}|{ident}")
+    ident_key = _login_counter_key(cfg, "ident", f"{kind}|{ident}")
+    ip_key = _login_counter_key(cfg, "ip", f"{kind}|{ip}")
+    pair_limit, window_s = cfg.LOGIN_RATE
+    pair_blocked = rate_blocked(conn, pair_key, pair_limit, window_s)
+    ip_count = _login_count(conn, ip_key, cfg.LOGIN_IP_RATE[1])
+    ident_count = _login_count(conn, ident_key, cfg.LOGIN_RATE[1])
+    delay = min(0.20, max(0, ip_count - 20) * 0.001 + max(0, ident_count - 5) * 0.005)
+    return pair_blocked, delay
+
+
+def login_failed(conn, cfg, ip, identifier, kind="staff"):
+    """Count a failed credential attempt uniformly, without consulting whether the identifier exists."""
+    ident = str(identifier or "").strip().lower()[:80]
+    pair_key = _login_counter_key(cfg, "pair", f"{kind}|{ip}|{ident}")
+    ident_key = _login_counter_key(cfg, "ident", f"{kind}|{ident}")
+    ip_key = _login_counter_key(cfg, "ip", f"{kind}|{ip}")
+    now = int(util.now().timestamp())
+    with tx(conn):
+        _increment_rate_limit(conn, pair_key, now // cfg.LOGIN_RATE[1] * cfg.LOGIN_RATE[1])
+        _increment_rate_limit(conn, ident_key, now // cfg.LOGIN_RATE[1] * cfg.LOGIN_RATE[1])
+        _increment_rate_limit(conn, ip_key, now // cfg.LOGIN_IP_RATE[1] * cfg.LOGIN_IP_RATE[1])
+        # Bound attacker-controlled identifier cardinality without scanning the table on every failure.
+        maintenance = _increment_rate_limit(conn, "auth:maintenance", now // 300 * 300)
+        if maintenance % 100 == 0:
+            conn.execute(
+                "DELETE FROM rate_limits WHERE key LIKE 'auth:%' AND key<>'auth:maintenance' AND window_start < ?",
+                (now - 600,)
+            )
+            auth_rows = conn.execute(
+                "SELECT COUNT(*) n FROM rate_limits WHERE key LIKE 'auth:%'"
+            ).fetchone()["n"]
+            if auth_rows > 100000:
+                conn.execute(
+                    "DELETE FROM rate_limits WHERE rowid IN (SELECT rowid FROM rate_limits WHERE key LIKE 'auth:%' AND key<>'auth:maintenance' ORDER BY window_start ASC LIMIT ?)",
+                    (auth_rows - 90000,)
+                )
+
+
+def login_delay(delay_seconds):
+    """Apply a bounded post-authentication delay after account work has completed, never inside a DB transaction."""
+    if delay_seconds > 0:
+        time.sleep(min(0.20, max(0.0, float(delay_seconds))))
+
+
+def login_audit_allowed(conn, cfg, ip, kind="staff"):
+    """Avoid an attacker turning invalid-login audit rows into an unbounded write-amplification path."""
+    key = _login_counter_key(cfg, "ip", f"{kind}|{ip}")
+    count = _login_count(conn, key, cfg.LOGIN_IP_RATE[1])
+    return count <= cfg.LOGIN_IP_RATE[0] or count % 25 == 0
+
+
+def login_audit_ref(cfg, identifier, kind="staff"):
+    """Stable non-reversible audit reference instead of storing a raw username or phone number."""
+    return _login_counter_key(cfg, "audit", f"{kind}|{identifier}")
 
 
 def login_blocked(conn, cfg, ip, username):
-    """True when this user name, or this address, has used up its failed staff logins.
-
-    The address limit counts only failures against REAL staff names. A guest on the cafe Wi-Fi shares the
-    cafe's address; with invented names he must not be able to lock every staff login behind it. A made-up
-    name is limited per name exactly like a real one, so the answer never tells which names exist."""
-    if rate_blocked(conn, f"su:{username.lower()[:40]}", *cfg.LOGIN_RATE):
-        return True
-    return staff_name_exists(conn, username) and rate_blocked(conn, f"sl:{ip}", *cfg.LOGIN_IP_RATE)
+    """Compatibility wrapper: only the IP/identifier pair can be hard limited."""
+    return login_throttle(conn, cfg, ip, username, "staff")[0]
 
 
 def login_flooded(conn, cfg, ip, username):
-    """True for a made-up name from an address that has already sent LOGIN_UNKNOWN_RATE of them: the caller then
-    skips the password hash (the expensive part) and answers exactly like any other wrong login. Never blocks a
-    real name."""
-    return rate_blocked(conn, f"sx:{ip}", *cfg.LOGIN_UNKNOWN_RATE) and not staff_name_exists(conn, username)
-
-
-def login_failed(conn, cfg, ip, username):
-    """Count one failed staff login; successful ones are never counted. Real names count towards the address
-    limit; made-up names only towards their own per-name limit and a separate, much larger flood budget."""
-    rate_limit(conn, f"su:{username.lower()[:40]}", *cfg.LOGIN_RATE)
-    if staff_name_exists(conn, username):
-        rate_limit(conn, f"sl:{ip}", *cfg.LOGIN_IP_RATE)
-    else:
-        rate_limit(conn, f"sx:{ip}", *cfg.LOGIN_UNKNOWN_RATE)
-
-
-_HASH_SECONDS = None
+    """Deprecated compatibility wrapper; global and IP pressure never skip hashes based on account existence."""
+    return False
 
 
 def flooded_login_delay():
-    """Sleep about as long as one password hash takes, so a flooded made-up name is not faster than a real one
-    (the timing must not reveal which names exist). Costs a waiting thread, no CPU."""
-    global _HASH_SECONDS
-    if _HASH_SECONDS is None:
-        t0 = time.perf_counter()
-        hash_password("timing-probe-password")
-        _HASH_SECONDS = min(0.5, time.perf_counter() - t0)
-    time.sleep(_HASH_SECONDS)
+    """Deprecated no-op retained for older internal callers."""
+    return None
 
 
 def _key_mark(secret_key):

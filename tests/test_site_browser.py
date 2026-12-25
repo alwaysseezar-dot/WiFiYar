@@ -22,6 +22,8 @@ SITE = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "site", "pi-cafe-reservation"
 )
 TZ = ZoneInfo("Asia/Tehran")
+# Fixed future time: backend and browser must agree so a slot cannot become "past" mid-test.
+TEST_NOW = datetime(2035, 6, 15, 8, 0, 0, tzinfo=timezone.utc)
 def free_port():
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
@@ -43,7 +45,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             TELEGRAM_CHAT_IDS="-1001",
             TELEGRAM_API_BASE=cls.tg.url
         )
-        cls.e.clock.t = datetime.now(timezone.utc).replace(microsecond=0)                      # the browser uses the real clock; keep the server in step
+        cls.e.clock.t = TEST_NOW
         cli.seed_pi_cafe(cls.e.conn)
         cls.e.worker.gateway = cls.e.gateway
         cls.api = make_server("127.0.0.1", cls.api_port, cls.e.app, threaded=True)
@@ -80,6 +82,8 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.reset_state()
         self.e.conn.execute("UPDATE resources SET name=REPLACE(name,'<','') WHERE 0")
         self.page = self.browser.new_page(viewport={"width": 1100, "height": 900})
+        # Freeze browser Date before any navigation; backend util.now() uses the same TEST_NOW.
+        self.page.clock.set_fixed_time(TEST_NOW)
         self.errors = []
         self._failed = []
         self.page.on("request", lambda r: self._failed.append(r.url))
@@ -998,7 +1002,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
 
     def test_an_open_dialog_shows_the_new_amount_when_the_price_changes(self):
         """E-09: the price changes while the dialog is open; the periodic refresh re-quotes it and says so."""
-        self.page.clock.install()
+        self.page.clock.install(time=TEST_NOW)
         d = self.tomorrow()
         p = self.open(d)
         self.open_booking_form(p, "s6", "18:00", "19:30")
