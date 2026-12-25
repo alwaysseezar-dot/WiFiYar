@@ -302,3 +302,5 @@ jobs:
             ${{ runner.temp }}/bandit.json
           if-no-files-found: warn
           retention-days: 14
+
+# Re-run integration workflow after applying the reviewed patch-script corrections.
