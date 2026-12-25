@@ -27,7 +27,7 @@
 
 - ros: نسخهٔ RouterOS را نشان می‌دهد. برای hAP ax³ اگر نسخه پایین‌تر از 7.13 باشد FAIL می‌دهد، چون ویزارد فعلی Setup-Network به منوی /interface/wifi نیاز دارد. نسخهٔ Testing/Development نیز برای بهره‌برداری تولیدی پذیرفته نیست.
 - ros_update_channel: باید channel=stable، mode=https و check-certificate=yes باشد. این تنظیمات فقط کانال منبع و امنیت دریافت را مشخص می‌کنند؛ به‌خودی‌خود نصب را زمان‌بندی نمی‌کنند.
-- ros_auto_updates: Scheduler، اسکریپت‌های مورد استفاده، Netwatch، Traffic Monitor، قانون‌های CMR روی همان روتر، فایل‌های .auto.npk و RouterBOARD auto-upgrade را بررسی می‌کند. اگر مسیر نصب خودکار پیدا شود FAIL می‌دهد. اگر مجوز خواندن یا منوی لازم در دسترس نباشد WARN می‌دهد؛ WARN به معنی خاموش بودن قطعی ارتقاهای خودکار نیست.
+- ros_auto_updates: Scheduler، اسکریپت‌های مورد استفاده، Netwatch، Traffic Monitor، قانون‌ها و jobهای فعال CMR روی همان روتر، فایل‌های .auto.npk و RouterBOARD auto-upgrade را بررسی می‌کند. اگر مسیر نصب خودکار پیدا شود FAIL می‌دهد. اگر مجوز خواندن یا منوی لازم در دسترس نباشد WARN می‌دهد؛ WARN به معنی خاموش بودن قطعی ارتقاهای خودکار نیست.
 - اگر CMR Client روشن باشد، WARN می‌دهد؛ چون قانون‌های ارتقای سرور راه‌دور از داخل کلاینت قابل تأیید کامل نیستند و باید کنترل‌کننده هم بررسی شود.
 - routerboot: current-firmware و upgrade-firmware را مقایسه می‌کند. اختلاف فقط WARN است و به معنی نصب خودکار نیست؛ تصمیم دربارهٔ ارتقای RouterBOOT باید دستی و در پنجرهٔ نگهداری باشد.
 
