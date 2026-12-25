@@ -232,6 +232,20 @@ def start(
         if chairs:
             _claim_chairs(conn, chairs, minutes)
             force = True                              # the exact chairs were just checked
+        # Physical capacity is a hard invariant, not a warning. The force flag may waive a
+        # future-booking warning, but it must never put a second group into an occupied room
+        # or allocate more people than a shared space can hold.
+        busy = conn.execute(
+            "SELECT COALESCE(SUM(people),0) p, COUNT(*) n FROM seat_sessions "
+            "WHERE resource_id=? AND status='active'",
+            (r["id"],)
+        ).fetchone()
+        if r["whole_only"] and busy["n"]:
+            raise SeatError(f"«{r['name']}» اشغال است؛ پس از ثبت خروج می‌توانید گروه بعدی را ثبت کنید.")
+        if not r["whole_only"] and busy["p"] + people > r["capacity"]:
+            raise SeatError(
+                f"ظرفیت «{r['name']}» پر است؛ {busy['p']} از {r['capacity']} نفر در حال استفاده هستند."
+            )
         w = warnings(conn, cfg, r, people, now)
         if w and not force:
             raise SeatError(" ".join(w) + " اگر مطمئن هستید، گزینهٔ «با وجود هشدار ثبت کن» را بزنید.")

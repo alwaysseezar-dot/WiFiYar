@@ -3,7 +3,7 @@ from tests.support.env import Env
 from tests.support.fake_routeros import FakeRouterOS
 from wifiyar import util, security, db, backup, health, cli, audit, secrets_store
 from wifiyar.routeros.api import (
-    RouterOSClient, RouterOSTrap, RouterOSConnectionError, RouterOSOutcomeUnknown, encode_length
+    RouterOSClient, RouterOSTrap, RouterOSConnectionError, RouterOSOutcomeUnknown, RouterOSError, encode_length
 )
 from wifiyar.routeros.adapter import RouterOSAdapter, rate_limit_string
 from wifiyar.services import credits, plans, ledger, orders, accounts
@@ -35,21 +35,35 @@ class TestFormats(unittest.TestCase):
         self.assertEqual(len(encode_length(0x10000000)), 5)
 
 class TestRouterOSClient(unittest.TestCase):
-    def test_login_variants_and_trap_resync(self):
-        for kw in ({}, {"legacy_login": True}):
-            r = FakeRouterOS(**kw)
-            try:
-                with RouterOSClient("127.0.0.1", r.port, "api", "s3cret", use_tls=False) as c:
-                    with self.assertRaises(RouterOSTrap):
-                        c.talk("/ip/hotspot/user/remove", {".id": "*FF"})
-                    self.assertTrue(
-                        c.talk("/system/resource/print")[0]["version"],
-                        "stream must stay in sync after a trap"
-                    )
+    def test_modern_login_and_trap_resync(self):
+        r = FakeRouterOS()
+        try:
+            with RouterOSClient("127.0.0.1", r.port, "api", "s3cret", use_tls=False) as c:
                 with self.assertRaises(RouterOSTrap):
-                    RouterOSClient("127.0.0.1", r.port, "api", "wrong", use_tls=False).connect()
-            finally:
-                r.close()
+                    c.talk("/ip/hotspot/user/remove", {".id": "*FF"})
+                self.assertTrue(
+                    c.talk("/system/resource/print")[0]["version"],
+                    "stream must stay in sync after a trap"
+                )
+            with self.assertRaises(RouterOSTrap):
+                RouterOSClient("127.0.0.1", r.port, "api", "wrong", use_tls=False).connect()
+        finally:
+            r.close()
+
+    def test_legacy_routeros_md5_challenge_is_rejected(self):
+        r = FakeRouterOS(legacy_login=True)
+        c = RouterOSClient("127.0.0.1", r.port, "api", "s3cret", use_tls=False)
+        try:
+            with self.assertRaisesRegex(RouterOSError, "6.43 or newer"):
+                c.connect()
+            self.assertEqual(
+                r.log.count("/login"), 1,
+                "the client must reject the challenge instead of sending an MD5 response"
+            )
+        finally:
+            c.close()
+            r.close()
+
     def test_tls_fingerprint_pinning(self):
         r = FakeRouterOS(tls=True)
         try:

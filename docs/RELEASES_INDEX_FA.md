@@ -1,7 +1,9 @@
 # فهرست نسخه‌ها و مستندات انتشار WiFiYar
 
-## نسخهٔ کاری جاری
-- **Alpha 4.0.1:** [`CHANGELOG_ALPHA_4_0_1_FA.md`](../CHANGELOG_ALPHA_4_0_1_FA.md) — تغییرات بستهٔ کاری، سایت Cafe Pi و رزرو ۱۳ صندلی.
+## شاخهٔ آماده‌سازی جاری (انتشار رسمی نیست)
+- **Alpha 6 preparation:** شاخهٔ alpha_6_routeros_upgrade_governance — اصلاح اشغال اتاق/ظرفیت، سیاست RouterOS و self-test، و همسان‌سازی مستندات. شناسهٔ نسخهٔ برنامه عمداً alpha-4.0.1 مانده است.
+- جزئیات: [`CHANGELOG_ALPHA_4_0_2_FA.md`](../CHANGELOG_ALPHA_4_0_2_FA.md) و [`docs/ALPHA5_ALPHA4_INTEGRATION_REVIEW_FA.md`](ALPHA5_ALPHA4_INTEGRATION_REVIEW_FA.md).
+- **Alpha 4.0.1 (نسخهٔ مرجع کد):** [`CHANGELOG_ALPHA_4_0_1_FA.md`](../CHANGELOG_ALPHA_4_0_1_FA.md) — سایت Cafe Pi و رزرو ۱۳ صندلی.
 - **وضعیت آزمون و محدودیت‌ها:** [`STATUS.md`](../STATUS.md).
 - **گزارش تغییرات استاندارد:** [`CHANGELOG.md`](../CHANGELOG.md).
 - **نقشهٔ راه:** [`ALPHA_ROADMAP_FA.md`](../ALPHA_ROADMAP_FA.md).

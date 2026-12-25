@@ -231,6 +231,10 @@ class TestSeparationRules(unittest.TestCase):
         self.assertNotRegex(hero.group(0), r"[π☕]")
         self.assertNotIn("hero-art", site)
         self.assertIn('url("img/logo.webp")', site)
+        image_notes = read("site", "pi-cafe-reservation", "img", "README.txt")
+        self.assertIn("img/logo.webp", image_notes)
+        self.assertIn("cafe.jpg", image_notes)
+        self.assertIn("fallback", image_notes.lower())
         self.assertTrue(os.path.exists(os.path.join(ROOT, "site", "pi-cafe-reservation", "img", "logo.webp")))
         self.assertNotRegex(
             site[site.index(".hero-photo{"):site.index("}", site.index(".hero-photo{"))],

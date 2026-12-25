@@ -1,5 +1,5 @@
-"""RouterOS API client (binary API protocol, v6.43+ plain login and legacy MD5 challenge login), TLS with pinning."""
-import hashlib, socket, ssl, binascii
+"""RouterOS API client (binary protocol; plain login on RouterOS 6.43+), TLS with pinning."""
+import hashlib, socket, ssl
 
 class RouterOSError(Exception):
     pass
@@ -154,14 +154,17 @@ class RouterOSClient:
 
     # ---- protocol ----
     def _login(self):
-        """Log in with name and password; falls back to the old challenge-response login of RouterOS before
-        6.43."""
-        r = self._talk_raw(["/login", f"=name={self.username}", f"=password={self.password}"])
-        ret = next((s.get("ret") for s in r if "ret" in s), None)
-        if ret:  # legacy challenge-response (RouterOS < 6.43)
-            ch = binascii.unhexlify(ret)
-            resp = "00" + hashlib.md5(b"\x00" + self.password.encode() + ch).hexdigest()
-            self._talk_raw(["/login", f"=name={self.username}", f"=response={resp}"])
+        """Use the plain-password login supported by RouterOS 6.43 and newer.
+
+        Older routers request the legacy MD5 challenge-response. WiFiYar intentionally
+        rejects that protocol instead of silently enabling a deprecated authentication path.
+        """
+        replies = self._talk_raw(["/login", f"=name={self.username}", f"=password={self.password}"])
+        ret = next((row.get("ret") for row in replies if "ret" in row), None)
+        if ret:
+            raise RouterOSError(
+                "RouterOS legacy MD5 challenge-response is not supported; use RouterOS 6.43 or newer"
+            )
 
     def _talk_raw(self, words):
         """Send a command's words and read the reply sentences until it is finished."""

@@ -1,20 +1,30 @@
-# وضعیت WiFiYar — کاندیدای Alpha 4.0.1
+# وضعیت WiFiYar — شاخهٔ آماده‌سازی Alpha 6
 
-آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۳
+آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۵
 
-- **شاخه/نسخهٔ کاری بسته:** `alpha-4.0.1`؛ این ZIP، بستهٔ آمادهٔ بازبینی با ساختار ریشهٔ مخزن است. ساخته‌شدن ZIP به معنی ایجاد یا push شدن branch در GitHub نیست.
-- **نسخهٔ کد:** `alpha-4.0.1` در `wifiyar/__init__.py`؛ تست نسخه در `tests/test_version.py` همین مقدار را کنترل می‌کند.
-- **رزرو میز وسط:** منبع `s7` ظرفیت ۱۳ صندلی شماره‌دار دارد؛ انتخاب صندلی‌ها در پیش‌نمایش و سایت به `seat_numbers` متصل است و سمت سرویس/ API اعتبارسنجی می‌شود.
-- **ساعت کاری رزرو:** تنظیم پیش‌فرض `close_time` و دادهٔ پیش‌نمایش روی ۲۲:۳۰ است؛ بازهٔ نمایشی ۱۰:۰۰ تا ۲۲:۳۰ است.
-- **سایت Cafe Pi:** منوی «منو و سفارش» به مسیر عملیاتی `/order` اشاره می‌کند؛ صفحهٔ مستقل «درباره ما» از صفحهٔ اصلی قابل دسترسی است. سه فایل پیش‌نمایش مستقل در `site/pi-cafe-reservation/local-preview/` قرار دارند. پیش‌نمایش محلی پرداخت یا سفارش واقعی انجام نمی‌دهد.
-- **ساختار بسته:** پوشه‌های تودرتوی تاریخی `WiFiYar-alpha-3.0.2/WiFiYar-alpha-3.0.2/WiFiYar-alpha-2.9.1` حذف شده‌اند؛ ZIP از ریشهٔ مخزن آغاز می‌شود. گردش‌کارهای Alpha 4 در `.github/workflows/` قرار گرفته‌اند.
-- **آزمون نسخه:** `python -m unittest tests.test_version -v` — PASS (۱ تست).
-- **تحلیل ایستای کد و SQL:** `python tools/check_code.py` — PASS؛ ۷۶ ماژول، صفر یافته؛ ۸۰۱ عبارت SQL، صفر مشکل.
-- **کامپایل پایتون:** `python -m compileall -q wifiyar tests tools` — PASS.
-- **نحو JavaScript:** `node --check site/pi-cafe-reservation/app.js` — PASS.
-- **نحو YAML:** ۸ فایل workflow با PyYAML تجزیه شدند — PASS.
-- **قالب‌بندی:** `python tools/reflow.py --check` — هنوز PASS نیست؛ سه فایل (`tests/test_site_public_api.py`، `wifiyar/services/reservations.py`، `wifiyar/web/admin_cafe.py`) نیازمند بازقالب‌بندی‌اند. برای پرهیز از تغییر غیرضروری، این سه فایل خودکار بازنویسی نشده‌اند.
-- **محدودیت آزمون کامل:** Flask در محیط اجرای فعلی نصب نیست؛ بنابراین مجموعهٔ کامل تست‌های Python و آزمون مرورگری در این محیط اجرا نشده‌اند. اجرای CI واقعی GitHub نیز انجام نشده است. پذیرش روی سخت‌افزار واقعی از این آزمون‌ها نتیجه‌گیری نمی‌شود.
-- **انتشار:** تا زمانی که branch، tag، GitHub Release، merge به `main` و deployment جداگانه انجام نشده باشند، هیچ‌یک از آن‌ها انجام‌شده محسوب نمی‌شوند. این بسته به‌تنهایی انتشار رسمی نیست.
+## وضعیت شاخه و نسخه
 
-گزارش تغییرهای این بسته: [`CHANGELOG_ALPHA_4_0_1_FA.md`](CHANGELOG_ALPHA_4_0_1_FA.md). نمای کلی تاریخچه: [`docs/RELEASES_INDEX_FA.md`](docs/RELEASES_INDEX_FA.md).
+- شاخهٔ جاری کار: alpha_6_routeros_upgrade_governance، بر پایهٔ alpha_5_portal_plus_alpha4_seating.
+- main دست‌نخورده است؛ این تغییرها فقط روی شاخهٔ کاری جداگانه قرار می‌گیرند.
+- رشتهٔ نسخهٔ برنامه در wifiyar/__init__.py عمداً alpha-4.0.1 باقی مانده است. این وضعیت، انتشار رسمی Alpha 6 نیست و هیچ tag، GitHub Release یا deployment را اعلام نمی‌کند.
+- وضعیت فنی و تغییرات این مرحله در CHANGELOG_ALPHA_4_0_2_FA.md و docs/ALPHA5_ALPHA4_INTEGRATION_REVIEW_FA.md ثبت می‌شود.
+
+## اصلاح‌های Alpha 6 preparation
+
+- **اشغال فیزیکی:** سرویس seats.start() داخل تراکنش نوشتن، وجود نشست فعال برای فضای whole_only را بررسی می‌کند. force=True نمی‌تواند اتاق/میز کاملِ اشغال‌شده را دوباره تخصیص دهد.
+- **ظرفیت اشتراکی:** مجموع نفرات فعال با ظرفیت مقایسه می‌شود؛ پر کردن بیش از ظرفیت حتی با force=True رد می‌شود. فقط هشدار رزرو آینده قابل override است.
+- **مسیرهای پنل:** آزمون تازه endpoint نقشهٔ سالن را نیز از نظر دور نزدن invariant بررسی می‌کند؛ مسیر صندوق به همان سرویس مرکزی متکی است.
+- **RouterOS API:** ورود استاندارد RouterOS 6.43+ پشتیبانی می‌شود. fallback تولیدی MD5 challenge-response حذف شده و روترهای قدیمی با خطای مشخص رد می‌شوند. API plaintext باید فقط داخل API-SSL یا تونل امن منتقل شود.
+- **سیاست hAP ax³:** راهنمای Stable-only، خاموش بودن ارتقای خودکار، بررسی Scheduler/CMR، backup/export و بازیابی در docs/ROUTEROS_UPDATE_POLICY_FA.md است.
+- **Self-test:** بررسی‌های افزوده‌شده فقط‌خواندنی‌اند و هیچ Download، Install، reboot یا تغییر تنظیمی انجام نمی‌دهند.
+- **Cafe Pi hero:** صفحه از img/logo.webp به‌عنوان fallback محلی استفاده می‌کند؛ عکس واقعی cafe.jpg هنوز از مالک تحویل نشده است.
+
+## اعتبارسنجی
+
+- آزمون‌های جدید روی شاخه گنجانده شده‌اند: occupancy service, floor route, race under force, current RouterOS login, legacy-challenge rejection و UI asset documentation.
+- **CI commit نهایی هنوز باید اجرا و با نتیجهٔ موفق بررسی شود.** نتیجهٔ workflow قبلی روی HEAD قبلی را نباید به commit جدید نسبت داد.
+- پذیرش hAP ax³ واقعی، API-SSL و fingerprint، Wi-Fi مهمان/کارکنان، کپتیوپورتال، قطع/وصل شبکه و سناریوهای واقعی موبایل/درگاه/چاپگر انجام‌نشده محسوب می‌شود. مرجع ثبت: docs/HARDWARE_ACCEPTANCE_FA.md.
+
+## دروازهٔ تکمیل
+
+برای اعلام آماده‌بودن شاخه: GitHub Actions برای commit نهایی باید آزمون کامل Python 3.11/3.12/3.13، browser regression، Windows smoke، reflow، compileall، JavaScript، check_code و pip-audit را پاس کند؛ Bandit باید با artifact جدید triage شود. سپس پذیرش سخت‌افزاری روی همان روتر هدف به‌صورت جداگانه ثبت شود.

@@ -5,6 +5,13 @@
 ### Added
 - Added a controlled RouterOS upgrade policy for the hAP ax³ deployment: Stable-only initial installation, no unattended upgrades, encrypted backups, manual acceptance, and a documented recovery path.
 - Extended the guided self-test with read-only checks for update-channel security, scheduled package installs, CMR upgrade rules, auto-install packages, and RouterBOOT firmware status.
+- Added backend occupancy invariants: force=True cannot double-assign an active whole-only room/table or exceed shared-space capacity, including the floor-map endpoint.
+- Added regression tests for occupied rooms, whole-only resources, shared-space over-capacity, concurrent cashier attempts, and the floor route.
+- Removed the production RouterOS legacy MD5 challenge-response fallback; API login support is explicitly limited to RouterOS 6.43+.
+
+### Changed
+- Clarified that force applies only to soft future-reservation warnings, never current physical occupancy or hard capacity.
+- Corrected Cafe Pi hero image instructions: the current page uses the existing local img/logo.webp fallback; a real cafe.jpg is optional and has not been supplied.
 
 ### Notes
 - This work is on the isolated `alpha_6_routeros_upgrade_governance` preparation branch. The application version string was not changed; this is not an official Alpha 6 release.
