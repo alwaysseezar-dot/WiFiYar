@@ -183,7 +183,8 @@ set_env_value() {
 
 configure_admin_access_env() {
   local roles strict app_env cookie_secure
-  roles=owner,manager
+  roles=$(sed -n 's/^REQUIRE_2FA_ROLES=//p' "$ENV_FILE" | tail -n1 | sed 's/[[:space:]]#.*$//')
+  roles=${roles:-owner,manager}
   strict=0
   if [[ "$ADMIN_ACCESS_MODE" == "public" ]]; then
     roles=owner,manager,cashier,support
@@ -214,7 +215,7 @@ check_public_staff_2fa() {
 import os
 import sqlite3
 connection = sqlite3.connect(os.environ["DB_PATH"])
-query = "SELECT COUNT(*) FROM staff WHERE active=1 AND (COALESCE(totp_enabled,0)!=1 OR totp_secret IS NULL OR totp_secret='')"
+query = "SELECT COUNT(*) FROM staff WHERE active=1 AND (COALESCE(totp_enabled,0)!=1 OR totp_secret IS NULL OR length(totp_secret)=0)"
 print(connection.execute(query).fetchone()[0])
 connection.close()
 PY
@@ -398,6 +399,12 @@ final_report() {
   if curl -fsS --max-time 8 http://127.0.0.1:8000/health >/dev/null 2>&1; then note "Web service answers on 127.0.0.1:8000"; else warn "The web service did not answer yet: journalctl -u wifiyar-web -n 50"; fi
   systemctl is-active --quiet wifiyar-worker && note "Worker is running" || warn "Worker is not running: journalctl -u wifiyar-worker -n 50"
   note "Panel:  $scheme://$PORTAL/admin/login"
+  note "Staff admin access mode: $ADMIN_ACCESS_MODE"
+  if [[ "$ADMIN_ACCESS_MODE" == "public" ]]; then
+    note "Staff login is internet-reachable; all active staff must already have TOTP enabled."
+  else
+    note "Staff login is restricted to localhost, the WireGuard subnet and ADMIN_ALLOW addresses."
+  fi
   [[ -n $SITE ]] && note "Site:   $scheme://$SITE"
   cat <<EOF
 
@@ -414,6 +421,7 @@ EOF
 
 main() {
   parse_args "$@"
+  select_admin_access_mode
   [[ $EUID -eq 0 ]] || die "Run as root:  sudo bash deploy/install-server.sh"
   command -v apt-get >/dev/null || die "This installer supports Ubuntu/Debian (apt) only."
   trap 'printf "\n\033[1;31mFailed near line %s: %s\033[0m\nFix the cause and run the script again - it is safe to re-run.\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
@@ -423,9 +431,10 @@ main() {
   say "Creating the service user";  create_user
   say "Copying the application";    deploy_code
   say "Python environment";         setup_venv
-  say "Settings and secret keys";   write_env; fix_env_perms
+  say "Settings and secret keys";   write_env; configure_admin_access_env
   say "Website config";             patch_site
   say "Database";                   init_db; create_owner
+  say "Public-access security gate"; check_public_staff_2fa
   say "Services";                   install_services
   say "Web server (nginx)";         write_nginx; enable_nginx
   say "HTTPS certificate";          get_cert
