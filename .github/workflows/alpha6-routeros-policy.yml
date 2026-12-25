@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: alpha6-routeros-policy-${{ github.ref }}
+  group: alpha6-routeros-policy-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 permissions:
