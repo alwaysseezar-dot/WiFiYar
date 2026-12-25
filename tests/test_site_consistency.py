@@ -162,9 +162,10 @@ class TestConsistency(Base):
     def test_subscribers_are_told_once_per_change(self):
         self.e.cfg.WEBHOOK_PRIVATE_ALLOWLIST = ["127.0.0.1"]
         self.e.app.extensions["wy"].cfg.WEBHOOK_PRIVATE_ALLOWLIST = ["127.0.0.1"]
-        self.o.jpost(
+        created = self.o.jpost(
             "/api/v1/webhooks", {"name": "site", "url": "http://127.0.0.1:9/hook", "events": "config.changed"}
         )
+        self.assertEqual(created.status_code, 201, created.get_data(as_text=True))
         self.e.worker.tick(force=True)
         n = lambda: self.e.conn.execute(
             "SELECT COUNT(*) n FROM webhook_outbox WHERE event_type='config.changed'"
