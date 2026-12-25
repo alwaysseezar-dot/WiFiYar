@@ -96,6 +96,22 @@ class LoginLock(unittest.TestCase):
             )
 
 
+    def test_public_staff_login_requires_pre_enrolled_totp(self):
+        cfg = self.e.app.extensions["wy"].cfg
+        cfg.REQUIRE_2FA_ROLES = ["manager"]
+        cfg.REQUIRE_TOTP_ENROLLED_LOGIN = True
+        response = self.e.client().jpost(
+            "/api/v1/auth/login",
+            {"username": "boss", "password": "a-very-long-passphrase"}
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.get_json()["error"]["code"], "two_factor_not_enrolled")
+        row = self.e.conn.execute(
+            "SELECT failed_attempts,totp_enabled FROM staff WHERE username='boss'"
+        ).fetchone()
+        self.assertEqual(row["failed_attempts"], 0, "correct password must not count as a bad attempt")
+        self.assertEqual(row["totp_enabled"], 0)
+
 class KeyFingerprint(unittest.TestCase):
     def test_a_changed_secret_key_is_reported(self):
         e = WebEnv(gateway=False)
