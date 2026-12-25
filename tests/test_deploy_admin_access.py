@@ -47,7 +47,8 @@ class TestGeneratedNginxAdminAccess(unittest.TestCase):
                 generated.write_text(rendered, encoding="utf-8")
                 config = temp / "nginx.conf"
                 config.write_text(
-                    "pid " + str(temp / "nginx.pid") + ";\nevents {}\nhttp {\n  include "
+                    "pid " + str(temp / "nginx.pid") + ";\nerror_log "
+                    + str(temp / "nginx.error.log") + ";\nevents {}\nhttp {\n  include "
                     + str(generated) + ";\n}\n",
                     encoding="utf-8",
                 )
