@@ -24,7 +24,7 @@ jobs:
           from pathlib import Path
           from urllib.request import Request, urlopen
           import hashlib, json, zipfile
-          
+
           files = [
               {
                   "name": "WiFiYar-alpha-4-seating-fixes.zip",
@@ -40,17 +40,17 @@ jobs:
           out = Path("comparison-inputs")
           out.mkdir(exist_ok=True)
           report = {"source_branch": "main", "archives": []}
-          
+
           for item in files:
               url = "https://raw.githubusercontent.com/alwaysseezar-dot/WiFiYar/main/" + item["name"]
               req = Request(url, headers={"User-Agent": "WiFiYar-archive-comparison"})
               data = urlopen(req, timeout=90).read()
-              blob_sha = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\\0" + data).hexdigest()
+              blob_sha = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
               if blob_sha != item["git_blob_sha"]:
                   raise SystemExit(f"Git blob SHA mismatch for {item['name']}: {blob_sha}")
               target = out / item["out"]
               target.write_bytes(data)
-              
+
               with zipfile.ZipFile(target) as zf:
                   infos = [i for i in zf.infolist() if not i.is_dir()]
                   names = [i.filename for i in infos]
@@ -72,7 +72,7 @@ jobs:
                       "extension_counts": dict(sorted(suffixes.items())),
                       "file_list": sorted(names),
                   })
-          
+
           (out / "inventory.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
           print(json.dumps({
               "archives": [
