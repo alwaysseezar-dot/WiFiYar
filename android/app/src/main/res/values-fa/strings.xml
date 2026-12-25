@@ -10,6 +10,7 @@
     <string name="queue">صف آشپزخانه</string>
     <string name="sessions">کاربران آنلاین</string>
     <string name="settings">تنظیمات سرور</string>
+    <string name="switch_language">English</string>
     <string name="server_address">نشانی سرور وای‌فای‌یار</string>
     <string name="server_address_hint">https://wifiyar.example.com</string>
     <string name="current_server">سرور: %1$s</string>

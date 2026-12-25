@@ -3,7 +3,9 @@ package com.wifiyar.mobile
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -16,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.util.Locale
 
 /**
  * A tiny launcher for the existing WiFiYar staff pages.
@@ -28,7 +31,25 @@ class MainActivity : Activity() {
     private lateinit var baseUrl: String
 
     private val preferences by lazy {
-        getSharedPreferences("wifiyar_app", MODE_PRIVATE)
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        val language = newBase.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_LANGUAGE, null)
+
+        if (language.isNullOrBlank()) {
+            super.attachBaseContext(newBase)
+            return
+        }
+
+        val locale = Locale.forLanguageTag(language)
+        Locale.setDefault(locale)
+        val configuration = Configuration(newBase.resources.configuration).apply {
+            setLocale(locale)
+            setLayoutDirection(locale)
+        }
+        super.attachBaseContext(newBase.createConfigurationContext(configuration))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,6 +78,16 @@ class MainActivity : Activity() {
             setTypeface(null, android.graphics.Typeface.BOLD)
         }
         toolbar.addView(title, LinearLayout.LayoutParams(0, dp(48), 1f))
+
+        val languageButton = Button(this).apply {
+            text = getString(R.string.switch_language)
+            textSize = 12f
+            isAllCaps = false
+            setOnClickListener { toggleLanguage() }
+        }
+        toolbar.addView(languageButton, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)
+        ))
 
         val settingsButton = Button(this).apply {
             text = getString(R.string.settings)
@@ -117,6 +148,14 @@ class MainActivity : Activity() {
         baseUrl = preferences.getString(KEY_SERVER_URL, "") ?: ""
         refreshServerLabel()
         if (baseUrl.isBlank()) showServerDialog()
+    }
+
+    private fun toggleLanguage() {
+        val current = preferences.getString(KEY_LANGUAGE, null)
+            ?: resources.configuration.locales[0].language
+        val next = if (current.equals("fa", ignoreCase = true)) "en" else "fa"
+        preferences.edit().putString(KEY_LANGUAGE, next).apply()
+        recreate()
     }
 
     private fun addPanelButton(parent: LinearLayout, labelId: Int, route: String) {
@@ -202,7 +241,9 @@ class MainActivity : Activity() {
         (value * resources.displayMetrics.density).toInt()
 
     companion object {
+        private const val PREFS_NAME = "wifiyar_app"
         private const val KEY_SERVER_URL = "server_url"
+        private const val KEY_LANGUAGE = "language"
         private const val CHROME_PACKAGE = "com.android.chrome"
     }
 }

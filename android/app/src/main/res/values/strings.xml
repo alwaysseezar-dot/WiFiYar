@@ -10,6 +10,7 @@
     <string name="queue">Kitchen queue</string>
     <string name="sessions">Online sessions</string>
     <string name="settings">Server settings</string>
+    <string name="switch_language">فارسی</string>
     <string name="server_address">WiFiYar server address</string>
     <string name="server_address_hint">https://wifiyar.example.com</string>
     <string name="current_server">Server: %1$s</string>

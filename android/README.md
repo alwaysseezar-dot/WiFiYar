@@ -1,6 +1,6 @@
 # WiFiYar Android Alpha 0.1
 
-A very small native Android launcher for the existing WiFiYar staff website. It does not reimplement the admin, cashier or support panels.
+A lightweight native Android shortcut launcher for the existing WiFiYar staff website. It does not reimplement the admin, cashier or support panels.
 
 ## What it opens
 
@@ -24,8 +24,9 @@ These are shortcuts only. The existing server remains authoritative for login, 2
 2. Open Settings and enter the WiFiYar server's HTTPS base address, for example `https://wifi.example.com`.
 3. Tap a panel shortcut.
 4. Chrome opens the existing WiFiYar page. Sign in there using the normal staff account.
+5. Use the language button in the app toolbar to switch its labels between Persian and English.
 
-The base URL is stored in app-private preferences. The app never handles website passwords, session cookies, API keys or MikroTik credentials. Chrome owns the browser login session.
+The base URL and selected app language are stored in app-private preferences. The app never handles website passwords, session cookies, API keys or MikroTik credentials. Chrome owns the browser login session.
 
 ## Security boundaries
 
@@ -33,7 +34,7 @@ The base URL is stored in app-private preferences. The app never handles website
 - The app only constructs links under the configured HTTPS base address.
 - It uses Android's normal browser intent, preferring Google Chrome and falling back to the user's available browsers.
 - Authentication, CSRF checks, 2FA and role permissions remain in WiFiYar.
-- App labels follow the device's Persian or English locale. The web pages retain the language currently implemented by the website (the staff templates are presently Persian/RTL).
+- The launcher itself supports Persian/RTL and English/LTR. The staff web pages retain the language currently implemented by the website (the staff templates are presently Persian/RTL).
 
 ## Build
 
