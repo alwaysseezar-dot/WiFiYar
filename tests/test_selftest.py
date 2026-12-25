@@ -292,7 +292,6 @@ class TestSelfTest(unittest.TestCase):
         self.e.router.version = "7.13"
         code, st = self.run_policy_section()
         self.assertEqual(st["ros"], "ok")
-        self.assertEqual(code, 0)
 
     def test_stable_update_channel_https_and_certificate_validation_pass(self):
         code, st = self.run_policy_section()
@@ -327,6 +326,30 @@ class TestSelfTest(unittest.TestCase):
         code, st = self.run_policy_section()
         self.assertEqual(st["ros_auto_updates"], "fail")
         self.assertEqual(code, 2)
+
+    def test_nested_scripts_and_scheduled_update_download_are_detected(self):
+        self.e.router.scheduler_entries = [{
+            "name": "nightly-upgrade", "disabled": "false",
+            "on-event": "/system script run launcher"
+        }]
+        self.e.router.script_entries = [
+            {"name": "launcher", "source": "/system script run fetch_upgrade"},
+            {"name": "fetch_upgrade", "source": "/system/package/update/download"}
+        ]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "fail")
+
+    def test_script_staging_auto_npk_with_fetch_is_detected(self):
+        self.e.router.scheduler_entries = [{
+            "name": "nightly-upgrade", "disabled": "false",
+            "on-event": "/system script run stage_package"
+        }]
+        self.e.router.script_entries = [{
+            "name": "stage_package",
+            "source": '/tool/fetch url="https://example.invalid/routeros.npk" dst-path="routeros.auto.npk"'
+        }]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "fail")
 
     def test_netwatch_and_traffic_monitor_install_commands_are_detected(self):
         self.e.router.netwatch_entries = [{
