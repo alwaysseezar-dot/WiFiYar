@@ -19,7 +19,7 @@
 - [ ] برای ویزارد فعلی hAP ax³، RouterOS حداقل 7.13 است و منوی /interface/wifi و بستهٔ Wi-Fi مناسب (مانند wifi-qcom) واقعاً در روتر دیده می‌شود.
 - [ ] /system/package/update/print مقدار channel=stable، mode=https و check-certificate=yes را نشان می‌دهد.
 - [ ] /system/scheduler، /system/script، /tool/netwatch و /tool/traffic-monitor از نظر اجرای /system/package/update/install بررسی شده‌اند.
-- [ ] اگر CMR استفاده نمی‌شود، CMR Client و Server خاموش‌اند؛ اگر استفاده می‌شود، قانون‌های /cmr/upgrade و سرور کنترل‌کننده از نظر زمان‌بندی ارتقا بررسی شده‌اند.
+- [ ] اگر CMR استفاده نمی‌شود، CMR Client و Server خاموش‌اند؛ اگر استفاده می‌شود، قانون‌های /cmr/upgrade، jobهای در صف/زمان‌بندی‌شده و سرور کنترل‌کننده از نظر زمان‌بندی ارتقا بررسی شده‌اند.
 - [ ] هیچ فایل .auto.npk در Files وجود ندارد.
 - [ ] مقدار RouterBOARD auto-upgrade برابر no است؛ current-firmware و upgrade-firmware ثبت شده‌اند.
 - [ ] هیچ زمان‌بندی یا کنترل‌کنندهٔ خارج از روتر برای ارتقای RouterOS باقی نمانده است؛ خودآزمایی فقط CMR قابل مشاهده روی خود روتر را بررسی می‌کند.
