@@ -6,6 +6,10 @@ on:
       - alpha_6_routeros_upgrade_governance
   workflow_dispatch:
 
+concurrency:
+  group: alpha6-routeros-policy-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -125,7 +129,7 @@ jobs:
         run: |
           python -m compileall -q wifiyar tests tools
           $env:PYTHONUTF8 = "1"
-          python -m unittest -v tests.test_selftest tests.test_selftest_vps tests.test_windows_scripts tests.test_router_update tests.test_code_style tests.test_db_connection tests.test_api_input_checks
+          python -m unittest -v tests.test_selftest tests.test_selftest_vps tests.test_windows_scripts tests.test_router_update tests.test_code_style tests.test_db_connection tests.test_rate_limits_batch tests.test_reservation_occupancy tests.test_run_tests_tool tests.test_api_input_checks
 
   dependency-and-security-audit:
     name: Dependency audit and Bandit report
