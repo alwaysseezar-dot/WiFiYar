@@ -64,7 +64,7 @@ object PanelNavigationPolicy {
                     }
                 )
             }
-        }.trim().trim('.').take(MAX_FILE_NAME_LENGTH)
+        }.trim().trimStart('.', '_').trimEnd('.').take(MAX_FILE_NAME_LENGTH)
 
         return cleaned.ifBlank { "download" }
     }
