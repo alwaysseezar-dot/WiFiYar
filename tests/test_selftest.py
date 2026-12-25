@@ -8,9 +8,9 @@ class Sim:
     """Virtual clock + scripted person. sleep() moves the fake router's time forward."""
     def __init__(self, env):
         self.e, self.t, self.n, self.app_up, self.wan_up, self.stopped_at = env, 0.0, 0, True, True, None
-        env.router.extra = {"/interface/print": lambda a,
+        env.router.extra.update({"/interface/print": lambda a,
             q: [{"name": "ether1", "running": "true" if self.wan_up else "false"}],
-                            "/ip/address/print": [{"interface": "bridge-guest", "address": "10.5.0.1/24"}]}
+                            "/ip/address/print": [{"interface": "bridge-guest", "address": "10.5.0.1/24"}]})
     def clock(self):
         return self.t
     def sleep(self, s):
@@ -290,8 +290,30 @@ class TestSelfTest(unittest.TestCase):
     def test_hap_ax3_at_or_above_713_passes_the_provisioning_baseline(self):
         self.e.router.board_name = "C53UiG+5HPaxD2HPaxD"
         self.e.router.version = "7.13"
+        self.e.router.package_entries = [{"name": "wifi-qcom", "disabled": "false"}]
+        self.e.router.extra["/interface/wifi/print"] = [
+            {"name": "wifi1", "default-name": "wifi1", "configuration.ssid": "Cafe-Guest"},
+            {"name": "wifi2", "default-name": "wifi2", "configuration.ssid": "Cafe-Staff"}
+        ]
         code, st = self.run_policy_section()
         self.assertEqual(st["ros"], "ok")
+        self.assertEqual(st["ax3_wifi"], "ok")
+
+    def test_hap_ax3_missing_wifi_qcom_package_or_radio_fails(self):
+        self.e.router.board_name = "hAP ax3"
+        self.e.router.version = "7.14.1"
+        self.e.router.extra["/interface/wifi/print"] = [
+            {"name": "wifi1", "default-name": "wifi1", "configuration.ssid": "Cafe-Guest"},
+            {"name": "wifi2", "default-name": "wifi2", "configuration.ssid": "Cafe-Staff"}
+        ]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ax3_wifi"], "fail")
+        self.e.router.package_entries = [{"name": "wifi-qcom", "disabled": "false"}]
+        self.e.router.extra["/interface/wifi/print"] = [
+            {"name": "wifi1", "default-name": "wifi1", "configuration.ssid": "Cafe-Guest"}
+        ]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ax3_wifi"], "fail")
 
     def test_stable_update_channel_https_and_certificate_validation_pass(self):
         code, st = self.run_policy_section()
