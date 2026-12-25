@@ -155,6 +155,7 @@ class Worker:
         return {"error": text[:120]}
 
     def _verify_audit_incremental(self):
+        """Verify new audit rows since the last checkpoint and update integrity health."""
         good, info = audit.verify_incremental(self.conn)
         health.set_state(self.conn, "audit_integrity", "ok" if good else "degraded",
                          {"mode": "incremental", "verified_through": info if good else None,
