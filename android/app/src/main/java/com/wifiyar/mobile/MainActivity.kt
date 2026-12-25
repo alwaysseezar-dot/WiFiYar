@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.WindowInsets
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
 import android.webkit.SslErrorHandler
@@ -85,7 +86,23 @@ class MainActivity : Activity() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setBackgroundColor(Color.rgb(248, 248, 248))
+            // Keep status/gesture-bar areas dark on Android 15 edge-to-edge windows.
+            setBackgroundColor(Color.rgb(23, 23, 23))
+        }
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val bars = insets.getInsets(WindowInsets.Type.systemBars())
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            } else {
+                @Suppress("DEPRECATION")
+                view.setPadding(
+                    insets.systemWindowInsetLeft,
+                    insets.systemWindowInsetTop,
+                    insets.systemWindowInsetRight,
+                    insets.systemWindowInsetBottom
+                )
+            }
+            insets
         }
 
         val toolbar = LinearLayout(this).apply {
@@ -129,6 +146,7 @@ class MainActivity : Activity() {
 
         homeView = ScrollView(this).apply {
             visibility = View.VISIBLE
+            setBackgroundColor(Color.rgb(248, 248, 248))
             addView(buildHomeContent())
         }
         root.addView(homeView, LinearLayout.LayoutParams(
