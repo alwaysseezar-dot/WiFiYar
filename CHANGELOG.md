@@ -16,6 +16,7 @@
 
 ### Changed
 - Clarify in the cashier and floor-map interfaces that override applies only to future-reservation warnings, never current occupancy or physical capacity.
+- Document the existing local `img/logo.webp` hero fallback; the optional real `cafe.jpg` asset has not been supplied.
 - Scope authentication hard lockouts to the source-IP/submitted-identifier pair; shared-IP and identifier history can add only a small bounded delay, not a site-wide or cross-IP account lock.
 - Make public registration rejection responses uniform for duplicate and invalid customer details, with low-volume velocity auditing.
 - Encrypt webhook destination URLs at rest, redact endpoint paths/query strings from owner-facing views and audit details, validate destinations on creation and delivery, require HTTPS for public endpoints, restrict private destinations to an explicit allowlist, and disable redirects.
@@ -53,9 +54,9 @@
 - **#16 Webhooks:** encryption, redaction, destination allowlisting, per-delivery revalidation, HTTPS enforcement for public endpoints, and redirect suppression are implemented. DNS rebinding between validation and the HTTP client's own resolution remains a documented follow-up.
 
 ### Validation
-- Final branch commit: `ec7573deb1e9741e2aaf7a12248f2cc944cc0ae4` on `alpha_6_security_hardening`.
+- Final branch commit tested by CI before this documentation-only update: `ec7573deb1e9741e2aaf7a12248f2cc944cc0ae4` on `alpha_6_security_hardening`.
 - GitHub Actions run `51796135087`, attempt 3, completed successfully with all 8 jobs green: Python 3.11/3.12/3.13 regression, Chromium browser regression, Windows smoke, static/Nginx checks, dependency/Bandit audit, and source-package verification.
-- Chromium browser regression passed three consecutive runs on the same commit (attempts 1, 2, and 3).
+- Chromium browser regression passed three consecutive runs on the same code commit (attempts 1, 2, and 3).
 - The source package was built by the same successful workflow. This is software-CI evidence, not a substitute for VPS, live-service, or physical-hardware acceptance.
 
 ### Notes and remaining gates
