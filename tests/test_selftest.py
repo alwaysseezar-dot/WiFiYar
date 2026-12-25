@@ -345,8 +345,15 @@ class TestSelfTest(unittest.TestCase):
         self.e.router.script_entries = [{
             "name": "install_ros", "source": "/system/package/update/install"
         }]
-        code, st = self.run_policy_section()
-        self.assertEqual(st["ros_auto_updates"], "fail")
+        sim = Sim(self.e)
+        code, base = selftest.run(
+            self.e.cfg, self.e.conn, outdir=self.out, sections="1", interactive=False,
+            **{k: v for k, v in sim.hooks().items() if k not in ("ask", "text", "pause")}
+        )
+        self.assertEqual(self.status(base)["ros_auto_updates"], "fail")
+        report = json.dumps(json.load(open(base + ".json", encoding="utf-8")))
+        self.assertNotIn("/system/package/update/install", report)
+        self.assertNotIn('"source"', report)
         self.assertEqual(code, 2)
 
     def test_nested_scripts_and_scheduled_update_download_are_detected(self):
