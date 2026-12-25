@@ -12,7 +12,7 @@ Scope: security remediation and regression coverage only. No production deployme
 - The public registration response is uniform for duplicate and invalid input. Phone ownership is not proven until a future OTP feature; successful registration therefore remains distinguishable from rejection.
 - Token brute-force action remains `warn` by default. It now degrades health, produces a deduplicated alert on threshold crossing, and announces recovery. Global redemption blocking remains an explicit opt-in.
 - Private accounting webhooks remain supported through an explicit hostname/IP/CIDR allowlist. Public endpoints require HTTPS. HTTP is allowed only for allowlisted private destinations. Existing `WEBHOOK_ALLOW_PRIVATE=1` is a migration hint, not a bypass.
-- Webhook redirects remain disabled. DNS is revalidated at creation and each delivery. Connecting to the already-validated IP while preserving SNI/Host is a documented follow-up because the HTTP client currently performs its own resolution.
+- Webhook redirects remain disabled. DNS is revalidated at creation and each delivery. Outbox delivery errors persist only a generic error class/message, never the Requests exception text. Connecting to the already-validated IP while preserving SNI/Host is a documented follow-up because the HTTP client currently performs its own resolution.
 - Audit records remain append-only and indefinitely retained by default. The `app_meta` checkpoint is an optimization cursor only. Periodic full-chain verification and offsite backup sidecars carry the evidence; no pruning or delete trigger relaxation is introduced.
 - Current scrypt parameters (`N=2^14,r=8,p=1`, `maxmem=64 MiB`) are unchanged until the supplied benchmark is run on the actual VPS under representative concurrency. Existing hashes remain self-describing and upgrade on successful login when the selected parameters change later.
 - RouterOS hardware testing remains deferred to the future hardware Alpha. Software tests use the protocol/socket harness only.
@@ -27,7 +27,7 @@ The browser suite freezes backend time and Playwright's browser `Date` to the sa
 
 - Production startup rejects explicit `COOKIE_SECURE=0`; the guest claim cookie now uses the central secure-cookie setting.
 - The Nginx sample explicitly allows TLS 1.2 and TLS 1.3.
-- Remaining Alpha 5 and source-extraction workflow actions are pinned to full commit SHAs; Dependabot checks GitHub Actions weekly.
+- Alpha 5 integration actions and the Android app workflow are pinned to full commit SHAs; Dependabot checks GitHub Actions weekly. The obsolete `extract-source.yml` ZIP-overwrites-source workflow was removed from both branches because Git-tracked source is the single source of truth.
 - Webhook creation audit entries store endpoint ID/name, hostname and events only. URL/path/query credentials are not stored in audit details or owner-facing listings.
 
 ### A2 — protocol and password hashing
