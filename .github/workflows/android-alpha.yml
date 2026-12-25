@@ -52,7 +52,7 @@ jobs:
         run: gradle -p android lint
 
       - name: Show lint findings on failure
-        if: steps.android-lint.outcome == 'failure'
+        if: always()
         run: |
           report="android/app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt"
           if [ -f "$report" ]; then
