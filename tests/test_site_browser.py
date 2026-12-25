@@ -376,7 +376,13 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             "document.querySelector('#trackResult .cd').textContent.startsWith('مهلت پرداخت:')"
         )
         first = p.inner_text("#trackResult .cd")
-        p.wait_for_timeout(2200)
+        # The page clock is fixed for deterministic slot selection. Advance it explicitly here
+        # so this test still verifies that the payment countdown updates as time moves.
+        self.page.clock.set_fixed_time(TEST_NOW + timedelta(seconds=2))
+        p.wait_for_function(
+            "document.querySelector('#trackResult .cd').textContent !== arguments[0]",
+            arg=first
+        )
         self.assertNotEqual(first, p.inner_text("#trackResult .cd"), "the countdown ticks every second")
 
     def test_register_login_my_reservations_and_cancel(self):
