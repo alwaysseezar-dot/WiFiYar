@@ -425,6 +425,8 @@ class MainActivity : Activity() {
                 baseUrl = normalized
                 preferences.edit().putString(KEY_SERVER_URL, baseUrl).apply()
                 pageLabel.text = baseUrl
+                homeView.removeAllViews()
+                homeView.addView(buildHomeContent())
                 dialog.dismiss()
                 webView.clearHistory()
                 showHome()
