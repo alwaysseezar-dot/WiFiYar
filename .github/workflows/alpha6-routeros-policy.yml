@@ -1,0 +1,162 @@
+name: Alpha 6 RouterOS upgrade policy
+
+on:
+  push:
+    branches:
+      - alpha_6_routeros_upgrade_governance
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-validation:
+    name: Static checks / Ubuntu 24.04 / Python 3.12
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - name: Install locked dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+      - name: Formatting, compilation, JavaScript and internal checks
+        run: |
+          python tools/reflow.py --check
+          python -m compileall -q wifiyar tests tools
+          node --check site/pi-cafe-reservation/app.js
+          node --check site/pi-cafe-reservation/pie.js
+          python tools/check_code.py
+
+  linux-regression:
+    name: Full regression / Python \${{ matrix.python }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: \${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - name: Install locked dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+      - name: Run complete non-browser regression suite
+        run: python tools/run_tests.py -t 240 -j 4
+      - name: Upload per-file test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha6-routeros-regression-py\${{ matrix.python }}
+          path: /tmp/wifiyar-tests/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  browser-regression:
+    name: Browser regression / Chromium
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - name: Install project and browser dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Run all browser tests
+        run: python tools/run_tests.py --all browser -t 300 -j 2
+      - name: Upload browser test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha6-routeros-browser-regression
+          path: /tmp/wifiyar-tests/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  windows-smoke:
+    name: Windows smoke / Python 3.12
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install locked dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+      - name: Compile and run platform-relevant regression tests
+        shell: pwsh
+        run: |
+          python -m compileall -q wifiyar tests tools
+          $env:PYTHONUTF8 = "1"
+          python -m unittest -v tests.test_selftest tests.test_selftest_vps tests.test_windows_scripts tests.test_router_update tests.test_code_style tests.test_db_connection tests.test_api_input_checks
+
+  dependency-and-security-audit:
+    name: Dependency audit and Bandit report
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install audit tools and locked dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+          python -m pip install pip-audit bandit
+      - name: Audit locked third-party dependencies
+        run: pip-audit -r requirements-lock.txt
+      - name: Generate Bandit report for manual triage
+        if: always()
+        run: |
+          bandit -r wifiyar -ll -ii -x wifiyar/migrations -f json -o "$RUNNER_TEMP/bandit.json" || true
+          bandit -r wifiyar -ll -ii -x wifiyar/migrations || true
+      - name: Upload Bandit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha6-routeros-bandit-report
+          path: \${{ runner.temp }}/bandit.json
+          if-no-files-found: ignore
+          retention-days: 14
