@@ -1,25 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">وای‌فای‌یار</string>
-    <string name="app_intro">پنل موردنظر را انتخاب کنید. هر میان‌بر، صفحهٔ اصلی وای‌فای‌یار را در گوگل کروم باز می‌کند.</string>
+    <string name="home_intro">پنل موردنظر را انتخاب کنید. صفحات مدیریتی داخل همین برنامه باز می‌شوند.</string>
     <string name="dashboard">داشبورد مدیریت</string>
-    <string name="pos">صندوق</string>
+    <string name="pos">صندوق و فروش</string>
     <string name="shift">شیفت صندوق</string>
     <string name="floor">نقشهٔ سالن</string>
     <string name="seats">فضای کار اشتراکی</string>
     <string name="queue">صف آشپزخانه</string>
-    <string name="sessions">کاربران آنلاین</string>
-    <string name="settings">تنظیمات سرور</string>
-    <string name="switch_language">English</string>
+    <string name="sessions">نشست‌های آنلاین</string>
+    <string name="settings">تنظیمات</string>
     <string name="server_address">نشانی سرور وای‌فای‌یار</string>
     <string name="server_address_hint">https://wifiyar.example.com</string>
     <string name="current_server">سرور: %1$s</string>
+    <string name="not_configured">تنظیم نشده</string>
     <string name="save">ذخیره</string>
     <string name="cancel">انصراف</string>
-    <string name="server_not_set">برای استفاده از میان‌برها، نشانی HTTPS وای‌فای‌یار را در تنظیمات وارد کنید.</string>
+    <string name="back">بازگشت</string>
+    <string name="home">خانه</string>
+    <string name="reload">بارگذاری مجدد</string>
+    <string name="server_not_set">برای شروع، نشانی HTTPS سرور را در تنظیمات وارد کنید.</string>
     <string name="invalid_server">یک نشانی معتبر HTTPS بدون نام کاربری، رمز، پرس‌وجو یا شناسه وارد کنید.</string>
-    <string name="open_in_browser">انتخاب مرورگر</string>
-    <string name="browser_unavailable">هیچ مرورگری روی این دستگاه در دسترس نیست.</string>
     <string name="server_saved">نشانی سرور ذخیره شد.</string>
-    <string name="role_note">ورود و سطح دسترسی شما همان حساب وای‌فای‌یار است و در وب‌سایت کنترل می‌شود. این برنامه رمز عبور شما را ذخیره نمی‌کند.</string>
+    <string name="security_note">ورود، نشست‌ها، احراز هویت دومرحله‌ای و سطح دسترسی توسط سرور وای‌فای‌یار کنترل می‌شوند. این برنامه VPN دستگاه را تغییر نمی‌دهد.</string>
+    <string name="page_load_failed">بارگذاری صفحه انجام نشد. اتصال اینترنت یا نشانی سرور را بررسی کنید.</string>
+    <string name="ssl_error">گواهی امنیتی سرور معتبر نیست؛ اتصال لغو شد.</string>
+    <string name="navigation_blocked">این نشانی ناامن یا پشتیبانی‌نشده است و باز نمی‌شود.</string>
+    <string name="external_app_unavailable">برنامه‌ای برای باز کردن این پیوند پیدا نشد.</string>
+    <string name="file_picker_unavailable">انتخاب فایل در این دستگاه در دسترس نیست.</string>
+    <string name="download_blocked">دانلود فقط از سرور وای‌فای‌یار مجاز است.</string>
+    <string name="download_started">دانلود آغاز شد؛ اعلان‌های دستگاه را بررسی کنید.</string>
+    <string name="download_failed">شروع دانلود ناموفق بود.</string>
 </resources>

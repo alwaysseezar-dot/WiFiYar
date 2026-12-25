@@ -1,40 +1,39 @@
-# WiFiYar Android Alpha 0.1
+# WiFiYar Android Alpha 0.2 — embedded browser
 
-A lightweight native Android shortcut launcher for the existing WiFiYar staff website. It does not reimplement the admin, cashier or support panels.
+A Persian-only native Android shell with an in-app WebView for the existing WiFiYar staff website.
 
-## What it opens
+## What changed from Alpha 0.1
 
-Each shortcut opens the existing page in Google Chrome. If Chrome is unavailable, Android asks the user to choose another browser.
-
-| Shortcut | Existing page |
-| --- | --- |
-| Administrator dashboard | `/admin/` |
-| Cashier / POS | `/admin/pos` |
-| Cashier shift | `/admin/shift` |
-| Floor map | `/admin/floor` |
-| Coworking seats | `/admin/seats` |
-| Kitchen queue | `/admin/queue` |
-| Online sessions | `/admin/sessions` |
-
-These are shortcuts only. The existing server remains authoritative for login, 2FA, role permissions and every action.
+- Staff pages now open inside WiFiYar Mobile; Chrome is no longer used for panel navigation.
+- The app is Persian-only; the language switch has been removed.
+- Home, back and reload controls are provided around the embedded browser.
+- The app keeps WebView's own website session cookies in its private application storage. It does not copy or separately store staff passwords.
+- File selection for website uploads and authenticated downloads from the configured WiFiYar origin are supported.
+- Top-level navigation stays inside the exact configured HTTPS origin. Other HTTPS destinations are handed to Android; insecure or unsupported schemes are blocked.
+- SSL certificate errors are always cancelled. File and content URL access, mixed content, third-party cookies and JavaScript-opened windows are disabled.
+- The app does not create, activate, or replace an Android VPN. The user's normal VPN remains under the user's control.
 
 ## First launch
 
 1. Install the APK.
-2. Open Settings and enter the WiFiYar server's HTTPS base address, for example `https://wifi.example.com`.
-3. Tap a panel shortcut.
-4. Chrome opens the existing WiFiYar page. Sign in there using the normal staff account.
-5. Use the language button in the app toolbar to switch its labels between Persian and English.
+2. Enter the WiFiYar HTTPS server address in Settings.
+3. Choose a panel. The page loads inside the app.
+4. Sign in with the normal staff account. The server continues to enforce the session, CSRF, 2FA and role permissions.
 
-The base URL and selected app language are stored in app-private preferences. The app never handles website passwords, session cookies, API keys or MikroTik credentials. Chrome owns the browser login session.
+## Network access limitation
 
-## Security boundaries
+This Android change does **not** change the VPS Nginx access policy. In the current Alpha 6.0.1 deployment, `/admin` and staff API login are restricted to localhost, the WireGuard subnet, and any `ADMIN_ALLOW` IPs configured during installation. A phone using mobile data or a personal VPN will still be blocked unless its exit IP is explicitly permitted or a separate identity-aware access gateway is implemented.
 
-- HTTPS is required; plain HTTP server addresses are rejected.
-- The app only constructs links under the configured HTTPS base address.
-- It uses Android's normal browser intent, preferring Google Chrome and falling back to the user's available browsers.
-- Authentication, CSRF checks, 2FA and role permissions remain in WiFiYar.
-- The launcher itself supports Persian/RTL and English/LTR. The staff web pages retain the language currently implemented by the website (the staff templates are presently Persian/RTL).
+The app does not configure or interfere with the phone's VPN. Any active device-level VPN continues to handle the app's network traffic normally.
+
+## Security notes
+
+- JavaScript is enabled because the current WiFiYar admin pages use it. No JavaScript-to-native bridge is exposed.
+- Website session cookies are maintained by Android WebView's cookie store, isolated from Chrome.
+- Downloads are accepted only from the configured WiFiYar HTTPS origin and include the WebView's session cookie.
+- Uploads use Android's document picker; no broad storage permission is requested.
+- External HTTPS links open outside the app. Only the configured server origin is kept inside the WebView.
+- This is an embedded browser shell, not a custom browser engine. Android System WebView should be kept updated.
 
 ## Build
 
@@ -42,23 +41,8 @@ Open the `android/` folder in Android Studio, or use Gradle 8.9 with JDK 17:
 
 ```bash
 gradle -p android test
+gradle -p android lint
 gradle -p android assembleDebug
 ```
 
-The APK is created at:
-
-```
-android/app/build/outputs/apk/debug/app-debug.apk
-```
-
-GitHub Actions also tests, lints and uploads the debug APK as a workflow artifact. For private release distribution, sign the APK with a dedicated key stored only in protected CI secrets; never commit signing keys.
-
-## Language switch
-
-Use the language button in the app toolbar to switch the launcher labels and layout between Persian/RTL and English/LTR. This choice is saved on the device and does not change the website's own language.
-
-## Alpha limitations
-
-- This is a shortcut launcher, not a native copy of the website panels.
-- The WiFiYar server must be reachable by the Android device using HTTPS.
-- The first version has no push notifications or offline mode.
+GitHub Actions runs unit tests, lint, and a debug APK build. A private production APK still needs a protected release-signing key in CI.

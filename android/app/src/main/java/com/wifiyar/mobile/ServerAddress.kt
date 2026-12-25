@@ -4,8 +4,8 @@ import java.net.URI
 import java.util.Locale
 
 /**
- * URL policy for the WiFiYar panel launcher.
- * Staff credentials must only be sent to HTTPS destinations.
+ * URL policy for the WiFiYar panel client.
+ * Staff credentials and session cookies must only travel to HTTPS destinations.
  */
 object ServerAddress {
     fun normalize(input: String): String? {
@@ -20,6 +20,7 @@ object ServerAddress {
         if (uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null) return null
         if (host.isBlank()) return null
         if (uri.port != -1 && uri.port !in 1..65535) return null
+        if (uri.path?.contains("//") == true) return null
 
         val decodedPath = (uri.path ?: "").trimEnd('/')
         val normalized = runCatching {
