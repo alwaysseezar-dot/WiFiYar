@@ -1,0 +1,35 @@
+name: One-time Alpha 6 self-test formatting
+
+on:
+  push:
+    branches:
+      - alpha_6_routeros_upgrade_governance
+    paths:
+      - ".github/workflows/format-selftest-once.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  repair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: true
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Apply repository formatter to self-test only
+        run: |
+          python tools/reflow.py wifiyar/selftest.py
+          if ! git diff --quiet -- wifiyar/selftest.py; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add wifiyar/selftest.py
+            git commit -m "style(alpha6): apply repository reflow to selftest"
+            git push origin HEAD:alpha_6_routeros_upgrade_governance
+          fi
