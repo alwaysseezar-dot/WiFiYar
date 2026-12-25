@@ -245,7 +245,7 @@ class MainActivity : Activity() {
             javaScriptEnabled = true // WiFiYar admin pages use JavaScript for forms and live operations.
             domStorageEnabled = true
             databaseEnabled = true
-            geolocationEnabled = false
+            setGeolocationEnabled(false)
             allowFileAccess = false
             allowContentAccess = false
             javaScriptCanOpenWindowsAutomatically = false
