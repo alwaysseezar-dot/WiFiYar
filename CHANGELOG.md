@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+## [alpha-7.0.0] - 2026-12-25
+
+### Added
+- Publish the supplied Cafe Pi location and 10:00–22:30 opening hours on the customer website.
+- Add visit/location details and a reservation call-to-action to the About page; keep the local preview aligned.
+- Add static regression coverage for the location and closing time.
+- Add the Alpha 7 content-scope note and Persian release changelog.
+
+### Changed
+- Update the application version and project documentation to Alpha 7.0.0 on branch `alpha_7`.
+- Keep pricing, capacity, availability, payment and cancellation rules server-driven.
+- Remove legacy Alpha 4, Alpha 5 and Android ZIP bundles from the Alpha 7 branch; release packaging excludes nested ZIP files.
+- Run the full validation workflow on `alpha_7` with Alpha 7 artifact names.
+
+### Notes
+- Café closing time is 22:30. The online reservation window also ends at 22:30.
+- No unverified phone number, precise postal address, gallery photo or custom policy has been invented.
+- No tag, GitHub Release, merge to `main` or deployment is created by this branch build.
+
 ## [alpha-6.0.1] - 2026-12-25
 
 ### Added
