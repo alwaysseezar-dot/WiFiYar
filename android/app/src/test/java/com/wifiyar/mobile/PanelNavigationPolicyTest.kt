@@ -1,8 +1,6 @@
 package com.wifiyar.mobile
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PanelNavigationPolicyTest {
@@ -30,22 +28,6 @@ class PanelNavigationPolicyTest {
             NavigationTarget.EXTERNAL,
             PanelNavigationPolicy.classify(base, "https://portal.example.com:8443/admin/")
         )
-    }
-
-    @Test
-    fun secondLayerBlocksNonInternalMainFrameRequests() {
-        assertFalse(PanelNavigationPolicy.shouldBlockMainFrameRequest(
-            base,
-            "https://portal.example.com/admin/pos"
-        ))
-        assertTrue(PanelNavigationPolicy.shouldBlockMainFrameRequest(
-            base,
-            "https://outside.example.net/submit"
-        ))
-        assertTrue(PanelNavigationPolicy.shouldBlockMainFrameRequest(
-            base,
-            "http://portal.example.com/admin/"
-        ))
     }
 
     @Test

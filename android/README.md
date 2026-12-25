@@ -12,6 +12,7 @@ A Persian-only native Android shell with an in-app WebView for the existing WiFi
 - Uses Android's predictive/system back callback on supported Android versions while retaining the in-page Back control.
 - Sanitizes download filenames and requests legacy external-storage permission only on Android 9 and older. Android 10 and newer use scoped storage without that permission.
 - The embedded browser continues to reject certificate errors, mixed content, unsupported URL schemes and third-party cookies.
+- Cross-origin form submissions from staff pages are restricted by the server's Content Security Policy (`form-action 'self'`). WebView's navigation callbacks do not expose every POST request, so same-origin form enforcement must remain a server-side rule; the few customer/payment forms allowed to post off-origin are separately allowlisted by the server.
 
 ## Android client
 
