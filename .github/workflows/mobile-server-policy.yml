@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: mobile-server-policy-${{ github.head_ref || github.ref_name }}
+  group: mobile-server-policy-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 permissions:
