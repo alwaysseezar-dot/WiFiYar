@@ -6,7 +6,7 @@ on:
       - alpha_5_portal_plus_alpha4_seating
     paths:
       - .github/workflows/alpha5-alpha4-integration.yml
-      - .github/scripts/merge_alpha4_alpha5.py.gz.b64
+      - .github/scripts/merge_alpha4_alpha5.py
   workflow_dispatch:
 
 permissions:
@@ -108,8 +108,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          base64 -d .github/scripts/merge_alpha4_alpha5.py.gz.b64 | gzip -d > "$RUNNER_TEMP/merge_alpha4_alpha5.py"
-          python "$RUNNER_TEMP/merge_alpha4_alpha5.py"             --alpha4 "$(cat "$RUNNER_TEMP/alpha4-project-path.txt")"             --alpha5 "$(cat "$RUNNER_TEMP/alpha5-project-path.txt")"             --repo-root "$GITHUB_WORKSPACE"
+          python .github/scripts/merge_alpha4_alpha5.py \
+            --alpha4 "$(cat "$RUNNER_TEMP/alpha4-project-path.txt")" \
+            --alpha5 "$(cat "$RUNNER_TEMP/alpha5-project-path.txt")" \
+            --repo-root "$GITHUB_WORKSPACE"
 
       - name: Review patch hygiene and commit integration
         id: commit
