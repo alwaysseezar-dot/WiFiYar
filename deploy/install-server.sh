@@ -403,11 +403,14 @@ final_report() {
   systemctl is-active --quiet wifiyar-worker && note "Worker is running" || warn "Worker is not running: journalctl -u wifiyar-worker -n 50"
   note "Panel:  $scheme://$PORTAL/admin/login"
   note "Staff admin access mode: $ADMIN_ACCESS_MODE"
-  if [[ "$ADMIN_ACCESS_MODE" == "public" ]]; then
-    note "Staff login is internet-reachable; all active staff must already have TOTP enabled."
-  else
-    note "Staff login is restricted to localhost, the WireGuard subnet and ADMIN_ALLOW addresses."
-  fi
+  case "$ADMIN_ACCESS_MODE" in
+    public)
+      note "Staff login is internet-reachable; all active staff must already have TOTP enabled."
+      ;;
+    *)
+      note "Staff login is restricted to localhost, the WireGuard subnet and ADMIN_ALLOW addresses."
+      ;;
+  esac
   [[ -n $SITE ]] && note "Site:   $scheme://$SITE"
   cat <<EOF
 
