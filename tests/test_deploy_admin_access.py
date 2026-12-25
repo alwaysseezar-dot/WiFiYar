@@ -1,5 +1,6 @@
 """Rendered Nginx staff-access policy tests for the production installer."""
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -34,7 +35,29 @@ class TestGeneratedNginxAdminAccess(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            return (available / "wifiyar").read_text(encoding="utf-8")
+            generated = available / "wifiyar"
+            rendered = generated.read_text(encoding="utf-8")
+            nginx = shutil.which("nginx")
+            if nginx:
+                # Make the rendered site file self-contained for an unprivileged syntax check.
+                rendered = rendered.replace(
+                    "/var/log/nginx/wifiyar.access.log",
+                    str(temp / "wifiyar.access.log")
+                )
+                generated.write_text(rendered, encoding="utf-8")
+                config = temp / "nginx.conf"
+                config.write_text(
+                    "events {}\nhttp {\n  include " + str(generated) + ";\n}\n",
+                    encoding="utf-8",
+                )
+                parsed = subprocess.run(
+                    [nginx, "-t", "-c", str(config), "-p", str(temp)],
+                    text=True,
+                    capture_output=True,
+                    check=False,
+                )
+                self.assertEqual(parsed.returncode, 0, parsed.stdout + parsed.stderr)
+            return rendered
 
     def test_default_allowlist_mode_restricts_all_staff_routes(self):
         rendered = self.render("allowlist", "203.0.113.7")
