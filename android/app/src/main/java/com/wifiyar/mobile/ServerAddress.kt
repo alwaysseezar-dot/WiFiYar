@@ -4,10 +4,8 @@ import java.net.URI
 import java.util.Locale
 
 /**
- * Small, platform-independent URL policy for the WebView wrapper.
- *
- * Credentials must only be sent to HTTPS. A configured base URL may include
- * a context path (for example https://example.com/wifiyar).
+ * URL policy for the WiFiYar panel launcher.
+ * Staff credentials must only be sent to HTTPS destinations.
  */
 object ServerAddress {
     fun normalize(input: String): String? {
@@ -23,9 +21,9 @@ object ServerAddress {
         if (host.isBlank()) return null
         if (uri.port != -1 && uri.port !in 1..65535) return null
 
-        val path = (uri.rawPath ?: "").trimEnd('/')
+        val decodedPath = (uri.path ?: "").trimEnd('/')
         val normalized = runCatching {
-            URI(scheme, null, host.lowercase(Locale.ROOT), uri.port, path, null, null).toASCIIString()
+            URI(scheme, null, host.lowercase(Locale.ROOT), uri.port, decodedPath, null, null).toASCIIString()
         }.getOrNull() ?: return null
 
         return normalized.trimEnd('/')
@@ -35,16 +33,4 @@ object ServerAddress {
         val suffix = if (path.startsWith('/')) path else "/$path"
         return baseUrl.trimEnd('/') + suffix
     }
-
-    fun isSameOrigin(baseUrl: String, targetUrl: String): Boolean {
-        val base = runCatching { URI(baseUrl) }.getOrNull() ?: return false
-        val target = runCatching { URI(targetUrl) }.getOrNull() ?: return false
-        if (!target.scheme.equals("https", ignoreCase = true)) return false
-        if (!base.scheme.equals(target.scheme, ignoreCase = true)) return false
-        if (!base.host.equals(target.host, ignoreCase = true)) return false
-        return effectivePort(base) == effectivePort(target)
-    }
-
-    private fun effectivePort(uri: URI): Int =
-        if (uri.port == -1) 443 else uri.port
 }

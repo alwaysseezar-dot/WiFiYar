@@ -10,23 +10,21 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.webkit.CookieManager
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.EditText
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 
+/**
+ * A tiny launcher for the existing WiFiYar staff pages.
+ *
+ * Authentication and permissions stay in the website. Panel links are opened
+ * in Chrome so the app does not duplicate or store website login credentials.
+ */
 class MainActivity : Activity() {
-    private lateinit var webView: WebView
-    private lateinit var statusView: TextView
+    private lateinit var serverLabel: TextView
     private lateinit var baseUrl: String
 
     private val preferences by lazy {
@@ -40,11 +38,13 @@ class MainActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.WHITE)
+            layoutDirection = View.LAYOUT_DIRECTION_LOCALE
+            setBackgroundColor(Color.rgb(248, 248, 248))
         }
 
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_LOCALE
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), dp(8), dp(10), dp(8))
             setBackgroundColor(Color.rgb(23, 23, 23))
@@ -52,11 +52,11 @@ class MainActivity : Activity() {
 
         val title = TextView(this).apply {
             text = getString(R.string.app_name)
-            textSize = 19f
+            textSize = 20f
             setTextColor(Color.WHITE)
             setTypeface(null, android.graphics.Typeface.BOLD)
         }
-        toolbar.addView(title, LinearLayout.LayoutParams(0, dp(44), 1f))
+        toolbar.addView(title, LinearLayout.LayoutParams(0, dp(48), 1f))
 
         val settingsButton = Button(this).apply {
             text = getString(R.string.settings)
@@ -67,145 +67,92 @@ class MainActivity : Activity() {
         toolbar.addView(settingsButton, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)
         ))
-
-        val shortcutsScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            setBackgroundColor(Color.rgb(245, 245, 245))
-        }
-        val shortcuts = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(6), dp(3), dp(6), dp(3))
-        }
-
-        addShortcut(shortcuts, R.string.dashboard, "/admin/")
-        addShortcut(shortcuts, R.string.pos, "/admin/pos")
-        addShortcut(shortcuts, R.string.shift, "/admin/shift")
-        addShortcut(shortcuts, R.string.seats, "/admin/seats")
-        addShortcut(shortcuts, R.string.queue, "/admin/queue")
-        addShortcut(shortcuts, R.string.sessions, "/admin/sessions")
-        shortcutsScroll.addView(shortcuts)
         root.addView(toolbar)
-        root.addView(shortcutsScroll)
 
-        webView = WebView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-            )
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.loadsImagesAutomatically = true
-            settings.javaScriptCanOpenWindowsAutomatically = false
-            settings.setSupportMultipleWindows(false)
-            settings.allowFileAccess = false
-            settings.allowContentAccess = false
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            settings.cacheMode = WebSettings.LOAD_DEFAULT
-            CookieManager.getInstance().setAcceptCookie(true)
-            CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
-            webChromeClient = WebChromeClient()
-            webViewClient = createWebViewClient()
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_LOCALE
+            setPadding(dp(16), dp(12), dp(16), dp(20))
         }
 
-        statusView = TextView(this).apply {
-            text = getString(R.string.server_not_set)
+        val intro = TextView(this).apply {
+            text = getString(R.string.app_intro)
+            textSize = 15f
+            setTextColor(Color.rgb(50, 50, 50))
+            setPadding(dp(2), dp(4), dp(2), dp(12))
+        }
+        content.addView(intro)
+
+        serverLabel = TextView(this).apply {
             textSize = 12f
-            setTextColor(Color.DKGRAY)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            setBackgroundColor(Color.rgb(248, 248, 248))
+            setTextColor(Color.rgb(95, 95, 95))
+            setPadding(dp(2), dp(4), dp(2), dp(12))
         }
+        content.addView(serverLabel)
 
-        root.addView(webView)
-        root.addView(statusView)
+        addPanelButton(content, R.string.dashboard, "/admin/")
+        addPanelButton(content, R.string.pos, "/admin/pos")
+        addPanelButton(content, R.string.shift, "/admin/shift")
+        addPanelButton(content, R.string.floor, "/admin/floor")
+        addPanelButton(content, R.string.seats, "/admin/seats")
+        addPanelButton(content, R.string.queue, "/admin/queue")
+        addPanelButton(content, R.string.sessions, "/admin/sessions")
+
+        val note = TextView(this).apply {
+            text = getString(R.string.role_note)
+            textSize = 12f
+            setTextColor(Color.rgb(100, 100, 100))
+            setPadding(dp(2), dp(12), dp(2), dp(4))
+        }
+        content.addView(note)
+
+        val scroll = ScrollView(this).apply {
+            addView(content)
+        }
+        root.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
         setContentView(root)
 
-        val saved = preferences.getString(KEY_SERVER_URL, null)
-        baseUrl = saved ?: ""
-        if (baseUrl.isBlank()) {
-            showServerDialog()
-        } else {
-            openPanel("/admin/")
-        }
+        baseUrl = preferences.getString(KEY_SERVER_URL, "") ?: ""
+        refreshServerLabel()
+        if (baseUrl.isBlank()) showServerDialog()
     }
 
-    private fun createWebViewClient(): WebViewClient = object : WebViewClient() {
-        override fun shouldOverrideUrlLoading(
-            view: WebView?,
-            request: WebResourceRequest?
-        ): Boolean {
-            val url = request?.url?.toString() ?: return false
-            return routeNavigation(url)
-        }
-
-        @Suppress("DEPRECATION")
-        override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
-            return url?.let(::routeNavigation) ?: false
-        }
-
-        override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-            statusView.text = getString(R.string.loading)
-        }
-
-        override fun onPageFinished(view: WebView?, url: String?) {
-            CookieManager.getInstance().flush()
-            statusView.text = getString(R.string.ready)
-        }
-
-        override fun onReceivedError(
-            view: WebView?,
-            request: WebResourceRequest?,
-            error: WebResourceError?
-        ) {
-            if (request?.isForMainFrame == true) {
-                statusView.text = getString(R.string.connection_error)
-            }
-        }
-    }
-
-    private fun routeNavigation(url: String): Boolean {
-        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return true
-        val scheme = uri.scheme?.lowercase()
-        if (scheme == "https" && baseUrl.isNotBlank() &&
-            ServerAddress.isSameOrigin(baseUrl, url)
-        ) {
-            return false
-        }
-
-        if (scheme == "https" || scheme == "mailto" || scheme == "tel") {
-            openExternal(uri)
-        }
-        // Block file:, content:, javascript: and unknown schemes.
-        return true
-    }
-
-    private fun openExternal(uri: Uri) {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, uri))
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, getString(R.string.connection_error), Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun addShortcut(parent: LinearLayout, labelId: Int, route: String) {
+    private fun addPanelButton(parent: LinearLayout, labelId: Int, route: String) {
         val button = Button(this).apply {
             text = getString(labelId)
-            textSize = 12f
+            textSize = 15f
             isAllCaps = false
-            minHeight = dp(42)
-            setPadding(dp(8), 0, dp(8), 0)
-            setOnClickListener { openPanel(route) }
+            minHeight = dp(54)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setOnClickListener { openInChrome(route) }
         }
         parent.addView(button, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)
-        ))
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply {
+            bottomMargin = dp(7)
+        })
     }
 
-    private fun openPanel(route: String) {
+    private fun openInChrome(route: String) {
         if (baseUrl.isBlank()) {
             showServerDialog()
             return
         }
-        statusView.text = getString(R.string.loading)
-        webView.loadUrl(ServerAddress.route(baseUrl, route))
+
+        val uri = Uri.parse(ServerAddress.route(baseUrl, route))
+        val chromeIntent = Intent(Intent.ACTION_VIEW, uri).setPackage(CHROME_PACKAGE)
+        try {
+            startActivity(chromeIntent)
+        } catch (_: ActivityNotFoundException) {
+            val browserIntent = Intent(Intent.ACTION_VIEW, uri)
+            try {
+                startActivity(Intent.createChooser(browserIntent, getString(R.string.open_in_browser)))
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this, getString(R.string.browser_unavailable), Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun showServerDialog() {
@@ -235,42 +182,20 @@ class MainActivity : Activity() {
 
                 baseUrl = normalized
                 preferences.edit().putString(KEY_SERVER_URL, baseUrl).apply()
+                refreshServerLabel()
                 dialog.dismiss()
                 Toast.makeText(this, getString(R.string.server_saved), Toast.LENGTH_SHORT).show()
-                openPanel("/admin/")
             }
         }
         dialog.show()
     }
 
-    override fun onBackPressed() {
-        if (::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
+    private fun refreshServerLabel() {
+        serverLabel.text = if (baseUrl.isBlank()) {
+            getString(R.string.server_not_set)
         } else {
-            super.onBackPressed()
+            getString(R.string.current_server, baseUrl)
         }
-    }
-
-    override fun onPause() {
-        if (::webView.isInitialized) {
-            CookieManager.getInstance().flush()
-            webView.onPause()
-        }
-        super.onPause()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        if (::webView.isInitialized) webView.onResume()
-    }
-
-    override fun onDestroy() {
-        if (::webView.isInitialized) {
-            CookieManager.getInstance().flush()
-            webView.stopLoading()
-            webView.destroy()
-        }
-        super.onDestroy()
     }
 
     private fun dp(value: Int): Int =
@@ -278,5 +203,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val KEY_SERVER_URL = "server_url"
+        private const val CHROME_PACKAGE = "com.android.chrome"
     }
 }

@@ -1,9 +1,7 @@
 package com.wifiyar.mobile
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ServerAddressTest {
@@ -26,14 +24,5 @@ class ServerAddressTest {
             "https://example.com/wifiyar/admin/pos",
             ServerAddress.route("https://example.com/wifiyar/", "/admin/pos")
         )
-    }
-
-    @Test
-    fun allowsOnlyTheConfiguredHttpsOriginInsideWebView() {
-        val base = "https://example.com/wifiyar"
-        assertTrue(ServerAddress.isSameOrigin(base, "https://example.com/admin/"))
-        assertFalse(ServerAddress.isSameOrigin(base, "https://other.example.com/admin/"))
-        assertFalse(ServerAddress.isSameOrigin(base, "http://example.com/admin/"))
-        assertFalse(ServerAddress.isSameOrigin(base, "https://example.com:8443/admin/"))
     }
 }

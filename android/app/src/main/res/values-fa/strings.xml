@@ -1,22 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">وای‌فای‌یار</string>
-    <string name="dashboard">داشبورد</string>
+    <string name="app_intro">پنل موردنظر را انتخاب کنید. هر میان‌بر، صفحهٔ اصلی وای‌فای‌یار را در گوگل کروم باز می‌کند.</string>
+    <string name="dashboard">داشبورد مدیریت</string>
     <string name="pos">صندوق</string>
-    <string name="shift">شیفت</string>
+    <string name="shift">شیفت صندوق</string>
+    <string name="floor">نقشهٔ سالن</string>
     <string name="seats">فضای کار اشتراکی</string>
     <string name="queue">صف آشپزخانه</string>
     <string name="sessions">کاربران آنلاین</string>
     <string name="settings">تنظیمات سرور</string>
     <string name="server_address">نشانی سرور وای‌فای‌یار</string>
     <string name="server_address_hint">https://wifiyar.example.com</string>
+    <string name="current_server">سرور: %1$s</string>
     <string name="save">ذخیره</string>
     <string name="cancel">انصراف</string>
-    <string name="server_not_set">برای باز کردن پنل کارکنان، نشانی HTTPS وای‌فای‌یار را در تنظیمات وارد کنید.</string>
+    <string name="server_not_set">برای استفاده از میان‌برها، نشانی HTTPS وای‌فای‌یار را در تنظیمات وارد کنید.</string>
     <string name="invalid_server">یک نشانی معتبر HTTPS بدون نام کاربری، رمز، پرس‌وجو یا شناسه وارد کنید.</string>
-    <string name="loading">در حال بارگذاری وای‌فای‌یار…</string>
-    <string name="ready">وای‌فای‌یار</string>
-    <string name="open_in_browser">باز کردن در مرورگر</string>
+    <string name="open_in_browser">انتخاب مرورگر</string>
+    <string name="browser_unavailable">هیچ مرورگری روی این دستگاه در دسترس نیست.</string>
     <string name="server_saved">نشانی سرور ذخیره شد.</string>
-    <string name="connection_error">بارگذاری وای‌فای‌یار انجام نشد. اتصال و نشانی سرور را بررسی کنید.</string>
+    <string name="role_note">ورود و سطح دسترسی شما همان حساب وای‌فای‌یار است و در وب‌سایت کنترل می‌شود. این برنامه رمز عبور شما را ذخیره نمی‌کند.</string>
 </resources>

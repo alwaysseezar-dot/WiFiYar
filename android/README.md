@@ -1,40 +1,39 @@
 # WiFiYar Android Alpha 0.1
 
-A small native Android WebView wrapper for the existing WiFiYar staff website. It does **not** reimplement the admin, cashier or support business logic.
+A very small native Android launcher for the existing WiFiYar staff website. It does not reimplement the admin, cashier or support panels.
 
 ## What it opens
 
-All pages are served by the existing WiFiYar backend and retain its normal login and permission checks.
+Each shortcut opens the existing page in Google Chrome. If Chrome is unavailable, Android asks the user to choose another browser.
 
 | Shortcut | Existing page |
 | --- | --- |
-| Dashboard | `/admin/` |
+| Administrator dashboard | `/admin/` |
 | Cashier / POS | `/admin/pos` |
-| Shift | `/admin/shift` |
+| Cashier shift | `/admin/shift` |
+| Floor map | `/admin/floor` |
 | Coworking seats | `/admin/seats` |
 | Kitchen queue | `/admin/queue` |
 | Online sessions | `/admin/sessions` |
 
-The server remains the authority for authentication and RBAC. A shortcut does not grant a role new access; unauthorized pages remain denied by the backend.
+These are shortcuts only. The existing server remains authoritative for login, 2FA, role permissions and every action.
 
 ## First launch
 
 1. Install the APK.
-2. Enter the WiFiYar server's HTTPS base address, for example `https://wifi.example.com`.
-3. The app opens `/admin/`; sign in using the existing staff account.
-4. Use the shortcuts to open the pages already available to that account.
+2. Open Settings and enter the WiFiYar server's HTTPS base address, for example `https://wifi.example.com`.
+3. Tap a panel shortcut.
+4. Chrome opens the existing WiFiYar page. Sign in there using the normal staff account.
 
-The base URL is stored in app-private preferences. WebView handles the existing HttpOnly session cookies; the app does not request, read or store the staff password or any API key.
+The base URL is stored in app-private preferences. The app never handles website passwords, session cookies, API keys or MikroTik credentials. Chrome owns the browser login session.
 
 ## Security boundaries
 
 - HTTPS is required; plain HTTP server addresses are rejected.
-- Only pages on the configured HTTPS origin stay inside the WebView.
-- External HTTPS links open in the device browser.
-- File/content URLs and unknown URL schemes are blocked.
-- File access and mixed content are disabled in WebView.
-- The existing server-side login, CSRF checks, 2FA policy and role permissions remain in force.
-- The current admin templates are Persian/RTL. Android navigation labels follow the device's English or Persian locale; this does not translate web page content.
+- The app only constructs links under the configured HTTPS base address.
+- It uses Android's normal browser intent, preferring Google Chrome and falling back to the user's available browsers.
+- Authentication, CSRF checks, 2FA and role permissions remain in WiFiYar.
+- App labels follow the device's Persian or English locale. The web pages retain the language currently implemented by the website (the staff templates are presently Persian/RTL).
 
 ## Build
 
@@ -51,11 +50,10 @@ The APK is created at:
 android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The repository GitHub Actions workflow also builds and uploads this debug APK as an artifact. A privately distributable release APK should be signed using a dedicated key stored only in protected CI secrets; do not commit signing keys.
+GitHub Actions also tests, lints and uploads the debug APK as a workflow artifact. For private release distribution, sign the APK with a dedicated key stored only in protected CI secrets; never commit signing keys.
 
-## Current alpha limitations
+## Alpha limitations
 
-- This is a website wrapper, not a set of native admin screens.
-- The web panels must be reachable on a public or otherwise device-accessible HTTPS address.
-- If the server redirects to another hostname for login or static resources, that hostname must be consolidated under the configured origin or the WebView origin policy intentionally extended after review.
-- Push notifications and offline panel functionality are not included.
+- This is a shortcut launcher, not a native copy of the website panels.
+- The WiFiYar server must be reachable by the Android device using HTTPS.
+- The first version has no push notifications or offline mode.
