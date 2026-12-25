@@ -34,6 +34,9 @@ def login():
                 actor={"actor_type": "staff", "actor_id": str(row["id"]), "actor_name": row["username"]}
             )
             return redirect(url_for("admin.dashboard"))
+        if st == "totp_not_enrolled":
+            flash("برای این حساب، ابتدا باید ورود دومرحله‌ای از یک شبکهٔ مورداعتماد فعال شود.", "error")
+            return render_template("admin/login.html")
         security.login_failed(g.conn, cfg, client_ip(), name)
         if not flooded:                              # a flood must not also fill the audit log
             audit.log(
