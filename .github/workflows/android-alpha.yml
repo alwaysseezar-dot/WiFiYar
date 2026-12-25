@@ -13,6 +13,10 @@ on:
       - ".github/workflows/android-alpha.yml"
   workflow_dispatch:
 
+concurrency:
+  group: android-alpha-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
