@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Android
+- Prepare WiFiYar Android Alpha 0.3.0 on a separate branch: Android 17 (API 37), AGP 9.6.0, Gradle 9.9.3 and built-in Kotlin.
+- Harden server URL/navigation validation, verify restored WebView pages against the configured origin, clear prior-server browser state on server changes, support predictive system back, and validate download filenames.
+- Request legacy external-storage permission only for downloads on Android 9 and older; retain scoped-storage behavior on newer versions.
+
 ### Added
 - Add WiFiYar Android Alpha 0.2: Persian-only embedded WebView for the existing staff panels, with same-origin HTTPS navigation, upload/download support, and no Android VPN takeover.
 - Add an opt-in public staff-panel access mode for personal-VPN/mobile access. The installer keeps allowlist mode by default and checks that every active staff account has enrolled TOTP before opening the panel publicly.
@@ -11,7 +16,7 @@
 - Add a second login-request throttle at Nginx while retaining the application's per-account and per-IP controls.
 
 ### Notes
-- Android and server changes are on the separate `android_alpha_0_2_webview` branch and remain unmerged.
+- Android and server changes are on separate development branches and remain unmerged.
 - Physical Android-device testing and deployment against a live VPS/domain remain pending.
 
 ## [alpha-6.0.1] - 2026-12-25
@@ -39,8 +44,6 @@
 - Real-router, payment-gateway, printer, and production-site acceptance are deliberately deferred to a later hardware/pilot alpha; they are tracked in `STATUS.md` and `docs/HARDWARE_ACCEPTANCE_FA.md`.
 - This branch build does not create a Git tag, GitHub Release, merge to `main`, or deployment.
 
-All notable project changes are documented here. Historical Alpha notes remain in their corresponding `CHANGELOG_ALPHA_*_FA.md` files.
-
 ## [alpha-4.0.1] - 2026-12-23
 
 ### Added
@@ -57,7 +60,8 @@ All notable project changes are documented here. Historical Alpha notes remain i
 
 ### Notes
 - This archive is a reviewable working package; it does not itself create a Git branch, tag, hosted release, merge, or deployment.
-
 - Clarified the cashier and floor-map override controls: they apply only to future-reservation warnings; current occupancy and physical capacity remain non-overridable.
 - Added a current Bandit triage report with exact run metrics, B324 removal, and reviewed B608/B104/B704 classifications.
 - Added a UI regression test that preserves the distinction between a future reservation warning and a hard occupancy/capacity rejection.
+
+All notable project changes are documented here. Historical Alpha notes remain in their corresponding `CHANGELOG_ALPHA_*_FA.md` files.

@@ -3,9 +3,7 @@ name: Android Alpha
 on:
   push:
     branches:
-      - android_alpha_0_1
-      - android_alpha_0_2_webview
-      - android_alpha_0_2_security_pins
+      - "android_alpha_*"
     paths:
       - "android/**"
       - ".github/workflows/android-alpha.yml"
@@ -39,12 +37,12 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
-          packages: platform-tools platforms;android-35 build-tools;35.0.0
+          packages: platform-tools platforms;android-37 build-tools;37.0.0
 
-      - name: Set up Gradle 8.9
+      - name: Set up Gradle 9.9.3
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
         with:
-          gradle-version: "8.9"
+          gradle-version: "9.9.3"
 
       - name: Run unit tests
         run: gradle -p android test
@@ -58,7 +56,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: wifiyar-android-alpha-0.2-webview-debug
+          name: wifiyar-android-alpha-0.3.0-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

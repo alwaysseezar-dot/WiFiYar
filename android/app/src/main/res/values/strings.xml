@@ -31,4 +31,6 @@
     <string name="download_blocked">دانلود فقط از سرور وای‌فای‌یار مجاز است.</string>
     <string name="download_started">دانلود آغاز شد؛ اعلان‌های دستگاه را بررسی کنید.</string>
     <string name="download_failed">شروع دانلود ناموفق بود.</string>
+    <string name="storage_permission_denied">برای دانلود فایل باید اجازهٔ ذخیره‌سازی را فعال کنید.</string>
+    <string name="clearing_previous_session">نشست قبلی در حال پاک‌سازی است؛ چند لحظه دیگر دوباره تلاش کنید.</string>
 </resources>

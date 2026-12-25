@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -25,6 +26,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebStorage
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -47,6 +49,16 @@ class MainActivity : Activity() {
     private lateinit var progress: ProgressBar
     private lateinit var pageLabel: TextView
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingDownload: PendingDownload? = null
+    private var backInvokedCallback: android.window.OnBackInvokedCallback? = null
+    private var isClearingServerSession = false
+
+    private data class PendingDownload(
+        val url: String,
+        val userAgent: String,
+        val contentDisposition: String?,
+        val mimeType: String?
+    )
 
     private val preferences by lazy {
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
@@ -73,8 +85,18 @@ class MainActivity : Activity() {
 
         if (savedInstanceState != null) {
             val restored = webView.restoreState(savedInstanceState) != null
-            if (restored && webView.url != null) showBrowser()
-            else showHome()
+            val restoredUrl = webView.url
+            if (restored && restoredUrl != null &&
+                PanelNavigationPolicy.isInternal(baseUrl, restoredUrl)
+            ) {
+                showBrowser()
+            } else {
+                // Do not resume a previously saved page if its origin no longer matches.
+                webView.stopLoading()
+                webView.clearHistory()
+                webView.loadDataWithBaseURL(null, "", "text/html", "UTF-8", null)
+                showHome()
+            }
         } else {
             showHome()
         }
@@ -221,6 +243,7 @@ class MainActivity : Activity() {
             javaScriptEnabled = true // WiFiYar admin pages use JavaScript for forms and live operations.
             domStorageEnabled = true
             databaseEnabled = true
+            geolocationEnabled = false
             allowFileAccess = false
             allowContentAccess = false
             javaScriptCanOpenWindowsAutomatically = false
@@ -334,27 +357,79 @@ class MainActivity : Activity() {
     }
 
     private fun downloadFile(url: String, userAgent: String, contentDisposition: String?, mimeType: String?) {
-        val uri = Uri.parse(url)
         if (PanelNavigationPolicy.classify(baseUrl, url) != NavigationTarget.INTERNAL) {
             Toast.makeText(this, getString(R.string.download_blocked), Toast.LENGTH_SHORT).show()
             return
         }
+
+        val pending = PendingDownload(url, userAgent, contentDisposition, mimeType)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+                PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingDownload = pending
+            requestPermissions(
+                arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE),
+                STORAGE_PERMISSION_REQUEST
+            )
+            return
+        }
+        enqueueDownload(pending)
+    }
+
+    private fun enqueueDownload(download: PendingDownload) {
+        // Re-check the origin after the permission prompt before attaching session cookies.
+        if (PanelNavigationPolicy.classify(baseUrl, download.url) != NavigationTarget.INTERNAL) {
+            Toast.makeText(this, getString(R.string.download_blocked), Toast.LENGTH_SHORT).show()
+            return
+        }
+
         try {
-            val request = DownloadManager.Request(uri)
-                .setTitle(URLUtil.guessFileName(url, contentDisposition, mimeType))
-                .setMimeType(mimeType)
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalPublicDir(
-                    Environment.DIRECTORY_DOWNLOADS,
-                    URLUtil.guessFileName(url, contentDisposition, mimeType)
+            val fileName = PanelNavigationPolicy.safeDownloadFileName(
+                URLUtil.guessFileName(
+                    download.url,
+                    download.contentDisposition,
+                    download.mimeType
                 )
-                .addRequestHeader("User-Agent", userAgent)
-            CookieManager.getInstance().getCookie(url)?.let { request.addRequestHeader("Cookie", it) }
+            )
+            val safeMimeType = download.mimeType?.takeIf { it.isNotBlank() }
+                ?: "application/octet-stream"
+            val request = DownloadManager.Request(Uri.parse(download.url))
+                .setTitle(fileName)
+                .setMimeType(safeMimeType)
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                .addRequestHeader("User-Agent", download.userAgent)
+
+            CookieManager.getInstance().getCookie(download.url)
+                ?.takeIf { it.isNotBlank() }
+                ?.let { request.addRequestHeader("Cookie", it) }
+
             val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
             manager.enqueue(request)
             Toast.makeText(this, getString(R.string.download_started), Toast.LENGTH_SHORT).show()
         } catch (_: Exception) {
             Toast.makeText(this, getString(R.string.download_failed), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != STORAGE_PERMISSION_REQUEST) return
+
+        val download = pendingDownload
+        pendingDownload = null
+        if (download == null) return
+
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            enqueueDownload(download)
+        } else {
+            Toast.makeText(this, getString(R.string.storage_permission_denied), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -374,6 +449,10 @@ class MainActivity : Activity() {
     }
 
     private fun openPanel(route: String) {
+        if (isClearingServerSession) {
+            Toast.makeText(this, getString(R.string.clearing_previous_session), Toast.LENGTH_SHORT).show()
+            return
+        }
         if (baseUrl.isBlank()) {
             showServerDialog()
             return
@@ -440,14 +519,34 @@ class MainActivity : Activity() {
                     input.error = getString(R.string.invalid_server)
                     return@setOnClickListener
                 }
+                val previousBaseUrl = baseUrl
                 baseUrl = normalized
                 preferences.edit().putString(KEY_SERVER_URL, baseUrl).apply()
                 pageLabel.text = baseUrl
                 homeView.removeAllViews()
                 homeView.addView(buildHomeContent())
                 dialog.dismiss()
-                webView.clearHistory()
                 showHome()
+
+                if (previousBaseUrl.isNotBlank() && previousBaseUrl != normalized) {
+                    // A server switch must not carry the previous staff session to the new panel.
+                    isClearingServerSession = true
+                    fileChooserCallback?.onReceiveValue(null)
+                    fileChooserCallback = null
+                    webView.stopLoading()
+                    CookieManager.getInstance().removeAllCookies {
+                        runOnUiThread {
+                            WebStorage.getInstance().deleteAllData()
+                            webView.clearCache(true)
+                            webView.clearHistory()
+                            webView.loadDataWithBaseURL(null, "", "text/html", "UTF-8", null)
+                            CookieManager.getInstance().flush()
+                            isClearingServerSession = false
+                        }
+                    }
+                } else {
+                    webView.clearHistory()
+                }
                 Toast.makeText(this, getString(R.string.server_saved), Toast.LENGTH_SHORT).show()
             }
         }
@@ -478,27 +577,60 @@ class MainActivity : Activity() {
     override fun onPause() {
         CookieManager.getInstance().flush()
         webView.onPause()
+        webView.pauseTimers()
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
+        webView.resumeTimers()
         webView.onResume()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backInvokedCallback == null) {
+            val callback = android.window.OnBackInvokedCallback { handleSystemBack() }
+            backInvokedCallback = callback
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                callback
+            )
+        }
+    }
+
+    override fun onStop() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            backInvokedCallback?.let(onBackInvokedDispatcher::unregisterOnBackInvokedCallback)
+            backInvokedCallback = null
+        }
+        super.onStop()
     }
 
     override fun onDestroy() {
         fileChooserCallback?.onReceiveValue(null)
         fileChooserCallback = null
+        pendingDownload = null
         webView.stopLoading()
         webView.webChromeClient = null
         webView.webViewClient = WebViewClient()
+        (webView.parent as? ViewGroup)?.removeView(webView)
+        webView.removeAllViews()
         webView.destroy()
         super.onDestroy()
     }
 
+    private fun handleSystemBack() {
+        if (webView.visibility == View.VISIBLE) {
+            if (webView.canGoBack()) webView.goBack() else showHome()
+        } else {
+            finish()
+        }
+    }
+
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        goBack()
+        handleSystemBack()
     }
 
     private fun toolbarButton(labelId: Int, action: () -> Unit): Button =
@@ -521,5 +653,6 @@ class MainActivity : Activity() {
         private const val PREFS_NAME = "wifiyar_app"
         private const val KEY_SERVER_URL = "server_url"
         private const val FILE_CHOOSER_REQUEST = 2301
+        private const val STORAGE_PERMISSION_REQUEST = 2302
     }
 }

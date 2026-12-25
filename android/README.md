@@ -1,17 +1,25 @@
-# WiFiYar Android Alpha 0.2 — embedded browser
+# WiFiYar Android Alpha 0.3 — embedded browser
 
 A Persian-only native Android shell with an in-app WebView for the existing WiFiYar staff website.
 
-## What changed from Alpha 0.1
+## What changed from Alpha 0.2
 
-- Staff pages now open inside WiFiYar Mobile; Chrome is no longer used for panel navigation.
-- The app is Persian-only; the language switch has been removed.
-- Home, back and reload controls are provided around the embedded browser.
+- Upgrades to Android Gradle Plugin 9.6.0, Gradle 9.9.3, the built-in Kotlin toolchain, and Android 17 (API 37).
+- Increases the app version to 0.3.0 (version code 3).
+- Hardens server-address and navigation parsing: malformed authorities, URL credentials, invalid ports, traversal segments and encoded path separators are rejected.
+- Restores a WebView page only when it belongs to the currently configured HTTPS origin.
+- Changing the configured server clears cached WebView data, website cookies and Web Storage so a previous staff session is not carried to the new server.
+- Uses Android's predictive/system back callback on supported Android versions while retaining the in-page Back control.
+- Sanitizes download filenames and requests legacy external-storage permission only on Android 9 and older. Android 10 and newer use scoped storage without that permission.
+- The embedded browser continues to reject certificate errors, mixed content, unsupported URL schemes and third-party cookies.
+
+## Android client
+
+- Staff pages open inside WiFiYar Mobile. The app keeps the existing server-side login, sessions, CSRF, 2FA and role permissions.
 - The app keeps WebView's own website session cookies in its private application storage. It does not copy or separately store staff passwords.
 - File selection for website uploads and authenticated downloads from the configured WiFiYar origin are supported.
 - Top-level navigation stays inside the exact configured HTTPS origin. Other HTTPS destinations are handed to Android; insecure or unsupported schemes are blocked.
-- SSL certificate errors are always cancelled. File and content URL access, mixed content, third-party cookies and JavaScript-opened windows are disabled.
-- The app does not create, activate, or replace an Android VPN. The user's normal VPN remains under the user's control.
+- The app does not create, activate, or replace an Android VPN. The employee's normal VPN remains under the employee's control.
 
 ## First launch
 
@@ -33,13 +41,14 @@ Enabling public mode is an explicit server-operator decision; it is not performe
 - JavaScript is enabled because the current WiFiYar admin pages use it. No JavaScript-to-native bridge is exposed.
 - Website session cookies are maintained by Android WebView's cookie store, isolated from Chrome.
 - Downloads are accepted only from the configured WiFiYar HTTPS origin and include the WebView's session cookie.
-- Uploads use Android's document picker; no broad storage permission is requested.
+- Downloads use Android's DownloadManager and are written to the system Downloads directory. Android 9 and older require a one-time storage permission; Android 10 and newer use scoped storage.
+- Uploads use Android's document picker; no broad storage permission is requested for uploads.
 - External HTTPS links open outside the app. Only the configured server origin is kept inside the WebView.
 - This is an embedded browser shell, not a custom browser engine. Android System WebView should be kept updated.
 
 ## Build
 
-Open the `android/` folder in Android Studio, or use Gradle 8.9 with JDK 17:
+Open the `android/` folder in Android Studio, or use Gradle 9.9.3 with JDK 17:
 
 ```bash
 gradle -p android test
