@@ -314,6 +314,13 @@ class TestSelfTest(unittest.TestCase):
         ]
         code, st = self.run_policy_section()
         self.assertEqual(st["ax3_wifi"], "fail")
+        self.e.router.package_entries = [{"name": "wifi-qcom", "disabled": "yes"}]
+        self.e.router.extra["/interface/wifi/print"] = [
+            {"name": "wifi1", "default-name": "wifi1"},
+            {"name": "wifi2", "default-name": "wifi2"}
+        ]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ax3_wifi"], "fail")
 
     def test_policy_audit_never_checks_downloads_installs_or_reboots(self):
         self.run_policy_section()
