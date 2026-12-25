@@ -750,6 +750,32 @@ def sec1(ctx):
         "Names still starting with MikroTik- mean the network script did not finish." if default else "",
         S
     )
+    if ax3:
+        wifi_rows, wifi_error = ctx.rows("/interface/wifi/print")
+        package_rows, package_error = ctx.rows("/system/package/print")
+        if wifi_rows is None or package_rows is None:
+            detail = "Wi-Fi interfaces: " + str(wifi_error or "readable") + "; packages: " + str(package_error or "readable")
+            status = "warn"
+            hint = "Check read permissions and confirm wifi-qcom plus both hAP ax³ radios are present in Winbox."
+        else:
+            wifi_ids = {
+                str(row.get("default-name") or row.get("name") or "").lower()
+                for row in wifi_rows
+            }
+            has_radios = {"wifi1", "wifi2"}.issubset(wifi_ids)
+            has_wifi_qcom = any(
+                str(row.get("name", "")).lower() == "wifi-qcom"
+                and str(row.get("disabled", "false")).lower() != "true"
+                for row in package_rows
+            )
+            if not has_wifi_qcom:
+                status, hint = "fail", "Install/enable the matching wifi-qcom package for this hAP ax³ and RouterOS build, then reboot and rerun self-test."
+            elif not wifi_rows or not has_radios:
+                status, hint = "fail", "The hAP ax³ Wi-Fi radios wifi1 and wifi2 were not both found. Check the Wi-Fi package and radio configuration."
+            else:
+                status, hint = "ok", ""
+            detail = f"wifi-qcom={'present' if has_wifi_qcom else 'missing'}; radio identifiers={sorted(wifi_ids)}"
+        rep.add("ax3_wifi", "hAP ax³ Wi-Fi package and radios are present", status, detail, hint, S)
     hs, e = ctx.rows("/ip/hotspot/print")
     mine = [h for h in hs or [] if h.get("name") == r["hotspot_server"]]
     rep.add("hs_iface", "Hotspot runs on bridge-guest and is enabled",
