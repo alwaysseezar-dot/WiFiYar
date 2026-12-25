@@ -67,6 +67,7 @@ CMR می‌تواند برای دستگاه‌های متصل قانون ارت�
 /cmr/print
 /cmr/client/print
 /cmr/upgrade/print detail
+/cmr/upgrade/job/print
 ~~~
 
 - اگر از CMR استفاده نمی‌کنید، Client و Server را فعال نکنید.
