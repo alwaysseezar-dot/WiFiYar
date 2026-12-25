@@ -151,6 +151,7 @@ class FakeRouterOS:
         self.version = "7.14.1"
         self.board_name = "hAP ac2"
         self.package_update = {"channel": "stable", "mode": "https", "check-certificate": "yes"}
+        self.package_entries = []
         self.scheduler_entries = []
         self.script_entries = []
         self.netwatch_entries = []
@@ -272,6 +273,8 @@ class FakeRouterOS:
             ]
         if cmd == "/system/package/update/print":
             return [dict(self.package_update)]
+        if cmd == "/system/package/print":
+            return [dict(row) for row in self.package_entries if self._match(row, q)]
         if cmd == "/system/scheduler/print":
             return [dict(row) for row in self.scheduler_entries if self._match(row, q)]
         if cmd == "/system/script/print":
