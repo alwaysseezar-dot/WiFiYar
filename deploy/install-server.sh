@@ -38,6 +38,7 @@ detect_tun_ip() {   # the address WireGuard really got (so /admin works from a t
 SERVER_TUN_IP=${SERVER_TUN_IP:-$(detect_tun_ip)}
 SERVER_TUN_IP=${SERVER_TUN_IP:-10.99.0.1}      # same default as setup-wireguard.sh; set -u would otherwise stop write_nginx
 ADMIN_ALLOW=${ADMIN_ALLOW:-}                     # optional, comma separated IPs/CIDRs that guests cannot use (owner's office / home), NEVER the cafe's own public IP
+ADMIN_ACCESS_MODE=${ADMIN_ACCESS_MODE:-}         # allowlist (default) or public (requires pre-enrolled TOTP)
 
 say()  { printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
 note() { printf '   %s\n' "$*"; }
@@ -53,9 +54,20 @@ Usage: sudo bash deploy/install-server.sh [--portal DOMAIN] [--site DOMAIN] [--e
   --yes      do not ask questions (the first owner account is then created by you later)
   --no-firewall   do not touch ufw
 Environment (optional):
-  ADMIN_ALLOW=203.0.113.7,198.51.100.0/24   IPv4 addresses / CIDRs (comma separated) that may open /admin besides localhost and the tunnel network; never the cafe's own public IP (guests share it)
+  ADMIN_ACCESS_MODE=allowlist               private default; public opens /admin to the internet only after all active staff have TOTP
+  ADMIN_ALLOW=203.0.113.7,198.51.100.0/24   trusted IPv4 addresses / CIDRs for allowlist mode; never the cafe's public IP
   SERVER_TUN_IP=10.99.0.1                   server address inside the WireGuard tunnel; its /24 network may open /admin too
 EOF
+}
+
+select_admin_access_mode() {
+  # Reuse the saved mode on repeat installs unless the operator explicitly overrides it.
+  if [[ -z "$ADMIN_ACCESS_MODE" && -f "$ENV_FILE" ]]; then
+    ADMIN_ACCESS_MODE=$(sed -n 's/^ADMIN_ACCESS_MODE=//p' "$ENV_FILE" | tail -n1 | sed 's/[[:space:]]#.*$//' | tr -d '[:space:]')
+  fi
+  ADMIN_ACCESS_MODE=${ADMIN_ACCESS_MODE:-allowlist}
+  [[ "$ADMIN_ACCESS_MODE" == "allowlist" || "$ADMIN_ACCESS_MODE" == "public" ]] ||
+    die "ADMIN_ACCESS_MODE must be 'allowlist' or 'public'."
 }
 
 chown_svc() { chown "$SVC_USER:$SVC_USER" "$@"; }
