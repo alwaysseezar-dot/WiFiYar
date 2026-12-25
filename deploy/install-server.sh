@@ -37,7 +37,7 @@ detect_tun_ip() {   # the address WireGuard really got (so /admin works from a t
 }
 SERVER_TUN_IP=${SERVER_TUN_IP:-$(detect_tun_ip)}
 SERVER_TUN_IP=${SERVER_TUN_IP:-10.99.0.1}      # same default as setup-wireguard.sh; set -u would otherwise stop write_nginx
-ADMIN_ALLOW=${ADMIN_ALLOW:-}                     # optional, comma separated IPs/CIDRs of the cafe / office
+ADMIN_ALLOW=${ADMIN_ALLOW:-}                     # optional, comma separated IPs/CIDRs that guests cannot use (owner's office / home), NEVER the cafe's own public IP
 
 say()  { printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
 note() { printf '   %s\n' "$*"; }
@@ -53,7 +53,7 @@ Usage: sudo bash deploy/install-server.sh [--portal DOMAIN] [--site DOMAIN] [--e
   --yes      do not ask questions (the first owner account is then created by you later)
   --no-firewall   do not touch ufw
 Environment (optional):
-  ADMIN_ALLOW=203.0.113.7,198.51.100.0/24   IPv4 addresses / CIDRs (comma separated) that may open /admin besides localhost and the tunnel network
+  ADMIN_ALLOW=203.0.113.7,198.51.100.0/24   IPv4 addresses / CIDRs (comma separated) that may open /admin besides localhost and the tunnel network; never the cafe's own public IP (guests share it)
   SERVER_TUN_IP=10.99.0.1                   server address inside the WireGuard tunnel; its /24 network may open /admin too
 EOF
 }
@@ -138,7 +138,7 @@ deploy_code() {
 setup_venv() {
   [[ -x $APP_DIR/venv/bin/python ]] || runuser -u "$SVC_USER" -- env HOME="$APP_DIR" python3 -m venv "$APP_DIR/venv"
   if ! runuser -u "$SVC_USER" -- env HOME="$APP_DIR" "$APP_DIR/venv/bin/pip" install -q --upgrade pip; then warn "pip upgrade failed (continuing)"; fi
-  runuser -u "$SVC_USER" -- env HOME="$APP_DIR" "$APP_DIR/venv/bin/pip" install -q -r "$APP_DIR/requirements.txt" ||
+  runuser -u "$SVC_USER" -- env HOME="$APP_DIR" "$APP_DIR/venv/bin/pip" install -q -r "$APP_DIR/requirements-lock.txt" ||
     die "pip could not install the requirements. If PyPI is unreachable from this server, set PIP_INDEX_URL to a mirror and run the script again."
 }
 
@@ -223,7 +223,7 @@ install_services() {
 write_nginx() {
   local f="$NGINX_AVAIL/wifiyar"
   mkdir -p "$NGINX_AVAIL" "$NGINX_ENABLED"
-  # /admin (staff panel) is reachable only from localhost, the WireGuard tunnel network and ADMIN_ALLOW (comma separated IPs/CIDRs of the cafe / office).
+  # /admin (staff panel) is reachable only from localhost, the WireGuard tunnel network and ADMIN_ALLOW (comma separated IPs/CIDRs of an office / home that guests cannot use; never the cafe's own public IP).
   valid_ipv4 "$SERVER_TUN_IP" || die "SERVER_TUN_IP='$SERVER_TUN_IP' is not an IPv4 address"
   local allow_lines="    allow 127.0.0.1;"$'\n'"    allow ${SERVER_TUN_IP%.*}.0/24;"$'\n'
   local a; for a in ${ADMIN_ALLOW//,/ }; do

@@ -14,7 +14,7 @@ if ($py) { $python = 'py'; $pyArgs = @('-3') } else {
 if (-not (Test-Path '.venv\Scripts\python.exe')) { & $python @pyArgs -m venv .venv }
 $venvPython = Join-Path $Root '.venv\Scripts\python.exe'
 & $venvPython -m pip install --upgrade pip
-& $venvPython -m pip install -r requirements.txt
+& $venvPython -m pip install -r requirements-lock.txt
 
 # --- .env ---
 if (-not (Test-Path '.env')) {

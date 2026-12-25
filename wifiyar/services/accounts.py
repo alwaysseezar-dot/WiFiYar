@@ -1,5 +1,6 @@
 """Staff and customer account management + authentication primitives (lockout, timing-safe checks)."""
 from datetime import timedelta
+import sqlite3
 from .. import util, security, audit, rbac
 from ..db import tx
 
@@ -163,9 +164,14 @@ def change_staff_password(conn, cfg, staff_id, old, new):
         security.revoke_subject_sessions(conn, "staff", staff_id)   # sign out everywhere
         audit.log(conn, "staff.password_changed", "staff", staff_id)
 
-def set_staff_active(conn, staff_id, active):
-    """Activate or deactivate a staff account; deactivating revokes their sessions (audited)."""
+def set_staff_active(conn, staff_id, active, branch_id=None):
+    """Activate or deactivate staff; a scoped caller may change only staff in their own branch."""
     with tx(conn):
+        row = conn.execute("SELECT branch_id FROM staff WHERE id=?", (staff_id,)).fetchone()
+        if not row:
+            raise AccountError("staff not found")
+        if branch_id is not None and row["branch_id"] != branch_id:
+            raise AccountError("staff not found")
         conn.execute("UPDATE staff SET active=? WHERE id=?", (1 if active else 0, staff_id))
         if not active:
             security.revoke_subject_sessions(conn, "staff", staff_id)
@@ -243,17 +249,20 @@ def voucher_login(conn, cfg, code):
         return "bad", None
     if row["status"] != "active":
         return "suspended", None
-    conn.execute("UPDATE accounts SET last_login_at=? WHERE id=?", (util.iso(), row["id"]))
+    # Keep voucher authentication read-only. Updating last_login_at here can hold a
+    # SQLite write lock while another concurrent claimant is authenticating the same code.
     return "ok", row
 
-def set_customer_status(conn, account_id, status):
-    """Suspend or reactivate a customer; validity and time-based credit stop counting while suspended."""
+def set_customer_status(conn, account_id, status, branch_id=None):
+    """Suspend or reactivate a customer; a scoped caller may change only a branch-owned account."""
     if status not in ("active", "suspended"):
         raise AccountError("invalid status")
     from . import credits
     with tx(conn):
-        cur = conn.execute("SELECT status FROM accounts WHERE id=?", (account_id,)).fetchone()
-        if cur is None:
+        cur = conn.execute(
+            "SELECT status,branch_id FROM accounts WHERE id=?", (account_id,)
+        ).fetchone()
+        if cur is None or (branch_id is not None and cur["branch_id"] != branch_id):
             raise AccountError("customer not found")
         if cur["status"] != status:
             # validity + continuous time stop counting
@@ -264,13 +273,18 @@ def set_customer_status(conn, account_id, status):
                 credits.resume_clock(conn, account_id)
         conn.execute("UPDATE accounts SET status=? WHERE id=?", (status, account_id))
         if status == "suspended":
-            security.revoke_subject_sessions(conn, "customer", account_id)
+            security.revoke_customer_sessions(conn, account_id)
         audit.log(conn, f"customer.{status}", "account", account_id)
 
-def reset_customer_password(conn, cfg, account_id, new_password):
-    """Staff-assisted recovery (no SMS yet): sets a temporary password, clears lockout, signs the customer out everywhere."""
-    row = conn.execute("SELECT kind FROM accounts WHERE id=?", (account_id,)).fetchone()
-    if not row or row["kind"] != "registered":
+def reset_customer_password(conn, cfg, account_id, new_password, branch_id=None):
+    """Staff-assisted recovery; a scoped caller may reset only a customer in their branch."""
+    row = conn.execute(
+        "SELECT kind,branch_id FROM accounts WHERE id=?", (account_id,)
+    ).fetchone()
+    if (
+        not row or row["kind"] != "registered"
+        or (branch_id is not None and row["branch_id"] != branch_id)
+    ):
         raise AccountError("این حساب رمز عبور ندارد.")
     p = security.password_problem(new_password, cfg.CUSTOMER_MIN_PASSWORD)
     if p:
@@ -280,11 +294,12 @@ def reset_customer_password(conn, cfg, account_id, new_password):
             "UPDATE accounts SET password_hash=?,failed_attempts=0,locked_until=NULL,pw_reset_pending=1 WHERE id=?",
             (security.hash_password(new_password), account_id)
         )
-        security.revoke_subject_sessions(conn, "customer", account_id)
+        security.revoke_customer_sessions(conn, account_id)
         audit.log(conn, "customer.password_reset", "account", account_id)
 
-def change_customer_password(conn, cfg, account_id, old, new):
-    """Change a registered customer's own password after checking the old one and the policy."""
+def change_customer_password(conn, cfg, account_id, old, new, keep_session_token=None):
+    """Change a registered customer's own password after checking the old one and the policy. Every other device
+    is signed out; the session in `keep_session_token` (the one making the change) stays."""
     row = conn.execute("SELECT * FROM accounts WHERE id=?", (account_id,)).fetchone()
     if (
         row["kind"] != "registered"
@@ -300,13 +315,25 @@ def change_customer_password(conn, cfg, account_id, old, new):
             "UPDATE accounts SET password_hash=?,pw_reset_pending=0 WHERE id=?",
             (security.hash_password(new), account_id)
         )
+        # A password change signs out every OTHER browser/API session; the one making the change stays.
+        security.revoke_customer_sessions(conn, account_id, keep_token=keep_session_token)
         audit.log(conn, "customer.password_changed", "account", account_id)
 
-def adjust_credit(conn, account_id, snap, note, staff_id=None):
-    """Manual goodwill/correction grant. Recorded in audit; has no sale value (price_paid=0)."""
+def adjust_credit(conn, account_id, snap, note, staff_id=None, branch_id=None):
+    """Manual goodwill/correction grant, owned by the operator's branch when one is assigned."""
     from . import credits
     with tx(conn):
-        gid = credits.create_grant(conn, account_id, snap, source="adjustment", price_paid=0, note=note)
+        account = conn.execute(
+            "SELECT branch_id FROM accounts WHERE id=?", (account_id,)
+        ).fetchone()
+        if (
+            account is None
+            or (branch_id is not None and account["branch_id"] not in (None, branch_id))
+        ):
+            raise AccountError("customer not found")
+        gid = credits.create_grant(
+            conn, account_id, snap, source="adjustment", price_paid=0, note=note, branch_id=branch_id
+        )
         audit.log(
             conn,
             "credit.adjusted",
@@ -332,15 +359,23 @@ def upsert_external(conn, cfg, name, phone, password=None, source="site", branch
         if p:
             raise AccountError(p)
         ph = security.hash_password(password)
-    with tx(conn):
-        cur = conn.execute(
-            "INSERT INTO accounts(kind,phone,name,password_hash,branch_id,source,ext_ref,created_at) VALUES('registered',?,?,?,?,?,?,?)",
-            (phone, (name or phone).strip()[:100], ph, branch_id, source, ext_ref, util.iso())
-        )
-        audit.log(conn, "customer.created", "account", cur.lastrowid, {"source": source})
-        events.emit(
-            conn,
-            "customer.created",
-            {"account_id": cur.lastrowid, "phone": phone, "name": name, "source": source}
-        )
-    return cur.lastrowid, True
+    try:
+        with tx(conn):
+            cur = conn.execute(
+                "INSERT INTO accounts(kind,phone,name,password_hash,branch_id,source,ext_ref,created_at) VALUES('registered',?,?,?,?,?,?,?)",
+                (phone, (name or phone).strip()[:100], ph, branch_id, source, ext_ref, util.iso())
+            )
+            audit.log(conn, "customer.created", "account", cur.lastrowid, {"source": source})
+            events.emit(
+                conn,
+                "customer.created",
+                {"account_id": cur.lastrowid, "phone": phone, "name": name, "source": source}
+            )
+        return cur.lastrowid, True
+    except sqlite3.IntegrityError:
+        # A concurrent request may have inserted the same normalized phone after our first SELECT.
+        # Resolve the unique-key race as an ordinary "existing account" result.
+        existing = conn.execute("SELECT id FROM accounts WHERE phone=?", (phone,)).fetchone()
+        if existing:
+            return existing["id"], False
+        raise

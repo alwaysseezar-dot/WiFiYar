@@ -1,6 +1,6 @@
 """The guided self-test, run end to end against the fake router with a SIMULATED PERSON (answers, cable pulls, router power cycle).
 What cannot be proven here: how a real RouterOS answers the extra read-only commands, and real phones. The logic and the report can."""
-import json, os, unittest
+import json, os, re, unittest
 from tests.support.env import Env
 from wifiyar import preflight, selftest
 
@@ -278,7 +278,17 @@ class TestSelfTest(unittest.TestCase):
             encoding="utf-8"
         ).read()
         self.assertIn('tzdata>=2024.1; sys_platform == "win32"', req)
-        self.assertIn('gunicorn>=22; sys_platform != "win32"', req)
+        self.assertIn('gunicorn>=25.1; sys_platform != "win32"', req)
+
+    def test_the_service_unit_option_needs_the_gunicorn_that_has_it(self):
+        """R-305: `--no-control-socket` exists only from gunicorn 25.1; an older gunicorn refuses to start."""
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        unit = open(os.path.join(root, "deploy", "wifiyar-web.service"), encoding="utf-8").read()
+        req = open(os.path.join(root, "requirements.txt"), encoding="utf-8").read()
+        if "--no-control-socket" in unit:
+            m = re.search(r"gunicorn>=(\d+)\.(\d+)", req)
+            self.assertIsNotNone(m, "requirements.txt must name a minimum gunicorn")
+            self.assertGreaterEqual((int(m.group(1)), int(m.group(2))), (25, 1))
 
 if __name__ == "__main__":
     unittest.main()

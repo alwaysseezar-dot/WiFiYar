@@ -1,7 +1,7 @@
 """Customer credit (wallet): money the café holds for a customer. It goes UP by counter top-ups, online top-ups and refunds-given-as-credit, and DOWN when the
 customer pays a tab or a café order with it. The balance is the SUM of append-only entries; it can never go below zero. Ledger: liability account 2120."""
 from .. import util, audit, settings
-from ..db import tx
+from ..db import tx, atomic
 from . import ledger, events, shifts
 
 class WalletError(ValueError):
@@ -14,11 +14,14 @@ KIND_FA = {"topup_cash": "شارژ نقدی", "topup_pos": "شارژ با کار
            "withdraw": "درخواست برداشت", "withdraw_return": "برگشت برداشت ردشده"}
 COUNTER = {"cash": "topup_cash", "pos": "topup_pos", "transfer": "topup_transfer"}
 
-def balance(conn, account_id):
-    """The customer's credit balance: the sum of their wallet entries."""
-    return conn.execute(
-        "SELECT COALESCE(SUM(amount),0) b FROM wallet_entries WHERE account_id=?", (account_id,)
-    ).fetchone()["b"]
+def balance(conn, account_id, branch_id=None):
+    """The customer's credit balance, optionally limited to one accounting branch."""
+    sql = "SELECT COALESCE(SUM(amount),0) b FROM wallet_entries WHERE account_id=?"
+    params = [account_id]
+    if branch_id is not None:
+        sql += " AND branch_id=?"
+        params.append(branch_id)
+    return conn.execute(sql, params).fetchone()["b"]
 def pending_topups(conn, account_id):
     """Online top-ups the customer has started but not yet paid. They may still be paid, so they count against the balance cap - except those whose payment is waiting for a human (the cap must not be held hostage by a stuck payment; if it proves paid it is credited anyway)."""
     return conn.execute(
@@ -32,19 +35,32 @@ def enabled(conn):
 def _entry(conn, account_id, amount, kind, *, ref=None, note="", staff=None, branch_id=None):
     """The only writer. Runs inside the caller's transaction (savepoint when nested) and refuses to overdraw."""
     with tx(conn):
+        entry_branch = branch_id if branch_id is not None else (
+            staff["branch_id"] if staff else None
+        )
+        # Wallet balance belongs to the single customer account, not to an individual branch.
+        # The entry is still attributed to entry_branch for branch-level accounting.
         if balance(conn, account_id) + amount < 0:
             raise WalletError("اعتبار کافی نیست.")
-        cur = conn.execute("INSERT INTO wallet_entries(account_id,amount,kind,ref_type,ref_id,note,staff_id,branch_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
-                           (account_id, amount, kind, ref[0] if ref else None, ref[1] if ref else None,
-                            (note or "")[:200], staff["id"] if staff else None,
-                            branch_id if branch_id is not None else (staff["branch_id"] if staff else None), util.iso()))
+        cur = conn.execute(
+            "INSERT INTO wallet_entries(account_id,amount,kind,ref_type,ref_id,note,staff_id,branch_id,created_at) "
+            "VALUES(?,?,?,?,?,?,?,?,?)",
+            (
+                account_id, amount, kind, ref[0] if ref else None, ref[1] if ref else None,
+                (note or "")[:200], staff["id"] if staff else None,
+                entry_branch, util.iso()
+            )
+        )
         audit.log(
             conn, f"wallet.{kind}", "account", account_id, {"amount": amount, "entry_id": cur.lastrowid}
         )
         events.emit(
             conn,
             "wallet.changed",
-            {"account_id": account_id, "amount": amount, "kind": kind, "balance": balance(conn, account_id)}
+            {
+                "account_id": account_id, "amount": amount, "kind": kind,
+                "balance": balance(conn, account_id)
+            }
         )
     return conn.execute("SELECT * FROM wallet_entries WHERE id=?", (cur.lastrowid,)).fetchone()
 
@@ -55,7 +71,10 @@ def _check_topup(conn, cfg, account_id, amount):
     amount = int(amount or 0)
     if not pol["wallet_enabled"]:
         raise WalletError("اعتبار پولی فعلاً فعال نیست.")
-    if not conn.execute("SELECT 1 FROM accounts WHERE id=? AND status='active'", (account_id,)).fetchone():
+    account = conn.execute(
+        "SELECT id FROM accounts WHERE id=? AND status='active'", (account_id,)
+    ).fetchone()
+    if not account:
         raise WalletError("حساب پیدا نشد یا غیرفعال است.")
     if amount < pol["wallet_min_topup"]:
         raise WalletError(f"حداقل مبلغ شارژ {pol['wallet_min_topup']:,} {cfg.CURRENCY_LABEL} است.")
@@ -67,14 +86,30 @@ def _check_topup(conn, cfg, account_id, amount):
         )
     return amount
 
+@atomic
 def topup_counter(conn, cfg, *, account_id, amount, method, staff):
     """The customer hands money to the cashier. It enters the drawer / card reader / bank account and becomes the customer's credit."""
     if method not in COUNTER:
         raise WalletError("روش دریافت نامعتبر است.")
     shifts.require_open(conn, cfg, staff, method, WalletError)
     with tx(conn):
+        account = conn.execute(
+            "SELECT branch_id FROM accounts WHERE id=? AND status='active'", (account_id,)
+        ).fetchone()
+        if (
+            not account
+            or (
+                staff and staff["branch_id"] is not None
+                and account["branch_id"] not in (None, staff["branch_id"])
+            )
+        ):
+            raise WalletError("حساب پیدا نشد یا در شعبهٔ دیگری است.")
         amount = _check_topup(conn, cfg, account_id, amount)
-        e = _entry(conn, account_id, amount, COUNTER[method], note=f"counter {method}", staff=staff)
+        e = _entry(
+            conn, account_id, amount, COUNTER[method],
+            note=f"counter {method}", staff=staff,
+            branch_id=staff["branch_id"] if staff else account["branch_id"]
+        )
         ledger.post_wallet_topup(conn, e, ledger.METHOD_ACCOUNT[method])
     return e
 
@@ -104,24 +139,31 @@ def fulfil_topup(conn, cfg, pay):
     if t["status"] == "paid":
         return t, False
     conn.execute("UPDATE wallet_topups SET status='paid',paid_at=? WHERE id=?", (util.iso(), t["id"]))
+    account = conn.execute(
+        "SELECT branch_id FROM accounts WHERE id=?", (t["account_id"],)
+    ).fetchone()
     e = _entry(
         conn,
         t["account_id"],
         t["amount"],
         "topup_online",
         ref=("wallet_topup", t["id"]),
-        note=f"payment {pay['id']}"
+        note=f"payment {pay['id']}",
+        branch_id=account["branch_id"] if account else None
     )
     ledger.post_wallet_topup(conn, e, ledger.METHOD_ACCOUNT["gateway"])
     return conn.execute("SELECT * FROM wallet_topups WHERE id=?", (t["id"],)).fetchone(), True
 
-def credit_refund(conn, account_id, amount, ref_type, ref_id, note=""):
-    """A refund given back as credit. The caller posts the ledger lines (2110 -> 2120)."""
+def credit_refund(conn, account_id, amount, ref_type, ref_id, note="", branch_id=None):
+    """A refund given back as credit, attributed to the same branch as the refunded transaction."""
     if int(amount) < 0:      # a negative "refund" would TAKE credit away
         raise WalletError("مبلغ نمی‌تواند منفی باشد.")
-    return _entry(conn, account_id, int(amount), "refund_credit", ref=(ref_type, ref_id), note=note)
+    return _entry(
+        conn, account_id, int(amount), "refund_credit",
+        ref=(ref_type, ref_id), note=note, branch_id=branch_id
+    )
 
-def spend(conn, account_id, amount, kind, ref_type, ref_id, note="", staff=None):
+def spend(conn, account_id, amount, kind, ref_type, ref_id, note="", staff=None, branch_id=None):
     """Debit for a tab settlement or a café order. The caller posts the ledger lines (2120 -> 1300 / 4010)."""
     if kind not in ("spend_tab", "spend_food", "spend_plan", "spend_reservation"):
         raise WalletError("نوع خرج نامعتبر است.")
@@ -135,7 +177,10 @@ def spend(conn, account_id, amount, kind, ref_type, ref_id, note="", staff=None)
         raise WalletError(
             "رمز عبور شما را کارمند تنظیم کرده است؛ برای خرج کردن اعتبار، ابتدا رمز عبور خودتان را تغییر دهید."
         )
-    return _entry(conn, account_id, -int(amount), kind, ref=(ref_type, ref_id), note=note, staff=staff)
+    return _entry(
+        conn, account_id, -int(amount), kind, ref=(ref_type, ref_id),
+        note=note, staff=staff, branch_id=branch_id
+    )
 
 def adjust(conn, cfg, *, account_id, amount, reason, staff):
     """A manager adds or removes credit by hand (compensation, a mistake). A reason is mandatory; it is kept on the entry and in the audit log."""
@@ -146,8 +191,17 @@ def adjust(conn, cfg, *, account_id, amount, reason, staff):
     if len(reason) < 3:
         raise WalletError("علت اصلاح را بنویسید.")
     pol = settings.get_all(conn)
-    if not conn.execute("SELECT 1 FROM accounts WHERE id=? AND status='active'", (account_id,)).fetchone():
-        raise WalletError("حساب پیدا نشد یا غیرفعال است.")
+    account = conn.execute(
+        "SELECT branch_id FROM accounts WHERE id=? AND status='active'", (account_id,)
+    ).fetchone()
+    if (
+        not account
+        or (
+            staff and staff["branch_id"] is not None
+            and account["branch_id"] not in (None, staff["branch_id"])
+        )
+    ):
+        raise WalletError("حساب پیدا نشد یا در شعبهٔ دیگری است.")
     if abs(amount) > pol["wallet_max_topup"]:
         raise WalletError(f"حداکثر مبلغ هر اصلاح {pol['wallet_max_topup']:,} {cfg.CURRENCY_LABEL} است.")
     with tx(conn):
@@ -158,7 +212,10 @@ def adjust(conn, cfg, *, account_id, amount, reason, staff):
             ]
         ):
             raise WalletError("موجودی اعتبار از سقف مجاز بیشتر می‌شود.")
-        e = _entry(conn, account_id, amount, "adjust", note=reason[:150], staff=staff)              # refuses to go below zero
+        e = _entry(
+            conn, account_id, amount, "adjust", note=reason[:150], staff=staff,
+            branch_id=staff["branch_id"] if staff else account["branch_id"]
+        )              # refuses to go below zero
         ledger.post_wallet_adjust(conn, e)
     return e
 
@@ -168,9 +225,18 @@ def history(conn, account_id, limit=15):
         "SELECT * FROM wallet_entries WHERE account_id=? ORDER BY id DESC LIMIT ?", (account_id, limit)
     ).fetchall()
 
-def ledger_matches(conn):
-    """Integrity check: the sum of the entries equals what the ledger says the café owes customers."""
-    r = conn.execute(
-        "SELECT COALESCE(SUM(credit-debit),0) v FROM ledger_lines WHERE account_code='2120'"
-    ).fetchone()["v"]
-    return conn.execute("SELECT COALESCE(SUM(amount),0) s FROM wallet_entries").fetchone()["s"] == r
+def ledger_matches(conn, branch_id=None):
+    """Integrity check for all branches or one branch plus shared wallet entries."""
+    ledger_sql = (
+        "SELECT COALESCE(SUM(l.credit-l.debit),0) v FROM ledger_lines l "
+        "JOIN ledger_transactions t ON t.id=l.txn_id WHERE l.account_code='2120'"
+    )
+    wallet_sql = "SELECT COALESCE(SUM(amount),0) s FROM wallet_entries"
+    params = []
+    if branch_id is not None:
+        ledger_sql += " AND t.branch_id=?"
+        wallet_sql += " WHERE branch_id=?"
+        params.append(branch_id)
+    ledger_value = conn.execute(ledger_sql, params).fetchone()["v"]
+    wallet_value = conn.execute(wallet_sql, params).fetchone()["s"]
+    return wallet_value == ledger_value

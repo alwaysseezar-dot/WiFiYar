@@ -73,9 +73,28 @@ def validate(b, conn=None):
         "to_time": tt, "date_from": df, "date_to": dt, "mode": mode, "value": value,
             "priority": prio, "active": 1 if str(b.get("active", 1)) not in ("0", "False", "false") else 0}
 
-def save(conn, b, rule_id=None):
-    """Insert a new price rule, or update the one with rule_id; returns its id."""
+def save(conn, b, rule_id=None, branch_id=None):
+    """Insert/update a price rule; branch staff may manage only rules for resources in their branch."""
     v = validate(b, conn)
+    if branch_id is not None:
+        if v["resource_id"] is None:
+            raise PricingError("کارمند شعبه نمی‌تواند قانون سراسری قیمت را تغییر دهد.")
+        resource = conn.execute(
+            "SELECT branch_id FROM resources WHERE id=?", (v["resource_id"],)
+        ).fetchone()
+        if not resource or resource["branch_id"] != branch_id:
+            raise PricingError("فضا در این شعبه پیدا نشد.")
+        if rule_id:
+            current = conn.execute(
+                "SELECT p.resource_id,r.branch_id FROM price_rules p "
+                "LEFT JOIN resources r ON r.id=p.resource_id WHERE p.id=?",
+                (rule_id,)
+            ).fetchone()
+            if (
+                not current or current["resource_id"] is None
+                or current["branch_id"] != branch_id
+            ):
+                raise PricingError("قانون قیمت در این شعبه پیدا نشد.")
     now = util.iso()
     with tx(conn):
         if rule_id:
@@ -100,6 +119,25 @@ def load(conn, resource_id):
     return conn.execute(
         "SELECT * FROM price_rules WHERE active=1 AND (resource_id IS NULL OR resource_id=?)", (resource_id,)
     ).fetchall()
+
+
+def load_many(conn, resource_ids):
+    """Load active global and resource-specific rules for many resources in one query."""
+    ids = tuple(dict.fromkeys(int(rid) for rid in resource_ids))
+    if not ids:
+        return {}
+    marks = ",".join("?" for _ in ids)
+    rows = conn.execute(
+        f"SELECT * FROM price_rules WHERE active=1 AND (resource_id IS NULL OR resource_id IN ({marks})) ORDER BY id",
+        ids
+    ).fetchall()
+    shared = [row for row in rows if row["resource_id"] is None]
+    specific = {rid: [] for rid in ids}
+    for row in rows:
+        rid = row["resource_id"]
+        if rid is not None:
+            specific[rid].append(row)
+    return {rid: shared + specific[rid] for rid in ids}
 
 def _applies(rule, local):
     """Does `rule` cover the slot starting at `local` (aware datetime in the café's timezone)? A window that wraps past midnight belongs to the day it STARTED on."""

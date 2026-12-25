@@ -2,7 +2,9 @@ import datetime, os, sqlite3, tempfile, unittest, shutil
 from tests.support.env import Env
 from tests.support.fake_routeros import FakeRouterOS
 from wifiyar import util, security, db, backup, health, cli, audit, secrets_store
-from wifiyar.routeros.api import RouterOSClient, RouterOSTrap, RouterOSConnectionError, encode_length
+from wifiyar.routeros.api import (
+    RouterOSClient, RouterOSTrap, RouterOSConnectionError, RouterOSOutcomeUnknown, encode_length
+)
 from wifiyar.routeros.adapter import RouterOSAdapter, rate_limit_string
 from wifiyar.services import credits, plans, ledger, orders, accounts
 
@@ -79,6 +81,78 @@ class TestRouterOSClient(unittest.TestCase):
                 a.system_resource()
         finally:
             r.close()
+    def test_read_only_print_is_retried_after_response_loss(self):
+        r = FakeRouterOS()
+        a = RouterOSAdapter("127.0.0.1", r.port, "api", "s3cret", use_tls=False)
+        try:
+            path = "/system/resource/print"
+            r.drop_after_execute = path
+            self.assertEqual(a.system_resource()["version"], "7.14.1")
+            self.assertEqual(r.log.count(path), 2)
+        finally:
+            a.close()
+            r.close()
+
+    def test_user_add_is_not_replayed_when_its_response_is_lost(self):
+        r = FakeRouterOS()
+        a = RouterOSAdapter("127.0.0.1", r.port, "api", "s3cret", use_tls=False)
+        try:
+            a.ensure_profile("p", 1000, 500, 1)
+            path = "/ip/hotspot/user/add"
+            r.drop_after_execute = path
+            with self.assertRaises(RouterOSOutcomeUnknown) as caught:
+                a.upsert_user("wy9", "p", 3600, None, False, password="x")
+            self.assertEqual(caught.exception.command, path)
+            self.assertIsNotNone(r.user_by_name("wy9"))
+            self.assertEqual(r.log.count(path), 1)
+            self.assertIsNotNone(a.get_user("wy9"))
+        finally:
+            a.close()
+            r.close()
+
+    def test_hotspot_login_is_not_replayed_when_its_response_is_lost(self):
+        r = FakeRouterOS()
+        a = RouterOSAdapter("127.0.0.1", r.port, "api", "s3cret", use_tls=False)
+        try:
+            a.ensure_profile("p", 1000, 500, 1)
+            a.upsert_user("wy9", "p", 3600, None, False, password="x")
+            r.add_host("AA:BB:CC:00:00:01", "10.5.0.10")
+            path = "/ip/hotspot/active/login"
+            r.drop_after_execute = path
+            with self.assertRaises(RouterOSOutcomeUnknown) as caught:
+                a.login("wy9", "x", "10.5.0.10", "AA:BB:CC:00:00:01")
+            self.assertEqual(caught.exception.command, path)
+            self.assertEqual(len(r.active_for("wy9")), 1)
+            self.assertEqual(r.log.count(path), 1)
+            self.assertEqual(len(a.list_active("wy")), 1)
+            self.assertEqual(len(r.active_for("wy9")), 1)
+        finally:
+            a.close()
+            r.close()
+
+    def test_upsert_user_uses_configured_hotspot_server_on_add_and_update(self):
+        r = FakeRouterOS()
+        first = RouterOSAdapter(
+            "127.0.0.1", r.port, "api", "s3cret", use_tls=False, hotspot_server="hotspot1"
+        )
+        second = None
+        try:
+            first.ensure_profile("p", 1000, 500, 1)
+            first.upsert_user("wy9", "p", 3600, None, False, password="x")
+            self.assertEqual(r.user_by_name("wy9")["server"], "hotspot1")
+
+            first.close()
+            second = RouterOSAdapter(
+                "127.0.0.1", r.port, "api", "s3cret", use_tls=False, hotspot_server="all"
+            )
+            second.upsert_user("wy9", "p", 3600, None, False)
+            self.assertEqual(r.user_by_name("wy9")["server"], "all")
+        finally:
+            first.close()
+            if second:
+                second.close()
+            r.close()
+
     def test_adapter_never_unlimits_by_accident(self):
         r = FakeRouterOS()
         a = RouterOSAdapter("127.0.0.1", r.port, "api", "s3cret", use_tls=False)

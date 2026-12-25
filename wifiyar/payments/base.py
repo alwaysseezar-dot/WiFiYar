@@ -36,6 +36,11 @@ class PaymentGateway:
     def redirect_url(self, authority):
         """Build the bank page URL the customer is sent to for `authority`. Adapters implement this."""
         raise NotImplementedError
+    def unverified(self):
+        """Payments the customer PAID but nobody verified yet, as a list of dicts with `authority`, `amount` (gateway
+        unit) and `callback_url` where the gateway reports it. Returns None when the gateway has no such list; raises
+        GatewayUnavailable when it cannot be asked right now."""
+        return None
     # -> (authority, success_flag)
     def parse_callback(self, args):
         """Read the callback query args into (authority, gateway_said_ok); the flag is only a hint.

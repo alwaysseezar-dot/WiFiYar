@@ -1,0 +1,50 @@
+/* Visual layer over theme.css: same brand (espresso and gold, cherry accent). No behaviour lives here. */
+:root{--lx-ink:#0e0b07;--lx-surf:#19140c;--lx-line:#e4b45833;--lx-gold:#e4b458;--lx-light:#f8e2a6;--lx-cream:#f7f0de;--lx-cherry:#b3243b;--lx-shadow:0 24px 60px -28px #000}
+html{scroll-behavior:smooth;scroll-padding-top:90px}
+body{color:var(--lx-cream);background:radial-gradient(900px 600px at 85% -5%,#4a361233,transparent 70%),radial-gradient(700px 500px at 0 30%,#b3243b14,transparent 70%),var(--lx-ink)}
+header.top{position:sticky;top:0;z-index:40;background:#0e0b07d9;backdrop-filter:blur(14px);border-bottom:1px solid var(--lx-line)}
+header.top nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:99px;transition:background .2s,color .2s}
+header.top nav a:hover{background:#e4b4581f;color:var(--lx-light)}
+.hero{position:relative;padding-block:clamp(24px,6vw,72px)}
+.hero h1{font-size:clamp(42px,7.5vw,96px);line-height:1.2;background:linear-gradient(105deg,#fff6d8,var(--lx-gold) 55%,#fbe7ad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{font-size:clamp(16px,1.6vw,20px);opacity:.85;max-width:34ch}
+.hero-photo{filter:drop-shadow(0 30px 50px #e4b45840);animation:float 7s ease-in-out infinite}
+.hero .btn{min-height:52px;padding-inline:30px;border-radius:99px}
+.hero .btn:first-of-type{box-shadow:0 12px 34px -12px var(--lx-gold)}
+h2{font-size:clamp(28px,3.4vw,42px);color:var(--lx-light)}
+h2::after{content:"";display:block;width:54px;height:3px;border-radius:9px;background:linear-gradient(90deg,var(--lx-cherry),var(--lx-gold));margin-top:6px}
+.datebar{scroll-snap-type:x mandatory;padding-block:8px}
+.dchip{scroll-snap-align:start;border-radius:18px;border:1px solid var(--lx-line);transition:transform .2s,border-color .2s}
+.dchip:hover{transform:translateY(-3px);border-color:var(--lx-gold)}
+.dchip.on{box-shadow:0 14px 30px -14px var(--lx-gold)}
+.map-shell,.piecol,.card,.about-teaser,.track{background:linear-gradient(160deg,#221b0f,var(--lx-surf) 60%);border:1px solid var(--lx-line);border-radius:24px;box-shadow:var(--lx-shadow)}
+.piecol{padding:0 18px 18px;margin-top:14px}
+.pie{filter:drop-shadow(0 20px 36px #000a);max-width:min(100%,400px);margin-inline:auto}
+.card{transition:transform .25s,border-color .25s}
+.card:hover{transform:translateY(-6px);border-color:var(--lx-gold)}
+.card-foot b{color:var(--lx-light);font-size:1.15em}
+input,select,textarea{background:#0e0b07;color:var(--lx-cream);border:1px solid #e4b45866;border-radius:12px;min-height:46px}
+:focus-visible{outline:3px solid var(--lx-light);outline-offset:2px}
+.summary{border:1px solid var(--lx-gold);border-radius:20px;box-shadow:0 18px 50px -12px #000;backdrop-filter:blur(12px)}
+.dialog,#sheet .box{border:1px solid var(--lx-line);box-shadow:var(--lx-shadow)}
+.modal{background:#070503cc;backdrop-filter:blur(6px)}
+footer{border-top:1px solid var(--lx-line);margin-top:40px;padding:28px 16px;text-align:center}
+#contact{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 22px;margin-bottom:10px}
+#contact a{color:var(--lx-light);min-height:44px;display:inline-flex;align-items:center}
+@keyframes float{50%{transform:translateY(-12px)}}
+@supports (animation-timeline:view()){main>section:not(.hero){animation:rise both;animation-timeline:view();animation-range:entry 0% entry 22%}@keyframes rise{from{opacity:.2;translate:0 34px}}}
+@media(max-width:720px){
+ .gridwrap,.gleg{display:none}
+ header.top nav{display:flex;flex-wrap:nowrap;overflow-x:auto;max-width:100%}header.top nav a{white-space:nowrap}
+ .hero{display:flex;flex-direction:column-reverse;gap:6px;text-align:center;padding-block:14px}
+ .hero p{margin-inline:auto}
+ #cards{grid-template-columns:1fr}
+ #sumGo{width:100%;min-height:52px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+.brand{display:inline-flex;align-items:center;gap:8px}.brand .mark{width:52px;height:auto}
+.hero-photo{background:url("img/logo.webp") center/contain no-repeat;aspect-ratio:760/715;width:min(100%,460px);justify-self:center;filter:none;animation:none}
+@media(max-width:720px){.hero-photo{height:auto;min-height:0;width:min(78vw,320px);align-self:center}.hero h1{font-size:40px}.brand small{display:none}.brand .mark{width:42px}}
+.pienext{display:block;margin:12px auto 0;min-height:48px;padding:0 22px;border:1px solid var(--lx-gold);border-radius:99px;background:#19140c;color:var(--lx-light);cursor:pointer;font:inherit}
+.pienext:hover{filter:brightness(1.12)}

@@ -213,7 +213,8 @@ class TestCapacityAndRules(Base):
         self.assertEqual(self.book(self.r1, self.at(10), 0.5).status_code, 422, "below the 1h minimum")
         self.assertEqual(self.book(self.r1, self.at(10), 9).status_code, 422, "above max hours")
         self.assertEqual(self.book(self.r1, "garbage").status_code, 422)
-        self.assertEqual(self.book(self.r1, self.at(10), 1, aid=99999).status_code, 422)
+        # an unknown customer answers like another branch's: 404, so ids cannot be probed (since 3.0.1)
+        self.assertEqual(self.book(self.r1, self.at(10), 1, aid=99999).status_code, 404)
 
     def test_availability_for_the_website_calendar(self):
         self.book(self.r2, self.at(10), 1, people=1)
@@ -221,8 +222,8 @@ class TestCapacityAndRules(Base):
             f"/api/v1/public/availability?resource_id={self.r2}&date={self.at(10).split('T')[0]}"
         ).get_json()["data"]
         by = {s["local"]: s["free"] for s in d["slots"]}
-        self.assertEqual((by["10:00"], by["10:30"], by["11:00"], by["09:00"]), (1, 1, 2, 2))
-        self.assertEqual(d["slots"][0]["local"], "08:00")
+        self.assertEqual((by["10:00"], by["10:30"], by["11:00"], by["11:30"]), (1, 1, 2, 2))
+        self.assertEqual(d["slots"][0]["local"], "10:00")
 
 class TestPoliciesAndMoney(Base):
     def confirm(self, rid):
@@ -336,6 +337,9 @@ class TestPoliciesAndMoney(Base):
         s.staff_login("sup")
         self.assertEqual(s.get("/admin/reservations").status_code, 200)
         self.assertEqual(s.get("/api/v1/reservations").status_code, 200)
+        filtered = s.get(f"/api/v1/reservations?status={self.rows()[0]['status']}")
+        self.assertEqual(filtered.status_code, 200, filtered.get_data(as_text=True))
+        self.assertEqual(len(filtered.get_json()["data"]), 1)
         self.assertEqual(s.jpost(f"/api/v1/reservations/{self.rows()[0]['id']}/confirm", {}).status_code, 403)
         c = self.e.client()
         c.staff_login("cash")

@@ -85,7 +85,7 @@ def create_app(overrides=None, adapter_factory=None, gateway=None, env=None):
         or customer bearer token, else the staff and customer cookie sessions), then apply the Origin
         check for the public API and CSRF for unsafe methods."""
         g.request_id = uuid.uuid4().hex[:12]
-        g.conn = db.connect(cfg.DB_PATH)
+        g.conn = db.connect(cfg.DB_PATH, ensure_wal=False)
         g.cookies = []
         g.csp_form = ""
         g.staff = g.customer = g.api_key = g.portal_sess = None
@@ -95,9 +95,21 @@ def create_app(overrides=None, adapter_factory=None, gateway=None, env=None):
         # forms, guest purchases) needs something to bind to; after sign-in the token also binds to the
         # session token.
         g.anon = request.cookies.get(names["anon"]) or ""
+        g.device = None
         if not (16 <= len(g.anon) <= 64):
             g.anon = secrets.token_urlsafe(16)
             g.cookies.append(("anon", g.anon, 86400 * 30))
+            # A website on ANOTHER origin never sends this cookie, so every one of its requests would look
+            # like a new
+            # device. It sends its own stable random id in a header instead; that id (never the cookie, never
+            # for
+            # CSRF) is what the per-device rate limit counts. A caller can always mint new ids, exactly as it
+            # can
+            # drop the cookie: the per-IP ceiling is what stops that.
+            sent = request.headers.get("X-Wifiyar-Device", "")
+            if 16 <= len(sent) <= 64 and all(c.isalnum() or c in "-_" for c in sent):
+                g.device = "h:" + sent
+        g.device = g.device or g.anon
         auth = request.headers.get("Authorization", "")
         if auth.startswith("Bearer "):
             tok = auth[7:].strip()
@@ -248,7 +260,7 @@ def create_app(overrides=None, adapter_factory=None, gateway=None, env=None):
             resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
             resp.headers[
                 "Access-Control-Allow-Headers"
-            ] = "Content-Type, Idempotency-Key, If-None-Match, Authorization"
+            ] = "Content-Type, Idempotency-Key, If-None-Match, Authorization, X-Wifiyar-Device"
             resp.headers["Access-Control-Expose-Headers"] = "ETag"
             resp.headers["Access-Control-Max-Age"] = "600"
         # No inline script or style is allowed, so injected markup cannot run code. The only extra form target
@@ -319,11 +331,9 @@ def create_app(overrides=None, adapter_factory=None, gateway=None, env=None):
     def _overflow(e):
         """A number in the request is too large to store (e.g. 10**30 as an amount or an id): a bad request, not a server error."""
         app.logger.warning(
-            "number out of range request_id=%s %s %s: %s",
+            "number out of range request_id=%s error_type=%s",
             g.get("request_id"),
-            request.method,
-            request.path,
-            e
+            type(e).__name__
         )
         if request.path.startswith("/api/"):
             return _json_err(422, "invalid_input", "A number is out of the allowed range")
@@ -338,6 +348,7 @@ def create_app(overrides=None, adapter_factory=None, gateway=None, env=None):
     from .order import bp as order_bp
     from .kitchen import bp as kitchen_bp
     from .seats import bp as seats_bp
+    from . import floor  # noqa: F401  (adds /admin/floor to the seats blueprint)
     for b in (portal_bp, admin_bp, api_bp, system_bp, order_bp, kitchen_bp, seats_bp):
         app.register_blueprint(b)
     return app

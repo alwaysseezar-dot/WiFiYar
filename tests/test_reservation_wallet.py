@@ -142,7 +142,7 @@ class TestPayReservationFromCredit(Base):
     def test_a_late_cancellation_keeps_the_policy_fee_and_credits_the_rest(self):
         from wifiyar import settings as S
         # starts in 30 min: inside the 2 free hours = a LATE cancel
-        S.set_many(self.e.conn, {"cancel_late_fee_percent": 50}, "t")
+        S.set_many(self.e.conn, {"cancel_late_fee_percent": 50, "min_notice_minutes": 0}, "t")
         self.credit()
         d = self.create(hour=13, days=0, hours=1).get_json()["data"]
         self.assertEqual(d["status"], "pending", d)

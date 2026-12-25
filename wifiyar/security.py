@@ -1,6 +1,6 @@
 """Credentials and web security helpers: password hashing, server-side sessions, CSRF tokens, DB-backed
 rate limits, API keys and TOTP."""
-import base64, hashlib, hmac, json, secrets
+import base64, hashlib, hmac, json, secrets, sqlite3, time
 from datetime import timedelta
 from . import util
 from .db import tx
@@ -101,12 +101,24 @@ def destroy_session(conn, token):
     """Revoke one session (logout)."""
     if token:
         conn.execute("UPDATE web_sessions SET revoked_at=? WHERE id_hash=?", (util.iso(), _h(token)))
-def revoke_subject_sessions(conn, kind, subject_id):
-    """Revoke every live session of one subject, e.g. after a password change or deactivation."""
+def revoke_subject_sessions(conn, kind, subject_id, keep_token=None):
+    """Revoke every live session of one subject, e.g. after a password change or deactivation. `keep_token` is
+    the session of the person who is doing the change: it stays signed in, every other device is signed out."""
+    if keep_token:
+        conn.execute(
+            "UPDATE web_sessions SET revoked_at=? WHERE kind=? AND subject_id=? AND revoked_at IS NULL AND id_hash!=?",
+            (util.iso(), kind, subject_id, _h(keep_token))
+        )
+        return
     conn.execute(
         "UPDATE web_sessions SET revoked_at=? WHERE kind=? AND subject_id=? AND revoked_at IS NULL",
         (util.iso(), kind, subject_id)
     )
+def revoke_customer_sessions(conn, subject_id, keep_token=None):
+    """Revoke every live session of one customer: the portal's cookie sessions ('customer') and the website's
+    Bearer sessions ('customer_api'). `keep_token` (the session making the change) stays."""
+    for kind in ("customer", "customer_api"):
+        revoke_subject_sessions(conn, kind, subject_id, keep_token=keep_token)
 def session_hash(token):
     """Hash of a session token, or an empty string when there is no token."""
     return _h(token) if token else ""
@@ -127,46 +139,127 @@ def csrf_ok(secret_key, anon, session_token, supplied):
     )
 
 # ---------- DB-backed fixed-window rate limiter (works across processes) ----------
+# SQLite 3.35 added RETURNING: use it to avoid a second SELECT while holding the write lock.
+_SQLITE_HAS_RETURNING = sqlite3.sqlite_version_info >= (3, 35, 0)
+
+def _increment_rate_limit(conn, key, window_start):
+    """Atomically increment one fixed-window counter and return its new value."""
+    if _SQLITE_HAS_RETURNING:
+        row = conn.execute(
+            "INSERT INTO rate_limits(key,window_start,count) VALUES(?,?,1) "
+            "ON CONFLICT(key,window_start) DO UPDATE SET count=count+1 RETURNING count",
+            (key, window_start)
+        ).fetchone()
+        return row["count"]
+    # Compatibility for older SQLite builds without RETURNING.
+    conn.execute(
+        "INSERT INTO rate_limits(key,window_start,count) VALUES(?,?,1) "
+        "ON CONFLICT(key,window_start) DO UPDATE SET count=count+1",
+        (key, window_start)
+    )
+    return conn.execute(
+        "SELECT count FROM rate_limits WHERE key=? AND window_start=?", (key, window_start)
+    ).fetchone()["count"]
+
 def rate_limit(conn, key, limit, window_s):
     """True if the call is allowed (and counted)."""
     # Fixed windows kept in the database, so every gunicorn process shares one counter. A burst across a
     # window edge can reach twice the limit; that is accepted in exchange for the simplicity.
     ws = int(util.now().timestamp()) // window_s * window_s
     with tx(conn):
-        conn.execute(
-            "INSERT INTO rate_limits(key,window_start,count) VALUES(?,?,1) ON CONFLICT(key,window_start) DO UPDATE SET count=count+1",
-            (key, ws)
-        )
-        c = conn.execute(
-            "SELECT count FROM rate_limits WHERE key=? AND window_start=?", (key, ws)
-        ).fetchone()["count"]
-    return c <= limit
+        count = _increment_rate_limit(conn, key, ws)
+    return count <= limit
+
+def rate_limits(conn, checks):
+    """Count several fixed-window limits under one write lock; stop at the first rejection."""
+    now = int(util.now().timestamp())
+    with tx(conn):
+        for key, limit, window_s in checks:
+            ws = now // window_s * window_s
+            if _increment_rate_limit(conn, key, ws) > limit:
+                return False
+    return True
+
+
 def rate_blocked(conn, key, limit, window_s):
     """True if the budget of the current window is already used up. Reads only; does not count."""
     ws = int(util.now().timestamp()) // window_s * window_s
     r = conn.execute("SELECT count FROM rate_limits WHERE key=? AND window_start=?", (key, ws)).fetchone()
     return bool(r and r["count"] >= limit)
+def staff_name_exists(conn, username):
+    """True when `username` is a real staff user name (same normalisation as the login itself)."""
+    return conn.execute(
+        "SELECT 1 FROM staff WHERE username=?", (username.strip().lower(),)
+    ).fetchone() is not None
+
+
 def login_blocked(conn, cfg, ip, username):
-    """True when this address or this user name has used up its failed staff logins."""
-    return (rate_blocked(conn, f"sl:{ip}", *cfg.LOGIN_IP_RATE)
-            or rate_blocked(conn, f"su:{username.lower()[:40]}", *cfg.LOGIN_RATE))
+    """True when this user name, or this address, has used up its failed staff logins.
+
+    The address limit counts only failures against REAL staff names. A guest on the cafe Wi-Fi shares the
+    cafe's address; with invented names he must not be able to lock every staff login behind it. A made-up
+    name is limited per name exactly like a real one, so the answer never tells which names exist."""
+    if rate_blocked(conn, f"su:{username.lower()[:40]}", *cfg.LOGIN_RATE):
+        return True
+    return staff_name_exists(conn, username) and rate_blocked(conn, f"sl:{ip}", *cfg.LOGIN_IP_RATE)
+
+
+def login_flooded(conn, cfg, ip, username):
+    """True for a made-up name from an address that has already sent LOGIN_UNKNOWN_RATE of them: the caller then
+    skips the password hash (the expensive part) and answers exactly like any other wrong login. Never blocks a
+    real name."""
+    return rate_blocked(conn, f"sx:{ip}", *cfg.LOGIN_UNKNOWN_RATE) and not staff_name_exists(conn, username)
 
 
 def login_failed(conn, cfg, ip, username):
-    """Count one failed staff login; successful ones are never counted."""
-    rate_limit(conn, f"sl:{ip}", *cfg.LOGIN_IP_RATE)
+    """Count one failed staff login; successful ones are never counted. Real names count towards the address
+    limit; made-up names only towards their own per-name limit and a separate, much larger flood budget."""
     rate_limit(conn, f"su:{username.lower()[:40]}", *cfg.LOGIN_RATE)
+    if staff_name_exists(conn, username):
+        rate_limit(conn, f"sl:{ip}", *cfg.LOGIN_IP_RATE)
+    else:
+        rate_limit(conn, f"sx:{ip}", *cfg.LOGIN_UNKNOWN_RATE)
+
+
+_HASH_SECONDS = None
+
+
+def flooded_login_delay():
+    """Sleep about as long as one password hash takes, so a flooded made-up name is not faster than a real one
+    (the timing must not reveal which names exist). Costs a waiting thread, no CPU."""
+    global _HASH_SECONDS
+    if _HASH_SECONDS is None:
+        t0 = time.perf_counter()
+        hash_password("timing-probe-password")
+        _HASH_SECONDS = min(0.5, time.perf_counter() - t0)
+    time.sleep(_HASH_SECONDS)
+
+
+def _key_mark(secret_key):
+    """A short fingerprint of SECRET_KEY (an HMAC of a fixed text), safe to keep in the database."""
+    return hmac.new(secret_key.encode(), b"wifiyar-key-fingerprint", hashlib.sha256).hexdigest()[:16]
 
 
 def check_key_fingerprint(conn, secret_key):
     """Remember a fingerprint of SECRET_KEY; ('degraded', note) when a different key is now in use, because
-    tokens and login codes hashed with the old key no longer work."""
-    mark = hmac.new(secret_key.encode(), b"wifiyar-key-fingerprint", hashlib.sha256).hexdigest()[:16]
+    tokens and login codes hashed with the old key no longer work. `accept_key_fingerprint` ends the warning
+    after a change made on purpose."""
+    mark = _key_mark(secret_key)
     conn.execute("INSERT OR IGNORE INTO app_meta(key,value) VALUES('secret_fp',?)", (mark,))
     stored = conn.execute("SELECT value FROM app_meta WHERE key='secret_fp'").fetchone()["value"]
     if stored == mark:
         return "ok", {}
-    return "degraded", {"note": "SECRET_KEY changed: unused tokens and codes sold before no longer work"}
+    return "degraded", {"note": "SECRET_KEY changed: unused tokens and codes sold before no longer work. If this was on "
+                                "purpose run: python -m wifiyar.cli accept-key --yes"}
+
+
+def accept_key_fingerprint(conn, secret_key):
+    """The owner changed SECRET_KEY on purpose: remember the fingerprint of the key now in use. Returns True when
+    it differed from the one remembered before (False when nothing had to change)."""
+    mark = _key_mark(secret_key)
+    row = conn.execute("SELECT value FROM app_meta WHERE key='secret_fp'").fetchone()
+    conn.execute("INSERT OR REPLACE INTO app_meta(key,value) VALUES('secret_fp',?)", (mark,))
+    return not row or row["value"] != mark
 
 
 def purge_rate_limits(conn):

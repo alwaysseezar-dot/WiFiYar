@@ -673,6 +673,8 @@ class TestTwoCashDesks(Base):
 
 class TestOnlineBookingSeesSeatedCustomers(Base):
     def booking(self, code="room"):
+        from wifiyar import settings
+        settings.set_many(self.e.conn, {"min_notice_minutes": 0})   # these tests book within the hour
         d = util.now().astimezone(__import__("zoneinfo").ZoneInfo(self.e.cfg.TIMEZONE)).date().isoformat()
         return self.e.client().jpost(
             "/api/v1/public/reservations",

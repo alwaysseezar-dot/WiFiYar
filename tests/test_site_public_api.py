@@ -4,7 +4,8 @@ from datetime import timedelta
 from zoneinfo import ZoneInfo
 from tests.support.web import WebEnv
 from tests.support.fake_telegram import FakeTelegram
-from wifiyar import util, cli
+from wifiyar import util, cli, settings, security
+from wifiyar.services import pricing, reservations as resv
 
 ORIGIN = "https://cafepi.example"
 class Base(unittest.TestCase):
@@ -37,9 +38,10 @@ class Base(unittest.TestCase):
     def at(self, h, m=0, days=1):
         d = util.now().astimezone(ZoneInfo(self.e.cfg.TIMEZONE)).date() + timedelta(days=days)
         return f"{d.isoformat()}T{h:02d}:{m:02d}"
-    def quote(self, res, start, hours):
+    def quote(self, res, start, hours, people=1, seats=None):
+        suffix = f"&people={people}" + ("&seats=" + ",".join(map(str, seats)) if seats else "")
         return self.site.get(
-            f"/api/v1/public/quote?resource={res}&start={start}&hours={hours}"
+            f"/api/v1/public/quote?resource={res}&start={start}&hours={hours}{suffix}"
         ).get_json()["data"]
     def guest(self, **kw):
         b = {
@@ -54,14 +56,132 @@ class Base(unittest.TestCase):
         return self.site.jpost("/api/v1/public/reservations", b, csrf=False, headers=kw.pop("headers", None))
     def rows(self):
         return self.e.conn.execute("SELECT * FROM reservations ORDER BY id").fetchall()
+    def _acct(self, phone="09121110000"):
+        return self.site.jpost(
+            "/api/v1/customers/register",
+            {"name": "x", "phone": phone},
+            headers=self.H
+        ).get_json()["data"]["id"]
 
 class TestPricing(Base):
+    def test_bulk_calendar_reads_match_single_resource_reads(self):
+        aid = self._acct()
+        start = self.at(10)
+        created = self.site.jpost(
+            "/api/v1/reservations",
+            {"account_id": aid, "resource_id": "s6", "start": start, "hours": 1},
+            headers=self.H
+        )
+        self.assertEqual(created.status_code, 201, created.get_json())
+        settings.set_many(self.e.conn, {"seat_block_minutes": 30})
+        rid = self.e.conn.execute("SELECT id FROM resources WHERE code='s1'").fetchone()["id"]
+        self.e.conn.execute(
+            "INSERT INTO seat_sessions(public_id,resource_id,people,status,started_at,created_at) "
+            "VALUES(?,?,1,'active',?,?)",
+            ("seat-batch-test", rid, util.iso(util.now()), util.iso())
+        )
+        resources = self.e.conn.execute(
+            "SELECT id FROM resources WHERE active=1 AND walkin_only=0 ORDER BY sort_order,id"
+        ).fetchall()
+        ids = [row["id"] for row in resources]
+        lo = resv.parse_start(self.e.cfg, start)
+        hi = lo + timedelta(hours=1)
+        expected = {
+            resource_id: resv._concurrent(self.e.conn, resource_id, lo, hi)
+            for resource_id in ids
+        }
+        actual = resv._concurrent_many(self.e.conn, ids, lo, hi)
+        self.assertEqual(actual, expected)
+        bulk_rules = pricing.load_many(self.e.conn, ids)
+        for resource_id in ids:
+            self.assertEqual(
+                [dict(row) for row in bulk_rules[resource_id]],
+                [dict(row) for row in pricing.load(self.e.conn, resource_id)]
+            )
+
+    def test_day_summary_matches_single_space_availability_and_batches_reads(self):
+        day = self.at(10).split("T")[0]
+        aid = self._acct()
+        for code, hour in (("s4", 10), ("s1", 12)):
+            response = self.site.jpost(
+                "/api/v1/reservations",
+                {"account_id": aid, "resource_id": code, "start": self.at(hour), "hours": 1},
+                headers=self.H
+            )
+            self.assertEqual(response.status_code, 201, response.get_json())
+        settings.set_many(self.e.conn, {"seat_block_minutes": 30})
+        resources = self.e.conn.execute(
+            "SELECT * FROM resources WHERE active=1 AND walkin_only=0 ORDER BY sort_order,id"
+        ).fetchall()
+        expected = []
+        for resource in resources:
+            data = resv.availability(self.e.conn, self.e.cfg, resource["id"], day)
+            need = resource["capacity"] if resource["whole_only"] else 1
+            usable = [slot for slot in data["slots"] if slot["start"] and slot["free"] >= need]
+            total = data["slots"]
+            past = sum(
+                1 for slot in total if slot["free"] == 0
+                and util.parse(slot["start"].replace("Z", "").split(".")[0] + "Z") <= util.now()
+            )
+            counted = len(total) - past
+            expected.append({
+                "id": resource["id"],
+                "code": resource["code"],
+                "name": resource["name"],
+                "free_slots": len(usable),
+                "total_slots": counted,
+                "status": "full" if counted and not usable
+                else ("free" if len(usable) == counted else "partial")
+            })
+        statements = []
+        self.e.conn.set_trace_callback(statements.append)
+        try:
+            actual = resv.day_summary(self.e.conn, self.e.cfg, day)
+        finally:
+            self.e.conn.set_trace_callback(None)
+        self.assertEqual(actual, expected)
+        self.assertEqual(
+            sum("FROM reservations r JOIN resources s" in sql for sql in statements),
+            1,
+            "all reservation occupancy is fetched once"
+        )
+        self.assertEqual(
+            sum("FROM seat_sessions s JOIN resources r" in sql for sql in statements),
+            1,
+            "all active seated customers are fetched once"
+        )
+
+    def test_day_grid_uses_batched_occupancy_and_pricing_queries(self):
+        day = self.at(10).split("T")[0]
+        statements = []
+        self.e.conn.set_trace_callback(statements.append)
+        try:
+            grid = resv.day_grid(self.e.conn, self.e.cfg, day)
+        finally:
+            self.e.conn.set_trace_callback(None)
+        self.assertEqual(len(grid["resources"]), 7)
+        self.assertEqual(
+            sum("FROM reservations r JOIN resources s" in sql for sql in statements),
+            1,
+            "all reservation occupancy is fetched in one query"
+        )
+        self.assertEqual(
+            sum("FROM seat_sessions s JOIN resources r" in sql for sql in statements),
+            1,
+            "all active seated customers are fetched in one query"
+        )
+        self.assertEqual(
+            sum("FROM price_rules" in sql for sql in statements),
+            1,
+            "all pricing rules are fetched in one query"
+        )
+
     def test_peak_pricing_per_slot_and_per_space(self):
         self.assertEqual(self.quote("s6", self.at(17), 2)["amount"], 250000 + 350000)
         self.assertEqual(self.quote("s6", self.at(18), 2)["amount"], 700000)
         self.assertEqual(self.quote("s6", self.at(17, 30), 1.5)["amount"], 125000 + 350000)
         self.assertEqual(
-            self.quote("s6", self.at(21), 2)["amount"], 350000 + 250000, "22:00 ends the peak window"
+            self.quote("s6", self.at(21), 1.5)["amount"], 350000 + 125000, "22:00 ends the peak window"
         )
         self.assertEqual(self.quote("s6", self.at(10), 2)["amount"], 500000)
         self.assertEqual(self.quote("s1", self.at(18), 2)["amount"], 660000, "each space has its own tariff")
@@ -152,45 +272,44 @@ class TestPricing(Base):
             "invalid rule rejected"
         )
 
-class TestEventTableAndApproval(Base):
-    def test_event_table_is_booked_whole_and_needs_approval(self):
-        q = self.quote("s7", self.at(18), 3)
-        self.assertEqual(
-            (q["amount"], q["needs_approval"]), (6600000, True), "flat price for the whole table"
-        )
+class TestMiddleTableChairReservations(Base):
+    def test_middle_table_allows_exact_numbered_chairs_and_prevents_double_booking(self):
+        settings.set_many(self.e.conn, {"chair_booking_enabled": 1})      # off by default: whole table only
+        q = self.quote("s7", self.at(18), 3, people=2, seats=[1, 2])      # two chairs at the chair rate
+        self.assertEqual((q["amount"], q["needs_approval"], q["seat_numbers"]), (2 * 3 * 60000, True, [1, 2]))
+        every = self.quote("s7", self.at(18), 3, people=13, seats=range(1, 14))
+        self.assertEqual(every["amount"], 3 * 2200000, "all 13 chairs cost the table")
+        self.assertTrue(q["available"])
+        self.assertFalse(self.quote("s7", self.at(18), 3, people=2, seats=[1])["valid"])
+
         self.o.jpost("/api/v1/settings", {"auto_confirm": 1}, method="put")
-        a = self.site.jpost(
-            "/api/v1/reservations",
-            {"account_id": self._acct(), "resource_id": "s7", "start": self.at(18), "hours": 3, "people": 2},
-            headers=self.H
-        )
-        self.assertEqual(a.status_code, 201, a.get_json())
-        d = a.get_json()["data"]
+        first = self.guest(resource="s7", start=self.at(18), hours=3, people=2,
+                           seat_numbers=[1, 2], phone="09121112222")
+        self.assertEqual(first.status_code, 201, first.get_json())
+        created = first.get_json()["data"]
         self.assertEqual(
-            (d["status"], d["people"], d["amount"]),
-            ("pending", 2, 6600000),
-            "head count is informational; auto-confirm never applies to a needs-approval space"
+            (created["people"], created["seat_numbers"], created["status"]), (2, [1, 2], "pending")
         )
-        self.assertEqual(
-            self.site.jpost(
-                "/api/v1/reservations",
-                {
-                    "account_id": self._acct("09125550000"),
-                    "resource_id": "s7",
-                    "start": self.at(19),
-                    "hours": 2
-                },
-                headers=self.H
-            ).status_code,
-            422,
-            "the whole table is taken"
-        )
-        room = self.site.jpost(
-            "/api/v1/reservations",
-            {"account_id": self._acct(), "resource_id": "s5", "start": self.at(19), "hours": 2},
-            headers=self.H
+
+        tracked = self.site.get(
+            f"/api/v1/public/reservations/{created['public_id']}?phone=09121112222"
         ).get_json()["data"]
-        self.assertEqual(room["status"], "confirmed", "rooms still auto-confirm")
+        self.assertEqual(tracked["seat_numbers"], [1, 2], "the tracked ticket names the chairs")
+
+        # Same chairs and overlapping interval are rejected; a different chair remains independently bookable.
+        duplicate = self.guest(resource="s7", start=self.at(19), hours=1, people=1,
+                               seat_numbers=[2], phone="09121113333")
+        self.assertEqual(duplicate.status_code, 422, duplicate.get_json())
+        separate = self.guest(resource="s7", start=self.at(19), hours=1, people=1,
+                              seat_numbers=[3], phone="09121114444")
+        self.assertEqual(separate.status_code, 201, separate.get_json())
+
+        grid = self.site.get(f"/api/v1/public/day?date={self.at(18).split('T')[0]}").get_json()["data"]
+        middle = next(x for x in grid["resources"] if x["code"] == "s7")
+        self.assertEqual(len(middle["chairs"]), 13)
+        self.assertEqual(middle["chairs"][1]["slots"][(18 - 10) * 2], "taken")
+        self.assertEqual(middle["chairs"][2]["slots"][(18 - 10) * 2], "free")
+
     def _acct(self, phone="09121110000"):
         return self.site.jpost(
             "/api/v1/customers/register", {"name": "x", "phone": phone}, headers=self.H
@@ -213,13 +332,8 @@ class TestEventTableAndApproval(Base):
                 {"account_id": aid, "resource_id": "s4", "start": self.at(h), "hours": n},
                 headers=self.H
             ) for h,
-            n in ((8, 6), (14, 6))
+            n in ((10, 6), (16, 6.5))
         ]
-        self.site.jpost(
-            "/api/v1/reservations",
-            {"account_id": aid, "resource_id": "s4", "start": self.at(20), "hours": 3},
-            headers=self.H
-        )
         s = S()
         self.assertEqual((s["s4"]["status"], s["s6"]["status"]), ("full", "free"))
         self.site.jpost(
@@ -309,7 +423,7 @@ class TestGuestRequests(Base):
 
     def test_hourly_cap_counts_only_successful_requests(self):
         for i in range(4):
-            r = self.guest(phone="09126665544", resource="s3", start=self.at(9 + i * 2), people=1)
+            r = self.guest(phone="09126665544", resource="s3", start=self.at(10 + i * 2), people=1)
             self.assertEqual(r.status_code, 201, i)
             self.rows()
             pid = r.get_json()["data"]["public_id"]
@@ -334,6 +448,90 @@ class TestGuestRequests(Base):
             headers={"Idempotency-Key": "k1"}
         )
         self.assertEqual((a.status_code, b.status_code, len(self.rows())), (201, 200, 1))
+
+    def test_idempotent_guest_replay_is_allowed_at_the_open_request_cap(self):
+        phone = "09129990123"
+        for hour in (10, 12):
+            response = self.guest(phone=phone, resource="s6", start=self.at(hour), hours=1)
+            self.assertEqual(response.status_code, 201, response.get_json())
+
+        body = {
+            "name": "سارا",
+            "phone": phone,
+            "resource": "s6",
+            "start": self.at(13),
+            "hours": 1,
+            "people": 2
+        }
+        headers = {"Idempotency-Key": "lost-response-replay"}
+        first = self.site.jpost(
+            "/api/v1/public/reservations", body, csrf=False, headers=headers
+        )
+        self.assertEqual(first.status_code, 201, first.get_json())
+        self.assertEqual(len(self.rows()), 3)
+
+        replay = self.site.jpost(
+            "/api/v1/public/reservations", body, csrf=False, headers=headers
+        )
+        self.assertEqual(
+            replay.status_code,
+            200,
+            "an exact replay must be resolved before the three-open-booking abuse cap",
+        )
+        self.assertEqual(replay.get_json()["data"]["public_id"], first.get_json()["data"]["public_id"])
+        self.assertEqual(len(self.rows()), 3, "the lost response must not create another booking")
+
+    def test_idempotency_key_is_scoped_to_the_stable_device(self):
+        browser = self.e.app.test_client(use_cookies=False)
+        body = {
+            "name": "مهمان",
+            "phone": "09129990124",
+            "resource": "s6",
+            "start": self.at(10),
+            "hours": 1,
+            "people": 2
+        }
+        one = {"X-Wifiyar-Device": "device-alpha3-00000001", "Idempotency-Key": "device-scope-key"}
+        other = {"X-Wifiyar-Device": "device-alpha3-00000002", "Idempotency-Key": "device-scope-key"}
+        first = browser.post(
+            "/api/v1/public/reservations", json=body, headers=one
+        )
+        replay = browser.post(
+            "/api/v1/public/reservations", json=body, headers=one
+        )
+        second_device = browser.post(
+            "/api/v1/public/reservations", json=body | {"start": self.at(12)}, headers=other
+        )
+        self.assertEqual((first.status_code, replay.status_code), (201, 200))
+        self.assertEqual(second_device.status_code, 201)
+        self.assertEqual(
+            len(self.rows()),
+            2,
+            "an idempotency key from one device cannot replay another device's booking"
+        )
+
+    def test_replay_with_a_changed_booking_identity_is_rejected(self):
+        body = {
+            "name": "مهمان",
+            "phone": "09129990125",
+            "resource": "s6",
+            "start": self.at(10),
+            "hours": 1,
+            "people": 2
+        }
+        headers = {"Idempotency-Key": "changed-booking-payload"}
+        first = self.site.jpost(
+            "/api/v1/public/reservations", body, csrf=False, headers=headers
+        )
+        changed = self.site.jpost(
+            "/api/v1/public/reservations",
+            body | {"start": self.at(12)},
+            csrf=False,
+            headers=headers
+        )
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(changed.status_code, 422)
+        self.assertEqual(len(self.rows()), 1)
 
 class TestCors(Base):
     def test_only_the_configured_website_origin_gets_cors(self):
@@ -380,12 +578,25 @@ class TestSeed(Base):
         ev = next(r for r in d if r["code"] == "s7")
         self.assertEqual(
             (ev["whole_only"], ev["needs_approval"], ev["capacity"], ev["price_per_hour"]),
-            (1, 1, 11, 1500000)
+            (0, 1, 13, 1500000)
         )
         self.assertTrue(
             all(r["map_x"] is not None and r["map_y"] is not None for r in d),
             "every space has a pin on the floor plan"
         )
+
+    def test_reseeding_moves_old_pins_to_the_new_plan_but_not_ones_the_cafe_moved(self):
+        cli.seed_pi_cafe(self.e.conn)
+        self.e.conn.execute("UPDATE resources SET map_x=54.0, map_y=70.5 WHERE code='s1'")
+        self.e.conn.execute("UPDATE resources SET map_x=10, map_y=20 WHERE code='s2'")
+        self.e.conn.execute(
+            "UPDATE resources SET map_x=68.5, map_y=42.0, capacity=11, whole_only=1 WHERE code='s7'"
+        )
+        cli.seed_pi_cafe(self.e.conn)
+        got = {r["code"]: (r["map_x"], r["map_y"], r["capacity"]) for r in self.e.conn.execute(
+            "SELECT code,map_x,map_y,capacity FROM resources WHERE code IN ('s1','s2','s7')")}
+        self.assertEqual(got, {"s1": (49.3, 77.6, 2), "s2": (10, 20, 1), "s7": (83.4, 45.1, 13)})
+
 
 if __name__ == "__main__":
     unittest.main()
@@ -472,6 +683,54 @@ class TestSiteAccounts(Base):
             ).status_code,
             403
         )
+    def test_customer_idempotent_replay_survives_the_new_booking_rate_cap(self):
+        phone = "09129990126"
+        registered = self.site.jpost(
+            "/api/v1/public/register",
+            {"name": "مشتری", "phone": phone, "password": "customer-pass-1"},
+            csrf=False
+        )
+        self.assertEqual(registered.status_code, 201, registered.get_json())
+        token = registered.get_json()["data"]["access_token"]
+        aid = self.e.conn.execute(
+            "SELECT id FROM accounts WHERE phone=?", (phone,)
+        ).fetchone()["id"]
+        headers = {"Authorization": "Bearer " + token, "Idempotency-Key": "customer-replay-cap"}
+        body = {
+            "resource": "s6",
+            "start": self.at(10),
+            "hours": 1,
+            "people": 2,
+            "note": "مهم"
+        }
+        first = self.site.jpost(
+            "/api/v1/customer/reservations", body, csrf=False, headers=headers
+        )
+        self.assertEqual(first.status_code, 201, first.get_json())
+
+        # Simulate the existing per-customer window being exhausted by other
+        # successful bookings. A replay is not a new booking and must still resolve.
+        for _ in range(19):
+            security.rate_limit(self.e.conn, f"cr:{aid}", 20, 3600)
+        replay = self.site.jpost(
+            "/api/v1/customer/reservations", body, csrf=False, headers=headers
+        )
+        new_request = self.site.jpost(
+            "/api/v1/customer/reservations",
+            body | {"start": self.at(12)},
+            csrf=False,
+            headers={"Authorization": "Bearer " + token, "Idempotency-Key": "customer-new-after-cap"}
+        )
+        self.assertEqual(replay.status_code, 200, replay.get_json())
+        self.assertEqual(replay.get_json()["data"]["public_id"], first.get_json()["data"]["public_id"])
+        self.assertEqual(new_request.status_code, 429)
+        self.assertEqual(
+            self.e.conn.execute(
+                "SELECT COUNT(*) FROM reservations WHERE account_id=?", (aid,)
+            ).fetchone()[0],
+            1
+        )
+
     def test_guest_account_cannot_be_claimed_by_registering(self):
         self.guest()
         self.assertEqual(
@@ -482,3 +741,50 @@ class TestSiteAccounts(Base):
             ).status_code,
             409
         )
+
+
+class TestDeviceHeaderForAnotherOrigin(Base):
+    """R-206: a website on another origin never sends the API's cookie, so its per-device limit rests on its own device header."""
+
+    def register(self, client, i, device=None):
+        headers = {"Origin": ORIGIN}
+        if device:
+            headers["X-Wifiyar-Device"] = device
+        return client.post(
+            "/api/v1/public/register",
+            json={"name": "Device Test", "phone": f"0912{3000000 + i}", "password": "Reg-Test-1234"},
+            headers=headers
+        ).status_code
+
+    def test_ten_registrations_per_device_even_though_no_cookie_ever_arrives(self):
+        browser = self.e.app.test_client(use_cookies=False)
+        codes = [self.register(browser, i, "a" * 24) for i in range(12)]
+        self.assertTrue(all(c < 300 for c in codes[:10]), codes)
+        self.assertEqual(codes[10:], [429, 429])
+
+    def test_other_devices_have_their_own_budget(self):
+        browser = self.e.app.test_client(use_cookies=False)
+        codes = [self.register(browser, 100 + i, f"device-{i:02d}-" + "b" * 12) for i in range(12)]
+        self.assertTrue(all(c < 300 for c in codes), codes)
+
+    def test_a_malformed_header_is_ignored_not_trusted(self):
+        browser = self.e.app.test_client(use_cookies=False)
+        codes = [self.register(browser, 200 + i, "bad id with spaces!!") for i in range(12)]
+        self.assertTrue(all(c < 300 for c in codes), "no stable device: only the per-IP ceiling applies")
+
+    def test_a_real_cookie_wins_over_a_rotating_header(self):
+        browser = self.e.app.test_client()
+        self.register(browser, 300, "c" * 24)           # the first answer sets the cookie
+        codes = [self.register(browser, 301 + i, f"rotating-{i:02d}-" + "d" * 12) for i in range(11)]
+        self.assertEqual(
+            codes[-1], 429, "after ten registrations from one cookie, new header ids do not help"
+        )
+
+    def test_the_preflight_allows_the_header(self):
+        r = self.e.app.test_client().open(
+            "/api/v1/public/register",
+            method="OPTIONS",
+            headers={"Origin": ORIGIN, "Access-Control-Request-Method": "POST",
+                     "Access-Control-Request-Headers": "content-type,x-wifiyar-device"}
+        )
+        self.assertIn("X-Wifiyar-Device", r.headers.get("Access-Control-Allow-Headers", ""))

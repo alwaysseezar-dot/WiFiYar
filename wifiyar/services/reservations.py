@@ -49,6 +49,32 @@ def resolve_resource(conn, ident, active=True):
     return r
 
 def price(conn, cfg, r, start_utc, minutes, people, slot):
+    """Price of a booking. Chairs of the middle table (s7) cost the `mid-seat` hourly rate each and
+    never more than the whole table; all 13 chairs are charged as the table."""
+    whole = _space_price(conn, cfg, r, start_utc, minutes, people, slot)
+    if r["code"] != "s7" or int(people) >= r["capacity"]:
+        return whole
+    chair = conn.execute("SELECT * FROM resources WHERE code='mid-seat' AND active=1").fetchone()
+    if not chair:
+        return whole
+    chairs = _space_price(conn, cfg, chair, start_utc, minutes, people, slot)
+    return chairs if chairs[0] < whole[0] else whole
+
+
+def _check_chair_mode(pol, selected):
+    """Single chairs of the middle table are sold only while the manager allows it."""
+    if selected and len(selected) < 13 and not pol["chair_booking_enabled"]:
+        raise ResError("رزرو تک‌صندلی فعلاً فعال نیست؛ می‌توانید کل میز را رزرو کنید.")
+
+
+def _check_notice(pol, s):
+    """Online bookings must be made at least `min_notice_minutes` before they start."""
+    lead = pol["min_notice_minutes"]
+    if lead and s < util.now() + timedelta(minutes=lead):
+        raise ResError(f"رزرو آنلاین باید دست‌کم {lead} دقیقه پیش از شروع ثبت شود.")
+
+
+def _space_price(conn, cfg, r, start_utc, minutes, people, slot):
     """Sum over slots; every slot is charged at the hourly rate chosen by the pricing rules (weekday / time / date range). Returns (amount, adjusted_minutes, breakdown)."""
     from . import pricing
     rules = pricing.load(conn, r["id"])
@@ -104,15 +130,133 @@ def is_free(conn, r, s, e, people, slot):
     """True when `people` fit in the space for every slot between s and e; a whole-unit space needs its
     entire capacity free."""
     rows = _concurrent(conn, r["id"], s, e)
+    instants = []
     t = s
-    people = r["capacity"] if r["whole_only"] else people
     while t < e:
-        if _used_at(rows, t) + people > r["capacity"]:
-            return False
+        instants.append(t)
         t += timedelta(minutes=slot)
+    used = _usage_by_slots(rows, instants)
+    people = r["capacity"] if r["whole_only"] else people
+    return all(count + people <= r["capacity"] for count in used)
+
+def _normalize_seat_numbers(r, seat_numbers, people, *, required=False):
+    """Validate the exact numbered chairs selected on table 7."""
+    if r["code"] != "s7":
+        if seat_numbers not in (None, (), []):
+            raise ResError("انتخاب شماره صندلی فقط برای میز وسط فعال است.")
+        return None
+    if seat_numbers is None:
+        if required:
+            raise ResError("ابتدا صندلی‌های موردنظر را روی پلان انتخاب کنید.")
+        return None
+    if not isinstance(seat_numbers, (list, tuple)):
+        raise ResError("فهرست صندلی‌ها معتبر نیست.")
+    try:
+        values = [int(x) for x in seat_numbers]
+    except (TypeError, ValueError):
+        raise ResError("شماره صندلی نامعتبر است.")
+    if len(values) != int(people) or len(set(values)) != len(values):
+        raise ResError("تعداد صندلی‌های انتخاب‌شده باید دقیقاً با تعداد نفرات برابر باشد.")
+    if not values or any(x < 1 or x > 13 for x in values):
+        raise ResError("میز وسط دقیقاً ۱۳ صندلی دارد؛ شماره صندلی باید بین ۱ تا ۱۳ باشد.")
+    return sorted(values)
+
+
+def _seat_selection_free(conn, r, start, end, seat_numbers, exclude=None):
+    """Check chair-level overlap. Old whole-table reservations and counter sessions block the complete table."""
+    if r["code"] != "s7" or not seat_numbers:
+        return True
+    rows = conn.execute(
+        """SELECT b.id,b.starts_at,b.ends_at,s.seat_no
+           FROM reservations b LEFT JOIN reservation_seats s ON s.reservation_id=b.id
+           WHERE b.resource_id=? AND b.status IN ('pending','confirmed','checked_in')
+             AND b.starts_at<? AND b.ends_at>? AND b.id<>?""",
+        (r["id"], util.iso(end), util.iso(start), exclude or 0)
+    ).fetchall()
+    by_booking = {}
+    for row in rows:
+        entry = by_booking.setdefault(row["id"], {
+            "start": util.parse(row["starts_at"]), "end": util.parse(row["ends_at"]), "chairs": set()
+        })
+        if row["seat_no"] is not None:
+            entry["chairs"].add(int(row["seat_no"]))
+    selected = set(seat_numbers)
+    for booking in by_booking.values():
+        # A legacy booking made before chair selection has no chair rows: preserve safety by blocking all 13.
+        if not booking["chairs"] or selected.intersection(booking["chairs"]):
+            return False
+    # The till's older walk-in record did not capture chair numbers. Treat an active walk-in on this table as
+    # a full-table block rather than risk selling a chair which is physically occupied.
+    block_minutes = int(settings.get(conn, "seat_block_minutes") or 0)
+    if block_minutes > 0:
+        now = util.now()
+        for session in conn.execute(
+            """SELECT ss.started_at,ss.chairs FROM seat_sessions ss JOIN resources x ON x.id=ss.resource_id
+               WHERE x.code IN ('s7','mid-seat','mid-table') AND ss.status='active'"""
+        ).fetchall():
+            started = util.parse(session["started_at"])
+            blocked_until = max(now, started) + timedelta(minutes=block_minutes)
+            if started < end and blocked_until > start and selected & _walkin_chairs(session["chairs"]):
+                return False
     return True
 
-def quote(conn, cfg, ident, start, minutes=None, hours=None, people=1):
+
+def _walkin_chairs(text):
+    """Chairs a counter session sits on; a session without numbers holds the whole table."""
+    return {int(n) for n in text.split(",")} if text else set(range(1, 14))
+
+
+def _chair_slots(conn, resource_id, slot_instants, now):
+    """Per-chair state for the 13 seats of table 7, aligned with the same slots as the main calendar."""
+    end = slot_instants[-1] + timedelta(minutes=1) if slot_instants else now
+    start = slot_instants[0] if slot_instants else now
+    rows = conn.execute(
+        """SELECT b.id,b.starts_at,b.ends_at,s.seat_no
+           FROM reservations b LEFT JOIN reservation_seats s ON s.reservation_id=b.id
+           WHERE b.resource_id=? AND b.status IN ('pending','confirmed','checked_in')
+             AND b.starts_at<? AND b.ends_at>?""",
+        (resource_id, util.iso(end), util.iso(start))
+    ).fetchall()
+    by_booking = {}
+    for row in rows:
+        entry = by_booking.setdefault(row["id"], {
+            "start": util.parse(row["starts_at"]), "end": util.parse(row["ends_at"]), "chairs": set()
+        })
+        if row["seat_no"] is not None:
+            entry["chairs"].add(int(row["seat_no"]))
+    block_minutes = int(settings.get(conn, "seat_block_minutes") or 0)
+    walkin_blocks = []
+    if block_minutes > 0:
+        for session in conn.execute(
+            """SELECT ss.started_at,ss.chairs FROM seat_sessions ss JOIN resources x ON x.id=ss.resource_id
+               WHERE x.code IN ('s7','mid-seat','mid-table') AND ss.status='active'"""
+        ).fetchall():
+            started = util.parse(session["started_at"])
+            walkin_blocks.append(
+                (started, max(now, started) + timedelta(minutes=block_minutes), _walkin_chairs(session["chairs"])))
+    result = []
+    for number in range(1, 14):
+        states = []
+        for instant in slot_instants:
+            if instant <= now:
+                state = "past"
+            elif any(a <= instant < b and number in chairs for a, b, chairs in walkin_blocks):
+                state = "taken"
+            else:
+                busy = False
+                for booking in by_booking.values():
+                    if booking["start"] <= instant < booking["end"] and (
+                        not booking["chairs"] or number in booking["chairs"]
+                    ):
+                        busy = True
+                        break
+                state = "taken" if busy else "free"
+            states.append(state)
+        result.append({"number": number, "slots": states})
+    return result
+
+
+def quote(conn, cfg, ident, start, minutes=None, hours=None, people=1, seat_numbers=None):
     """What the website shows BEFORE booking: valid?, reason, amount (server-side, peak-aware), availability. Never writes."""
     pol = settings.get_all(conn)
     try:
@@ -120,40 +264,73 @@ def quote(conn, cfg, ident, start, minutes=None, hours=None, people=1):
         s = parse_start(cfg, start)
         minutes = int(minutes if minutes is not None else round(float(hours or 0) * 60))
         people = check_rules(conn, cfg, pol, r, s, minutes, people)
+        selected = _normalize_seat_numbers(r, seat_numbers, people, required=(r["code"] == "s7"))
         amount, peak, breakdown = price(conn, cfg, r, s, minutes, people, pol["slot_minutes"])
     except (ResError, ValueError, TypeError) as e:
         return {"valid": False, "reason": str(e) if isinstance(e, ResError) else "ورودی نامعتبر است."}
+    _check_chair_mode(pol, selected)
+    _check_notice(pol, s)
     free = is_free(conn, r, s, s + timedelta(minutes=minutes), people, pol["slot_minutes"])
-    return {"valid": True, "available": free, "reason": None if free else "این بازه ظرفیت کافی ندارد.",
+    chairs_free = _seat_selection_free(conn, r, s, s + timedelta(minutes=minutes), selected)
+    available = free and chairs_free
+    reason = None if available else (
+        "یکی از صندلی‌های انتخاب‌شده در این بازه رزرو شده است یا در کافه استفاده می‌شود." if not chairs_free else "این بازه ظرفیت کافی ندارد."
+    )
+    return {"valid": True, "available": available, "reason": reason,
         "amount": amount, "currency": cfg.CURRENCY, "minutes": minutes, "peak_minutes": peak,
         "adjusted_minutes": peak, "breakdown": breakdown, "people": people,
+            "seat_numbers": selected,
             "resource": {"id": r["id"], "code": r["code"], "name": r["name"]},
             "needs_approval": bool(r["needs_approval"]) or not pol["auto_confirm"]}
 
 def day_summary(conn, cfg, day):
-    """For the map: per space, how many of the day's slots still have room."""
-    out = []
-    for r in conn.execute(
+    """For the map: availability for every space, using one shared occupancy read."""
+    pol = settings.get_all(conn)
+    resources = conn.execute(
         "SELECT * FROM resources WHERE active=1 AND walkin_only=0 ORDER BY sort_order,id"
-    ).fetchall():
-        a = availability(conn, cfg, r["id"], day)
+    ).fetchall()
+    # Preserve the empty-floor behavior: no resources means an empty summary, even for an unused date.
+    if not resources:
+        return []
+    tz = _tz(cfg)
+    try:
+        d = datetime.strptime(day, "%Y-%m-%d").date()
+    except ValueError:
+        raise ResError("تاریخ نامعتبر است.")
+    base = datetime(d.year, d.month, d.day, tzinfo=tz)
+    t0 = base + timedelta(minutes=_t(pol["open_time"]))
+    t1 = base + timedelta(minutes=_t(pol["close_time"]))
+    lo, hi = t0.astimezone(timezone.utc), t1.astimezone(timezone.utc)
+    ids = [r["id"] for r in resources]
+    occupancy = _concurrent_many(
+        conn, ids, lo, hi, seat_block_minutes=pol["seat_block_minutes"]
+    )
+    now = util.now()
+    slot_instants = []
+    cur = t0
+    while cur < t1:
+        slot_instants.append(cur.astimezone(timezone.utc))
+        cur += timedelta(minutes=pol["slot_minutes"])
+    out = []
+    for r in resources:
         need = r["capacity"] if r["whole_only"] else 1
-        usable = [x for x in a["slots"] if x["start"] and x["free"] >= need]
-        total = [x for x in a["slots"]]
-        past = sum(
-            1 for x in total if x["free"] == 0
-            and util.parse(x["start"].replace("Z", "").split(".")[0] + "Z") <= util.now()
-        )
-        counted = len(total) - past
+        free_slots = total_slots = 0
+        used_by_slot = _usage_by_slots(occupancy[r["id"]], slot_instants)
+        for instant, used in zip(slot_instants, used_by_slot):
+            if instant > now:
+                total_slots += 1
+                free = max(0, r["capacity"] - used)
+                if free >= need:
+                    free_slots += 1
         out.append(
             {
                 "id": r["id"],
                 "code": r["code"],
                 "name": r["name"],
-                "free_slots": len(usable),
-                "total_slots": counted,
-                "status": "full" if counted
-                and not usable else ("free" if len(usable) == counted else "partial")
+                "free_slots": free_slots,
+                "total_slots": total_slots,
+                "status": "full" if total_slots and not free_slots
+                else ("free" if free_slots == total_slots else "partial")
             }
         )
     return out
@@ -180,9 +357,78 @@ def _concurrent(conn, resource_id, start, end, exclude=None, seats=True):
                 if s0 < end and s1 > start:
                     out.append((s0, s1, s["capacity"] if s["whole_only"] else s["people"]))
     return out
+def _concurrent_many(conn, resource_ids, start, end, seats=True, seat_block_minutes=None):
+    """Fetch occupancy for many resources using one reservation query and at most one seat query."""
+    ids = tuple(dict.fromkeys(int(rid) for rid in resource_ids))
+    out = {rid: [] for rid in ids}
+    if not ids:
+        return out
+    marks = ",".join("?" for _ in ids)
+    params = (*ids, util.iso(end), util.iso(start))
+    rows = conn.execute(
+        f"""SELECT r.resource_id,r.starts_at,r.ends_at,
+                   CASE WHEN s.whole_only=1 THEN s.capacity ELSE r.people END people
+            FROM reservations r JOIN resources s ON s.id=r.resource_id
+            WHERE r.resource_id IN ({marks})
+              AND r.status IN ('pending','confirmed','checked_in')
+              AND r.starts_at<? AND r.ends_at>?""",
+        params
+    ).fetchall()
+    for row in rows:
+        out[row["resource_id"]].append(
+            (util.parse(row["starts_at"]), util.parse(row["ends_at"]), row["people"])
+        )
+    if seats:
+        block = (
+            settings.get(conn, "seat_block_minutes")
+            if seat_block_minutes is None else int(seat_block_minutes)
+        )
+        if block > 0:
+            now = util.now()
+            seat_rows = conn.execute(
+                f"""SELECT s.resource_id,s.started_at,s.people,r.whole_only,r.capacity
+                    FROM seat_sessions s JOIN resources r ON r.id=s.resource_id
+                    WHERE s.resource_id IN ({marks})
+                      AND s.status='active' AND r.walkin_only=0""",
+                ids
+            ).fetchall()
+            for row in seat_rows:
+                started = util.parse(row["started_at"])
+                ends = max(now, started) + timedelta(minutes=block)
+                if started < end and ends > start:
+                    out[row["resource_id"]].append(
+                        (started, ends, row["capacity"] if row["whole_only"] else row["people"])
+                    )
+    return out
+
+
 def _used_at(rows, t):
     """People already using the space at time `t`."""
     return sum(p for s, e, p in rows if s <= t < e)
+
+
+def _usage_by_slots(rows, instants):
+    """Return occupied capacity at each instant (any order) in O(n log n + slots), respecting [start, end)."""
+    instants = tuple(instants)
+    if not instants:
+        return []
+    if not rows:
+        return [0] * len(instants)
+    timeline = []
+    for start, end, people in rows:
+        if people:
+            timeline.append((start, people))
+            timeline.append((end, -people))
+    timeline.sort(key=lambda item: item[0])
+    usage = [0] * len(instants)
+    active = position = 0
+    # walk the instants in time order whatever order the caller gave them; the result keeps the caller's order
+    for index in sorted(range(len(instants)), key=instants.__getitem__):
+        while position < len(timeline) and timeline[position][0] <= instants[index]:
+            active += timeline[position][1]
+            position += 1
+        usage[index] = active
+    return usage
 
 def availability(conn, cfg, resource_id, day):
     """Free seats for every slot of a local date (YYYY-MM-DD) - for the website's calendar."""
@@ -198,20 +444,23 @@ def availability(conn, cfg, resource_id, day):
     t1 = datetime(d.year, d.month, d.day, tzinfo=tz) + timedelta(minutes=_t(pol["close_time"]))
     lo, hi = t0.astimezone(timezone.utc), t1.astimezone(timezone.utc)
     rows = _concurrent(conn, resource_id, lo, hi)
-    out = []
+    slot_times = []
     cur = t0
-    now = util.now()
     while cur < t1:
-        a = cur.astimezone(timezone.utc)
-        free = max(0, r["capacity"] - _used_at(rows, a))
+        slot_times.append((cur, cur.astimezone(timezone.utc)))
+        cur += timedelta(minutes=pol["slot_minutes"])
+    used_by_slot = _usage_by_slots(rows, [instant for _, instant in slot_times])
+    out = []
+    now = util.now()
+    for (local_time, instant), used in zip(slot_times, used_by_slot):
+        free = max(0, r["capacity"] - used)
         out.append(
             {
-                "start": a.isoformat().replace("+00:00", "Z"),
-                "local": cur.strftime("%H:%M"),
-                "free": free if a > now else 0
+                "start": instant.isoformat().replace("+00:00", "Z"),
+                "local": local_time.strftime("%H:%M"),
+                "free": free if instant > now else 0
             }
         )
-        cur += timedelta(minutes=pol["slot_minutes"])
     return {
         "resource_id": resource_id,
         "date": day,
@@ -237,7 +486,8 @@ def create(
     idem_key=None,
     force_pending=False,
     awaiting_payment=False,
-    required_amount=0
+    required_amount=0,
+    seat_numbers=None
 ):
     """Returns (row, created). Raises ResError with a customer-readable Persian message. `resource_id` may be the numeric id or the code.
     force_pending: unauthenticated guest requests always wait for a human, whatever the auto-confirm policy says."""
@@ -248,8 +498,21 @@ def create(
     slot = pol["slot_minutes"]
     r0 = resolve_resource(conn, resource_id)
     people = check_rules(conn, cfg, pol, r0, s, minutes, people)
-    h = json.dumps([account_id, r0["id"], util.iso(s), minutes, people, source], sort_keys=True)
+    selected_seats = _normalize_seat_numbers(
+        r0, seat_numbers, people, required=(source == "site" and r0["code"] == "s7")
+    )
+    h = json.dumps(
+        [account_id, r0["id"], util.iso(s), minutes, people, source, selected_seats], sort_keys=True
+    )
     with tx(conn):
+        # Policies are read again under the write lock. A request may have waited while
+        # an administrator changed the reservation limits; never commit against a stale snapshot.
+        pol = settings.get_all(conn)
+        slot = pol["slot_minutes"]
+        people = check_rules(conn, cfg, pol, r0, s, minutes, people)
+        selected_seats = _normalize_seat_numbers(
+            r0, selected_seats, people, required=(source == "site" and r0["code"] == "s7")
+        )
         if idem_key:
             old = conn.execute(
                 "SELECT * FROM reservations WHERE idem_scope=? AND idem_key=?", (idem_scope, idem_key)
@@ -260,9 +523,21 @@ def create(
                 return old, False
         # re-read inside the lock
         r = resolve_resource(conn, r0["id"])
-        acc = conn.execute("SELECT status FROM accounts WHERE id=?", (account_id,)).fetchone()
+        acc = conn.execute(
+            "SELECT status,branch_id FROM accounts WHERE id=?", (account_id,)
+        ).fetchone()
         if not acc:
             raise ResError("مشتری پیدا نشد.")
+        if (
+            r["branch_id"] is not None and acc["branch_id"] is not None
+            and r["branch_id"] != acc["branch_id"]
+        ):
+            raise ResError("مشتری و فضای رزرو متعلق به شعبه‌های متفاوت هستند.")
+        if staff and staff["branch_id"] is not None:
+            if r["branch_id"] not in (None, staff["branch_id"]):
+                raise ResError("این فضا متعلق به شعبهٔ دیگری است.")
+            if acc["branch_id"] not in (None, staff["branch_id"]):
+                raise ResError("این مشتری متعلق به شعبهٔ دیگری است.")
         if acc["status"] != "active":
             raise ResError("حساب مشتری مسدود است.")
         cap = pol["max_active_reservations"]
@@ -276,8 +551,13 @@ def create(
                 raise ResError(
                     f"حداکثر {cap} رزرو فعال می‌توانید داشته باشید؛ بعد از پایان یا لغو یکی از آن‌ها رزرو تازه ثبت کنید."
                 )
+        _check_chair_mode(pol, selected_seats)
+        if not staff and source != "cashier":
+            _check_notice(pol, s)
         if not is_free(conn, r, s, e, people, slot):
             raise ResError("این بازهٔ زمانی ظرفیت کافی ندارد؛ زمان دیگری را انتخاب کنید.")
+        if not _seat_selection_free(conn, r, s, e, selected_seats):
+            raise ResError("یکی از صندلی‌های انتخاب‌شده در این بازه رزرو شده است یا در کافه استفاده می‌شود.")
         amount, _, _ = price(conn, cfg, r, s, minutes, people, slot)
         auto = (
             (pol["auto_confirm"] and not r["needs_approval"] and not force_pending) or source == "cashier"
@@ -296,6 +576,11 @@ def create(
              util.iso() if status == "confirmed" else None, idem_scope, idem_key, h if idem_key else None,
              util.iso(), 1 if awaiting_payment else 0, pay_by,
              int(required_amount) if awaiting_payment else 0))
+        if selected_seats:
+            conn.executemany(
+                "INSERT INTO reservation_seats(reservation_id,seat_no,created_at) VALUES(?,?,?)",
+                [(cur.lastrowid, seat_no, util.iso()) for seat_no in selected_seats]
+            )
         row = conn.execute("SELECT * FROM reservations WHERE id=?", (cur.lastrowid,)).fetchone()
         audit.log(
             conn,
@@ -306,6 +591,7 @@ def create(
                 "resource": r["name"],
                 "start": row["starts_at"],
                 "people": people,
+                "seat_numbers": selected_seats,
                 "source": source,
                 "status": status
             }
@@ -317,14 +603,17 @@ def create(
     return row, True
 
 def _payload(conn, cfg, r):
-    """A reservation as a plain dict with the space and customer names."""
+    """A reservation as a plain dict with the space, customer and assigned chair numbers."""
     res = conn.execute("SELECT name FROM resources WHERE id=?", (r["resource_id"],)).fetchone()
     a = conn.execute("SELECT name,phone FROM accounts WHERE id=?", (r["account_id"],)).fetchone()
+    chairs = [x["seat_no"] for x in conn.execute(
+        "SELECT seat_no FROM reservation_seats WHERE reservation_id=? ORDER BY seat_no", (r["id"],)
+    ).fetchall()]
     return {"reservation_id": r["id"], "public_id": r["public_id"], "status": r["status"],
         "resource": res["name"] if res else None, "account_id": r["account_id"],
         "customer": a["name"] if a else None, "phone": a["phone"] if a else None,
             "starts_at": r["starts_at"], "ends_at": r["ends_at"], "people": r["people"],
-            "amount": r["amount"], "source": r["source"]}
+            "seat_numbers": chairs, "amount": r["amount"], "source": r["source"]}
 
 def describe(conn, cfg, r):
     """A short Persian text for a reservation: space, date, time, people, customer, amount and online
@@ -335,7 +624,9 @@ def describe(conn, cfg, r):
     s = util.parse(r["starts_at"]).astimezone(tz)
     e = util.parse(r["ends_at"]).astimezone(tz)
     return (
-        f"{p['resource']} · {util.jdate(s)} · {s:%H:%M} تا {e:%H:%M} · {r['people']} نفر\nمشتری: {p['customer']} {p['phone'] or ''}\nمبلغ: {r['amount']:,} {cfg.CURRENCY_LABEL}" + (
+        f"{p['resource']} · {util.jdate(s)} · {s:%H:%M} تا {e:%H:%M} · {r['people']} نفر" +
+        (f" · صندلی‌های {', '.join(map(str, p['seat_numbers']))}" if p.get("seat_numbers") else "") +
+        f"\nمشتری: {p['customer']} {p['phone'] or ''}\nمبلغ: {r['amount']:,} {cfg.CURRENCY_LABEL}" + (
             f"\nپرداخت‌شده آنلاین: {r['paid_amount']:,} {cfg.CURRENCY_LABEL}" if r["paid_amount"] else ""
         ) + (f"\nیادداشت: {r['note']}" if r["note"] else "")
     )
@@ -375,11 +666,19 @@ def decide(conn, cfg, rid, action, *, staff=None, via="panel", actor_name=None, 
     pol = settings.get_all(conn)
     with tx(conn):
         r = conn.execute(
-            "SELECT * FROM reservations WHERE id=? OR public_id=?",
+            "SELECT b.*,x.branch_id AS resource_branch,a.branch_id AS account_branch "
+            "FROM reservations b JOIN resources x ON x.id=b.resource_id "
+            "JOIN accounts a ON a.id=b.account_id WHERE b.id=? OR b.public_id=?",
             (rid if isinstance(rid, int) else -1, str(rid))
         ).fetchone()
         if not r:
             raise ResError("رزرو پیدا نشد.")
+        if staff and staff["branch_id"] is not None:
+            branch_id = staff["branch_id"]
+            if r["resource_branch"] not in (None, branch_id):
+                raise ResError("این رزرو متعلق به شعبهٔ دیگری است.")
+            if r["account_branch"] not in (None, branch_id):
+                raise ResError("این مشتری متعلق به شعبهٔ دیگری است.")
         if action in TRANS:
             frm, to = TRANS[action]
             allowed = (frm,)
@@ -568,23 +867,35 @@ def day_grid(conn, cfg, day):
     now = util.now()
     slot = pol["slot_minutes"]
     out = []
-    for r in conn.execute(
+    resources = conn.execute(
         "SELECT * FROM resources WHERE active=1 AND walkin_only=0 ORDER BY sort_order,id"
-    ).fetchall():
-        rows = _concurrent(conn, r["id"], t0.astimezone(timezone.utc), t1.astimezone(timezone.utc))
-        rules = pricing.load(conn, r["id"])
+    ).fetchall()
+    ids = [r["id"] for r in resources]
+    lo, hi = t0.astimezone(timezone.utc), t1.astimezone(timezone.utc)
+    occupancy = _concurrent_many(conn, ids, lo, hi, seat_block_minutes=pol["seat_block_minutes"])
+    rules_by_resource = pricing.load_many(conn, ids)
+    slot_times = []
+    cur = t0
+    while cur < t1:
+        slot_times.append((cur, cur.astimezone(timezone.utc)))
+        cur += timedelta(minutes=slot)
+    instants = [instant for _, instant in slot_times]
+    for r in resources:
+        rows = occupancy[r["id"]]
+        rules = rules_by_resource[r["id"]]
         need = r["capacity"] if r["whole_only"] else 1
+        used_by_slot = _usage_by_slots(rows, instants)
         slots = []
-        cur = t0
-        while cur < t1:
-            a = cur.astimezone(timezone.utc)
-            free = max(0, r["capacity"] - _used_at(rows, a))
-            rate, rule = pricing.rate_at(rules, r["price_per_hour"], cur)
-            state = "past" if a <= now else ("free" if free >= need else "taken")
+        for (local_time, instant), used in zip(slot_times, used_by_slot):
+            free = max(0, r["capacity"] - used)
+            rate, rule = pricing.rate_at(rules, r["price_per_hour"], local_time)
+            state = "past" if instant <= now + timedelta(minutes=pol["min_notice_minutes"]) else (
+                "free" if free >= need else "taken"
+            )
             slots.append(
                 {
-                    "start": a.isoformat().replace("+00:00", "Z"),
-                    "local": cur.strftime("%H:%M"),
+                    "start": instant.isoformat().replace("+00:00", "Z"),
+                    "local": local_time.strftime("%H:%M"),
                     "state": state,
                     "free": free if state == "free" else 0,
                     "rate": rate,
@@ -592,17 +903,23 @@ def day_grid(conn, cfg, day):
                     "rule": (rule["name"] or "") if rule is not None else None
                 }
             )
-            cur += timedelta(minutes=slot)
-        out.append({"id": r["id"], "code": r["code"], "name": r["name"], "kind": r["kind"],
+        item = {"id": r["id"], "code": r["code"], "name": r["name"], "kind": r["kind"],
             "capacity": r["capacity"], "whole_only": r["whole_only"], "needs_approval": r["needs_approval"],
             "per_person": r["per_person"],
                     "base_rate": r["price_per_hour"], "map_x": r["map_x"], "map_y": r["map_y"],
-                    "description": r["description"], "slots": slots})
+                    "description": r["description"], "slots": slots}
+        if r["code"] == "s7":
+            item["chairs"] = _chair_slots(conn, r["id"], instants, now)
+            cutoff = now + timedelta(minutes=pol["min_notice_minutes"])
+            for chair in item["chairs"]:
+                chair["slots"] = ["past" if t <= cutoff else v for t, v in zip(instants, chair["slots"])]
+        out.append(item)
     return {
         "date": day,
         "weekday": pricing.DAYS[pricing.iran_day(d)],
         "slot_minutes": slot,
         "open_time": pol["open_time"],
         "close_time": pol["close_time"],
+        "chair_booking": bool(pol["chair_booking_enabled"]),
         "resources": out
     }
