@@ -8,6 +8,10 @@
 - **گزارش تغییرات استاندارد:** [`CHANGELOG.md`](../CHANGELOG.md).
 - **نقشهٔ راه:** [`ALPHA_ROADMAP_FA.md`](../ALPHA_ROADMAP_FA.md).
 
+## گزارش امنیتی جاری
+- Bandit Alpha 6 preparation — [BANDIT_TRIAGE_2026-12-25_FA.md](BANDIT_TRIAGE_2026-12-25_FA.md): متریک دقیق، حذف B324 و triage هشدارهای B608/B104/B704.
+- گزارش تاریخی Alpha 2.8 — [BANDIT_TRIAGE_2026-12-20_FA.md](BANDIT_TRIAGE_2026-12-20_FA.md).
+
 ## تاریخچهٔ آلفاها
 - Alpha 3.0.2: [`CHANGELOG_ALPHA_3_0_2_FA.md`](../CHANGELOG_ALPHA_3_0_2_FA.md)
 - Alpha 3.0.1: [`CHANGELOG_ALPHA_3_0_1_FA.md`](../CHANGELOG_ALPHA_3_0_1_FA.md)

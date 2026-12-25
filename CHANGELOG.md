@@ -34,3 +34,7 @@ All notable project changes are documented here. Historical Alpha notes remain i
 
 ### Notes
 - This archive is a reviewable working package; it does not itself create a Git branch, tag, hosted release, merge, or deployment.
+
+- Clarified the cashier and floor-map override controls: they apply only to future-reservation warnings; current occupancy and physical capacity remain non-overridable.
+- Added a current Bandit triage report with exact run metrics, B324 removal, and reviewed B608/B104/B704 classifications.
+- Added a UI regression test that preserves the distinction between a future reservation warning and a hard occupancy/capacity rejection.

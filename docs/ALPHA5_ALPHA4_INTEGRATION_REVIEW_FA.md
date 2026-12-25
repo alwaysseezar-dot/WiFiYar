@@ -82,3 +82,11 @@ GitHub Actions run مبنای یکپارچه‌سازی: https://github.com/alwa
 
 ### وضعیت اعتبارسنجی
 این فهرست تغییرات در شاخهٔ آماده‌سازی است. هیچ نتیجهٔ CI برای commit نهایی این تغییرات تا زمان ثبت run تأییدشده محسوب نمی‌شود؛ پذیرش فیزیکی hAP ax³، گوشی‌ها، درگاه و چاپگر نیز مستقل و باقی‌مانده است. رشتهٔ نسخهٔ برنامه عمداً alpha-4.0.1 مانده و این شاخه release رسمی نیست.
+
+### نتیجهٔ اسکن امنیتی — run 51740802846
+
+گزارش کامل و triage موارد در docs/BANDIT_TRIAGE_2026-12-25_FA.md ثبت شده است. خلاصهٔ artifact: 18,504 LOC؛ شدت High برابر صفر، 73 Medium و 17 Low؛ خروجی فیلترشده 64 مورد (62×B608، یک B104 و یک B704). B324 دیگر گزارش نمی‌شود. pip-audit نیز برای وابستگی‌های قفل‌شده «No known vulnerabilities found» برگرداند. هشدارهای Medium/Low همچنان مستند و قابل پیگیری‌اند؛ این نتیجه معادل پاک بودن کامل اسکن نیست.
+
+### اعتبارسنجی کامل نرم‌افزار — run 51740802846
+
+در commit 8a2bf3b5d667976b39010d21d1695fd257913b15 تمام ۸ job موفق شدند: Python 3.11، 3.12 و 3.13؛ Browser/Chromium؛ Windows smoke؛ static checks؛ dependency/Bandit audit؛ و source package/ZIP verification. این run روی کد و تست‌های موجود در همان commit اجرا شد. اصلاحات رابط override و مستند triage در commit پس از آن نیز مجدداً در workflow جدید بررسی خواهند شد.

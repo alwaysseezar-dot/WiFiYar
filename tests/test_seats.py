@@ -370,6 +370,7 @@ class TestWarnings(Base):
                 staff=self.cash
             )
         self.assertIn("رزرو دارد", str(cm.exception))
+        self.assertIn("رزرو آینده", str(cm.exception))
         # A future reservation is a soft warning: force can still be used intentionally.
         allowed, created = seats.start(
             self.e.conn,

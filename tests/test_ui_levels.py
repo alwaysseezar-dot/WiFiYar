@@ -141,6 +141,12 @@ class TestPanelMenu(unittest.TestCase):
             self.assertIn(w.get(path).status_code, (302, 401, 403), path)
 
 class TestSeparationRules(unittest.TestCase):
+    def test_force_option_only_overrides_future_reservation_warnings(self):
+        for filename in ("seats.html", "floor.html"):
+            page = read("wifiyar", "web", "templates", "admin", filename)
+            self.assertIn("با وجود هشدار رزرو آینده ثبت کن", page, filename)
+            self.assertIn("اشغال فعلی اتاق/میز", page, filename)
+            self.assertIn("تکمیل ظرفیت", page, filename)
     def test_no_inline_style_or_script_in_the_panel_and_portal_templates(self):
         for f in tree("wifiyar", "web", "templates"):
             t = open(f, encoding="utf-8").read()

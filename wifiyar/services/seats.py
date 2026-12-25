@@ -248,7 +248,11 @@ def start(
             )
         w = warnings(conn, cfg, r, people, now)
         if w and not force:
-            raise SeatError(" ".join(w) + " اگر مطمئن هستید، گزینهٔ «با وجود هشدار ثبت کن» را بزنید.")
+            raise SeatError(
+                " ".join(w)
+                + " اگر این فقط هشدار رزرو آینده است و ظرفیت فیزیکی آزاد است، گزینهٔ "
+                + "«با وجود هشدار رزرو آینده ثبت کن» را بزنید."
+            )
         cur = conn.execute("INSERT INTO seat_sessions(public_id,resource_id,people,name,phone,account_id,note,status,started_at,started_by,branch_id,idem_key,created_at,chairs) VALUES(?,?,?,?,?,?,?,'active',?,?,?,?,?,?)",
                            (util.public_id("seat_"), r["id"], people, _clean(name, 40), phone,
                             acc["id"] if acc else None, _clean(note, 120), util.iso(started), staff["id"],
