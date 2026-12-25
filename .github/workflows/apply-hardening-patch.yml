@@ -21,6 +21,8 @@ jobs:
           cat .github/hardening-patch/part-* | base64 --decode | xz -dc > /tmp/hardening.patch
           git apply --check /tmp/hardening.patch
           git apply --index /tmp/hardening.patch
+          git reset -q HEAD -- .github/workflows/alpha6-routeros-policy.yml .github/workflows/alpha5-alpha4-integration.yml .github/workflows/extract-source.yml
+          git checkout -- .github/workflows/alpha6-routeros-policy.yml .github/workflows/alpha5-alpha4-integration.yml .github/workflows/extract-source.yml
       - name: Remove transport files and commit only application changes
         run: |
           rm -f .github/hardening-patch-READY
