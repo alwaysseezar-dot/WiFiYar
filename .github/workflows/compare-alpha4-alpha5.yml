@@ -89,3 +89,129 @@ jobs:
           path: comparison-inputs/
           if-no-files-found: error
           retention-days: 7
+
+  package-regression:
+    name: \${{ matrix.label }} / Ubuntu 24.04 / Python 3.12
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Alpha 4 seating fixes
+            archive: WiFiYar-alpha-4-seating-fixes.zip
+            git_blob_sha: 41b91ff348802f475d0f939b03ae02334d156a03
+            folder: alpha4
+          - label: Alpha 5 portal
+            archive: WiFiYar-alpha-5-portal.zip
+            git_blob_sha: ce9d53cd2f6f5c3fc4829b578aff85ab1bb9d99e
+            folder: alpha5
+    steps:
+      - name: Checkout comparison branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download and extract the exact archive
+        env:
+          ARCHIVE: \${{ matrix.archive }}
+          EXPECTED_BLOB: \${{ matrix.git_blob_sha }}
+          FOLDER: \${{ matrix.folder }}
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+          import hashlib, os, zipfile
+          name = os.environ["ARCHIVE"]
+          expected = os.environ["EXPECTED_BLOB"]
+          folder = Path("source") / os.environ["FOLDER"]
+          folder.mkdir(parents=True, exist_ok=True)
+          url = "https://raw.githubusercontent.com/alwaysseezar-dot/WiFiYar/main/" + name
+          data = urlopen(Request(url, headers={"User-Agent": "WiFiYar-comparison"}), timeout=90).read()
+          actual = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+          if actual != expected:
+              raise SystemExit(f"Archive integrity mismatch: expected {expected}, got {actual}")
+          archive = Path("source") / name
+          archive.write_bytes(data)
+          with zipfile.ZipFile(archive) as zf:
+              for info in zf.infolist():
+                  p = Path(info.filename)
+                  if p.is_absolute() or ".." in p.parts:
+                      raise SystemExit(f"Unsafe archive path: {info.filename}")
+              zf.extractall(folder)
+          roots = [p for p in folder.iterdir() if p.is_dir()]
+          if len(roots) != 1:
+              raise SystemExit(f"Expected one project root, found: {roots}")
+          print(f"Verified {name}: {len(data)} bytes; root={roots[0]}")
+          PY
+
+      - name: Locate extracted project root
+        id: project
+        shell: bash
+        run: |
+          ROOT="$(find source/\${{ matrix.folder }} -mindepth 1 -maxdepth 1 -type d | head -n1)"
+          echo "root=$ROOT" >> "$GITHUB_OUTPUT"
+          test -f "$ROOT/requirements-lock.txt"
+          test -f "$ROOT/tools/run_tests.py"
+
+      - name: Install locked runtime dependencies
+        working-directory: \${{ steps.project.outputs.root }}
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+
+      - name: Static checks
+        id: static
+        working-directory: \${{ steps.project.outputs.root }}
+        continue-on-error: true
+        run: |
+          python tools/reflow.py --check
+          python -m compileall -q wifiyar tests tools
+          node --check site/pi-cafe-reservation/app.js
+          python tools/check_code.py
+
+      - name: Full non-browser regression suite
+        id: full
+        working-directory: \${{ steps.project.outputs.root }}
+        continue-on-error: true
+        run: python tools/run_tests.py -t 240 -j 4
+
+      - name: Install browser test dependencies
+        if: always()
+        working-directory: \${{ steps.project.outputs.root }}
+        continue-on-error: true
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Browser regression suite
+        id: browser
+        if: always()
+        working-directory: \${{ steps.project.outputs.root }}
+        continue-on-error: true
+        run: python tools/run_tests.py --all browser -t 300 -j 2
+
+      - name: Upload per-file test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: \${{ matrix.folder }}-test-logs
+          path: /tmp/wifiyar-tests/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Record comparison outcome
+        if: always()
+        env:
+          STATIC_OUTCOME: \${{ steps.static.outcome }}
+          FULL_OUTCOME: \${{ steps.full.outcome }}
+          BROWSER_OUTCOME: \${{ steps.browser.outcome }}
+        run: |
+          echo "Static checks: $STATIC_OUTCOME"
+          echo "Full regression: $FULL_OUTCOME"
+          echo "Browser regression: $BROWSER_OUTCOME"
+          test "$STATIC_OUTCOME" = success -a "$FULL_OUTCOME" = success -a "$BROWSER_OUTCOME" = success
