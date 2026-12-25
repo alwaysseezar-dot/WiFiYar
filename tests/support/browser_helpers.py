@@ -4,7 +4,7 @@ import time
 from datetime import timedelta
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
-from wifiyar import util
+from wifiyar import settings, util
 
 TZ = ZoneInfo("Asia/Tehran")
 # Tables a test may fill. payments has no AUTOINCREMENT, so after a DELETE its next id is one an earlier test
@@ -25,10 +25,11 @@ class BrowserHelpers:
     # ---- state
     # -------------------------------------------------------------------------------------------------
     def reset_state(self):
-        """Every test starts from empty reservation, payment and ledger tables.
+        """Reset booking data and editable settings so browser tests cannot leak state into one another.
         The append-only ledger triggers are lifted only for this reset and put back exactly as they were: a stale ledger
         deposit would otherwise make fulfil() believe a re-used payment id was already booked and never confirm the booking."""
         c = self.e.conn
+        settings.set_many(c, {key: spec[0] for key, spec in settings.SPEC.items()}, who="browser-test-reset")
         for table in RESET_TABLES:
             c.execute(f"DELETE FROM {table}")
         triggers = c.execute(
