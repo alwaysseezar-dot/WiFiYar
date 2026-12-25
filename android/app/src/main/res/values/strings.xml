@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WiFiYar</string>
+    <string name="dashboard">Dashboard</string>
+    <string name="pos">Cashier / POS</string>
+    <string name="shift">Shift</string>
+    <string name="seats">Coworking seats</string>
+    <string name="queue">Kitchen queue</string>
+    <string name="sessions">Online sessions</string>
+    <string name="settings">Server settings</string>
+    <string name="server_address">WiFiYar server address</string>
+    <string name="server_address_hint">https://wifiyar.example.com</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="server_not_set">Set your WiFiYar HTTPS address in Settings to open the staff panel.</string>
+    <string name="invalid_server">Enter a valid HTTPS address without a username, password, query or fragment.</string>
+    <string name="loading">Loading WiFiYar…</string>
+    <string name="ready">WiFiYar</string>
+    <string name="open_in_browser">Open in browser</string>
+    <string name="server_saved">Server address saved.</string>
+    <string name="connection_error">Could not load WiFiYar. Check your connection and server address.</string>
+</resources>
