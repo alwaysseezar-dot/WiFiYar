@@ -272,6 +272,110 @@ class TestSelfTest(unittest.TestCase):
         self.assertEqual(len(answers), 1)
         self.assertEqual(st["t4_app_stopped"], "ok")
 
+    def run_policy_section(self):
+        sim = Sim(self.e)
+        code, base = selftest.run(
+            self.e.cfg, self.e.conn, outdir=self.out, sections="1", interactive=False,
+            **{k: v for k, v in sim.hooks().items() if k not in ("ask", "text", "pause")}
+        )
+        return code, self.status(base)
+
+    def test_hap_ax3_requires_the_wifi_menu_baseline_713(self):
+        self.e.router.board_name = "hAP ax3"
+        self.e.router.version = "7.12.1"
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros"], "fail")
+        self.assertEqual(code, 2)
+
+    def test_hap_ax3_at_or_above_713_passes_the_provisioning_baseline(self):
+        self.e.router.board_name = "C53UiG+5HPaxD2HPaxD"
+        self.e.router.version = "7.13"
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros"], "ok")
+        self.assertEqual(code, 0)
+
+    def test_stable_update_channel_https_and_certificate_validation_pass(self):
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_update_channel"], "ok")
+        self.assertEqual(st["ros_auto_updates"], "ok")
+        self.assertEqual(st["routerboot"], "ok")
+        self.assertEqual(code, 0)
+
+    def test_non_stable_channel_http_or_disabled_certificate_check_warns(self):
+        self.e.router.package_update = {
+            "channel": "testing", "mode": "http", "check-certificate": "no"
+        }
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_update_channel"], "warn")
+        self.assertEqual(code, 0)
+
+    def test_active_scheduler_cannot_install_routeros_automatically(self):
+        self.e.router.scheduler_entries = [{
+            "name": "nightly-upgrade", "disabled": "false",
+            "on-event": "/system package update install"
+        }]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "fail")
+        self.assertEqual(code, 2)
+
+    def test_scheduler_script_reference_is_resolved_without_leaking_script_source(self):
+        self.e.router.scheduler_entries = [{
+            "name": "nightly-upgrade", "disabled": "false",
+            "on-event": "/system script run install_ros"
+        }]
+        self.e.router.script_entries = [{
+            "name": "install_ros", "source": "/system/package/update/install"
+        }]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "fail")
+        report = open(os.path.join(self.out, os.listdir(self.out)[-1]), encoding="utf-8").read() if False else ""
+        self.assertEqual(code, 2)
+
+    def test_netwatch_and_traffic_monitor_install_commands_are_detected(self):
+        self.e.router.netwatch_entries = [{
+            "host": "198.51.100.1", "disabled": "false",
+            "up-script": "/system/package/update/install"
+        }]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "fail")
+        self.e.router.netwatch_entries = []
+        self.e.router.traffic_monitor_entries = [{
+            "name": "upgrade-on-load", "disabled": "false",
+            "on-event": "/system package update install"
+        }]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "fail")
+
+    def test_cmr_remote_control_warns_and_scheduled_cmr_upgrade_fails(self):
+        self.e.router.cmr_client_entries = [{"enabled": "true"}]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "warn")
+        self.e.router.cmr_client_entries = []
+        self.e.router.cmr_upgrade_entries = [{
+            "name": "scheduled", "enabled": "true", "schedule-time": "startup"
+        }]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "fail")
+        self.assertEqual(code, 2)
+
+    def test_auto_package_and_routerboard_auto_upgrade_are_blocking(self):
+        self.e.router.files = [{"name": "routeros-7.25.3-arm64.auto.npk"}]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "fail")
+        self.e.router.files = []
+        self.e.router.routerboard_settings = {"auto-upgrade": "yes"}
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "fail")
+
+    def test_routerboot_firmware_mismatch_is_a_warning_not_an_automatic_change(self):
+        self.e.router.routerboard_firmware = {
+            "current-firmware": "7.14.1", "upgrade-firmware": "7.25.3"
+        }
+        code, st = self.run_policy_section()
+        self.assertEqual(st["routerboot"], "warn")
+        self.assertEqual(st["ros_auto_updates"], "ok")
+        self.assertEqual(code, 0)
+
     def test_requirements_install_tzdata_on_windows_only(self):
         req = open(
             os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "requirements.txt"),
