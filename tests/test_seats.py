@@ -800,7 +800,7 @@ class TestOnlineBookingSeesSeatedCustomers(Base):
         self.assertEqual(
             reservations._concurrent(self.e.conn, self.room, now, now + timedelta(minutes=30)), []
         )
-    def test_the_seat_warning_does_not_double_count_the_block(self):
+    def test_live_occupancy_rejects_a_second_room_session(self):
         seats.start(
             self.e.conn,
             self.e.cfg,
@@ -822,7 +822,7 @@ class TestOnlineBookingSeesSeatedCustomers(Base):
                 note="",
                 staff=self.cash
             )
-        self.assertIn("پر است", str(cm.exception))
+        self.assertIn("اشغال است", str(cm.exception))
 
 class TestBranches(Base):
     def setUp(self):

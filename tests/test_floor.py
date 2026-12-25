@@ -43,7 +43,7 @@ class TestFloor(unittest.TestCase):
     def test_force_flag_cannot_start_a_second_active_room_from_the_floor(self):
         c, db = self.e.client(), self.e.conn
         c.staff_login("cash")
-        rid = db.execute("SELECT id FROM resources WHERE code='r1'").fetchone()[0]
+        rid = db.execute("SELECT id FROM resources WHERE code='s1'").fetchone()[0]
         for key in ("room-a", "room-b"):
             c.post(
                 "/admin/floor/start",

@@ -3,7 +3,12 @@ from tests.support.env import Env
 from tests.support.fake_routeros import FakeRouterOS
 from wifiyar import util, security, db, backup, health, cli, audit, secrets_store
 from wifiyar.routeros.api import (
-    RouterOSClient, RouterOSTrap, RouterOSConnectionError, RouterOSOutcomeUnknown, RouterOSError, encode_length
+    RouterOSClient,
+    RouterOSTrap,
+    RouterOSConnectionError,
+    RouterOSOutcomeUnknown,
+    RouterOSError,
+    encode_length,
 )
 from wifiyar.routeros.adapter import RouterOSAdapter, rate_limit_string
 from wifiyar.services import credits, plans, ledger, orders, accounts
