@@ -517,7 +517,7 @@ def _check_routeros_update_policy(ctx, res, files, files_error, section):
     else:
         scripts = {
             str(row.get("name", "")).lower(): str(row.get("source", ""))
-            for row in script_rows if row.get("name")
+            for row in script_rows if row.get("name") and _row_enabled(row)
         }
 
     def sources_for(event, seen=None):
@@ -575,6 +575,16 @@ def _check_routeros_update_policy(ctx, res, files, files_error, section):
             schedule = str(row.get("schedule-time", "")).strip().lower()
             if _row_enabled(row) and schedule not in ("", "none", "never", "disabled", "no"):
                 issues.append("CMR upgrade rule:" + str(row.get("name") or row.get(".id") or "unnamed"))
+
+    cmr_jobs, _, cmr_jobs_error = _read_optional_menu(ctx, "/cmr/upgrade/job/print")
+    if cmr_jobs is None:
+        unverified.append("CMR upgrade jobs")
+    else:
+        active_job_states = ("scheduled", "queued", "waiting devices", "version check", "processing")
+        for row in cmr_jobs:
+            state = str(row.get("state", "")).strip().lower()
+            if _row_enabled(row) and state in active_job_states:
+                issues.append("active CMR upgrade job:" + str(row.get("name") or row.get(".id") or state))
 
     cmr_server, _, cmr_server_error = _read_optional_menu(ctx, "/cmr/print")
     if cmr_server is None:
