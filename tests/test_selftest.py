@@ -378,6 +378,13 @@ class TestSelfTest(unittest.TestCase):
         self.assertEqual(st["ros_auto_updates"], "fail")
         self.assertEqual(code, 2)
 
+    def test_cmr_one_off_scheduled_upgrade_job_is_detected(self):
+        self.e.router.cmr_job_entries = [{
+            "name": "pending-upgrade", "state": "scheduled", "disabled": "false"
+        }]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "fail")
+
     def test_auto_package_and_routerboard_auto_upgrade_are_blocking(self):
         self.e.router.files = [{"name": "routeros-7.25.3-arm64.auto.npk"}]
         code, st = self.run_policy_section()
