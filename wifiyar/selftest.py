@@ -644,10 +644,13 @@ def _check_routeros_update_policy(ctx, res, files, files_error, section):
         hint = "Review the CMR controller and its upgrade policy, or disable CMR client management if it is not required."
     else:
         status = "ok"
-        detail = "No active package-install automation or .auto.npk package detected; RouterBOARD auto-upgrade is off."
+        detail = (
+            "No recognised package-update automation or .auto.npk file found in the inspected local configuration; "
+            "RouterBOARD auto-upgrade is off. This static scan is a heuristic, not proof against dynamic scripts or external controllers."
+        )
         hint = ""
     rep.add(
-        "ros_auto_updates", "No unattended RouterOS or RouterBOOT upgrades are configured",
+        "ros_auto_updates", "No recognised unattended RouterOS or RouterBOOT upgrade action found",
         status, detail, hint, section
     )
 
@@ -773,7 +776,7 @@ def sec1(ctx):
             has_radios = {"wifi1", "wifi2"}.issubset(wifi_ids)
             has_wifi_qcom = any(
                 str(row.get("name", "")).lower() == "wifi-qcom"
-                and str(row.get("disabled", "false")).lower() != "true"
+                and _row_enabled(row)
                 for row in package_rows
             )
             if not has_wifi_qcom:
