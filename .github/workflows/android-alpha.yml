@@ -5,6 +5,7 @@ on:
     branches:
       - android_alpha_0_1
       - android_alpha_0_2_webview
+      - android_alpha_0_2_security_pins
     paths:
       - "android/**"
       - ".github/workflows/android-alpha.yml"
