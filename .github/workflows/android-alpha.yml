@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: android-alpha-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  group: android-alpha-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 permissions:
