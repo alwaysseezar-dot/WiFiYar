@@ -47,7 +47,8 @@ class TestGeneratedNginxAdminAccess(unittest.TestCase):
                 generated.write_text(rendered, encoding="utf-8")
                 config = temp / "nginx.conf"
                 config.write_text(
-                    "events {}\nhttp {\n  include " + str(generated) + ";\n}\n",
+                    "pid " + str(temp / "nginx.pid") + ";\nevents {}\nhttp {\n  include "
+                    + str(generated) + ";\n}\n",
                     encoding="utf-8",
                 )
                 parsed = subprocess.run(
