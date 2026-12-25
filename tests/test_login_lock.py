@@ -3,7 +3,7 @@ import json
 import re
 import unittest
 from tests.support.web import WebEnv
-from wifiyar import accounts, health, security, secrets_store
+from wifiyar import health, security, secrets_store
 
 
 class LoginLock(unittest.TestCase):
