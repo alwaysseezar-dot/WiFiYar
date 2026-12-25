@@ -49,6 +49,7 @@ def _private_allowlisted(host, address, cfg):
 
 
 def _url_parts(url):
+    """Parse and validate the URL scheme, hostname and optional port."""
     try:
         parts = urlsplit(url)
         host, port = parts.hostname, parts.port
