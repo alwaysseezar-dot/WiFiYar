@@ -24,6 +24,7 @@ TREE = {
     "venv/lib/x.py": "v",
     ".coverage.host.1": "c",
     "notes.log": "log",
+    "archives/old-alpha-build.zip": "legacy archive",
 }
 
 
@@ -60,6 +61,7 @@ class TestBuild(Base):
         )
         self.assertIn("data/", skipped)
         self.assertIn(".env", skipped)
+        self.assertIn("archives/old-alpha-build.zip", skipped)
 
     def test_the_project_folder_is_left_exactly_as_it_was(self):
         before = sorted(os.path.join(b, n) for b, _, ns in os.walk(self.root) for n in ns)
@@ -90,8 +92,9 @@ class TestVerify(Base):
             z.writestr("proj/data/.dev_secret_key", "SECRET")
             z.writestr("proj/.env", "K=1")
             z.writestr("proj/wifiyar/__pycache__/m.pyc", "b")
+            z.writestr("proj/old-alpha-build.zip", "nested archive")
         self.assertEqual(
-            sorted(mr.verify(bad)), ["proj/.env", "proj/data/.dev_secret_key", "proj/wifiyar/__pycache__/m.pyc"]
+            sorted(mr.verify(bad)), ["proj/.env", "proj/data/.dev_secret_key", "proj/old-alpha-build.zip", "proj/wifiyar/__pycache__/m.pyc"]
         )
 
     def test_the_real_project_builds_clean_and_keeps_the_files_an_install_needs(self):
