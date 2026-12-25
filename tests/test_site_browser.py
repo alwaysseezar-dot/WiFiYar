@@ -381,7 +381,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.page.clock.set_fixed_time(TEST_NOW + timedelta(seconds=2))
         p.wait_for_function(
             "previous => document.querySelector('#trackResult .cd').textContent !== previous",
-            first
+            arg=first
         )
         self.assertNotEqual(first, p.inner_text("#trackResult .cd"), "the countdown ticks every second")
 
