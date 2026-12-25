@@ -1,0 +1,91 @@
+name: Compare Alpha 4 seating and Alpha 5 portal archives
+
+on:
+  push:
+    branches:
+      - compare-alpha4-seating-alpha5-portal
+    paths:
+      - .github/workflows/compare-alpha4-alpha5.yml
+
+permissions:
+  contents: read
+
+jobs:
+  retrieve-and-inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout comparison branch
+        uses: actions/checkout@v4
+
+      - name: Download and verify the two main-branch archives
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+          import hashlib, json, zipfile
+          
+          files = [
+              {
+                  "name": "WiFiYar-alpha-4-seating-fixes.zip",
+                  "out": "alpha4-seating-fixes.zip",
+                  "git_blob_sha": "41b91ff348802f475d0f939b03ae02334d156a03",
+              },
+              {
+                  "name": "WiFiYar-alpha-5-portal.zip",
+                  "out": "alpha5-portal.zip",
+                  "git_blob_sha": "ce9d53cd2f6f5c3fc4829b578aff85ab1bb9d99e",
+              },
+          ]
+          out = Path("comparison-inputs")
+          out.mkdir(exist_ok=True)
+          report = {"source_branch": "main", "archives": []}
+          
+          for item in files:
+              url = "https://raw.githubusercontent.com/alwaysseezar-dot/WiFiYar/main/" + item["name"]
+              req = Request(url, headers={"User-Agent": "WiFiYar-archive-comparison"})
+              data = urlopen(req, timeout=90).read()
+              blob_sha = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\\0" + data).hexdigest()
+              if blob_sha != item["git_blob_sha"]:
+                  raise SystemExit(f"Git blob SHA mismatch for {item['name']}: {blob_sha}")
+              target = out / item["out"]
+              target.write_bytes(data)
+              
+              with zipfile.ZipFile(target) as zf:
+                  infos = [i for i in zf.infolist() if not i.is_dir()]
+                  names = [i.filename for i in infos]
+                  bad = [n for n in names if n.startswith("/") or ".." in Path(n).parts]
+                  if bad:
+                      raise SystemExit(f"Unsafe ZIP paths in {item['name']}: {bad[:5]}")
+                  roots = sorted({Path(n).parts[0] for n in names if Path(n).parts})
+                  suffixes = {}
+                  for n in names:
+                      suffix = Path(n).suffix.lower() or "[no extension]"
+                      suffixes[suffix] = suffixes.get(suffix, 0) + 1
+                  report["archives"].append({
+                      "filename": item["name"],
+                      "github_blob_sha": blob_sha,
+                      "bytes": len(data),
+                      "members": len(infos),
+                      "uncompressed_bytes": sum(i.file_size for i in infos),
+                      "top_level_roots": roots,
+                      "extension_counts": dict(sorted(suffixes.items())),
+                      "file_list": sorted(names),
+                  })
+          
+          (out / "inventory.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+          print(json.dumps({
+              "archives": [
+                  {k: v for k, v in a.items() if k != "file_list"}
+                  for a in report["archives"]
+              ]
+          }, indent=2))
+          PY
+
+      - name: Upload exact source archives and inventories
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpha4-alpha5-source-inputs
+          path: comparison-inputs/
+          if-no-files-found: error
+          retention-days: 7
