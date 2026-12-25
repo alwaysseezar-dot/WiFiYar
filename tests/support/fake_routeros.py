@@ -157,6 +157,7 @@ class FakeRouterOS:
         self.traffic_monitor_entries = []
         self.cmr_client_entries = []
         self.cmr_upgrade_entries = []
+        self.cmr_job_entries = []
         self.cmr_server_entries = []
         self.routerboard_settings = {"auto-upgrade": "no"}
         self.routerboard_firmware = {"current-firmware": "7.14.1", "upgrade-firmware": "7.14.1"}
@@ -283,6 +284,8 @@ class FakeRouterOS:
             return [dict(row) for row in self.cmr_client_entries if self._match(row, q)]
         if cmd == "/cmr/upgrade/print":
             return [dict(row) for row in self.cmr_upgrade_entries if self._match(row, q)]
+        if cmd == "/cmr/upgrade/job/print":
+            return [dict(row) for row in self.cmr_job_entries if self._match(row, q)]
         if cmd == "/cmr/print":
             return [dict(row) for row in self.cmr_server_entries if self._match(row, q)]
         if cmd == "/system/routerboard/settings/print":
