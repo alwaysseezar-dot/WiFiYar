@@ -26,6 +26,9 @@ def login():
         st, row = accounts.staff_login(
             g.conn, cfg, str(b.get("username", "")), str(b.get("password", "")), str(b.get("totp", ""))
         )
+    if st == "totp_not_enrolled":
+        audit.log(g.conn, "staff.login_blocked_2fa_unenrolled", "staff", None, {"username": name[:40]})
+        return err(403, "two_factor_not_enrolled", "Two-step sign-in must be enrolled from a trusted network")
     if st != "ok":
         security.login_failed(g.conn, cfg, client_ip(), name)
         if not flooded:                              # a flood must not also fill the audit log
