@@ -53,6 +53,10 @@ android/app/build/outputs/apk/debug/app-debug.apk
 
 GitHub Actions also tests, lints and uploads the debug APK as a workflow artifact. For private release distribution, sign the APK with a dedicated key stored only in protected CI secrets; never commit signing keys.
 
+## Language switch
+
+Use the language button in the app toolbar to switch the launcher labels and layout between Persian/RTL and English/LTR. This choice is saved on the device and does not change the website's own language.
+
 ## Alpha limitations
 
 - This is a shortcut launcher, not a native copy of the website panels.
