@@ -315,6 +315,20 @@ class TestSelfTest(unittest.TestCase):
         code, st = self.run_policy_section()
         self.assertEqual(st["ax3_wifi"], "fail")
 
+    def test_policy_audit_never_checks_downloads_installs_or_reboots(self):
+        self.run_policy_section()
+        forbidden = (
+            "/system/package/update/check-for-updates",
+            "/system/package/update/download",
+            "/system/package/update/install",
+            "/system/routerboard/upgrade",
+            "/system/reboot",
+        )
+        self.assertFalse(
+            [command for command in self.e.router.log if command in forbidden],
+            "self-test must remain read-only for all update and reboot operations"
+        )
+
     def test_stable_update_channel_https_and_certificate_validation_pass(self):
         code, st = self.run_policy_section()
         self.assertEqual(st["ros_update_channel"], "ok")
