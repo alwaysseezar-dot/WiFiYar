@@ -23,6 +23,7 @@ import android.webkit.URLUtil
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -35,6 +36,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import android.webkit.ValueCallback
+import java.io.ByteArrayInputStream
 import java.util.Locale
 
 /**
@@ -267,6 +269,27 @@ class MainActivity : Activity() {
             @Suppress("DEPRECATION")
             override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
                 return handleTopLevelNavigation(Uri.parse(url))
+            }
+
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest
+            ): WebResourceResponse? {
+                // shouldOverrideUrlLoading is not called for every request type (notably POST).
+                // Reject any non-internal main-frame network request here as a second guard.
+                if (request.isForMainFrame &&
+                    PanelNavigationPolicy.shouldBlockMainFrameRequest(baseUrl, request.url.toString())
+                ) {
+                    return WebResourceResponse(
+                        "text/plain",
+                        "UTF-8",
+                        403,
+                        "Forbidden",
+                        mapOf("Cache-Control" to "no-store"),
+                        ByteArrayInputStream(ByteArray(0))
+                    )
+                }
+                return super.shouldInterceptRequest(view, request)
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {

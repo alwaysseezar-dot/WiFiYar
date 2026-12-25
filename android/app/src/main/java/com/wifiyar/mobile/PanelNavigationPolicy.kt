@@ -50,6 +50,13 @@ object PanelNavigationPolicy {
         classify(baseUrl, targetUrl) == NavigationTarget.INTERNAL
 
     /**
+     * A second-line guard for main-frame requests that bypass shouldOverrideUrlLoading,
+     * including WebView POST navigations and redirects.
+     */
+    fun shouldBlockMainFrameRequest(baseUrl: String, targetUrl: String): Boolean =
+        classify(baseUrl, targetUrl) != NavigationTarget.INTERNAL
+
+    /**
      * Keep download names inside the Downloads directory and remove control/path characters.
      * Persian and other Unicode letters are intentionally preserved.
      */
