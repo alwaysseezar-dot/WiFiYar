@@ -20,7 +20,6 @@ object ServerAddress {
         if (uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null) return null
         if (host.isBlank()) return null
         if (uri.port != -1 && uri.port !in 1..65535) return null
-        if (uri.path?.contains("//") == true) return null
 
         val decodedPath = (uri.path ?: "").trimEnd('/')
         val normalized = runCatching {
