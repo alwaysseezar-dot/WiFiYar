@@ -521,6 +521,7 @@ def _check_routeros_update_policy(ctx, res, files, files_error, section):
         }
 
     def sources_for(event, seen=None):
+        """Resolve an event and its nested script references without exposing source text in reports."""
         source = str(event or "")
         visited = set(seen or ())
         found = [source]
