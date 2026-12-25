@@ -5,24 +5,17 @@ from .admin_common import *
 @bp.route("/login", methods=["GET", "POST"])
 @public_page
 def login():
-    """Staff login page: rate-limited, audits failed and successful attempts, and opens the dashboard on success."""
+    """Staff login page: generic failures and pair-scoped, NAT-safe throttling."""
     cfg = wy().cfg
     if request.method == "POST":
         name = request.form.get("username", "")
-        if security.login_blocked(g.conn, cfg, client_ip(), name):
+        ip = client_ip()
+        blocked, delay = security.login_throttle(g.conn, cfg, ip, name, "staff")
+        if blocked:
             abort(429)
-        flooded = security.login_flooded(g.conn, cfg, client_ip(), name)
-        if flooded:
-            security.flooded_login_delay()          # a flood of made-up names: no hashing, same answer and timing
-            st, row = "bad", None
-        else:
-            st, row = accounts.staff_login(
-                g.conn,
-                cfg,
-                request.form.get("username", ""),
-                request.form.get("password", ""),
-                request.form.get("totp", "")
-            )
+        st, row = accounts.staff_login(
+            g.conn, cfg, name, request.form.get("password", ""), request.form.get("totp", "")
+        )
         if st == "ok":
             set_session("staff", row["id"], cfg.STAFF_ABSOLUTE_H * 3600, replace_token=g.staff_token)
             audit.log(
@@ -34,16 +27,18 @@ def login():
                 actor={"actor_type": "staff", "actor_id": str(row["id"]), "actor_name": row["username"]}
             )
             return redirect(url_for("admin.dashboard"))
-        security.login_failed(g.conn, cfg, client_ip(), name)
-        if not flooded:                              # a flood must not also fill the audit log
+        security.login_failed(g.conn, cfg, ip, name, "staff")
+        security.login_delay(delay)
+        if security.login_audit_allowed(g.conn, cfg, ip, "staff"):
             audit.log(
                 g.conn,
                 "staff.login_failed",
                 "staff",
                 None,
-                {"username": request.form.get("username", "")[:40], "reason": st}
+                {"identifier_ref": security.login_audit_ref(cfg, name, "staff"),
+                 "reason": "invalid_credentials"}
             )
-        flash("نام کاربری یا رمز عبور نادرست است." if st != "locked" else "حساب موقتاً قفل شده است.", "error")
+        flash("نام کاربری یا رمز عبور نادرست است.", "error")
     return render_template("admin/login.html")
 
 @bp.post("/logout")

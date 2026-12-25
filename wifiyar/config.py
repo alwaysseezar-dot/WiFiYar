@@ -1,5 +1,5 @@
 """Configuration. Every secret comes from the environment (or a file referenced by it), never from the frontend."""
-import base64, hashlib, os, re, secrets, time
+import base64, hashlib, logging, os, re, secrets, time
 
 def _b(v, default=False):
     """Read a boolean setting (1, true, yes or on in any case); `default` when it is unset."""
@@ -75,7 +75,10 @@ class Config:
         # inside your own network)
         # lifetime of the session that only carries the hotspot context before anybody signs in
         self.PORTAL_ANON_SESSION_HOURS = max(1, min(168, int(g("PORTAL_ANON_SESSION_HOURS", 6))))
-        self.WEBHOOK_ALLOW_PRIVATE = _b(g("WEBHOOK_ALLOW_PRIVATE"), False)
+        self.WEBHOOK_ALLOW_PRIVATE = _b(g("WEBHOOK_ALLOW_PRIVATE"), False)  # legacy migration flag; never bypasses the allowlist
+        self.WEBHOOK_PRIVATE_ALLOWLIST = [
+            item.strip().lower() for item in g("WEBHOOK_PRIVATE_ALLOWLIST", "").split(",") if item.strip()
+        ]
         self.ROUTER_USER_KEEP_DAYS = int(g("ROUTER_USER_KEEP_DAYS", 14))   # finished hotspot users older than this are removed from the router (0 = never)
         sk = g("SECRET_KEY")
         if not sk:
@@ -91,7 +94,10 @@ class Config:
                 raise RuntimeError("MASTER_KEY must be set in production")
             mk = base64.urlsafe_b64encode(hashlib.sha256(("mk:" + sk).encode()).digest()).decode()
         self.MASTER_KEY = mk
-        self.COOKIE_SECURE = _b(g("COOKIE_SECURE"), self.PRODUCTION)
+        cookie_secure_value = g("COOKIE_SECURE")
+        self.COOKIE_SECURE = _b(cookie_secure_value, self.PRODUCTION)
+        if self.PRODUCTION and cookie_secure_value is not None and not self.COOKIE_SECURE:
+            raise RuntimeError("COOKIE_SECURE cannot be disabled in production")
         self.TRUSTED_PROXY_HOPS = int(g("TRUSTED_PROXY_HOPS", 0))
         self.PUBLIC_BASE_URL = g("PUBLIC_BASE_URL", "http://127.0.0.1:5000").rstrip("/")
         self.TIMEZONE = g("TIMEZONE", "Asia/Tehran")
@@ -117,12 +123,18 @@ class Config:
         self.MIN_ONLINE_AMOUNT = int(g("MIN_ONLINE_AMOUNT", 1000))
         self.TOKEN_CODE_LENGTH = max(6, min(16, int(g("TOKEN_CODE_LENGTH", 8))))                # characters of a newly sold token (old 12-character tokens keep working)
         self.TOKEN_CODE_DIGITS_ONLY = g("TOKEN_CODE_DIGITS_ONLY", "0") not in ("0", "false", "no", "")   # 1 = digits only (easier to type, but a much smaller code space)
-        self.TOKEN_GLOBAL_FAIL_MAX = int(g("TOKEN_GLOBAL_FAIL_MAX", 60))                        # failed code entries per 10 minutes from ALL clients together; then entry pauses
+        self.TOKEN_GLOBAL_FAIL_MAX = int(g("TOKEN_GLOBAL_FAIL_MAX", 60))                        # failed code entries per 10 minutes from ALL clients
         # a device that signed in without credit is connected by itself if credit arrives within this many
         # minutes
         self.WAITING_DEVICE_MIN = int(g("WAITING_DEVICE_MIN", 30))
         self.SESSION_REPLACE_IDLE_MIN = int(g("SESSION_REPLACE_IDLE_MIN", 3))                    # device limit full + same signed-in person on a NEW MAC: free sessions idle this long (0 = off)
         self.TOKEN_GLOBAL_FAIL_ACTION = g("TOKEN_GLOBAL_FAIL_ACTION", "warn").lower()            # warn = only log when TOKEN_GLOBAL_FAIL_MAX is reached; block = also pause code entry
+        if self.TOKEN_GLOBAL_FAIL_ACTION not in ("warn", "block"):
+            raise RuntimeError("TOKEN_GLOBAL_FAIL_ACTION must be 'warn' or 'block'")
+        if self.TOKEN_CODE_DIGITS_ONLY and self.TOKEN_GLOBAL_FAIL_ACTION == "warn":
+            logging.getLogger("wifiyar.config").warning(
+                "TOKEN_CODE_DIGITS_ONLY is enabled while TOKEN_GLOBAL_FAIL_ACTION=warn; global guessing is alert-only"
+            )
         self.SHIFT_REQUIRED = g("SHIFT_REQUIRED", "1") not in ("0", "false", "no", "")   # counter money needs an open cash shift
         self.SHIFT_WARN_HOURS = int(g("SHIFT_WARN_HOURS", 12))                            # an open shift older than this is flagged
         self.SHIFT_DIFF_TOLERANCE = int(g("SHIFT_DIFF_TOLERANCE", 0))                    # |cash difference| above this needs the manager's review
@@ -133,10 +145,9 @@ class Config:
         self.CUSTOMER_SESSION_DAYS = int(g("CUSTOMER_SESSION_DAYS", 7))
         self.STAFF_MIN_PASSWORD = 12
         self.CUSTOMER_MIN_PASSWORD = int(g("CUSTOMER_MIN_PASSWORD", 8))
-        self.LOGIN_RATE = (int(g("LOGIN_RATE_MAX", 10)), 300)    # failed attempts / seconds per user name
-        # customers share the cafe's public IP, so the per-address brake is much wider than the per-name one
-        self.LOGIN_IP_RATE = (int(g("LOGIN_IP_RATE_MAX", 100)), 300)          # failures against REAL staff names per address
-        self.LOGIN_UNKNOWN_RATE = (int(g("LOGIN_UNKNOWN_RATE_MAX", 300)), 300)   # made-up names per address, then no more hashing
+        self.LOGIN_RATE = (int(g("LOGIN_RATE_MAX", 10)), 300)    # hard ceiling per (source IP, submitted identifier)
+        self.LOGIN_IP_RATE = (int(g("LOGIN_IP_RATE_MAX", 100)), 300)  # delay-only shared-IP budget; never blocks a whole café
+        self.LOGIN_UNKNOWN_RATE = self.LOGIN_IP_RATE  # backward-compatible alias; username existence is never consulted
         self.TOKEN_RATE = (int(g("TOKEN_RATE_MAX", 10)), 600)
         self.API_DEFAULT_PER_MIN = 120
         self.REQUIRE_2FA_ROLES = [r.strip() for r in g("REQUIRE_2FA_ROLES", "").split(",") if r.strip()]   # e.g. "owner,manager"

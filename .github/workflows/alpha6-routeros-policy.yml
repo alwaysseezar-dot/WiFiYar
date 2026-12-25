@@ -4,10 +4,11 @@ on:
   push:
     branches:
       - alpha_6_routeros_upgrade_governance
+      - alpha_6_security_hardening
   workflow_dispatch:
 
 concurrency:
-  group: alpha6-routeros-policy-${{ github.ref }}
+  group: alpha6-routeros-policy-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 permissions:
@@ -40,6 +41,19 @@ jobs:
           node --check site/pi-cafe-reservation/app.js
           node --check site/pi-cafe-reservation/pie.js
           python tools/check_code.py
+      - name: Validate the Nginx sample configuration
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nginx openssl
+          sudo mkdir -p /etc/letsencrypt/live/portal.example.com
+          sudo openssl req -x509 -nodes -newkey rsa:2048 -days 1 \
+            -keyout /etc/letsencrypt/live/portal.example.com/privkey.pem \
+            -out /etc/letsencrypt/live/portal.example.com/fullchain.pem \
+            -subj "/CN=portal.example.com"
+          sudo mkdir -p /var/log/nginx
+          sudo cp deploy/nginx.conf /etc/nginx/conf.d/wifiyar.conf
+          sudo nginx -t
+
 
   linux-regression:
     name: Full regression / Python ${{ matrix.python }}

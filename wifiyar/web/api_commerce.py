@@ -1,6 +1,7 @@
 """API routes: commerce domain."""
 from .api import bp
 from .api_common import *
+from .. import webhooks
 
 # ------------------------------------------------------------------ sales / orders / tokens / refunds
 @bp.post("/sales")
@@ -303,7 +304,9 @@ def wh_list():
     return ok(
         [
             {
-                k: w[k] for k in ("id", "name", "url", "events", "active")
+                "id": w["id"], "name": w["name"],
+                "url": webhooks.display_url(wy().cfg, w["url"]),
+                "events": w["events"], "active": w["active"]
             } for w in g.conn.execute("SELECT * FROM webhook_endpoints")
         ]
     )

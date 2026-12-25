@@ -469,7 +469,7 @@ class TestTwoFactor(unittest.TestCase):
         )
         self.assertEqual(r.status_code, 302)
         self.assertEqual(h.get("/admin/").status_code, 200)
-    def test_wrong_codes_lock_the_account_and_other_staff_unaffected(self):
+    def test_wrong_codes_do_not_lock_the_account_globally_and_other_staff_unaffected(self):
         w = self.e.client()
         w.staff_login("own")
         self.enable(w)
@@ -485,8 +485,8 @@ class TestTwoFactor(unittest.TestCase):
                 "/api/v1/auth/login",
                 {"username": "own", "password": "a-very-long-passphrase", "totp": self.code()}
             ).status_code,
-            401,
-            "locked"
+            200,
+            "TOTP failures increment diagnostics but do not create account-wide lockout"
         )
         self.assertEqual(
             self.e.client().jpost(

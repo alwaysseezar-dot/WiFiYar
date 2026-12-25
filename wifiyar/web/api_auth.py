@@ -12,29 +12,28 @@ def csrf():
 @bp.post("/auth/login")
 @api(public=True)
 def login():
-    """Staff login: rate-limited per IP and per username; a wrong password is audited, success returns the staff session."""
+    """Staff login: pair-scoped hard limit and NAT-safe, existence-independent delays."""
     cfg = wy().cfg
     b = body()
     name = str(b.get("username", ""))
-    if security.login_blocked(g.conn, cfg, client_ip(), name):
+    ip = client_ip()
+    blocked, delay = security.login_throttle(g.conn, cfg, ip, name, "staff")
+    if blocked:
         return err(429, "rate_limited", "Too many attempts")
-    flooded = security.login_flooded(g.conn, cfg, client_ip(), name)
-    if flooded:
-        security.flooded_login_delay()              # a flood of made-up names: no hashing, same answer and timing
-        st, row = "bad", None
-    else:
-        st, row = accounts.staff_login(
-            g.conn, cfg, str(b.get("username", "")), str(b.get("password", "")), str(b.get("totp", ""))
-        )
+    st, row = accounts.staff_login(
+        g.conn, cfg, name, str(b.get("password", "")), str(b.get("totp", ""))
+    )
     if st != "ok":
-        security.login_failed(g.conn, cfg, client_ip(), name)
-        if not flooded:                              # a flood must not also fill the audit log
+        security.login_failed(g.conn, cfg, ip, name, "staff")
+        security.login_delay(delay)
+        if security.login_audit_allowed(g.conn, cfg, ip, "staff"):
             audit.log(
                 g.conn,
                 "staff.login_failed",
                 "staff",
                 None,
-                {"username": str(b.get("username", ""))[:40], "reason": st}
+                {"identifier_ref": security.login_audit_ref(cfg, name, "staff"),
+                 "reason": "invalid_credentials"}
             )
         return err(401, "invalid_credentials", "Invalid username or password")
     set_session("staff", row["id"], cfg.STAFF_ABSOLUTE_H * 3600, replace_token=g.staff_token)
@@ -106,15 +105,17 @@ def public_register():
     try:
         aid = accounts.register_customer(g.conn, cfg, b.get("name"), b.get("phone"), b.get("password"))
     except accounts.AccountError as e:
-        return err(
-            409 if "قبلاً" in str(e) else 422,
-            "exists" if "قبلاً" in str(e) else "invalid_customer",
-            str(e) + (
-                " اگر قبلاً رزرو داده‌اید و رمز ندارید، از کافه بخواهید رمز موقت بدهند." if "قبلاً" in str(
-                    e
-                ) else ""
+        # Existing phone, malformed phone, and other validation failures deliberately share one public shape.
+        # This reduces (but cannot eliminate before OTP) phone-existence probing.
+        ip_ref = security._login_counter_key(cfg, "register-ip", client_ip())
+        failures = security.increment_rate_limit(g.conn, ip_ref, 3600)
+        if failures == 25:
+            audit.log(
+                g.conn, "customer.registration_velocity", "registration", None,
+                {"source": "public", "ip_ref": ip_ref, "failed_attempts_per_hour": failures}
             )
-        )
+        return err(422, "invalid_customer",
+                   "اطلاعات ثبت‌نام معتبر نیست یا این شماره امکان ثبت‌نام ندارد. برای ورود یا بازیابی رمز از راهنمای پشتیبانی استفاده کنید.")
     audit.log(
         g.conn,
         "customer.registered",

@@ -201,28 +201,44 @@ def sell_at_cashier(
     return o, delivered, True
 
 # ---------------- tokens ----------------
+def refresh_token_brake(conn, cfg):
+    """Publish global token-guessing state and a recovery event when its fixed window rolls over."""
+    from .. import health
+    now = int(util.now().timestamp())
+    window_s = 600
+    window_start = now // window_s * window_s
+    row = conn.execute(
+        "SELECT count FROM rate_limits WHERE key='tkfail:all' AND window_start=?", (window_start,)
+    ).fetchone()
+    count = int(row["count"]) if row else 0
+    old = conn.execute("SELECT status FROM health_state WHERE component='token_guessing'").fetchone()
+    active = count >= cfg.TOKEN_GLOBAL_FAIL_MAX
+    status = "degraded" if active else "ok"
+    if active and (old is None or old["status"] != "degraded"):
+        audit.log(conn, "token.guessing_suspected", "token", None,
+                  {"failures_per_10_min": count, "action": cfg.TOKEN_GLOBAL_FAIL_ACTION})
+    elif not active and old is not None and old["status"] == "degraded":
+        audit.log(conn, "token.guessing_recovered", "token", None,
+                  {"window_seconds": window_s, "action": cfg.TOKEN_GLOBAL_FAIL_ACTION})
+    health.set_state(conn, "token_guessing", status,
+                     {"failures_in_window": count, "threshold": cfg.TOKEN_GLOBAL_FAIL_MAX,
+                      "action": cfg.TOKEN_GLOBAL_FAIL_ACTION, "window_seconds": window_s})
+    return {"status": status, "failures": count}
+
+
 def redeem_token(conn, cfg, code, account=None):
-    """Every way of entering a token code goes through here, so the guessing brake is applied once for all of them: after TOKEN_GLOBAL_FAIL_MAX failed
-    entries in 10 minutes (from all clients together, so rotating MAC addresses does not help) entry pauses until the window ends."""
-    if (
-        cfg.TOKEN_GLOBAL_FAIL_ACTION == "block"
-        and security.rate_blocked(conn, "tkfail:all", cfg.TOKEN_GLOBAL_FAIL_MAX, 600)
+    """Apply the global token guessing brake. Warn mode alerts but never pauses café-wide redemption."""
+    refresh_token_brake(conn, cfg)
+    if cfg.TOKEN_GLOBAL_FAIL_ACTION == "block" and security.rate_blocked(
+        conn, "tkfail:all", cfg.TOKEN_GLOBAL_FAIL_MAX, 600
     ):
         raise OrderError("busy")
     try:
         return _redeem_token(conn, cfg, code, account)
     except OrderError as e:
         if str(e) in ("invalid", "used", "expired", "revoked"):
-            was = security.rate_blocked(conn, "tkfail:all", cfg.TOKEN_GLOBAL_FAIL_MAX, 600)
-            security.rate_limit(conn, "tkfail:all", cfg.TOKEN_GLOBAL_FAIL_MAX, 600)
-            if not was and security.rate_blocked(conn, "tkfail:all", cfg.TOKEN_GLOBAL_FAIL_MAX, 600):        # logged once per window, when the limit is first reached
-                audit.log(
-                    conn,
-                    "token.guessing_suspected",
-                    "token",
-                    None,
-                    {"failures_per_10_min": cfg.TOKEN_GLOBAL_FAIL_MAX, "action": cfg.TOKEN_GLOBAL_FAIL_ACTION}
-                )
+            security.increment_rate_limit(conn, "tkfail:all", 600)
+            refresh_token_brake(conn, cfg)
         raise
 
 def _redeem_token(conn, cfg, code, account=None):

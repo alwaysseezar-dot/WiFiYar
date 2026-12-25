@@ -564,8 +564,8 @@ class TestRefundAndAccounting(Base):
                 s.end_headers()
         srv = socketserver.TCPServer(("127.0.0.1", 0), H2)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
-        self.e.cfg.WEBHOOK_ALLOW_PRIVATE = True        # the receiver of this test is on 127.0.0.1 (worker and web app each hold a config)
-        self.e.app.extensions["wy"].cfg.WEBHOOK_ALLOW_PRIVATE = True
+        self.e.cfg.WEBHOOK_PRIVATE_ALLOWLIST = ["127.0.0.1"]
+        self.e.app.extensions["wy"].cfg.WEBHOOK_PRIVATE_ALLOWLIST = ["127.0.0.1"]
         wid = o.jpost(
             "/api/v1/webhooks",
             {"name": "acct", "url": f"http://127.0.0.1:{srv.server_address[1]}/hook", "events": "order.paid"}

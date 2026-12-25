@@ -213,7 +213,7 @@ def r201():
 # ------------------------------------------------------------------ R-205
 @probe(
     "R-205a",
-    "staff HTML login page: fake names do not lock, 10 wrong passwords lock that name, 429 even with the right password"
+    "staff HTML login page: fake names do not hard-lock, 10 wrong attempts throttle that IP/username pair, including a correct password"
 )
 def r205a():
     from tests.test_login_lock import LoginLock

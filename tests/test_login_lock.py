@@ -1,99 +1,98 @@
-"""R-101/R-203: customers share the cafe's public IP, so a guest's wrong passwords or invented names must not lock the staff out.
-R-104: a changed SECRET_KEY is reported."""
-import re, unittest
+"""R-101/R-203: login throttles must not lock accounts across source IPs or reveal username existence."""
+import json
+import re
+import unittest
 from tests.support.web import WebEnv
-from wifiyar import health, security
+from wifiyar import health, security, secrets_store
 
 
 class LoginLock(unittest.TestCase):
     def setUp(self):
         self.e = WebEnv(gateway=False)
         self.e.add_staff("boss", "manager")
+        self.e.customer("09120000007")
 
     def tearDown(self):
         self.e.close()
 
-    def attempt(self, user, pw):
-        return self.e.client().jpost("/api/v1/auth/login", {"username": user, "password": pw}).status_code
+    def post(self, path, data, ip="198.51.100.10"):
+        client = self.e.client().c
+        response = client.get("/api/v1/csrf", environ_overrides={"REMOTE_ADDR": ip})
+        token = response.get_json()["data"]["csrf_token"]
+        return client.post(
+            path,
+            data=json.dumps(data),
+            content_type="application/json",
+            headers={"X-CSRF-Token": token},
+            environ_overrides={"REMOTE_ADDR": ip}
+        )
 
-    def test_wrong_names_from_a_guest_leave_the_staff_able_to_sign_in(self):
-        for i in range(15):
-            self.attempt("x%d" % i, "no")
-        self.assertEqual(self.attempt("boss", "a-very-long-passphrase"), 200)
+    def attempt(self, user, pw, ip="198.51.100.10"):
+        return self.post("/api/v1/auth/login", {"username": user, "password": pw}, ip)
 
-    def test_ten_wrong_passwords_lock_that_name_only(self):
+    def test_attacker_ip_cannot_lock_staff_out_on_another_ip(self):
         for _ in range(10):
-            self.assertEqual(self.attempt("boss", "no"), 401)
-        self.assertEqual(self.attempt("boss", "a-very-long-passphrase"), 429)
-        self.assertEqual(self.attempt("cashier1", "a-very-long-passphrase"), 200)
+            self.assertEqual(self.attempt("boss", "wrong-password", "198.51.100.10").status_code, 401)
+        self.assertEqual(self.attempt("boss", "wrong-password", "198.51.100.10").status_code, 429)
+        self.assertEqual(self.attempt("boss", "a-very-long-passphrase", "198.51.100.11").status_code, 200)
 
-    def test_the_html_login_page_locks_the_same_way(self):
-        c = self.e.client()
-
-        def post(user, pw):
-            html = c.get("/admin/login").get_data(as_text=True)
-            token = re.search(r'name="csrf_token" value="([0-9a-f]+)"', html).group(1)
-            return c.post(
-                "/admin/login", data={"username": user, "password": pw, "csrf_token": token}
-            ).status_code
-        self.assertEqual({post("ghost%d" % i, "x") for i in range(30)}, {200}, "fake names lock nobody")
-        self.assertEqual([post("boss", "wrong-pass-123") for _ in range(12)], [200] * 10 + [429] * 2)
-        self.assertEqual(post("boss", "a-very-long-passphrase"), 429, "locked even with the right password")
-
-    def test_successful_logins_use_up_nothing(self):
-        for _ in range(12):
-            self.assertEqual(self.attempt("boss", "a-very-long-passphrase"), 200)
-
-    def test_a_hundred_made_up_names_do_not_lock_the_staff(self):
-        """R-203/D: a guest on the cafe Wi-Fi shares the cafe's address; invented names must lock nobody."""
-        for i in range(105):
-            self.attempt("y%d" % i, "no")
-        self.assertEqual(self.attempt("boss", "a-very-long-passphrase"), 200)
-
-    def test_a_hundred_failures_against_real_names_still_stop_the_address(self):
-        names = ["r%d" % i for i in range(10)]
-        for n in names:
-            self.e.add_staff(n, "cashier")
-        for n in names:
-            for _ in range(10):
-                self.assertEqual(self.attempt(n, "no"), 401)
-        self.assertEqual(self.attempt("boss", "a-very-long-passphrase"), 429)
-
-    def test_made_up_and_real_names_answer_alike_so_names_cannot_be_probed(self):
-        c = self.e.client()
-        real = c.jpost("/api/v1/auth/login", {"username": "boss", "password": "no"})
-        fake = c.jpost("/api/v1/auth/login", {"username": "nobody", "password": "no"})
+    def test_real_and_invented_usernames_have_identical_responses_after_ip_pressure(self):
+        for i in range(30):
+            self.attempt(f"invented-{i}", "wrong-password")
+        real = self.attempt("boss", "wrong-password")
+        fake = self.attempt("ghost", "wrong-password")
         self.assertEqual((real.status_code, real.get_data()), (fake.status_code, fake.get_data()))
-        for _ in range(9):
-            self.attempt("nobody", "no")
-            self.attempt("boss", "no")
-        self.assertEqual(self.attempt("nobody", "no"), 429, "a made-up name locks per name like a real one")
-        self.assertEqual(self.attempt("boss", "no"), 429)
+        self.assertEqual(real.status_code, 401)
 
-    def test_a_flood_of_made_up_names_stops_costing_a_password_hash(self):
-        from unittest.mock import patch
-        self.e.app.extensions["wy"].cfg.LOGIN_UNKNOWN_RATE = (20, 300)       # the running app has its own config object
-        hashed = []
-        real = security.dummy_verify
-        with patch.object(security, "dummy_verify", lambda pw: (hashed.append(1), real(pw))[1]), \
-                patch.object(security, "flooded_login_delay", lambda: None):
-            for i in range(20):
-                self.assertEqual(self.attempt("z%d" % i, "no"), 401)
-            self.assertEqual(len(hashed), 20)
-            audits = self.e.conn.execute(
-                "SELECT COUNT(*) FROM audit_log WHERE action='staff.login_failed'"
-            ).fetchone()[0]
-            flooded = [self.attempt("w%d" % i, "no") for i in range(30)]
-            self.assertEqual(
-                set(flooded), {401}, "a flooded made-up name gets the same answer as any wrong login"
-            )
-            self.assertEqual(len(hashed), 20, "no further hashing once the flood budget is used")
-            self.assertEqual(
-                self.e.conn.execute("SELECT COUNT(*) FROM audit_log WHERE action='staff.login_failed'").fetchone()[0],
-                audits, "a flood does not fill the audit log")
-            self.assertEqual(
-                self.attempt("boss", "a-very-long-passphrase"), 200, "a real name is never flooded out"
-            )
+    def test_shared_ip_budget_never_hard_blocks_a_different_staff_pair(self):
+        cfg = self.e.app.extensions["wy"].cfg
+        cfg.LOGIN_IP_RATE = (5, 300)
+        for i in range(12):
+            self.attempt(f"random-{i}", "wrong-password")
+        self.assertEqual(self.attempt("boss", "a-very-long-passphrase").status_code, 200)
+
+    def test_successful_logins_are_not_counted(self):
+        for _ in range(12):
+            self.assertEqual(self.attempt("boss", "a-very-long-passphrase").status_code, 200)
+        blocked, _ = security.login_throttle(self.e.conn, self.e.cfg, "198.51.100.10", "boss", "staff")
+        self.assertFalse(blocked)
+
+    def test_totp_failures_never_set_account_wide_locked_until(self):
+        sid = self.e.conn.execute("SELECT id FROM staff WHERE username='boss'").fetchone()["id"]
+        self.e.conn.execute(
+            "UPDATE staff SET totp_enabled=1,totp_secret=? WHERE id=?",
+            (secrets_store.encrypt(self.e.cfg.MASTER_KEY, security.totp_new_secret()), sid)
+        )
+        for _ in range(4):
+            self.assertEqual(self.attempt("boss", "a-very-long-passphrase").status_code, 401)
+        row = self.e.conn.execute("SELECT locked_until FROM staff WHERE id=?", (sid,)).fetchone()
+        self.assertIsNone(row["locked_until"])
+
+    def test_customer_password_login_uses_ip_identifier_pairs_too(self):
+        for _ in range(10):
+            self.assertEqual(self.post("/api/v1/customer/login", {
+                "phone": "09120000007", "password": "wrong-password"
+            }, "198.51.100.20").status_code, 401)
+        self.assertEqual(self.post("/api/v1/customer/login", {
+            "phone": "09120000007", "password": "wrong-password"
+        }, "198.51.100.20").status_code, 429)
+        self.assertEqual(self.post("/api/v1/customer/login", {
+            "phone": "09120000007", "password": "customer-pass-1"
+        }, "198.51.100.21").status_code, 200)
+
+    def test_old_username_global_counters_are_not_consulted(self):
+        # Existing rows can remain until normal rate-limit cleanup; they no longer affect auth decisions.
+        security.rate_limit(self.e.conn, "su:boss", *self.e.cfg.LOGIN_RATE)
+        self.assertFalse(security.login_blocked(self.e.conn, self.e.cfg, "198.51.100.30", "boss"))
+
+    def test_registration_velocity_counter_is_observational_only(self):
+        key = security._login_counter_key(self.e.cfg, "register-ip", "198.51.100.40")
+        for _ in range(24):
+            security.increment_rate_limit(self.e.conn, key, 3600)
+        self.assertEqual(security.increment_rate_limit(self.e.conn, key, 3600), 25)
+        # It is an audit signal, not a registration or login block.
+        blocked, _ = security.login_throttle(self.e.conn, self.e.cfg, "198.51.100.40", "boss", "staff")
+        self.assertFalse(blocked)
 
 
 class KeyFingerprint(unittest.TestCase):
