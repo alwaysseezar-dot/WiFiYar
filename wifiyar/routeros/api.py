@@ -135,6 +135,7 @@ class RouterOSClient:
         self.close()
 
     def _remaining(self, deadline):
+        """Return the command time remaining or raise when its absolute deadline expires."""
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise RouterOSConnectionError("RouterOS command deadline exceeded")
