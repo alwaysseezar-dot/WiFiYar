@@ -140,6 +140,8 @@ class Config:
         self.TOKEN_RATE = (int(g("TOKEN_RATE_MAX", 10)), 600)
         self.API_DEFAULT_PER_MIN = 120
         self.REQUIRE_2FA_ROLES = [r.strip() for r in g("REQUIRE_2FA_ROLES", "").split(",") if r.strip()]   # e.g. "owner,manager"
+        # In public admin mode, a password-only first login must NOT be allowed to enrol its own TOTP secret.
+        self.REQUIRE_TOTP_ENROLLED_LOGIN = _b(g("REQUIRE_TOTP_ENROLLED_LOGIN"), False)
         self.LOCKOUT_AFTER = 5
         self.LOCKOUT_MINUTES = 5
         # alerts (Telegram-compatible bot API and/or a generic JSON webhook) and off-site backups
