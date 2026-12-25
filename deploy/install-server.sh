@@ -159,9 +159,79 @@ fix_env_perms() {   # root owns the keys file; the service user may only READ it
   chown "root:$SVC_USER" "$ENV_FILE"; chmod 640 "$ENV_FILE"
 }
 
+set_env_value() {
+  local key=$1 value=$2 current tmp
+  current=$(sed -n "s/^$key=//p" "$ENV_FILE" | tail -n1 | sed 's/[[:space:]]#.*$//')
+  [[ "$current" == "$value" ]] && return 0
+  local backup="$ENV_FILE.pre-admin-access.$(date +%Y%m%d%H%M%S)"
+  [[ -e $backup ]] || cp -p "$ENV_FILE" "$backup"
+  tmp=$(mktemp "${ENV_FILE}.tmp.XXXXXX")
+  awk -v k="$key" -v v="$value" '
+    BEGIN { found=0 }
+    index($0, k "=") == 1 {
+      if (!found) print k "=" v
+      found=1
+      next
+    }
+    { print }
+    END { if (!found) print k "=" v }
+  ' "$ENV_FILE" > "$tmp"
+  chmod --reference="$ENV_FILE" "$tmp"
+  chown --reference="$ENV_FILE" "$tmp"
+  mv "$tmp" "$ENV_FILE"
+}
+
+configure_admin_access_env() {
+  local roles strict app_env cookie_secure
+  roles=owner,manager
+  strict=0
+  if [[ "$ADMIN_ACCESS_MODE" == "public" ]]; then
+    roles=owner,manager,cashier,support
+    strict=1
+    app_env=$(sed -n 's/^APP_ENV=//p' "$ENV_FILE" | tail -n1 | sed 's/[[:space:]]#.*$//')
+    cookie_secure=$(sed -n 's/^COOKIE_SECURE=//p' "$ENV_FILE" | tail -n1 | sed 's/[[:space:]]#.*$//')
+    [[ "$app_env" == "production" ]] || die "Public admin access requires APP_ENV=production."
+    case "$cookie_secure" in
+      1|true|yes|on) ;;
+      *) die "Public admin access requires COOKIE_SECURE=1." ;;
+    esac
+  fi
+  set_env_value ADMIN_ACCESS_MODE "$ADMIN_ACCESS_MODE"
+  set_env_value REQUIRE_2FA_ROLES "$roles"
+  set_env_value REQUIRE_TOTP_ENROLLED_LOGIN "$strict"
+  fix_env_perms
+}
+
+check_public_staff_2fa() {
+  [[ "$ADMIN_ACCESS_MODE" == "public" ]] || return 0
+  local missing
+  missing=$(runuser -u "$SVC_USER" -- env APP_DIR="$APP_DIR" ENV_FILE="$ENV_FILE" HOME="$APP_DIR" bash -c '
+    cd "$APP_DIR"
+    set -a
+    . "$ENV_FILE"
+    set +a
+    "$APP_DIR/venv/bin/python" - <<PY
+import os
+import sqlite3
+connection = sqlite3.connect(os.environ["DB_PATH"])
+query = "SELECT COUNT(*) FROM staff WHERE active=1 AND (COALESCE(totp_enabled,0)!=1 OR totp_secret IS NULL OR totp_secret='')"
+print(connection.execute(query).fetchone()[0])
+connection.close()
+PY
+  ')
+  [[ "$missing" =~ ^[0-9]+$ ]] || die "Could not verify staff two-factor enrollment; public access was not enabled."
+  [[ "$missing" == "0" ]] || die "Public admin access refused: $missing active staff account(s) have not enrolled TOTP. Keep ADMIN_ACCESS_MODE=allowlist, let every active staff member enable two-step sign-in from a trusted IP, then run the installer again with ADMIN_ACCESS_MODE=public."
+}
+
 write_env() {
   if [[ -f $ENV_FILE ]]; then note "Keeping the existing $ENV_FILE (keys are NOT regenerated)."; return; fi
-  local sk mk
+  local sk mk roles strict
+  roles=owner,manager
+  strict=0
+  if [[ "$ADMIN_ACCESS_MODE" == "public" ]]; then
+    roles=owner,manager,cashier,support
+    strict=1
+  fi
   sk=$("$APP_DIR/venv/bin/python" -c 'import secrets; print(secrets.token_urlsafe(48))')
   mk=$("$APP_DIR/venv/bin/python" -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')
   ( umask 077
