@@ -335,6 +335,17 @@ class TestSelfTest(unittest.TestCase):
         self.assertEqual(st["ros_auto_updates"], "ok")
         self.assertEqual(st["routerboot"], "ok")
 
+    def test_prerelease_routeros_version_is_rejected_on_hap_ax3(self):
+        self.e.router.board_name = "hAP ax3"
+        self.e.router.version = "7.26rc4"
+        self.e.router.package_entries = [{"name": "wifi-qcom", "disabled": "false"}]
+        self.e.router.extra["/interface/wifi/print"] = [
+            {"name": "wifi1", "default-name": "wifi1"},
+            {"name": "wifi2", "default-name": "wifi2"}
+        ]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros"], "fail")
+
     def test_non_stable_channel_http_or_disabled_certificate_check_warns(self):
         self.e.router.package_update = {
             "channel": "testing", "mode": "http", "check-certificate": "no"
