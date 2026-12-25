@@ -245,12 +245,14 @@ BACKUP_DIR=$DATA_DIR/backups
 PUBLIC_BASE_URL=https://$PORTAL
 COOKIE_SECURE=1
 TRUSTED_PROXY_HOPS=1
+ADMIN_ACCESS_MODE=$ADMIN_ACCESS_MODE
 TIMEZONE=Asia/Tehran
 CURRENCY=IRT
 POLL_INTERVAL=15
 INTERNET_PROBES=1.1.1.1:443,8.8.8.8:53
 # Staff roles that MUST use two-step sign-in (TOTP). Each of them is sent to the 2FA setup page at the next sign-in. Empty = nobody is forced.
-REQUIRE_2FA_ROLES=owner,manager
+REQUIRE_2FA_ROLES=$roles
+REQUIRE_TOTP_ENROLLED_LOGIN=$strict
 # Online payment is OFF until you set both lines below (get the merchant code from Zarinpal):
 # PAYMENT_GATEWAY=zarinpal
 # ZARINPAL_MERCHANT_ID=
