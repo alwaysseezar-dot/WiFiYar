@@ -52,9 +52,10 @@ class MainActivity : Activity() {
     }
 
     override fun attachBaseContext(newBase: Context) {
+        val locale = Locale.forLanguageTag("fa")
         val configuration = android.content.res.Configuration(newBase.resources.configuration).apply {
-            setLocale(Locale.forLanguageTag("fa"))
-            setLayoutDirection(android.view.View.LAYOUT_DIRECTION_RTL)
+            setLocale(locale)
+            setLayoutDirection(locale)
         }
         super.attachBaseContext(newBase.createConfigurationContext(configuration))
     }
