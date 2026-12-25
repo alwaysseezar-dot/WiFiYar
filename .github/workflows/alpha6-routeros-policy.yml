@@ -38,7 +38,7 @@ jobs:
           python tools/check_code.py
 
   linux-regression:
-    name: Full regression / Python \${{ matrix.python }}
+    name: Full regression / Python ${{ matrix.python }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -53,7 +53,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: \${{ matrix.python }}
+          python-version: ${{ matrix.python }}
           cache: pip
           cache-dependency-path: requirements-lock.txt
       - name: Install locked dependencies
@@ -66,7 +66,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: alpha6-routeros-regression-py\${{ matrix.python }}
+          name: alpha6-routeros-regression-py${{ matrix.python }}
           path: /tmp/wifiyar-tests/
           if-no-files-found: ignore
           retention-days: 14
@@ -157,6 +157,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: alpha6-routeros-bandit-report
-          path: \${{ runner.temp }}/bandit.json
+          path: ${{ runner.temp }}/bandit.json
           if-no-files-found: ignore
           retention-days: 14
