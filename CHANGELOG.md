@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased] - 2026-12-25
+
+### Added
+- Added a controlled RouterOS upgrade policy for the hAP ax³ deployment: Stable-only initial installation, no unattended upgrades, encrypted backups, manual acceptance, and a documented recovery path.
+- Extended the guided self-test with read-only checks for update-channel security, scheduled package installs, CMR upgrade rules, auto-install packages, and RouterBOOT firmware status.
+
+### Notes
+- This work is on the isolated `alpha_6_routeros_upgrade_governance` preparation branch. The application version string was not changed; this is not an official Alpha 6 release.
+
 All notable project changes are documented here. Historical Alpha notes remain in their corresponding `CHANGELOG_ALPHA_*_FA.md` files.
 
 ## [alpha-4.0.1] - 2026-12-23
