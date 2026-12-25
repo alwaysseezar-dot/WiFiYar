@@ -73,8 +73,8 @@ class BrowserHelpers:
         return p
 
     def slot(self, code, hhmm):
-        i = (int(hhmm[:2]) - 10) * 2 + (1 if hhmm[3:] == "30" else 0)
-        return f'.slot[data-code="{code}"][data-i="{i}"]'
+        """Locate a slot by the displayed local time, independent of configurable opening hours."""
+        return f'.slot[data-code="{code}"][title^="{hhmm} ·"]'
 
     def pick(self, p, code, start, end_last_slot):
         for hhmm in (start, end_last_slot):    # centre it first: the sticky header and name column can lie over a cell
