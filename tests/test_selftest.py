@@ -414,6 +414,21 @@ class TestSelfTest(unittest.TestCase):
         code, st = self.run_policy_section()
         self.assertEqual(st["ros_auto_updates"], "fail")
 
+    def test_disabled_scheduler_upgrade_action_is_not_reported_as_active(self):
+        self.e.router.scheduler_entries = [{
+            "name": "disabled-upgrade", "disabled": "true",
+            "on-event": "/system package update install"
+        }]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "ok")
+
+    def test_cmr_queued_busy_job_is_detected(self):
+        self.e.router.cmr_job_entries = [{
+            "name": "pending-upgrade", "state": "queued (busy)", "disabled": "false"
+        }]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "fail")
+
     def test_auto_package_and_routerboard_auto_upgrade_are_blocking(self):
         self.e.router.files = [{"name": "routeros-7.25.3-arm64.auto.npk"}]
         code, st = self.run_policy_section()
