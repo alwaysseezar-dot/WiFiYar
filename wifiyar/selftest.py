@@ -423,16 +423,21 @@ def _is_hap_ax3(board):
 
 
 def _routeros_update_install(text):
-    """Find explicit RouterOS package-install commands in RouterOS script text."""
+    """Find RouterOS package install/download or staged auto-package/reboot commands."""
     value = str(text or "").lower().replace("\\", "/")
     value = re.sub(r"\s+", " ", value)
-    return bool(re.search(
-        r"(?:/system\s+package\s+update\s+install|"
-        r"/system/package/update/install|"
-        r"system\s+package\s+update\s+install|"
-        r"system/package/update/install)\b",
+    package_action = re.search(
+        r"(?:/system\s+package\s+update\s+(?:install|download)|"
+        r"/system/package/update/(?:install|download)|"
+        r"system\s+package\s+update\s+(?:install|download)|"
+        r"system/package/update/(?:install|download))\b",
         value
-    ))
+    )
+    staged_package = (
+        re.search(r"\.auto\.npk\b", value)
+        and re.search(r"(?:/tool\s+fetch|/tool/fetch|/file\s+copy|/file/copy|dst-path|copy-from)", value)
+    )
+    return bool(package_action or staged_package)
 
 
 def _row_enabled(row):
@@ -515,12 +520,15 @@ def _check_routeros_update_policy(ctx, res, files, files_error, section):
             for row in script_rows if row.get("name")
         }
 
-    def sources_for(event):
+    def sources_for(event, seen=None):
         source = str(event or "")
+        visited = set(seen or ())
         found = [source]
         for name, body in scripts.items():
-            if name and re.search(r"(?i)(?<![a-z0-9_-])" + re.escape(name) + r"(?![a-z0-9_-])", source):
-                found.append(body)
+            if name and name not in visited and re.search(
+                r"(?i)(?<![a-z0-9_-])" + re.escape(name) + r"(?![a-z0-9_-])", source
+            ):
+                found.extend(sources_for(body, visited | {name}))
         return found
 
     schedulers, _, err = _read_optional_menu(ctx, "/system/scheduler/print")
