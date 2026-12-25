@@ -164,3 +164,28 @@ jobs:
           path: ${{ runner.temp }}/bandit.json
           if-no-files-found: ignore
           retention-days: 14
+
+  source-package:
+    name: Source package / Alpha 6 preparation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Build and verify source package
+        run: |
+          python tools/make_release.py --out "$RUNNER_TEMP/wifiyar-alpha6-preparation.zip"
+          python tools/make_release.py --verify "$RUNNER_TEMP/wifiyar-alpha6-preparation.zip"
+      - name: Upload source package
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wifiyar-alpha6-preparation
+          path: ${{ runner.temp }}/wifiyar-alpha6-preparation.zip
+          if-no-files-found: error
+          retention-days: 14

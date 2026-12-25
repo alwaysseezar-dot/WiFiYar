@@ -23,8 +23,8 @@
 
 - آزمون‌های جدید روی شاخه گنجانده شده‌اند: occupancy service, floor route, race under force, current RouterOS login, legacy-challenge rejection و UI asset documentation.
 - **CI commit نهایی هنوز باید اجرا و با نتیجهٔ موفق بررسی شود.** نتیجهٔ workflow قبلی روی HEAD قبلی را نباید به commit جدید نسبت داد.
-- پذیرش hAP ax³ واقعی، API-SSL و fingerprint، Wi-Fi مهمان/کارکنان، کپتیوپورتال، قطع/وصل شبکه و سناریوهای واقعی موبایل/درگاه/چاپگر انجام‌نشده محسوب می‌شود. مرجع ثبت: docs/HARDWARE_ACCEPTANCE_FA.md.
+- آزمون hAP ax³ واقعی، API-SSL و fingerprint، Wi-Fi مهمان/کارکنان، کپتیوپورتال و سناریوهای واقعی موبایل/درگاه/چاپگر عمداً خارج از دامنهٔ این شاخه است و به آلفای سخت‌افزاری بعدی موکول شده است. این موارد مانع تکمیل Alpha 6 نیستند؛ چک‌لیست آن‌ها در docs/HARDWARE_ACCEPTANCE_FA.md نگه داشته می‌شود.
 
 ## دروازهٔ تکمیل
 
-برای اعلام آماده‌بودن شاخه: GitHub Actions برای commit نهایی باید آزمون کامل Python 3.11/3.12/3.13، browser regression، Windows smoke، reflow، compileall، JavaScript، check_code و pip-audit را پاس کند؛ Bandit باید با artifact جدید triage شود. سپس پذیرش سخت‌افزاری روی همان روتر هدف به‌صورت جداگانه ثبت شود.
+برای اعلام آماده‌بودن شاخه: GitHub Actions روی commit نهایی باید آزمون کامل Python 3.11/3.12/3.13، browser regression، Windows smoke، reflow، compileall، JavaScript، check_code و pip-audit را پاس کند؛ گزارش تازهٔ Bandit نیز باید بازبینی و نتیجه ثبت شود. پذیرش سخت‌افزاری، درگاه واقعی، چاپگر و شبکهٔ واقعی جزء gate این شاخه نیستند و به آلفای سخت‌افزاری بعدی موکول شده‌اند.
