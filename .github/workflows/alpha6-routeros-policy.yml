@@ -1,14 +1,18 @@
-name: Alpha 6 RouterOS upgrade policy
+name: WiFiYar Alpha 7 full validation
 
 on:
   push:
     branches:
       - alpha_6_routeros_upgrade_governance
       - alpha_6_security_hardening
+      - alpha_7
+  pull_request:
+    branches:
+      - alpha_7
   workflow_dispatch:
 
 concurrency:
-  group: alpha6-routeros-policy-${{ github.ref }}-${{ github.sha }}
+  group: wifiyar-full-validation-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 permissions:
@@ -84,7 +88,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: alpha6-routeros-regression-py${{ matrix.python }}
+          name: alpha7-regression-py${{ matrix.python }}
           path: /tmp/wifiyar-tests/
           if-no-files-found: ignore
           retention-days: 14
@@ -116,7 +120,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: alpha6-routeros-browser-regression
+          name: alpha7-browser-regression
           path: /tmp/wifiyar-tests/
           if-no-files-found: ignore
           retention-days: 14
@@ -174,13 +178,13 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: alpha6-routeros-bandit-report
+          name: alpha7-bandit-report
           path: ${{ runner.temp }}/bandit.json
           if-no-files-found: ignore
           retention-days: 14
 
   source-package:
-    name: Source package / Alpha 6 preparation
+    name: Source package / Alpha 7 preparation
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -194,12 +198,12 @@ jobs:
           python-version: "3.12"
       - name: Build and verify source package
         run: |
-          python tools/make_release.py --out "$RUNNER_TEMP/wifiyar-alpha6-preparation.zip"
-          python tools/make_release.py --verify "$RUNNER_TEMP/wifiyar-alpha6-preparation.zip"
+          python tools/make_release.py --out "$RUNNER_TEMP/wifiyar-alpha7-preparation.zip"
+          python tools/make_release.py --verify "$RUNNER_TEMP/wifiyar-alpha7-preparation.zip"
       - name: Upload source package
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: wifiyar-alpha6-preparation
-          path: ${{ runner.temp }}/wifiyar-alpha6-preparation.zip
+          name: wifiyar-alpha7-preparation
+          path: ${{ runner.temp }}/wifiyar-alpha7-preparation.zip
           if-no-files-found: error
           retention-days: 14

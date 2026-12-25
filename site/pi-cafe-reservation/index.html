@@ -46,6 +46,11 @@
 @media(max-width:850px){.top{gap:12px;flex-wrap:wrap}.top nav{order:3;width:100%;justify-content:center;gap:16px}.about-teaser{align-items:flex-start;flex-direction:column}}
 @media(max-width:520px){.top nav{gap:8px 13px;font-size:10px}.hero-actions{gap:8px}.hero-actions .btn{flex:1;text-align:center;padding:9px 10px}.about-teaser{padding:16px}}
 
+
+.footer-contact{display:flex;justify-content:center;align-items:center;gap:7px 22px;flex-wrap:wrap;margin:0 auto 10px;max-width:1050px;color:var(--muted);font-size:11px;line-height:1.9}
+.footer-contact b{color:var(--ink)}
+.footer-contact a{color:var(--gold);text-decoration:underline;text-underline-offset:3px}
+
 </style>
 <link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="luxe.css">
 </head>
@@ -82,7 +87,7 @@
 <div class="tabs"><button type="button" id="tabLogin" class="on">ورود</button><button type="button" id="tabReg">ثبت‌نام</button></div>
 <form id="acctForm" novalidate><div class="formgrid"><div class="field" id="nameBox" hidden><label for="aName">نام</label><input id="aName" maxlength="100"></div><div class="field"><label for="aPhone">شماره تماس</label><input id="aPhone" type="tel" required></div><div class="field"><label for="aPass">رمز عبور</label><input id="aPass" type="password" required autocomplete="current-password"></div></div>
 <div class="honey" aria-hidden="true"><label>وب‌سایت<input id="aWebsite" tabindex="-1" autocomplete="off"></label></div><p class="muted" id="acctHint">رمز را فراموش کرده‌اید یا قبلاً بدون ثبت‌نام رزرو داده‌اید؟ از کافه رمز موقت بگیرید.</p><button class="btn" type="submit" id="acctSubmit">ورود</button></form><div class="toast" id="acctToast"></div></div></div>
-<footer><div id="contact"></div>© کافه پای | فضای اشتراکی · π Cafe Shared Space</footer>
+<footer><div id="contact" class="footer-contact"><span><b>نشانی:</b> فودکورت برج بلور، محدودهٔ فلکهٔ دانشگاه، روبه‌روی دانشگاه، تبریز</span><span><b>ساعات فعالیت کافه:</b> ۱۰:۰۰ تا ۲۲:۳۰</span><a href="about.html#visit">اطلاعات مراجعه و رزرو</a></div>© کافه پای | فضای اشتراکی · π Cafe Shared Space</footer>
 <script src="config.js"></script>
 <script>
 (function(){

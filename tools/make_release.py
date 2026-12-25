@@ -13,7 +13,7 @@ import argparse, fnmatch, os, re, sys, zipfile
 SKIP_DIRS = {"__pycache__", ".git", "venv", ".venv", "node_modules", ".pytest_cache", "data"}
 SKIP_NAMES = {".env", ".dev_secret_key", ".DS_Store"}
 SKIP_PATTERNS = (
-    "*.pyc", "*.pyo", "*.db", "*.db-wal", "*.db-shm", "*.sqlite", "*.sqlite3", ".coverage*", "*.swp", "*.log"
+    "*.pyc", "*.pyo", "*.db", "*.db-wal", "*.db-shm", "*.sqlite", "*.sqlite3", ".coverage*", "*.swp", "*.log", "*.zip"
 )
 
 def forbidden(path):
