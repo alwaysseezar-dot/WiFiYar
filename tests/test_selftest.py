@@ -383,7 +383,8 @@ class TestSelfTest(unittest.TestCase):
             **{k: v for k, v in sim.hooks().items() if k not in ("ask", "text", "pause")}
         )
         self.assertEqual(self.status(base)["ros_auto_updates"], "fail")
-        report = json.dumps(json.load(open(base + ".json", encoding="utf-8")))
+        with open(base + ".json", encoding="utf-8") as report_file:
+            report = json.dumps(json.load(report_file))
         self.assertNotIn("/system/package/update/install", report)
         self.assertNotIn('"source"', report)
         self.assertEqual(code, 2)
