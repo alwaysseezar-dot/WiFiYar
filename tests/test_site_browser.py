@@ -380,8 +380,8 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         # so this test still verifies that the payment countdown updates as time moves.
         self.page.clock.set_fixed_time(TEST_NOW + timedelta(seconds=2))
         p.wait_for_function(
-            "document.querySelector('#trackResult .cd').textContent !== arguments[0]",
-            arg=first
+            "previous => document.querySelector('#trackResult .cd').textContent !== previous",
+            first
         )
         self.assertNotEqual(first, p.inner_text("#trackResult .cd"), "the countdown ticks every second")
 
