@@ -19,7 +19,8 @@ from .routeros.api import RouterOSError, RouterOSTrap
 TEST_PROFILE = "zz_selftest"
 TEST_USERS = ("zz_selftest_u1", "zz_selftest_u2", "zz_selftest_u3")
 ACTIVE_PREFIX = "zz_selftest"
-DOWN_KBPS, UP_KBPS = 2048, 1024             # the test profile's speed limit, so the speed check has a known target
+# the test profile's speed limit, so the speed check has a known target
+DOWN_KBPS, UP_KBPS = 2048, 1024
 TAGS = {"ok": "[ OK ]", "warn": "[WARN]", "fail": "[FAIL]", "skip": "[SKIP]", "info": "[INFO]"}
 SECTION_NAMES = {"0": "0. This PC and the installation", "1": "1. Router and network", "2": "2. Portal and customer login",
                  "3": "3. Connecting, limits and speed", "4": "4. Stability and failures"}
@@ -53,7 +54,8 @@ class Report:
                 f"\n        -> {hint}" if hint and status in ("fail", "warn") else ""
             )
         )
-        self.save()                                       # saved after EVERY step: a crash or a power-cycle never loses results
+        # saved after EVERY step: a crash or a power-cycle never loses results
+        self.save()
         return s
 
     def counts(self):
@@ -304,7 +306,8 @@ def sec0(ctx):
         from zoneinfo import ZoneInfo
         ZoneInfo(cfg.TIMEZONE)
         rep.add("tz", "Time-zone database", "ok", cfg.TIMEZONE, section=S)
-    except Exception as e:                                  # ZoneInfoNotFoundError / missing tzdata: no need to guess the exact type
+    # ZoneInfoNotFoundError / missing tzdata: no need to guess the exact type
+    except Exception as e:
         rep.add(
             "tz",
             "Time-zone database",
@@ -1526,7 +1529,8 @@ def run(
     router = found[0]
     try:
         adapter = routers.build_adapter(cfg, router)
-    except Exception as e:                                # a wrong MASTER_KEY raises a crypto error whose type we do not want to guess
+    # a wrong MASTER_KEY raises a crypto error whose type we do not want to guess
+    except Exception as e:
         rep.add(
             "router_secret",
             "Cannot read the stored router password",
