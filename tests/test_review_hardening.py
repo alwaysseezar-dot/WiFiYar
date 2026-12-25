@@ -197,11 +197,18 @@ class TestStalledDestinationsDoNotStallTheWorker(Base):
     def test_an_unreachable_webhook_is_tried_once_per_run(self):
         self.add_outbox(n=5)
         with mock.patch(
-            "wifiyar.webhooks.requests.post", side_effect=requests.ConnectionError("down")
+            "wifiyar.webhooks.requests.post",
+            side_effect=requests.ConnectionError("failed https://8.8.8.8/hook/whsec-path?token=query-secret")
         ) as post:
             st = webhooks.deliver_due(self.e.conn, self.cfg)
         self.assertEqual(post.call_count, 1)
         self.assertEqual(st["retry"], 1)
+        saved_error = self.e.conn.execute(
+            "SELECT last_error FROM webhook_outbox ORDER BY id LIMIT 1"
+        ).fetchone()[0]
+        self.assertEqual(saved_error, "ConnectionError: webhook delivery failed")
+        self.assertNotIn("whsec-path", saved_error)
+        self.assertNotIn("query-secret", saved_error)
         self.assertEqual(
             self.e.conn.execute("SELECT COUNT(*) FROM webhook_outbox WHERE status='pending' AND attempts=0").fetchone()[0], 4,
             "the rest of the queue is untouched, not burned"
