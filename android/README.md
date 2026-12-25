@@ -4,12 +4,12 @@ A Persian-only native Android shell with an in-app WebView for the existing WiFi
 
 ## What changed from Alpha 0.2
 
-- Updates the build to Android Gradle Plugin 9.4.1, Gradle 9.6.0, AGP built-in Kotlin, and Android 17 (API 37.0).
+- Updates the build to Android Gradle Plugin 9.4.1, Gradle 9.6.0, AndroidX Activity 1.13.1, AGP built-in Kotlin, and Android 17 (API 37.0).
 - Increases the app version to 0.3.0 (version code 3).
 - Hardens server-address and navigation parsing: malformed authorities, URL credentials, invalid ports, traversal segments and encoded path separators are rejected.
 - Restores a WebView page only when it belongs to the currently configured HTTPS origin.
 - Changing the configured server clears cached WebView data, website cookies and Web Storage so a previous staff session is not carried to the new server.
-- Uses Android's predictive/system back callback on supported Android versions while retaining the in-page Back control.
+- Uses AndroidX's lifecycle-aware back dispatcher for system gestures and hardware-back handling across supported Android versions, while retaining the in-page Back control.
 - Sanitizes download filenames and requests legacy external-storage permission only on Android 9 and older. Android 10 and newer use scoped storage without that permission.
 - The embedded browser continues to reject certificate errors, mixed content, unsupported URL schemes and third-party cookies.
 - Cross-origin form submissions from staff pages are restricted by the server's Content Security Policy (`form-action 'self'`). WebView's navigation callbacks do not expose every POST request, so same-origin form enforcement must remain a server-side rule; the few customer/payment forms allowed to post off-origin are separately allowlisted by the server.
@@ -57,4 +57,4 @@ gradle -p android lint
 gradle -p android assembleDebug
 ```
 
-GitHub Actions runs unit tests, lint, and a debug APK build. A private production APK still needs a protected release-signing key in CI.
+GitHub Actions runs unit tests, lint, and a debug APK build. The app uses AndroidX Activity's back dispatcher (1.13.1). A private production APK still needs a protected release-signing key in CI.

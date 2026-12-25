@@ -1,6 +1,5 @@
 package com.wifiyar.mobile
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.Context
@@ -35,13 +34,15 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import android.webkit.ValueCallback
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import java.util.Locale
 
 /**
  * Persian-only WiFiYar client. Admin pages are rendered in an app-owned WebView;
  * server-side authentication, session expiry, CSRF, 2FA and RBAC remain authoritative.
  */
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private lateinit var baseUrl: String
     private lateinit var root: LinearLayout
     private lateinit var homeView: ScrollView
@@ -50,7 +51,6 @@ class MainActivity : Activity() {
     private lateinit var pageLabel: TextView
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingDownload: PendingDownload? = null
-    private var backInvokedCallback: android.window.OnBackInvokedCallback? = null
     private var isClearingServerSession = false
 
     private data class PendingDownload(
@@ -82,6 +82,11 @@ class MainActivity : Activity() {
         baseUrl = preferences.getString(KEY_SERVER_URL, "") ?: ""
         buildLayout()
         configureWebView()
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                handleSystemBack()
+            }
+        })
 
         if (savedInstanceState != null) {
             val restored = webView.restoreState(savedInstanceState) != null
@@ -587,26 +592,6 @@ class MainActivity : Activity() {
         webView.onResume()
     }
 
-    override fun onStart() {
-        super.onStart()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backInvokedCallback == null) {
-            val callback = android.window.OnBackInvokedCallback { handleSystemBack() }
-            backInvokedCallback = callback
-            onBackInvokedDispatcher.registerOnBackInvokedCallback(
-                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
-                callback
-            )
-        }
-    }
-
-    override fun onStop() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            backInvokedCallback?.let(onBackInvokedDispatcher::unregisterOnBackInvokedCallback)
-            backInvokedCallback = null
-        }
-        super.onStop()
-    }
-
     override fun onDestroy() {
         fileChooserCallback?.onReceiveValue(null)
         fileChooserCallback = null
@@ -626,11 +611,6 @@ class MainActivity : Activity() {
         } else {
             finish()
         }
-    }
-
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() {
-        handleSystemBack()
     }
 
     private fun toolbarButton(labelId: Int, action: () -> Unit): Button =

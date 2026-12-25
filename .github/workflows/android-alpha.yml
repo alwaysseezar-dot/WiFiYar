@@ -48,7 +48,18 @@ jobs:
         run: gradle -p android test
 
       - name: Run Android lint
+        id: android-lint
         run: gradle -p android lint
+
+      - name: Show lint findings on failure
+        if: steps.android-lint.outcome == 'failure'
+        run: |
+          report="android/app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt"
+          if [ -f "$report" ]; then
+            cat "$report"
+          else
+            find android/app/build -type f -name 'lint-results*.txt' -print -exec cat {} \\;
+          fi
 
       - name: Assemble debug APK
         run: gradle -p android assembleDebug
