@@ -203,6 +203,7 @@ def _login_counter_key(cfg, kind, value):
 
 
 def _login_count(conn, key, window_s):
+    """Return the current fixed-window login counter without incrementing it."""
     ws = int(util.now().timestamp()) // window_s * window_s
     row = conn.execute("SELECT count FROM rate_limits WHERE key=? AND window_start=?", (key, ws)).fetchone()
     return int(row["count"]) if row else 0
