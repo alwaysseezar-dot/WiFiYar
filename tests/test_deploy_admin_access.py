@@ -43,7 +43,7 @@ class TestGeneratedNginxAdminAccess(unittest.TestCase):
                 rendered = rendered.replace(
                     "/var/log/nginx/wifiyar.access.log",
                     str(temp / "wifiyar.access.log")
-                )
+                ).replace("listen 80;", "listen 18080;")
                 generated.write_text(rendered, encoding="utf-8")
                 config = temp / "nginx.conf"
                 config.write_text(
