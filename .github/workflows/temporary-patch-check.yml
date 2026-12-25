@@ -1,0 +1,31 @@
+name: Temporary patch payload verification
+
+on:
+  push:
+    branches:
+      - alpha_6_security_hardening
+    paths:
+      - .github/patch-check-READY
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout exact branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Archive staged chunks
+        run: |
+          mkdir -p /tmp/payload
+          cp .github/hardening-patch/part-* /tmp/payload/
+          cd /tmp/payload
+          sha256sum part-* > SHA256SUMS
+          zip -q /tmp/wifiyar-patch-payload.zip part-* SHA256SUMS
+      - name: Upload payload for exact comparison
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: wifiyar-patch-payload-check
+          path: /tmp/wifiyar-patch-payload.zip
+          retention-days: 1
