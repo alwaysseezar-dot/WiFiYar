@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Android
-- Prepare WiFiYar Android Alpha 0.3.0 on a separate branch: Android 17 (API 37), AGP 9.6.0, Gradle 9.9.3 and built-in Kotlin.
+- Prepare WiFiYar Android Alpha 0.3.0 on a separate branch: Android 17 (API 37.0), AGP 9.4.1, Gradle 9.6.0 and built-in Kotlin.
 - Harden server URL/navigation validation, verify restored WebView pages against the configured origin, clear prior-server browser state on server changes, support predictive system back, and validate download filenames.
 - Request legacy external-storage permission only for downloads on Android 9 and older; retain scoped-storage behavior on newer versions.
 

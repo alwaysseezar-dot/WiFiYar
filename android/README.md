@@ -4,7 +4,7 @@ A Persian-only native Android shell with an in-app WebView for the existing WiFi
 
 ## What changed from Alpha 0.2
 
-- Upgrades to Android Gradle Plugin 9.6.0, Gradle 9.9.3, the built-in Kotlin toolchain, and Android 17 (API 37).
+- Updates the build to Android Gradle Plugin 9.4.1, Gradle 9.6.0, AGP built-in Kotlin, and Android 17 (API 37.0).
 - Increases the app version to 0.3.0 (version code 3).
 - Hardens server-address and navigation parsing: malformed authorities, URL credentials, invalid ports, traversal segments and encoded path separators are rejected.
 - Restores a WebView page only when it belongs to the currently configured HTTPS origin.
@@ -48,7 +48,7 @@ Enabling public mode is an explicit server-operator decision; it is not performe
 
 ## Build
 
-Open the `android/` folder in Android Studio, or use Gradle 9.9.3 with JDK 17:
+Open the `android/` folder in Android Studio, or use Gradle 9.6.0 with JDK 17:
 
 ```bash
 gradle -p android test
