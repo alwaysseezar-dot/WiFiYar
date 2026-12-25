@@ -469,7 +469,9 @@ def _check_routeros_update_policy(ctx, res, files, files_error, section):
         channel = str(update.get("channel", "")).lower()
         mode = str(update.get("mode", "")).lower()
         certificate = str(update.get("check-certificate", "")).lower()
-        details.append(f"channel={channel or '?'}; mode={mode or '?'}; check-certificate={certificate or '?'}")
+        details.append(
+            f"channel={channel or '?'}; mode={mode or '?'}; check-certificate={certificate or '?'}"
+        )
         missing = [name for name, value in (
             ("channel", channel), ("mode", mode), ("check-certificate", certificate)
         ) if not value]
@@ -509,7 +511,8 @@ def _check_routeros_update_policy(ctx, res, files, files_error, section):
             section
         )
 
-    # Resolve inline scripts and script names used by active schedulers/monitors. Never put source text in reports.
+    # Resolve inline scripts and script names used by active schedulers/monitors. Never put
+    # source text in reports.
     script_rows, _, script_error = _read_optional_menu(ctx, "/system/script/print")
     if script_rows is None:
         unverified.append("system scripts")
@@ -550,7 +553,9 @@ def _check_routeros_update_policy(ctx, res, files, files_error, section):
             if _row_enabled(row):
                 events = (row.get("up-script", ""), row.get("down-script", ""))
                 if any(_routeros_update_install(src) for event in events for src in sources_for(event)):
-                    issues.append("netwatch:" + str(row.get("host") or row.get("name") or row.get(".id") or "unnamed"))
+                    issues.append(
+                        "netwatch:" + str(row.get("host") or row.get("name") or row.get(".id") or "unnamed")
+                    )
 
     monitors, _, err = _read_optional_menu(ctx, "/tool/traffic-monitor/print")
     if monitors is None:
