@@ -1,0 +1,63 @@
+name: Android Alpha
+
+on:
+  push:
+    branches:
+      - android_alpha_0_1
+      - android_alpha_0_2_webview
+    paths:
+      - "android/**"
+      - ".github/workflows/android-alpha.yml"
+  pull_request:
+    paths:
+      - "android/**"
+      - ".github/workflows/android-alpha.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: android-alpha-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Run unit tests
+        run: gradle -p android test
+
+      - name: Run Android lint
+        run: gradle -p android lint
+
+      - name: Assemble debug APK
+        run: gradle -p android assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: wifiyar-android-alpha-0.2-webview-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

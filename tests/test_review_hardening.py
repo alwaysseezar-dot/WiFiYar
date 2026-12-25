@@ -17,11 +17,14 @@ class TestDeployFiles(unittest.TestCase):
         s = read("deploy/nginx.conf")
         self.assertRegex(s, r"location /api/v1/auth/ \{[^}]*deny all;")
         self.assertRegex(s, r"location /admin \{[^}]*deny all;")
-        i = read("deploy/install-server.sh")        # the allow lines come from a shell variable here
-        self.assertIn("location /api/v1/auth/ {\n${allow_lines}    deny all;", i)
-        self.assertIn("location /admin {\n${allow_lines}    deny all;", i)
+        i = read("deploy/install-server.sh")
+        self.assertIn('access_rules="$allow_lines    deny all;"', i)
+        self.assertIn("location /api/v1/auth/ {\n${access_rules}${proxy_conf}  }", i)
+        self.assertIn("location /admin {\n${access_rules}${proxy_conf}  }", i)
     def test_new_installs_require_2fa_for_owner_and_manager(self):
-        self.assertIn("REQUIRE_2FA_ROLES=owner,manager", read("deploy/install-server.sh"))
+        installer = read("deploy/install-server.sh")
+        self.assertIn("roles=owner,manager", installer)
+        self.assertIn('set_env_value REQUIRE_2FA_ROLES "$roles"', installer)
         self.assertIn("REQUIRE_2FA_ROLES=owner,manager", read("deploy/.env.example"))
     def test_access_logs_do_not_carry_the_query_string(self):
         self.assertIn("%(U)s", read("deploy/wifiyar-web.service"))

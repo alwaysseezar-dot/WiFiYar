@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Added
+- Add WiFiYar Android Alpha 0.2: Persian-only embedded WebView for the existing staff panels, with same-origin HTTPS navigation, upload/download support, and no Android VPN takeover.
+- Add an opt-in public staff-panel access mode for personal-VPN/mobile access. The installer keeps allowlist mode by default and checks that every active staff account has enrolled TOTP before opening the panel publicly.
+
+### Security
+- Reject password-only login for staff accounts without pre-enrolled TOTP when public admin access is enabled; prevent users from disabling their own required TOTP.
+- Add a second login-request throttle at Nginx while retaining the application's per-account and per-IP controls.
+
+### Notes
+- Android and server changes are on the separate `android_alpha_0_2_webview` branch and remain unmerged.
+- Physical Android-device testing and deployment against a live VPS/domain remain pending.
+
 ## [alpha-6.0.1] - 2026-12-25
 
 ### Added

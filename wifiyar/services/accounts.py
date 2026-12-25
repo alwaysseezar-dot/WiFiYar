@@ -69,6 +69,14 @@ def staff_login(conn, cfg, username, password, totp=None):
     r = _check_credentials(conn, cfg, "staff", row, password)
     if r == "ok" and not row["active"]:
         return "inactive", None
+    if (
+        r == "ok"
+        and cfg.REQUIRE_TOTP_ENROLLED_LOGIN
+        and row["role"] in cfg.REQUIRE_2FA_ROLES
+        and not row["totp_enabled"]
+    ):
+        # Do not grant a staff session that could be used to enrol an attacker-controlled TOTP secret.
+        return "totp_not_enrolled", None
     if r == "ok" and row["totp_enabled"]:
         from .. import secrets_store
         step = security.totp_verify(
@@ -123,6 +131,8 @@ def totp_disable(conn, cfg, staff_id, password, code):
     """Switch two-step sign-in off; needs both the password and a valid code."""
     from .. import secrets_store
     row = conn.execute("SELECT * FROM staff WHERE id=?", (staff_id,)).fetchone()
+    if cfg.REQUIRE_TOTP_ENROLLED_LOGIN and row["role"] in cfg.REQUIRE_2FA_ROLES:
+        raise AccountError("در حالت دسترسی عمومی، غیرفعال‌کردن ورود دومرحله‌ای مجاز نیست.")
     if (
         not security.verify_password(password, row["password_hash"])[0]
         or security.totp_verify(

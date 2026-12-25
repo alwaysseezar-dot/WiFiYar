@@ -38,6 +38,7 @@ detect_tun_ip() {   # the address WireGuard really got (so /admin works from a t
 SERVER_TUN_IP=${SERVER_TUN_IP:-$(detect_tun_ip)}
 SERVER_TUN_IP=${SERVER_TUN_IP:-10.99.0.1}      # same default as setup-wireguard.sh; set -u would otherwise stop write_nginx
 ADMIN_ALLOW=${ADMIN_ALLOW:-}                     # optional, comma separated IPs/CIDRs that guests cannot use (owner's office / home), NEVER the cafe's own public IP
+ADMIN_ACCESS_MODE=${ADMIN_ACCESS_MODE:-}         # allowlist (default) or public (requires pre-enrolled TOTP)
 
 say()  { printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
 note() { printf '   %s\n' "$*"; }
@@ -53,9 +54,20 @@ Usage: sudo bash deploy/install-server.sh [--portal DOMAIN] [--site DOMAIN] [--e
   --yes      do not ask questions (the first owner account is then created by you later)
   --no-firewall   do not touch ufw
 Environment (optional):
-  ADMIN_ALLOW=203.0.113.7,198.51.100.0/24   IPv4 addresses / CIDRs (comma separated) that may open /admin besides localhost and the tunnel network; never the cafe's own public IP (guests share it)
+  ADMIN_ACCESS_MODE=allowlist               private default; public opens /admin to the internet only after all active staff have TOTP
+  ADMIN_ALLOW=203.0.113.7,198.51.100.0/24   trusted IPv4 addresses / CIDRs for allowlist mode; never the cafe's public IP
   SERVER_TUN_IP=10.99.0.1                   server address inside the WireGuard tunnel; its /24 network may open /admin too
 EOF
+}
+
+select_admin_access_mode() {
+  # Reuse the saved mode on repeat installs unless the operator explicitly overrides it.
+  if [[ -z "$ADMIN_ACCESS_MODE" && -f "$ENV_FILE" ]]; then
+    ADMIN_ACCESS_MODE=$(sed -n 's/^ADMIN_ACCESS_MODE=//p' "$ENV_FILE" | tail -n1 | sed 's/[[:space:]]#.*$//' | tr -d '[:space:]')
+  fi
+  ADMIN_ACCESS_MODE=${ADMIN_ACCESS_MODE:-allowlist}
+  [[ "$ADMIN_ACCESS_MODE" == "allowlist" || "$ADMIN_ACCESS_MODE" == "public" ]] ||
+    die "ADMIN_ACCESS_MODE must be 'allowlist' or 'public'."
 }
 
 chown_svc() { chown "$SVC_USER:$SVC_USER" "$@"; }
@@ -147,9 +159,82 @@ fix_env_perms() {   # root owns the keys file; the service user may only READ it
   chown "root:$SVC_USER" "$ENV_FILE"; chmod 640 "$ENV_FILE"
 }
 
+set_env_value() {
+  local key=$1 value=$2 current tmp
+  current=$(sed -n "s/^$key=//p" "$ENV_FILE" | tail -n1 | sed 's/[[:space:]]#.*$//')
+  [[ "$current" == "$value" ]] && return 0
+  local backup="$ENV_FILE.pre-admin-access.$(date +%Y%m%d%H%M%S)"
+  [[ -e $backup ]] || cp -p "$ENV_FILE" "$backup"
+  tmp=$(mktemp "${ENV_FILE}.tmp.XXXXXX")
+  awk -v k="$key" -v v="$value" '
+    BEGIN { found=0 }
+    index($0, k "=") == 1 {
+      if (!found) print k "=" v
+      found=1
+      next
+    }
+    { print }
+    END { if (!found) print k "=" v }
+  ' "$ENV_FILE" > "$tmp"
+  chmod --reference="$ENV_FILE" "$tmp"
+  chown --reference="$ENV_FILE" "$tmp"
+  mv "$tmp" "$ENV_FILE"
+}
+
+configure_admin_access_env() {
+  local roles strict app_env cookie_secure
+  roles=$(sed -n 's/^REQUIRE_2FA_ROLES=//p' "$ENV_FILE" | tail -n1 | sed 's/[[:space:]]#.*$//')
+  roles=${roles:-owner,manager}
+  strict=0
+  if [[ "$ADMIN_ACCESS_MODE" == "public" ]]; then
+    roles=owner,manager,cashier,support
+    strict=1
+    app_env=$(sed -n 's/^APP_ENV=//p' "$ENV_FILE" | tail -n1 | sed 's/[[:space:]]#.*$//')
+    cookie_secure=$(sed -n 's/^COOKIE_SECURE=//p' "$ENV_FILE" | tail -n1 | sed 's/[[:space:]]#.*$//')
+    [[ "$app_env" == "production" ]] || die "Public admin access requires APP_ENV=production."
+    case "$cookie_secure" in
+      1|true|yes|on) ;;
+      *) die "Public admin access requires COOKIE_SECURE=1." ;;
+    esac
+  fi
+  set_env_value ADMIN_ACCESS_MODE "$ADMIN_ACCESS_MODE"
+  set_env_value REQUIRE_2FA_ROLES "$roles"
+  set_env_value REQUIRE_TOTP_ENROLLED_LOGIN "$strict"
+  fix_env_perms
+}
+
+check_public_staff_2fa() {
+  [[ "$ADMIN_ACCESS_MODE" == "public" ]] || return 0
+  local missing
+  missing=$(runuser -u "$SVC_USER" -- env APP_DIR="$APP_DIR" ENV_FILE="$ENV_FILE" HOME="$APP_DIR" bash -c '
+    cd "$APP_DIR"
+    set -a
+    . "$ENV_FILE"
+    set +a
+    "$APP_DIR/venv/bin/python" - <<PY
+import os
+import sqlite3
+connection = sqlite3.connect(os.environ["DB_PATH"])
+query = "SELECT COUNT(*) FROM staff WHERE active=1 AND (COALESCE(totp_enabled,0)!=1 OR totp_secret IS NULL OR length(totp_secret)=0)"
+print(connection.execute(query).fetchone()[0])
+connection.close()
+PY
+  ')
+  [[ "$missing" =~ ^[0-9]+$ ]] || die "Could not verify staff two-factor enrollment; public access was not enabled."
+  [[ "$missing" == "0" ]] || die "Public admin access refused: $missing active staff account(s) have not enrolled TOTP. Keep ADMIN_ACCESS_MODE=allowlist, let every active staff member enable two-step sign-in from a trusted IP, then run the installer again with ADMIN_ACCESS_MODE=public."
+}
+
 write_env() {
   if [[ -f $ENV_FILE ]]; then note "Keeping the existing $ENV_FILE (keys are NOT regenerated)."; return; fi
-  local sk mk
+  local sk mk roles strict
+  roles=owner,manager
+  strict=0
+  case "$ADMIN_ACCESS_MODE" in
+    public)
+      roles=owner,manager,cashier,support
+      strict=1
+      ;;
+  esac
   sk=$("$APP_DIR/venv/bin/python" -c 'import secrets; print(secrets.token_urlsafe(48))')
   mk=$("$APP_DIR/venv/bin/python" -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')
   ( umask 077
@@ -163,12 +248,14 @@ BACKUP_DIR=$DATA_DIR/backups
 PUBLIC_BASE_URL=https://$PORTAL
 COOKIE_SECURE=1
 TRUSTED_PROXY_HOPS=1
+ADMIN_ACCESS_MODE=$ADMIN_ACCESS_MODE
 TIMEZONE=Asia/Tehran
 CURRENCY=IRT
 POLL_INTERVAL=15
 INTERNET_PROBES=1.1.1.1:443,8.8.8.8:53
 # Staff roles that MUST use two-step sign-in (TOTP). Each of them is sent to the 2FA setup page at the next sign-in. Empty = nobody is forced.
-REQUIRE_2FA_ROLES=owner,manager
+REQUIRE_2FA_ROLES=$roles
+REQUIRE_TOTP_ENROLLED_LOGIN=$strict
 # Online payment is OFF until you set both lines below (get the merchant code from Zarinpal):
 # PAYMENT_GATEWAY=zarinpal
 # ZARINPAL_MERCHANT_ID=
@@ -222,19 +309,31 @@ install_services() {
 
 write_nginx() {
   local f="$NGINX_AVAIL/wifiyar"
+  local admin_access_mode=${ADMIN_ACCESS_MODE:-allowlist}
   mkdir -p "$NGINX_AVAIL" "$NGINX_ENABLED"
-  # /admin (staff panel) is reachable only from localhost, the WireGuard tunnel network and ADMIN_ALLOW (comma separated IPs/CIDRs of an office / home that guests cannot use; never the cafe's own public IP).
   valid_ipv4 "$SERVER_TUN_IP" || die "SERVER_TUN_IP='$SERVER_TUN_IP' is not an IPv4 address"
-  local allow_lines="    allow 127.0.0.1;"$'\n'"    allow ${SERVER_TUN_IP%.*}.0/24;"$'\n'
-  local a; for a in ${ADMIN_ALLOW//,/ }; do
-    # only an IPv4 address or an IPv4/CIDR may reach the nginx config: a typo here would otherwise break "nginx -t" (or open /admin) later
-    valid_ipv4 "${a%%/*}" && { [[ $a != */* ]] || [[ ${a#*/} =~ ^([0-9]|[12][0-9]|3[0-2])$ ]]; } || die "ADMIN_ALLOW entry '$a' is not an IPv4 address or IPv4/CIDR (example: ADMIN_ALLOW=203.0.113.7,198.51.100.0/24)"
-    allow_lines+="    allow $a;"$'\n'
-  done
+  local allow_lines="" access_rules=""
+  if [[ "$admin_access_mode" == "allowlist" ]]; then
+    allow_lines="    allow 127.0.0.1;"$'\n'"    allow ${SERVER_TUN_IP%.*}.0/24;"$'\n'
+    local a
+    for a in ${ADMIN_ALLOW//,/ }; do
+      valid_ipv4 "${a%%/*}" && { [[ $a != */* ]] || [[ ${a#*/} =~ ^([0-9]|[12][0-9]|3[0-2])$ ]]; } ||
+        die "ADMIN_ALLOW entry '$a' is not an IPv4 address or IPv4/CIDR (example: ADMIN_ALLOW=203.0.113.7,198.51.100.0/24)"
+      allow_lines+="    allow $a;"$'\n'
+    done
+    access_rules="$allow_lines    deny all;"$'\n'
+  fi
+
   local proxy_conf=$'    proxy_pass http://127.0.0.1:8000;\n    proxy_set_header Host $host;\n    proxy_set_header X-Forwarded-For $remote_addr;\n    proxy_set_header X-Forwarded-Proto $scheme;\n'
-  # The access log of the portal never contains the query string: a guest's phone number travels in ?phone= on a few public GET endpoints.
+  local login_rate_rules=$'    limit_req zone=wifiyar_staff_login burst=30 nodelay;\n    limit_req_status 429;\n'
+  local admin_login_block api_login_block
+  admin_login_block=$(printf '  location = /admin/login {\n%s%s%s  }\n' "$access_rules" "$login_rate_rules" "$proxy_conf")
+  api_login_block=$(printf '  location = /api/v1/auth/login {\n%s%s%s  }\n' "$access_rules" "$login_rate_rules" "$proxy_conf")
+
   cat > "$f" <<EOF
 # Generated by install-server.sh. Certbot adds the HTTPS parts below.
+# App-level rate limits are also active; this Nginx limit is an additional login burst control.
+limit_req_zone \$binary_remote_addr zone=wifiyar_staff_login:10m rate=60r/m;
 log_format wifiyar_noquery '\$remote_addr - [\$time_local] "\$request_method \$uri" \$status \$body_bytes_sent "\$http_user_agent"';
 server {
   listen 80;
@@ -242,14 +341,12 @@ server {
   client_max_body_size 1m;
   access_log /var/log/nginx/wifiyar.access.log wifiyar_noquery;
   location /static/ { alias $APP_DIR/wifiyar/web/static/; expires 7d; }
-  location /admin {
-${allow_lines}    deny all;
-${proxy_conf}  }
-  # Staff sign-in through the JSON API gives the same full staff session as /admin/login, so it is limited to the same addresses.
-  # (Customers and the website use /api/v1/customer/*, /api/v1/public/* and API keys: those stay open.)
+  # Login endpoints have an extra per-source throttle. Public mode still requires an enrolled TOTP for every active staff account.
+${admin_login_block}  location /admin {
+${access_rules}${proxy_conf}  }
+${api_login_block}  # Staff sign-in through the JSON API has the same restriction as the HTML panel.
   location /api/v1/auth/ {
-${allow_lines}    deny all;
-${proxy_conf}  }
+${access_rules}${proxy_conf}  }
   location / {
 ${proxy_conf}  }
 }
@@ -305,6 +402,15 @@ final_report() {
   if curl -fsS --max-time 8 http://127.0.0.1:8000/health >/dev/null 2>&1; then note "Web service answers on 127.0.0.1:8000"; else warn "The web service did not answer yet: journalctl -u wifiyar-web -n 50"; fi
   systemctl is-active --quiet wifiyar-worker && note "Worker is running" || warn "Worker is not running: journalctl -u wifiyar-worker -n 50"
   note "Panel:  $scheme://$PORTAL/admin/login"
+  note "Staff admin access mode: $ADMIN_ACCESS_MODE"
+  case "$ADMIN_ACCESS_MODE" in
+    public)
+      note "Staff login is internet-reachable; all active staff must already have TOTP enabled."
+      ;;
+    *)
+      note "Staff login is restricted to localhost, the WireGuard subnet and ADMIN_ALLOW addresses."
+      ;;
+  esac
   [[ -n $SITE ]] && note "Site:   $scheme://$SITE"
   cat <<EOF
 
@@ -323,6 +429,7 @@ main() {
   parse_args "$@"
   [[ $EUID -eq 0 ]] || die "Run as root:  sudo bash deploy/install-server.sh"
   command -v apt-get >/dev/null || die "This installer supports Ubuntu/Debian (apt) only."
+  select_admin_access_mode
   trap 'printf "\n\033[1;31mFailed near line %s: %s\033[0m\nFix the cause and run the script again - it is safe to re-run.\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
   collect_inputs
   say "Checking DNS";               check_dns
@@ -330,9 +437,10 @@ main() {
   say "Creating the service user";  create_user
   say "Copying the application";    deploy_code
   say "Python environment";         setup_venv
-  say "Settings and secret keys";   write_env; fix_env_perms
+  say "Settings and secret keys";   write_env; configure_admin_access_env
   say "Website config";             patch_site
   say "Database";                   init_db; create_owner
+  say "Public-access security gate"; check_public_staff_2fa
   say "Services";                   install_services
   say "Web server (nginx)";         write_nginx; enable_nginx
   say "HTTPS certificate";          get_cert
