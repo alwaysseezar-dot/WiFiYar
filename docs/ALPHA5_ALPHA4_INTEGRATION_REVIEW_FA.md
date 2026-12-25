@@ -1,5 +1,7 @@
 # گزارش یکپارچه‌سازی آلفا ۵ و اصلاح‌های آلفا ۴
 
+> **سند تاریخی:** شمارهٔ نسخهٔ `alpha-4.0.1` و نتایج CI که در بخش‌های زیر آمده‌اند، وضعیت commitهای همان تاریخ را توصیف می‌کنند. نسخهٔ کاری فعلی `alpha-6.0.1` است؛ مرجع جاری [CHANGELOG_ALPHA_6_0_1_FA.md](../CHANGELOG_ALPHA_6_0_1_FA.md)، [STATUS.md](../STATUS.md) و [فهرست نسخه‌ها](RELEASES_INDEX_FA.md) است.
+
 ## مبنا
 - مبنای رابط کاربری و پورتال: WiFiYar-alpha-5-portal.zip از شاخهٔ main.
 - مبنای اصلاح‌های ایمنی: WiFiYar-alpha-4-seating-fixes.zip از شاخهٔ main.

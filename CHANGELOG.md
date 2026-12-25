@@ -1,20 +1,31 @@
 # Changelog
 
-## [Unreleased] - 2026-12-25
+## [Unreleased]
+
+## [alpha-6.0.1] - 2026-12-25
 
 ### Added
-- Added a controlled RouterOS upgrade policy for the hAP ax³ deployment: Stable-only initial installation, no unattended upgrades, encrypted backups, manual acceptance, and a documented recovery path.
-- Extended the guided self-test with read-only checks for update-channel security, scheduled package installs, CMR upgrade rules, auto-install packages, and RouterBOOT firmware status.
-- Added backend occupancy invariants: force=True cannot double-assign an active whole-only room/table or exceed shared-space capacity, including the floor-map endpoint.
-- Added regression tests for occupied rooms, whole-only resources, shared-space over-capacity, concurrent cashier attempts, and the floor route.
-- Removed the production RouterOS legacy MD5 challenge-response fallback; API login support is explicitly limited to RouterOS 6.43+.
+- Enforce transactional whole-room occupancy and shared-space capacity invariants, including the cashier floor-map endpoint.
+- Add a controlled RouterOS upgrade policy for the hAP ax³ target: Stable-only initial installation, no unattended upgrades, encrypted backups, manual acceptance, and documented recovery.
+- Extend the guided self-test with read-only checks for update-channel security, scheduled package installs, CMR upgrade rules, auto-install packages, and RouterBOOT firmware status.
+- Add a source-package build and archive-security verification job to the Alpha 6 GitHub Actions workflow.
 
 ### Changed
-- Clarified that force applies only to soft future-reservation warnings, never current physical occupancy or hard capacity.
-- Corrected Cafe Pi hero image instructions: the current page uses the existing local img/logo.webp fallback; a real cafe.jpg is optional and has not been supplied.
+- Clarify in the cashier and floor-map interfaces that override applies only to future-reservation warnings, never current occupancy or physical capacity.
+- Document the existing local `img/logo.webp` hero fallback; the optional real `cafe.jpg` asset has not been supplied.
+
+### Fixed
+- Align floor occupancy tests with the current Cafe Pi seed resource codes.
+- Align the room-occupancy assertion with the enforced occupied-room invariant.
+- Fix a test import line that exceeded the repository's 110-character style limit.
+
+### Security
+- Remove the production RouterOS legacy MD5 challenge-response fallback. RouterOS API login support is explicitly limited to RouterOS 6.43+; use API-SSL with certificate validation/pinning or a secure tunnel.
 
 ### Notes
-- This work is on the isolated `alpha_6_routeros_upgrade_governance` preparation branch. The application version string was not changed; this is not an official Alpha 6 release.
+- Application version metadata is now `alpha-6.0.1`.
+- Real-router, payment-gateway, printer, and production-site acceptance are deliberately deferred to a later hardware/pilot alpha; they are tracked in `STATUS.md` and `docs/HARDWARE_ACCEPTANCE_FA.md`.
+- This branch build does not create a Git tag, GitHub Release, merge to `main`, or deployment.
 
 All notable project changes are documented here. Historical Alpha notes remain in their corresponding `CHANGELOG_ALPHA_*_FA.md` files.
 
