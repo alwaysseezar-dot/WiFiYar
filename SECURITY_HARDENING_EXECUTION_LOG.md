@@ -5,7 +5,10 @@
 - Base branch: `alpha_6_routeros_upgrade_governance`
 - Base commit: `d007946a511c22b967d58f69e88de598d312ddd9`
 - `main`: not modified
-- `wifiyar/selftest.py`: must remain unchanged
+- `wifiyar/selftest.py`: unchanged (verified against the base snapshot)
+- Application remediation commit: `39e526631eb99b15cf0623cd30e47dd917695f2c`
+- CI/workflow updates: `d34ac412e6768824805f78bde520557c4dcf5f95` (Alpha 6 validation and branch trigger), `b08bbfee93dfe193fd98ae70db7f61dfc0eeb16d` (Alpha 5 pins), `92fde1230dfc967d72bfdce361a45687cfd12933` (source-extraction pin)
+- Current branch HEAD before this ledger update: `92fde1230dfc967d72bfdce361a45687cfd12933`
 
 ## Issue ledger
 
@@ -35,4 +38,11 @@
 
 ## Commit and workflow evidence
 
-This ledger is updated again after the source patch commit and CI results. Do not treat prepared files, a patch, or a queued workflow as committed or passed.
+- Verified payload staging by GitHub Actions artifact checks: all seven patch chunks matched the locally generated payload byte-for-byte (41,920 characters).
+- The exact-source patch passed `git apply --check` on GitHub Actions and the application commit was pushed to this isolated branch.
+- Workflow files were updated separately through the GitHub repository connection because the temporary Actions token intentionally had no permission to push workflow-file changes.
+- The overlapping CI run on the Alpha 6 branch was cancelled by the workflow's concurrency policy while successive workflow-file updates were being made. Treat it as neither a pass nor a test failure.
+- A fresh full CI run must be evaluated against the final branch HEAD after this ledger update. No earlier run is accepted as evidence for this final HEAD.
+- The Android pins branch `android_alpha_0_2_security_pins` passed its Android Alpha workflow on commit `b3807976fb9a0eb27f69b05b81a91eb430c1af8b` (run `51787976120`).
+
+Do not treat a queued or cancelled workflow as passed. Do not treat the scrypt parameters, target-VPS benchmark, or any physical hardware acceptance as completed.
