@@ -123,6 +123,8 @@ jobs:
           git add -A
           git status --short
           git commit -m "feat: integrate Alpha 4 seating safety into Alpha 5 portal"
+          git fetch origin "${GITHUB_REF_NAME}"
+          git rebase "origin/${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
           echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
