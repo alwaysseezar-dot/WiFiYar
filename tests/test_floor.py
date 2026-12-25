@@ -50,17 +50,11 @@ class TestFloor(unittest.TestCase):
                 {"resource": rid, "people": "1", "planned": "60", "idem": key, "force": "1"}
             )
         self.assertEqual(
-            db.execute(
-                "SELECT COUNT(*) FROM seat_sessions WHERE resource_id=? AND status='active'",
-                (rid,)
-            ).fetchone()[0],
+            db.execute("SELECT COUNT(*) FROM seat_sessions WHERE resource_id=? AND status='active'", (rid,)).fetchone()[0],
             1,
             "the UI force flag cannot bypass the backend's physical room occupancy invariant"
         )
-        self.assertEqual(
-            db.execute("SELECT COUNT(*) FROM seat_sessions WHERE resource_id=?", (rid,)).fetchone()[0],
-            1
-        )
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM seat_sessions WHERE resource_id=?", (rid,)).fetchone()[0], 1)
 
     def test_unpaid_hall_order_is_marked_in_the_kitchen_and_cancels_without_a_refund(self):
         c, db = self.e.client(), self.e.conn

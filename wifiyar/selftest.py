@@ -768,7 +768,9 @@ def sec1(ctx):
         wifi_rows, wifi_error = ctx.rows("/interface/wifi/print")
         package_rows, package_error = ctx.rows("/system/package/print")
         if wifi_rows is None or package_rows is None:
-            detail = "Wi-Fi interfaces: " + str(wifi_error or "readable") + "; packages: " + str(package_error or "readable")
+            detail = "Wi-Fi interfaces: " + str(
+                wifi_error or "readable"
+            ) + "; packages: " + str(package_error or "readable")
             status = "warn"
             hint = "Check read permissions and confirm wifi-qcom plus both hAP ax³ radios are present in Winbox."
         else:
