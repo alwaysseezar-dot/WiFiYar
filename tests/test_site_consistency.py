@@ -160,8 +160,8 @@ class TestConsistency(Base):
         )
 
     def test_subscribers_are_told_once_per_change(self):
-        self.e.cfg.WEBHOOK_ALLOW_PRIVATE = True        # the test endpoint is on 127.0.0.1 (worker config) ...
-        self.e.app.extensions["wy"].cfg.WEBHOOK_ALLOW_PRIVATE = True        # ... and the web app config
+        self.e.cfg.WEBHOOK_PRIVATE_ALLOWLIST = ["127.0.0.1"]
+        self.e.app.extensions["wy"].cfg.WEBHOOK_PRIVATE_ALLOWLIST = ["127.0.0.1"]
         self.o.jpost(
             "/api/v1/webhooks", {"name": "site", "url": "http://127.0.0.1:9/hook", "events": "config.changed"}
         )
