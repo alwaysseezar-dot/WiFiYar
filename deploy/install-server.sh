@@ -421,9 +421,9 @@ EOF
 
 main() {
   parse_args "$@"
-  select_admin_access_mode
   [[ $EUID -eq 0 ]] || die "Run as root:  sudo bash deploy/install-server.sh"
   command -v apt-get >/dev/null || die "This installer supports Ubuntu/Debian (apt) only."
+  select_admin_access_mode
   trap 'printf "\n\033[1;31mFailed near line %s: %s\033[0m\nFix the cause and run the script again - it is safe to re-run.\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
   collect_inputs
   say "Checking DNS";               check_dns
