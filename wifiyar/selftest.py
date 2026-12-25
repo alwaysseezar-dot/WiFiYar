@@ -587,7 +587,7 @@ def _check_routeros_update_policy(ctx, res, files, files_error, section):
         unverified.append("CMR upgrade jobs")
     else:
         active_job_states = (
-            "scheduled", "queued", "queued (busy)", "waiting devices", "version check", "processing"
+            "scheduled", "queued", "queued (busy)", "waiting devices", "waiting for devices", "version check", "processing"
         )
         for row in cmr_jobs:
             state = str(row.get("state", "")).strip().lower()
