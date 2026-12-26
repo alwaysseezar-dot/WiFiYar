@@ -163,7 +163,7 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
         self.staff("branch-cashier")
         p = self.page
 
-        for label, width in (("mobile-360", 360), ("desktop-1440", 1440)):
+        for label, width in (("mobile-320", 320), ("mobile-360", 360), ("desktop-1440", 1440)):
             p.set_viewport_size({"width": width, "height": 900})
             p.goto(f"{self.base}/admin/")
             banner = p.locator('[role="alert"]')
@@ -363,7 +363,7 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
     def test_pos_shortcuts_only_move_focus_and_never_submit(self):
         self.staff("cash")
         p = self.page
-        for label, width in (("mobile-360", 360), ("desktop-1440", 1440)):
+        for label, width in (("mobile-320", 320), ("mobile-360", 360), ("desktop-1440", 1440)):
             p.set_viewport_size({"width": width, "height": 900})
             p.goto(f"{self.base}/admin/pos")
             metrics = self.capture_visual(p, f"pos-shortcuts-{label}.png")
