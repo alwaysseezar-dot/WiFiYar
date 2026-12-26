@@ -20,6 +20,21 @@ class WorkerSystemdProgressTests(unittest.TestCase):
         ).fetchone()
         self.assertEqual(row["status"], "ok")
         self.assertEqual(json.loads(row["detail"])["step"], "test_step")
+        marker = self.env.dir + "/.wifiyar-worker-progress.json"
+        with open(marker, encoding="utf-8") as stream:
+            self.assertEqual(json.load(stream)["step"], "test_step")
+        notify.assert_called_once_with("WATCHDOG=1")
+
+    def test_progress_callbacks_can_update_marker_without_writing_sqlite(self):
+        before = self.env.conn.execute(
+            "SELECT detail FROM health_state WHERE component='worker'"
+        ).fetchone()["detail"]
+        with mock.patch("wifiyar.worker.systemd_notify.notify") as notify:
+            self.env.worker._progress("long_backup", persist=False)
+        after = self.env.conn.execute(
+            "SELECT detail FROM health_state WHERE component='worker'"
+        ).fetchone()["detail"]
+        self.assertEqual(after, before)
         notify.assert_called_once_with("WATCHDOG=1")
 
     def test_worker_does_not_feed_watchdog_when_heartbeat_write_fails(self):
