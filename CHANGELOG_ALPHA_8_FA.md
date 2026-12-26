@@ -2,15 +2,15 @@
 
 **شاخهٔ کاری:** `alpha_8_operational_reliability_release-2026-12-26`
 **تاریخ شروع:** ۲۰۲۶-۱۲-۲۶
-**وضعیت فعلی (۲۰۲۶-۱۲-۲۷):** PR #19 به شاخهٔ محافظت‌شدهٔ `main` باز است و هنوز ادغام نشده؛ head فعلی طبق metadata GitHub برابر `00abf40ba4ff15e3b87652e9a37b304f910d9fea` است. آخرین commit محصول/تست `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf` است و commitهای بعدی فقط مستنداتی‌اند. Tag، GitHub Release یا deployment ایجاد نشده است.
+**وضعیت فعلی (۲۰۲۶-۱۲-۲۷):** PR #19 به شاخهٔ محافظت‌شدهٔ `main` باز است و هنوز ادغام نشده است. آخرین head مستنداتی که سه check مربوط به PR روی آن موفق شدند `00abf40ba4ff15e3b87652e9a37b304f910d9fea` و آخرین commit محصول/تست `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf` است؛ head جاری را از metadata خود PR بخوانید. Tag، GitHub Release یا deployment ایجاد نشده است.
 
 ## به‌روزرسانی وضعیت و پذیرش — ۲۰۲۶-۱۲-۲۷
 
 - شاخهٔ کاری: `alpha_8_operational_reliability_release-2026-12-26`؛ مقصد PR #19 اکنون `main` محافظت‌شده است. PR هنوز باز و ادغام‌نشده است.
-- head فعلی PR طبق metadata GitHub: `00abf40ba4ff15e3b87652e9a37b304f910d9fea`؛ آخرین commit محصول/تست: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`؛ مبنای main هنگام همگام‌سازی: `c81c82b4871e04d9a4f1f3933b08df3a94a66af7`.
+- آخرین head مستنداتی با CI سبز: `00abf40ba4ff15e3b87652e9a37b304f910d9fea`؛ آخرین commit محصول/تست: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`؛ head جاری PR را از metadata GitHub بخوانید. مبنای main هنگام همگام‌سازی: `c81c82b4871e04d9a4f1f3933b08df3a94a66af7`.
 - تست‌های Worker warning و POS shortcuts صریحاً عرض ۳۲۰ پیکسل را نیز بررسی می‌کنند؛ به‌همراه ۳۶۰ و ۱۴۴۰ پیکسل. seating sounds از قبل هر سه اندازه را پوشش می‌داد.
 - workflow Alpha 8 برای PR به `main` و push به `main` تنظیم شده؛ push روی feature branch دیگر اجرای تکراری جدا از PR ایجاد نمی‌کند و تغییرات browser-test در path filter پوشش داده شده‌اند.
-- CI exact-head روی head فعلی PR، run `52019653070`: ۱۰۰ تست هدفمند، ۷ تست style/reference، تست‌های مرورگر و benchmark موفق شدند.
+- CI روی آخرین head مستنداتیِ تأییدشده، run `52019653070`: ۱۰۰ تست هدفمند، ۷ تست style/reference، تست‌های مرورگر و benchmark موفق شدند.
 - benchmark ۷۰ دستگاه و یک IP مبدأ: ۰ خطای 5xx/network، ۰ پاسخ 429 و aggregate p95=۰٫۶۷s در اجرای مجدد موفق. اجرای اول روی همان SHA p95=۲٫۲۹s و fail بود؛ آستانهٔ ۲s تغییر نکرد و retry روی همان SHA موفق شد.
 - branch guard `52019653079` و focused recovery `52019653137` روی head فعلی PR موفق شدند؛ اجرای قبلی `52018510377` و `52018510329` نیز روی commit محصول/تست موفق بود.
 - artifact جدید: https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52018510312/artifacts/17938898515
