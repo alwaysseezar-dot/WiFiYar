@@ -263,7 +263,7 @@ class TestInstallerUnderStrictMode(unittest.TestCase):
             fn=$(sed -n '/^write_nginx()/,/^enable_nginx()/p' deploy/install-server.sh | sed '$d'); eval "$fn"
             T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
             NGINX_AVAIL=$T/a; NGINX_ENABLED=$T/e; ACME_ROOT=$T/acme
-            CERT_OK=0
+            CERT_OK=1
             APP_DIR=/opt/x; PORTAL=p.example.ir; SITE=
             write_nginx; cat $T/a/wifiyar''')
         return subprocess.run(["bash", "-c", script], capture_output=True, text=True)
