@@ -100,41 +100,59 @@
 - **موارد مانده:** پذیرش VPS و systemd واقعی، hAP ax³/RouterOS Stable و Wi-Fi، درگاه زرین‌پال عملیاتی، چاپگر و restore روی ماشین دوم. عکس گالری، تلفن عمومی و متن نهایی قوانین نیز ورودی مالک می‌خواهند.
 - **ملاک تکمیل نرم‌افزاری:** اجرای متمرکز `51996351697` و full matrix `51996736412` هر دو روی commit `2252e423089d05cc8b1172850bdb415a02523c5b` موفق‌اند؛ ۸/۸ job کامل سبز، formatter/static تمیز و artifact تصاویر بازبینی‌شده است. پذیرش سخت‌افزاری همچنان مرحلهٔ آتی است؛ این شاخه هنوز release یا production-ready نیست.
 
-### alpha-8 🔧 — قابلیت اطمینان عملیاتی و گردش کار صندوقدار (PR #19 همگام‌شده با main)
+### alpha-8 🔧 — قابلیت اطمینان عملیاتی و گردش کار صندوقدار
 
-**وضعیت PR و مبنا**
-- PR [#19](https://github.com/alwaysseezar-dot/WiFiYar/pull/19) همچنان باز و ادغام‌نشده است و مقصد آن `main` محافظت‌شده است؛ کار Android جداست.
-- شاخهٔ Alpha 8 با یک merge commit واقعی با `main` همگام شده است؛ commit فعلی main در زمان همگام‌سازی `329ed074908b1dd9d0e0bff111f0861d962e9749` به‌عنوان parent دوم ثبت شده و درخت نهایی تغییرات مستنداتی main را حفظ می‌کند.
-- این همگام‌سازی فقط نسبت به همان SHA انجام شده است؛ اگر main پیش از ادغام دوباره جلو برود، مقایسه باید مجدداً انجام شود.
-- آخرین head پیش از همگام‌سازی: `6c6ecb1d211fa3e51dbdb998c0564c4e1b9145d2`. آخرین commit محصول/تست Alpha 8: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`؛ تغییرات انتهایی شاخه عمدتاً مستنداتی بودند.
-- شواهد CI پیش از همگام‌سازی در بخش بعد آمده‌اند؛ اجرای مجدد روی head همگام‌شده باید سبز شود تا آن head قابل merge باشد.
+**هدف و مرز پذیرش Alpha**
+- هدف Alpha 8 تحویل نرم‌افزار قابل‌آزمون و قابل‌اتکا با پوشش گستردهٔ شبیه‌سازی سخت‌افزار و زیرساخت است؛ تجهیزات فیزیکی شرط عبور از gate آلفا نیستند.
+- آزمون روتر واقعی، Wi-Fi و captive-portal گوشی‌ها، VPS واقعی، پرداخت بیرونی، driver/کاغذ چاپگر، ISP و restore از مقصد بیرونی به برنامهٔ Beta منتقل می‌شوند.
+- شبیه‌سازها برای پذیرش رفتار نرم‌افزار جای سخت‌افزار را می‌گیرند، اما ادعای سازگاری فیزیکی یا production-ready بودن ایجاد نمی‌کنند.
+- PR [#19](https://github.com/alwaysseezar-dot/WiFiYar/pull/19) کاندیدای ادغام Alpha 8 به `main` محافظت‌شده است؛ Android جدا باقی می‌ماند.
 
-**تکمیل‌شده و آزموده‌شده**
+**شبیه‌سازی‌های مورد استفاده در gate آلفا**
+- MikroTik/RouterOS: `tests/support/fake_routeros.py` یک سرور محلی با پروتکل باینری RouterOS API، TLS/fingerprint، hotspot user/profile/session، محدودیت زمان/حجم/دستگاه، traffic counter، reboot و outage ارائه می‌دهد. آزمون‌های adapter و journey در `test_units`، `test_routeros_limits`، `test_router_update`، `test_selftest*`، `test_waiting_connect` و `test_e2e_journeys` اجرا می‌شوند.
+- پرداخت: `tests/support/fake_zarinpal.py` یک HTTP server محلی با endpointهای Zarinpal v4، request/verify/unVerified، خطاهای provider، timeout و پاسخ دیرهنگام می‌دهد؛ آزمون‌ها از adapter واقعی برنامه عبور می‌کنند.
+- چاپ: Chromium و Playwright رفتار صفحهٔ برچسب، iframe و فراخوانی print را شبیه‌سازی می‌کنند؛ درایور یا برش کاغذ چاپگر فیزیکی را تأیید نمی‌کنند.
+- VPS/زیرساخت: تست‌های watchdog، liveness، supervisor، worker heartbeat، DNS/TCP outage، ENOSPC، فشار محدود CPU/RAM، clock skew، certificate policy و backoff اجرا می‌شوند.
+- بازیابی: بکاپ در دیتابیس مقصد جدا روی runner restore می‌شود؛ safety backup، audit chain و تشخیص tampering بررسی می‌شوند. این آزمایش ماشین دوم یا فضای ابری واقعی نیست.
+- بار: workflow عملیاتی Alpha 8، ۷۰ کلاینت مجازی با یک source IP را روی Gunicorn محلی می‌آزماید؛ این معادل ۷۰ گوشی متصل به اکسس‌پوینت واقعی نیست.
+
+**ملاک عبور Alpha 8**
+- همهٔ jobهای workflow اختصاصی `alpha8-simulated-hardware.yml` روی همان SHA موفق باشند.
+- workflow عملیاتی Alpha 8 شامل تست‌های هدفمند، browser/POS، screenshot evidence و benchmark هفتاد کلاینت موفق باشد.
+- branch guard و focused recovery/self-test موفق باشند؛ نتیجه‌ها باید به SHA دقیق PR نسبت داده شوند.
+- `reflow --check`، `check_code.py` و تست‌های سبک مربوط موفق باشند و هیچ یافتهٔ بحرانی/بالا حل‌نشده نماند.
+- گزارش پذیرش، سناریوهای پوشش‌داده‌شده، محدودیت‌های شبیه‌ساز و موارد Beta را صریح ثبت کند.
+
+**قابلیت‌های محصولی تکمیل‌شده در این batch**
 - helper مشترک CSP payment origin، timezone و branch-scope؛ helperهای با رفتار متفاوت عمداً ادغام نشدند.
 - هشدار Worker برای صندوقدار، میان‌برهای focus-only در POS و صدای ورود/خروج صندلی به‌صورت opt-in.
-- تمرین restore بین دو دیتابیس مستقل روی runner با safety backup و تشخیص backup دست‌کاری‌شده؛ این آزمون remote/offsite یا ماشین فیزیکی دوم نیست.
-- تست‌های ۳۲۰/۳۶۰/۱۴۴۰ پیکسل برای بخش‌های Worker/POS/seating.
-- benchmark با ۷۰ مشتری مجازی از یک IP مبدأ؛ اجرای نخست p95=۲٫۲۹s و FAIL، retry روی همان SHA با p95=۰٫۶۷s و PASS؛ آستانهٔ ۲s تغییر نکرد.
+- benchmark هم‌راستا با فرمان Gunicorn سرویس و شواهد responsive در ۳۲۰/۳۶۰/۱۴۴۰ پیکسل.
 
-**آخرین شواهد CI موفق پیش از همگام‌سازی ✅**
-- Alpha 8 operational checks [run 52021518386](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52021518386): موفق؛ ۱۰۰ تست هدفمند Python، ۷ تست style/reference، browser tests و benchmark پاس شدند.
-- Alpha 7.2 branch guard [run 52021518365](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52021518365): موفق.
-- focused self-test/recovery [run 52021518318](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52021518318): موفق.
-- این نتایج به head قبلی تعلق دارند، نه خودکار به merge commit جدید. نتیجهٔ اجرای مجدد روی head همگام‌شده باید جداگانه بررسی شود؛ نتیجهٔ full matrix آلفای ۷.۲ نیز full-suite آلفای ۸ نیست.
+**موارد نرم‌افزاری باقی‌مانده در Alpha**
+- ممیزی دسترس‌پذیری و RTL (screen reader، contrast، keyboard، تاریخ شمسی و اندازه‌های نمایش بیشتر).
+- انتخاب و پیاده‌سازی OTP فقط در صورتی که مالک آن را جزو دامنهٔ نسخهٔ نرم‌افزاری Alpha تأیید کند؛ اتصال به سرویس پیامک واقعی و credentialها فعلاً gate این PR نیست.
+- هر نقص نرم‌افزاری که شبیه‌سازها یا بازبینی کد آشکار کنند باید پیش از بسته‌شدن Alpha اصلاح شود.
 
-**موارد باقی‌مانده**
-- OTP: انتخاب provider و credential نیازمند تصمیم مالک است.
-- remote/offsite backup و restore واقعی از مقصد بیرونی/ماشین دوم.
-- ممیزی دسترس‌پذیری/RTL کامل (screen reader، contrast، keyboard، تاریخ شمسی و بازبینی اندازه‌های بیشتر).
-- VPS واقعی، پایش بیرونی، روتر/Wi-Fi، پرداخت live، چاپگر/حسابداری و ISP.
+Alpha 8 پس از سبزشدن gateهای شبیه‌سازی‌شده می‌تواند به‌عنوان **نسخهٔ نرم‌افزاری Alpha** ادغام شود؛ ادغام به معنی پذیرش سخت‌افزاری، اجازهٔ بهره‌برداری عمومی، Beta یا production-ready بودن نیست.
 
-Alpha 8 از نظر تست‌های نرم‌افزاری ثبت‌شده روی commit مشخص، CI هدفمند سبز دارد؛ اما این همگام‌سازی به معنی تکمیل موارد باز، پذیرش فیزیکی، production-ready یا انتشار نیست. PR #19 تا موفقیت بررسی‌های head جدید و بازبینی نهایی ادغام نمی‌شود.
-### alpha-9 ⏳ ❓ — پایلوت واقعی
-- نصب روی روتر و درگاه واقعی کافه، چند روز استفادهٔ واقعی، جمع‌آوری مشکلات.
-- **نیاز:** روتر MikroTik، درگاه فعال و چند آزمایشگر.
+### alpha-9 ⏳ — تثبیت نرم‌افزار و تکمیل پذیرش شبیه‌سازی‌شده
+- گسترش سناریوهای مرزی RouterOS، پرداخت، قطع/وصل شبکه، backup/restore، printer-browser و recovery بر اساس یافته‌های Alpha 8.
+- تکمیل ممیزی نرم‌افزاری accessibility/RTL، مرور نقش‌ها و مجوزها، و اجرای full regression/browser/load در milestone نهایی.
+- اجرای نصب/ارتقا و recovery روی runner یا VM آزمایشی؛ هیچ روتر، درگاه live یا چاپگر فیزیکی برای این gate لازم نیست.
+- **ملاک موفقیت:** همهٔ jobهای شبیه‌سازی و regression روی SHA کاندیدا سبز باشند، یافته‌های بحرانی بسته شوند و محدودیت‌های پذیرش در گزارش release ثبت شوند.
 
-### alpha-10 ⏳ — نسخهٔ نهایی آلفا
-- رفع یافته‌های پایلوت، تست کامل (غیرمرورگری + مرورگری + بار)، به‌روزرسانی مستندات و راهنمای نصب، changelog نهایی، بستهٔ نصب.
+### alpha-10 ⏳ — تحویل نهایی نرم‌افزار Alpha
+- freeze کد، نسخه‌بندی و changelog، بستهٔ قابل‌بازتولید، راهنمای نصب/بازیابی و فهرست دقیق قابلیت‌ها و محدودیت‌های شناخته‌شده.
+- آماده‌سازی runbook بتا و ماتریس پذیرش فیزیکی؛ هنوز اجرای واقعی تجهیزات جزو gate آلفا نیست.
+- **ملاک موفقیت:** CI کاندیدای نهایی سبز، بستهٔ انتشار verify شده و handoff مستند برای برنامهٔ Beta.
+
+### برنامهٔ Beta — پذیرش واقعی سخت‌افزار و پایلوت کنترل‌شده
+- MikroTik hAP ax³ با RouterOS 7 Stable، API-SSL/fingerprint، captive portal و رفتار واقعی Wi-Fi روی Android/iOS/Windows.
+- VPS Ubuntu 24.04 واقعی، DNS عمومی، HTTPS/ACME، firewall، systemd restart/watchdog و پایش بیرونی outage.
+- Zarinpal sandbox واقعی و سپس تراکنش live کنترل‌شده، callback واقعی، بازبینی تراکنش مبهم و فرآیند refund.
+- چاپگر حرارتی واقعی: driver، فارسی/RTL، عرض کاغذ، برش، تمام‌شدن کاغذ و reconnect.
+- backup به مقصد remote/ماشین دوم و restore کامل با کلیدهای صحیح؛ آزمون ISP و چند روز پایلوت در محل.
+- **ملاک موفقیت Beta:** هر تست فیزیکی شاهددار و ثبت‌شده باشد؛ هیچ مورد الزامی ردنشده باقی نماند؛ بعد از رفع یافته‌های پایلوت، مالک جداگانه go-live را تأیید کند.
 
 ## ورودی‌هایی که از مالک پروژه لازم است
 | مورد | برای کدام آلفا | وضعیت |
@@ -142,9 +160,9 @@ Alpha 8 از نظر تست‌های نرم‌افزاری ثبت‌شده روی
 | ساعت کاری و موقعیت عمومی کافه | ۷ | ✅ ۱۰:۰۰ تا ۲۲:۳۰ و نشانی عمومی |
 | عکس واقعی گالری، تلفن عمومی، قوانین نهایی و نشانی دقیق | ۷ | ❓ منتظر ورودی/تأیید مالک |
 | لوگو یا سایت مرجع؛ حفظ پالت فعلی؟ | ۴ | ❓ |
-| روتر hAP ax³ و درگاه واقعی برای پایلوت | آلفای سخت‌افزاری/۹ | ⏳ |
-| پذیرش API-SSL، Wi-Fi، captive portal و ثبت نسخهٔ RouterOS | آلفای سخت‌افزاری/۹ | ⏳ |
-| انتخاب سرویس پیامک (OTP) | ۸ | ❓ |
+| روتر hAP ax³، گوشی‌های واقعی و تجهیزات محل | Beta | ⏳ |
+| پذیرش API-SSL، Wi-Fi، captive portal، RouterOS و چاپگر واقعی | Beta | ⏳ |
+| انتخاب سرویس پیامک (OTP) در صورت تأیید دامنه | Alpha اختیاری / Beta integration | ❓ |
 
 ## وضعیت واقعی پس از کارهای طراحی (۴ دی ۱۴۰۵)
 - **alpha-4:** سایت و صفحهٔ منو با برند تازه و لوگو؛ پذیرش نهایی روی گوشی و تبلت واقعی مانده است.

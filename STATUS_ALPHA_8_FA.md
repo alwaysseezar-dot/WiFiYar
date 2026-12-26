@@ -37,11 +37,28 @@
 - اجرای قبلی روی commit محصول/تست، runهای `52018510377` و `52018510329` نیز موفق بودند.
 - اجرای تاریخی baseline Alpha 8، run `52002320808` روی commit قدیمی‌تر `acf49e66dd9759de051ab6c094d51c4aaf0fe256` نیز موفق بود؛ آن نتیجه جایگزین شواهد exact-head بالا نیست.
 
-## موارد باقی‌مانده
-- SMS OTP provider: نیازمند انتخاب مالک، حساب، credential و تصمیم هزینه/مسیر ارسال.
-- remote/offsite backup: نیازمند مقصد بیرونی و credential و آزمون restore از همان مقصد. تست فعلی فقط دیتابیس مقصد مستقل روی runner را پوشش می‌دهد.
-- ممیزی گستردهٔ accessibility/RTL: screen reader، contrast، صفحه‌کلید، تاریخ شمسی و بازبینی بیشتر اندازه‌های نمایش؛ آزمون ۳۲۰ پیکسل فقط بخشی از این کار است.
-- VPS واقعی، پایش بیرونی outage کامل VPS، MikroTik hAP ax³/RouterOS/Wi-Fi، درگاه پرداخت live، printer/accounting و ISP در پذیرش بیرونی/فیزیکی باقی‌اند.
+## دروازهٔ پذیرش Alpha با شبیه‌سازی سخت‌افزار
+
+- Alpha نیازی به روتر، VPS، درگاه، چاپگر یا ISP فیزیکی ندارد؛ پذیرش این تجهیزات به برنامهٔ Beta منتقل شده است.
+- شبیه‌ساز RouterOS از مسیر پروتکل باینری واقعی و adapter برنامه استفاده می‌کند: `tests/support/fake_routeros.py`.
+- شبیه‌ساز Zarinpal یک HTTP server محلی با endpointهای v4 است و adapter واقعی پرداخت را exercise می‌کند: `tests/support/fake_zarinpal.py`.
+- چاپ برچسب در Chromium/Playwright با intercept کردن رفتار print آزموده می‌شود؛ درایور و کاغذ فیزیکی پوشش داده نمی‌شوند.
+- آزمون‌های DNS/TCP، ENOSPC، فشار محدود CPU/RAM، clock skew، گواهی، restart/backoff، watchdog و backup روی runner در سطح شبیه‌سازی اجرا می‌شوند.
+- restore بین دیتابیس‌های مستقل روی runner، safety copy و tamper detection را می‌سنجد؛ مقصد remote/ماشین دوم را اثبات نمی‌کند.
+- workflow جدید `.github/workflows/alpha8-simulated-hardware.yml` این مجموعه را در jobهای مستقل RouterOS، payment، infrastructure/recovery و browser-printer اجرا می‌کند.
+- workflow عملیاتی Alpha 8 همچنان browser/UI و benchmark هفتاد کلاینت را بررسی می‌کند؛ هر دو workflow باید روی همان commit کاندیدا سبز باشند.
+
+## موارد باقی‌مانده در Alpha
+- ممیزی کامل accessibility/RTL شامل screen reader، contrast، صفحه‌کلید، تاریخ شمسی و اندازه‌های بیشتر.
+- یافته‌های نرم‌افزاری شناسایی‌شده در اجرای شبیه‌سازها و بازبینی نهایی.
+- OTP واقعی فقط در صورت تأیید مالک به دامنهٔ Alpha اضافه می‌شود؛ اتصال سرویس پیامک واقعی فعلاً شرط merge نیست.
+
+## موارد منتقل‌شده به Beta
+- hAP ax³/RouterOS واقعی، Wi-Fi و captive portal روی گوشی‌ها و سیستم‌عامل‌های واقعی.
+- VPS واقعی، DNS عمومی، HTTPS/ACME، firewall، systemd و پایش بیرونی.
+- پرداخت واقعی/تراکنش sandbox واقعی و callback بیرونی.
+- چاپگر حرارتی واقعی، driver، کاغذ و برش.
+- مقصد remote/offsite واقعی و restore روی ماشین دوم، ISP و پایلوت چندروزه در محل.
 
 ## مرز پذیرش
-Alpha 8 از نظر بخش نرم‌افزاری آزموده‌شده روی commit مشخص، اکنون CI هدفمند سبز دارد؛ این موضوع به معنی production-ready، پذیرش سخت‌افزاری، remote backup یا استقرار عملیاتی نیست. PR #19 تا بازبینی و تأیید جداگانه ادغام نمی‌شود.
+Alpha 8 فقط پس از موفقیت workflow شبیه‌سازی جدید و workflow عملیاتی روی SHA دقیق کاندیدا، به‌عنوان نسخهٔ نرم‌افزاری Alpha قابل ادغام است. این موفقیت به معنی پذیرش سخت‌افزاری، production-ready یا اجازهٔ go-live نیست؛ تمام آزمون‌های فیزیکی در برنامهٔ Beta و با شواهد واقعی انجام می‌شوند.

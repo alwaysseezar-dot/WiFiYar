@@ -47,11 +47,28 @@
 - CI: https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52001333628
 - artifact: https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52001333628/artifacts/17932803325
 
-## مواردی که عمداً باز مانده‌اند
-- انتخاب SMS/OTP provider و credentialها نیازمند تصمیم مالک است.
-- انتقال remote/offsite واقعی و restore از مقصد بیرونی نیازمند endpoint و اعتبارنامهٔ مقصد است؛ تست دو دیتابیس محلی معادل آن نیست.
-- ممیزی گستردهٔ دسترس‌پذیری/RTL شامل screen reader، تباین، تاریخ شمسی و اندازه‌های بیشتر هنوز کامل نشده است.
-- VPS واقعی، MikroTik، Wi-Fi، پرداخت live، چاپگر و ISP در مراحل پذیرش بیرونی/فیزیکی باقی می‌مانند.
+## تصمیم دامنه و برنامهٔ پذیرش Alpha/Beta — 2026-12-27
+
+- پذیرش آلفا از این پس بر نرم‌افزار و **شبیه‌سازی گستردهٔ سخت‌افزار/زیرساخت** متکی است؛ نیاز به روتر، VPS، درگاه، چاپگر یا ISP فیزیکی از gate آلفا حذف شد.
+- شبیه‌ساز RouterOS موجود، پروتکل باینری API را روی TCP محلی پیاده می‌کند و تست‌های adapter، TLS/fingerprint، hotspot، زمان/حجم، session/device limit، reboot، outage و recovery از آن استفاده می‌کنند.
+- شبیه‌ساز Zarinpal v4 یک HTTP server محلی با request/verify/unVerified و fault injection است؛ تست‌های پرداخت از HTTP adapter واقعی برنامه عبور می‌کنند.
+- آزمون چاپ برچسب در Chromium/Playwright، صفحه، iframe و فراخوانی `window.print` را می‌سنجد؛ سخت‌افزار چاپ و کیفیت کاغذ/برش را نه.
+- سناریوهای زیرساختی کنترل‌شده شامل DNS/TCP outage، مقصد backup در دسترس/غیردسترس، ENOSPC، فشار محدود RAM/CPU، clock skew، certificate policy و restart backoff هستند.
+- تمرین restore روی دو دیتابیس مستقل در همان runner باقی می‌ماند؛ نه مقصد remote، نه ماشین فیزیکی دوم.
+- workflow اختصاصی `.github/workflows/alpha8-simulated-hardware.yml` این تست‌ها را به gateهای مستقل و قابل‌ردیابی تبدیل می‌کند. workflow عملیاتی Alpha 8 نیز browser/POS و benchmark هفتاد کلاینت را پوشش می‌دهد.
+- این شبیه‌سازها برای اثبات رفتار نرم‌افزار هستند و ادعای سازگاری با firmware واقعی، RF/Wi-Fi، درگاه بیرونی، driver چاپگر یا VPS واقعی ندارند.
+
+## موارد باقی‌مانده در Alpha
+- ممیزی گستردهٔ accessibility/RTL شامل screen reader، تباین، تاریخ شمسی و اندازه‌های بیشتر.
+- رفع هر نقص نرم‌افزاری بحرانی/بالا که در شبیه‌سازی یا بازبینی آشکار شود.
+- تصمیم OTP فقط در صورت تأیید مالک؛ سرویس پیامک واقعی شرط merge این PR نیست.
+
+## موارد منتقل‌شده به Beta
+- hAP ax³ و RouterOS 7 Stable واقعی، API-SSL/fingerprint، Wi-Fi و captive portal روی گوشی‌های واقعی.
+- VPS واقعی، DNS عمومی، HTTPS/ACME، firewall، systemd recovery و پایش بیرونی.
+- Zarinpal sandbox واقعی و سپس پرداخت کنترل‌شده و callback بیرونی.
+- چاپگر حرارتی، driver، RTL، کاغذ، برش و reconnect واقعی.
+- مقصد remote/offsite و restore روی ماشین دوم، ISP و پایلوت چندروزه در محل.
 
 ## مرز پذیرش
-Alpha 8 هنوز release یا production-ready اعلام نمی‌شود. نتیجهٔ CI فقط پذیرش نرم‌افزاری روی commit مشخص است؛ merge، release و deployment به‌صورت جداگانه و با تأیید مالک انجام می‌شود.
+Alpha 8 پس از سبزشدن تمام gateهای شبیه‌سازی روی SHA کاندیدا می‌تواند به‌عنوان نسخهٔ نرم‌افزاری Alpha ادغام شود. این نتیجه پذیرش فیزیکی، Beta، production-ready یا مجوز go-live نیست. Merge و هر انتشار بعدی جداگانه و با تأیید مالک انجام می‌شود.
