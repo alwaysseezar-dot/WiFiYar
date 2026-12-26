@@ -21,13 +21,19 @@ def dashboard():
             live_sql += " AND r.branch_id=? AND (a.branch_id IS NULL OR a.branch_id=?)"
             live_params.extend((_bs(), _bs()))
         d = {"online_now_sessions": g.conn.execute(live_sql, live_params).fetchone()["n"]}
+    worker_down = health.worker_status(g.conn, wy().cfg) == "down"
     st, comps = (
         health.overall(g.conn, wy().cfg)
         if _bs() is None and rbac.can(g.staff["role"], "health.view")
         else (None, {})
     )
     return render_template(
-        "admin/dashboard.html", d=d, hstatus=st, now_items=_now_items(), floor=_floor_pins()
+        "admin/dashboard.html",
+        d=d,
+        hstatus=st,
+        worker_down=worker_down,
+        now_items=_now_items(),
+        floor=_floor_pins(),
     )
 
 LATE_ORDER_MINUTES = 15
