@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: wifiyar-full-validation-${{ github.ref }}-${{ github.sha }}
+  group: wifiyar-full-validation-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
