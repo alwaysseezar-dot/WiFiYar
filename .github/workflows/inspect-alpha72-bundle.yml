@@ -1,0 +1,92 @@
+name: Alpha 7.2 bundle inspection
+
+on:
+  push:
+    branches:
+      - inspect_alpha_7_2_bundle
+    paths:
+      - "wifiyar-alpha_7_2.bundle"
+      - ".github/workflows/inspect-alpha72-bundle.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out zip-dump snapshot and full history
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify and inspect Alpha 7.2 bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p bundle-review
+          BUNDLE="$GITHUB_WORKSPACE/wifiyar-alpha_7_2.bundle"
+          test -s "$BUNDLE"
+
+          {
+            echo "Alpha 7.2 Git bundle inspection"
+            echo "Inspection branch: inspect_alpha_7_2_bundle"
+            echo "Bundle file: wifiyar-alpha_7_2.bundle"
+            echo "Bundle bytes: $(stat -c '%s' "$BUNDLE")"
+            echo
+            echo "== Bundle verification =="
+            git bundle verify "$BUNDLE"
+            echo
+            echo "== Refs advertised by bundle =="
+            git bundle list-heads "$BUNDLE"
+          } | tee bundle-review/inspection.txt
+
+          git bundle list-heads "$BUNDLE" > bundle-review/refs.txt
+          REF_COUNT=$(wc -l < bundle-review/refs.txt | tr -d ' ')
+          test "$REF_COUNT" -ge 1
+
+          # Fetch only the Alpha 7.2 branch advertised by this bundle.
+          git fetch "$BUNDLE" refs/heads/alpha_7_2:refs/heads/alpha_7_2
+          TIP=$(git rev-parse refs/heads/alpha_7_2)
+          BASE=b4722a1c77a52dec1ce25ed133ac6095375adaa9
+          git cat-file -e "$BASE^{commit}"
+          MERGE_BASE=$(git merge-base "$BASE" "$TIP")
+          test "$MERGE_BASE" = "$BASE"
+
+          {
+            echo
+            echo "== Branch metadata =="
+            echo "base=$BASE"
+            echo "tip=$TIP"
+            echo "merge_base=$MERGE_BASE"
+            echo
+            echo "== Commits after Alpha 7.1 self-test base =="
+            git log --reverse --format='%H%n%P%n%an <%ae>%n%ad%n%s' --date=iso-strict "$BASE..$TIP"
+            echo
+            echo "== Changed paths =="
+            git diff --name-status --find-renames "$BASE..$TIP"
+            echo
+            echo "== Diff summary =="
+            git diff --stat --find-renames "$BASE..$TIP"
+            echo
+            echo "== Whitespace/conflict marker check =="
+            git diff --check "$BASE..$TIP"
+          } | tee -a bundle-review/inspection.txt
+
+          git diff --binary --find-renames "$BASE..$TIP" > bundle-review/alpha72.patch
+          git archive --format=tar.gz --prefix=alpha_7_2/ "$TIP" > bundle-review/alpha72-source.tar.gz
+          sha256sum "$BUNDLE" bundle-review/alpha72.patch bundle-review/alpha72-source.tar.gz | tee bundle-review/SHA256SUMS
+
+          echo "Bundle verified; source snapshot and diff prepared." >> "$GITHUB_STEP_SUMMARY"
+          cat bundle-review/inspection.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload inspection evidence and source snapshot
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: alpha-7-2-bundle-inspection
+          path: bundle-review/
+          if-no-files-found: warn
+          retention-days: 14
