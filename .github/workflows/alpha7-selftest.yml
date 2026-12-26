@@ -1,35 +1,71 @@
-name: Alpha 7.1.0 automatic self-test validation
+name: Alpha 7.x focused self-test and recovery validation
 
 on:
   push:
     branches:
       - alpha_7_1_0_selftest_automation
+      - alpha_7_2_fail_safe
     paths:
       - ".github/workflows/alpha7-selftest.yml"
       - "wifiyar/selftest.py"
       - "wifiyar/selftest_alpha7.py"
+      - "wifiyar/watchdog.py"
+      - "wifiyar/worker.py"
       - "wifiyar/cli.py"
+      - "wifiyar/webhooks.py"
+      - "wifiyar/alerts.py"
+      - "wifiyar/__init__.py"
+      - "wifiyar/web/static/fadigits.js"
+      - "deploy/wifiyar-watchdog.service"
+      - "deploy/wifiyar-watchdog.timer"
+      - "deploy/wifiyar-worker.service"
+      - "deploy/install-server.sh"
+      - "tests/test_watchdog.py"
       - "tests/test_selftest_alpha7.py"
       - "tests/test_selftest.py"
       - "tests/test_selftest_vps.py"
+      - "tests/test_version.py"
+      - "tests/test_review_hardening.py"
       - "tests/test_code_style.py"
+      - "tests/test_portal_browser.py"
       - "docs/SELFTEST_FA.md"
-      - "CHANGELOG_ALPHA_7_1_0_FA.md"
+      - "docs/SERVER_INSTALL_FA.md"
+      - "README_FA.md"
+      - "STATUS.md"
+      - "CHANGELOG_ALPHA_7_2_0_FA.md"
       - "windows/Run-SelfTest.ps1"
   pull_request:
     branches:
       - alpha_7_1_0_unpacked
+      - alpha_7_1_0_selftest_automation
     paths:
       - ".github/workflows/alpha7-selftest.yml"
       - "wifiyar/selftest.py"
       - "wifiyar/selftest_alpha7.py"
+      - "wifiyar/watchdog.py"
+      - "wifiyar/worker.py"
       - "wifiyar/cli.py"
+      - "wifiyar/webhooks.py"
+      - "wifiyar/alerts.py"
+      - "wifiyar/__init__.py"
+      - "wifiyar/web/static/fadigits.js"
+      - "deploy/wifiyar-watchdog.service"
+      - "deploy/wifiyar-watchdog.timer"
+      - "deploy/wifiyar-worker.service"
+      - "deploy/install-server.sh"
+      - "tests/test_watchdog.py"
       - "tests/test_selftest_alpha7.py"
       - "tests/test_selftest.py"
       - "tests/test_selftest_vps.py"
+      - "tests/test_version.py"
+      - "tests/test_review_hardening.py"
       - "tests/test_code_style.py"
+      - "tests/test_portal_browser.py"
       - "docs/SELFTEST_FA.md"
-      - "CHANGELOG_ALPHA_7_1_0_FA.md"
+      - "docs/SERVER_INSTALL_FA.md"
+      - "README_FA.md"
+      - "STATUS.md"
+      - "CHANGELOG_ALPHA_7_2_0_FA.md"
       - "windows/Run-SelfTest.ps1"
   workflow_dispatch:
 
@@ -38,9 +74,9 @@ permissions:
 
 jobs:
   focused-selftest:
-    name: Focused self-test regression / Python 3.12
+    name: Focused self-test and recovery regression / Python 3.12
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Check out exact commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -57,8 +93,10 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements-lock.txt
       - name: Compile changed modules
-        run: python -m py_compile wifiyar/selftest.py wifiyar/selftest_alpha7.py wifiyar/cli.py tests/test_selftest_alpha7.py
-      - name: Run targeted self-test regression
-        run: python -m unittest -v tests.test_selftest_alpha7 tests.test_selftest tests.test_selftest_vps
+        run: |
+          python -m py_compile wifiyar/selftest.py wifiyar/selftest_alpha7.py wifiyar/watchdog.py wifiyar/worker.py wifiyar/cli.py tests/test_selftest_alpha7.py tests/test_watchdog.py
+      - name: Run targeted self-test and recovery regression
+        run: |
+          python -m unittest -v tests.test_watchdog tests.test_selftest_alpha7 tests.test_selftest tests.test_selftest_vps tests.test_version tests.test_review_hardening
       - name: Check project style
         run: python -m unittest -v tests.test_code_style
