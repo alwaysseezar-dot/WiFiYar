@@ -1,5 +1,5 @@
 [Unit]
-Description=Check once a minute that the WifiYar worker is alive
+Description=Check once a minute that WifiYar web and worker are alive
 [Timer]
 OnBootSec=3min
 OnUnitActiveSec=1min
