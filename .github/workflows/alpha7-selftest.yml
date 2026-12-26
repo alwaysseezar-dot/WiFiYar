@@ -9,9 +9,14 @@ on:
       - ".github/workflows/alpha7-selftest.yml"
       - "wifiyar/selftest.py"
       - "wifiyar/selftest_alpha7.py"
-undefined      - "wifiyar/worker.py"
-      - "wifiyar/cli.py"
+      - "wifiyar/watchdog.py"
+      - "wifiyar/systemd_notify.py"
+      - "wifiyar/worker.py"
       - "wifiyar/webhooks.py"
+      - "wifiyar/backup.py"
+      - "wifiyar/audit.py"
+      - "wifiyar/health.py"
+      - "wifiyar/cli.py"
       - "wifiyar/alerts.py"
       - "wifiyar/__init__.py"
       - "wifiyar/web/static/fadigits.js"
@@ -45,9 +50,13 @@ undefined      - "wifiyar/worker.py"
       - "wifiyar/selftest.py"
       - "wifiyar/selftest_alpha7.py"
       - "wifiyar/watchdog.py"
+      - "wifiyar/systemd_notify.py"
       - "wifiyar/worker.py"
-      - "wifiyar/cli.py"
       - "wifiyar/webhooks.py"
+      - "wifiyar/backup.py"
+      - "wifiyar/audit.py"
+      - "wifiyar/health.py"
+      - "wifiyar/cli.py"
       - "wifiyar/alerts.py"
       - "wifiyar/__init__.py"
       - "wifiyar/web/static/fadigits.js"
@@ -56,6 +65,9 @@ undefined      - "wifiyar/worker.py"
       - "deploy/wifiyar-worker.service"
       - "deploy/install-server.sh"
       - "tests/test_watchdog.py"
+      - "tests/test_systemd_notify.py"
+      - "tests/test_worker_systemd_progress.py"
+      - "tests/test_audit_backup_anchor.py"
       - "tests/test_selftest_alpha7.py"
       - "tests/test_selftest.py"
       - "tests/test_selftest_vps.py"
@@ -78,7 +90,7 @@ jobs:
   focused-selftest:
     name: Focused self-test and recovery regression / Python 3.12
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - name: Check out exact commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -96,7 +108,7 @@ jobs:
           python -m pip install -r requirements-lock.txt
       - name: Compile changed modules
         run: |
-          python -m py_compile wifiyar/selftest.py wifiyar/selftest_alpha7.py wifiyar/watchdog.py wifiyar/systemd_notify.py wifiyar/worker.py wifiyar/cli.py tests/test_selftest_alpha7.py tests/test_watchdog.py tests/test_systemd_notify.py tests/test_worker_systemd_progress.py
+          python -m py_compile wifiyar/selftest.py wifiyar/selftest_alpha7.py wifiyar/watchdog.py wifiyar/systemd_notify.py wifiyar/worker.py wifiyar/webhooks.py wifiyar/backup.py wifiyar/audit.py wifiyar/health.py wifiyar/cli.py tests/test_selftest_alpha7.py tests/test_watchdog.py tests/test_systemd_notify.py tests/test_worker_systemd_progress.py tests/test_audit_backup_anchor.py
       - name: Run targeted self-test and recovery regression
         run: |
           python -m unittest -v tests.test_systemd_notify tests.test_worker_systemd_progress tests.test_audit_backup_anchor tests.test_watchdog tests.test_selftest_alpha7 tests.test_selftest tests.test_selftest_vps tests.test_version tests.test_review_hardening
