@@ -4,20 +4,15 @@ from flask import Blueprint, g, render_template, request, redirect, url_for, fla
 from .. import util, rbac
 from ..services import seats
 from .auth import staff_page
+from .helpers import branch_scope
 from . import wy
 
 bp = Blueprint("seats", __name__, url_prefix="/admin")
 
-# a staff member of one branch sees only that branch's sessions, like the rest of the panel; owners/managers
-# of no branch see all
-def _bs():
-    """Branch id of the signed-in staff member; None means all branches."""
-    return g.staff["branch_id"]
-
 def _mine(sid):
     """Load a seat session the staff member may touch; 404 when it is missing or belongs to another branch."""
     s = g.conn.execute("SELECT * FROM seat_sessions WHERE id=?", (sid,)).fetchone()
-    if not s or (_bs() is not None and s["branch_id"] != _bs()):
+    if not s or (branch_scope(g.staff) is not None and s["branch_id"] != branch_scope(g.staff)):
         abort(404)
     return s
 
@@ -27,13 +22,13 @@ def _view():
     cfg = wy().cfg
     now = util.now()
     rows = []
-    for s in seats.active(g.conn, _bs()):
+    for s in seats.active(g.conn, branch_scope(g.staff)):
         amount, minutes = seats.estimate(g.conn, cfg, s, now)
         rows.append((s, amount, minutes, seats.local_hm(cfg, s["started_at"])))
     un = [
         (
             s, seats.local_hm(cfg, s["started_at"]), seats.local_hm(cfg, s["ended_at"])
-        ) for s in seats.unpaid(g.conn, _bs())
+        ) for s in seats.unpaid(g.conn, branch_scope(g.staff))
     ]
     return dict(active=rows, unpaid=un, methods=seats.PAY_METHODS)
 
@@ -73,9 +68,9 @@ def seats_page():
     return render_template(
         "admin/seats.html",
         rule=rule,
-        spaces=seats.spaces(g.conn, _bs()),
+        spaces=seats.spaces(g.conn, branch_scope(g.staff)),
         idem=util.public_id("st_"),
-        recent=seats.recent(g.conn, branch=_bs()),
+        recent=seats.recent(g.conn, branch=branch_scope(g.staff)),
         now_hm=seats.local_hm(wy().cfg, util.iso()),
         **_view()
     )
