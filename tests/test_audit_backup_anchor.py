@@ -17,11 +17,20 @@ class AuditBackupAnchor(unittest.TestCase):
     def test_incremental_checkpoint_and_periodic_full_verification(self):
         audit.log(self.e.conn, "test.one", "test", 1, {"ok": True})
         last_id = self.e.conn.execute("SELECT MAX(id) FROM audit_log").fetchone()[0]
-        self.assertEqual(audit.verify_incremental(self.e.conn), (True, last_id))
+        progress = []
+        self.assertEqual(
+            audit.verify_incremental(self.e.conn, on_progress=lambda: progress.append("incremental")),
+            (True, last_id)
+        )
+        self.assertTrue(progress, "incremental verification should report progress")
         audit.log(self.e.conn, "test.two", "test", 2, {"ok": True})
         last_id = self.e.conn.execute("SELECT MAX(id) FROM audit_log").fetchone()[0]
         self.assertEqual(audit.verify_incremental(self.e.conn), (True, last_id))
-        self.assertTrue(audit.full_verify_and_checkpoint(self.e.conn)[0])
+        progress.clear()
+        self.assertTrue(audit.full_verify_and_checkpoint(
+            self.e.conn, on_progress=lambda: progress.append("full")
+        )[0])
+        self.assertTrue(progress, "full verification should report progress")
         # Simulate a DB administrator who can alter the schema and bypass application append-only triggers.
         # The same-database cursor cannot detect rewrites before its checkpoint; full verification can.
         self.e.conn.execute("DROP TRIGGER trg_audit_noupdate")
@@ -33,7 +42,9 @@ class AuditBackupAnchor(unittest.TestCase):
         audit.log(self.e.conn, "test.backup", "test", 1, {})
         offsite = tempfile.mkdtemp(prefix="wy_offsite_")
         self.e.cfg.BACKUP_COPY_DIR = offsite
-        info = backup.create(self.e.cfg, "manual", self.e.conn)
+        progress = []
+        info = backup.create(self.e.cfg, "manual", self.e.conn, progress=lambda: progress.append("backup"))
+        self.assertTrue(progress, "backup creation/verification should report progress")
         sidecar = os.path.join(self.e.cfg.BACKUP_DIR, info["filename"] + ".json")
         with open(sidecar, encoding="utf-8") as fh:
             manifest = json.load(fh)
