@@ -12,7 +12,7 @@ from .seats import bp, _bs, _mine, _view
 def _spaces():
     """Map spaces with their live sessions and next booking; the two walk-in middle spaces sit on s7."""
     cfg, now = wy().cfg, util.now()
-    tz = reservations._tz(cfg)
+    tz = util.cafe_timezone(cfg)
     rows = g.conn.execute("SELECT * FROM resources WHERE active=1 ORDER BY sort_order,id").fetchall()
     rows = [r for r in rows if _bs() is None or r["branch_id"] in (None, _bs())]
     chairs_on = settings.get(g.conn, "chair_booking_enabled")
