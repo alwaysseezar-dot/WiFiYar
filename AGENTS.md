@@ -87,3 +87,19 @@ Use precise labels such as **passed**, **failed**, **blocked**, **skipped**, and
 ---
 
 For the detailed step-by-step safeguards, recovery requirements, and evidence rules, follow [AI_WORKFLOW_PROTOCOL.md](AI_WORKFLOW_PROTOCOL.md). For PR hand-offs, use the [pull request template](.github/PULL_REQUEST_TEMPLATE.md).
+
+
+## 8. Hardware-validation strategy
+
+Use three acceptance levels. Hardware availability must not block software progress when a trustworthy automated or virtual test is possible.
+
+- **Level 1 — software acceptance:** GitHub-hosted CI, unit/regression tests, browser tests, OS/service installation checks, simulations, security checks, and backup/restore tests. This is the default for every meaningful software change.
+- **Level 2 — virtual hardware acceptance:** use a dedicated MikroTik CHR instance for real RouterOS API, HotSpot, user/profile, configuration, restart, and network-control integration. Use the existing FakeRouterOS simulator for fast deterministic tests; it does not replace real RouterOS integration.
+- **Level 3 — physical acceptance:** reserve physical hAP ax³ / phone / printer / ISP tests for radio behavior, hardware-specific drivers/offload, real cabling/power, actual mobile captive-portal behavior, printer mechanics, and end-to-end live service acceptance.
+- Do not require physical hardware for ordinary code changes if Level 1 and applicable Level 2 evidence are sufficient.
+- Do not describe CHR as identical to the target device. CHR validates RouterOS software behavior, not hAP ax³ radio, switch-chip, hardware offload, or physical reliability.
+- Standard GitHub-hosted runners must not be assumed to support nested virtualization. Do not make mandatory CI depend on nested KVM/QEMU. Use a protected, dedicated self-hosted runner connected to a disposable CHR, or another approved isolated virtualization host.
+- A CHR free license is suitable for API/control-plane tests but limits traffic sent from each interface to 1 Mbit/s. Never use free CHR results as throughput/performance evidence.
+- CHR integration must be opt-in/manual, use a dedicated disposable test router, verify that the target identifies itself as CHR before making changes, use TLS with a certificate pin or trusted CA, create uniquely named temporary objects, clean them up, and never connect to the café's production router.
+- Never expose RouterOS API-SSL publicly to all source addresses for CI. Prefer a private network or local runner-to-CHR network. Never pass router credentials to untrusted pull-request code.
+- Report each acceptance level separately. Passing Level 1 or 2 does not equal physical acceptance or production readiness.
