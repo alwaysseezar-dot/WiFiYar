@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - alpha_7_2_fail_safe
+      - infra/chr-github-integration-poc-2026-12-26
     paths:
       - ".github/workflows/routeros-chr-integration.yml"
       - "wifiyar/routeros/**"
