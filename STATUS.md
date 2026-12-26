@@ -1,20 +1,21 @@
 # وضعیت WiFiYar — Alpha 7.2.0
 
-هشدار مستقل Worker و دو اصلاح ارقام (جزئیات در `CHANGELOG_ALPHA_7_2_0_FA.md`). روی سرور واقعی آزمایش نشده است.
+بازیابی خودکار Worker و وب/API، هشدار مستقل خرابی/بازیابی هر دو سرویس و اصلاحات ارقام فارسی (جزئیات در `CHANGELOG_ALPHA_7_2_0_FA.md`). این قابلیت‌ها در GitHub Actions و شبیه‌ساز نرم‌افزاری بررسی شده‌اند؛ هنوز روی VPS واقعی آزمایش نشده‌اند.
 
 ## سابقهٔ Alpha 7.1.0
 
-Alpha 7.1.0: رابط جدید به‌همراه رفع باگ ارقام کدها و تقویم شمسی (جزئیات در `CHANGELOG_ALPHA_7_1_0_FA.md`). شاخهٔ کاری: `alpha_7_1`. نتیجهٔ CI را در GitHub Actions ببینید.
+Alpha 7.1.0: رابط جدید به‌همراه رفع باگ ارقام کدها و تقویم شمسی (جزئیات در `CHANGELOG_ALPHA_7_1_0_FA.md`). شاخهٔ کاری: `alpha_7_1_0_selftest_automation`. نتیجهٔ CI را در GitHub Actions ببینید.
 
 ## سابقهٔ Alpha 7.0.0
 
-آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۵
+آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۶
 
 ## نسخه و شاخه
 - شناسهٔ نسخه در `wifiyar/__init__.py`: `alpha-7.2.0`.
-- شاخهٔ کاری: `alpha_7`.
-- مبنای شاخه: Alpha 6.0.1 با commit `7ed50ab0c14e505e5e9fb340a858f34e6c6341bf`.
-- شاخهٔ `main` و شاخهٔ سخت‌کاری Alpha 6 دست‌نخورده‌اند.
+- شاخهٔ کاری: `alpha_7_2_fail_safe`.
+- مبنای شاخه: Alpha 7.1.0 self-test automation با commit `b4722a1c77a52dec1ce25ed133ac6095375adaa9`.
+- سورس Claude از bundle با commit `244a09777a59d6427ddb6b2d17b54c1d6cef0fb5` وارد شده و برای توسعهٔ fail-safe روی همین مبنا نگه داشته شده است.
+- شاخهٔ `main`، `zip-dump` و PR قبلی #15 دست‌نخورده‌اند.
 - tag، GitHub Release، merge یا deployment ایجاد نشده است.
 
 ## دامنهٔ Alpha 7.0.0
