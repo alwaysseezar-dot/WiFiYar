@@ -11,7 +11,7 @@ Backend پایتون (Flask + SQLite WAL) که از طریق **RouterOS API وا
    shared-users
 ```
 
-> **شناسهٔ نسخهٔ کد: `alpha-7.2.0` (نسخهٔ کاری Alpha 7.2.0).** شاخهٔ کاری جداگانه: `alpha_7_2`؛ بر پایهٔ کد سخت‌کاری‌شدهٔ Alpha 6.0.1. این شاخه به‌خودی‌خود Git tag، GitHub Release، merge به `main` یا deployment ایجاد نمی‌کند. وضعیت: `STATUS.md`؛ changelog: `CHANGELOG_ALPHA_7_2_0_FA.md`؛ مبنای محتوای سایت: `docs/ALPHA_7_CONTENT_BASELINE_FA.md`؛ فهرست نسخه‌ها: `docs/RELEASES_INDEX_FA.md`.
+> **شناسهٔ نسخهٔ کد: `alpha-7.2.0` (نسخهٔ کاری Alpha 7.2.0).** شاخهٔ کاری جداگانه: `alpha_7_2_fail_safe`؛ بر پایهٔ Alpha 7.1.0 و commit `b4722a1c77a52dec1ce25ed133ac6095375adaa9`. این شاخه به‌خودی‌خود Git tag، GitHub Release، merge به `main` یا deployment ایجاد نمی‌کند. وضعیت: `STATUS.md`؛ changelog: `CHANGELOG_ALPHA_7_2_0_FA.md`؛ مبنای محتوای سایت: `docs/ALPHA_7_CONTENT_BASELINE_FA.md`؛ فهرست نسخه‌ها: `docs/RELEASES_INDEX_FA.md`.
 
 ## امکانات اصلی (از ۵.۸) در یک نگاه
 علاوه بر هستهٔ بالا (هات‌اسپات، بسته‌ها، پرداخت، حسابداری)، این نسخه برای **کافه‌ای در فود کورت** این‌ها را دارد (جزئیات و دستور ارتقا: **`CHANGELOG_V5_8_FA.md`**):
@@ -23,6 +23,7 @@ Backend پایتون (Flask + SQLite WAL) که از طریق **RouterOS API وا
 * **اینترنت بدون حساب** (خرید از پنجرهٔ هات‌اسپات با شمارهٔ موبایل)، توکن صندوق، یا حساب مشتری.
 * سایت رزرو و پیش‌نمایش‌ها به‌صورت فایل‌های واقعی در `site/pi-cafe-reservation/` نگه‌داری می‌شوند؛ ZIPهای قدیمی منبع پروژه نیستند. چک‌لیست روز اول: `docs/ACCEPTANCE_CHECKLIST_FA.md` + سند «چک‌لیست راه‌اندازی و آزمایش روز اول».
 * **سه سطح ظاهری جدا:** پنل صندوق/مدیر (منوی کوتاه: چهار لینک + «بیشتر»)، صفحهٔ مشتری هات‌اسپات (رنگ کافه، بدون مدیریت)، سایت رزرو. ظاهر فقط در `static/app.css`؛ فونت وزیرمتن **محلی** (فایل‌ها را در `static/fonts/` بگذارید؛ `README.txt` همان‌جاست).
+* **بازیابی fail-safe سرویس‌ها:** systemd پردازش Worker را پس از ۱۱ دقیقه نبود پیشرفت restart می‌کند؛ ناظر Gunicorn با مسیر مستقل `/live` وب/API را پایش می‌کند؛ timer مستقل خرابی و بازیابی هر دو سرویس را هشدار می‌دهد. بازیابی دیتابیس خودکار نیست و خاموشی کامل VPS به پایش بیرونی نیاز دارد. جزئیات: `docs/SERVER_INSTALL_FA.md`.
 * **پذیرش سخت‌افزاری عمداً به آلفای آینده موکول شده است:** روتر hAP ax³، API-SSL و Wi-Fi واقعی، درگاه پرداخت، چاپگر و سناریوهای عملیاتی؛ چک‌لیست: `docs/HARDWARE_ACCEPTANCE_FA.md`.
 
 ## راه‌اندازی سریع
