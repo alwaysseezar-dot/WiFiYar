@@ -1,4 +1,5 @@
 import datetime, os, sqlite3, tempfile, unittest, shutil
+from pathlib import Path
 from tests.support.env import Env
 from tests.support.fake_routeros import FakeRouterOS
 from wifiyar import util, security, db, backup, health, cli, audit, secrets_store
@@ -367,9 +368,8 @@ class TestMigrationsBackupRestore(unittest.TestCase):
         db.migrate(c)
         base = db.latest_version()
         self.assertEqual(db.schema_version(c), base)
-        open(
-            os.path.join(self.mig, "0900_add_note.sql"), "w"
-        ).write("ALTER TABLE plans ADD COLUMN badge TEXT;")
+        migration = Path(self.mig, "0900_add_note.sql")
+        migration.write_text("ALTER TABLE plans ADD COLUMN badge TEXT;", encoding="utf-8")
         called = []
         self.assertEqual(
             db.migrate(c, self.mig, before_apply=lambda: called.append(1)), ["0900_add_note.sql"]
@@ -378,16 +378,15 @@ class TestMigrationsBackupRestore(unittest.TestCase):
         self.assertEqual(db.schema_version(c), 900)
         c.execute("SELECT badge FROM plans")
         self.assertEqual(db.migrate(c, self.mig), [])
-        open(
-            os.path.join(self.mig, "0900_add_note.sql"), "w"
-        ).write("ALTER TABLE plans ADD COLUMN other TEXT;")
+        migration.write_text("ALTER TABLE plans ADD COLUMN other TEXT;", encoding="utf-8")
         with self.assertRaises(RuntimeError):
             db.migrate(c, self.mig)
     def test_failed_migration_rolls_back(self):
         c = db.connect(os.path.join(self.d, "m2.db"))
         db.migrate(c)
-        open(os.path.join(self.mig, "0900_bad.sql"), "w").write(
-            "ALTER TABLE plans ADD COLUMN ok1 TEXT; INSERT INTO nonexistent VALUES(1);"
+        Path(self.mig, "0900_bad.sql").write_text(
+            "ALTER TABLE plans ADD COLUMN ok1 TEXT; INSERT INTO nonexistent VALUES(1);",
+            encoding="utf-8"
         )
         with self.assertRaises(Exception):
             db.migrate(c, self.mig)
@@ -420,9 +419,9 @@ class TestMigrationsBackupRestore(unittest.TestCase):
             self.assertTrue(audit.verify_chain(e.conn)[0])
             # corrupted / tampered backup is refused
             p = os.path.join(e.cfg.BACKUP_DIR, info["filename"])
-            data = bytearray(open(p, "rb").read())
+            data = bytearray(Path(p).read_bytes())
             data[2000] ^= 0xFF
-            open(p, "wb").write(data)
+            Path(p).write_bytes(data)
             with self.assertRaises(backup.BackupError):
                 backup.restore(e.cfg, p)
             with open(os.path.join(self.d, "junk.db"), "wb") as f:
@@ -435,7 +434,10 @@ class TestMigrationsBackupRestore(unittest.TestCase):
         e = Env()
         try:
             info = backup.create(e.cfg, "manual", e.conn)
-            open(os.path.join(self.mig, "0900_x.sql"), "w").write("ALTER TABLE plans ADD COLUMN badge TEXT;")
+            Path(self.mig, "0900_x.sql").write_text(
+                "ALTER TABLE plans ADD COLUMN badge TEXT;",
+                encoding="utf-8"
+            )
             e.conn.close()
             res = backup.restore(
                 e.cfg, os.path.join(e.cfg.BACKUP_DIR, info["filename"]), extra_migrations=self.mig
