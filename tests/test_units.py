@@ -479,7 +479,7 @@ class TestHealthAndSecrets(unittest.TestCase):
                     "SELECT 1 FROM health_events WHERE component='router:r1' AND to_status='down'"
                 ).fetchone()
             )
-            e.clock.advance(600)
+            e.clock.advance(health.worker_stale_after(e.cfg) + 1)
             st, comps = health.overall(e.conn, e.cfg)
             self.assertEqual(comps["worker"]["status"], "down", "stale worker heartbeat is reported")
             self.assertEqual(
