@@ -55,6 +55,7 @@ class TestAlpha7AutomaticSelfTest(unittest.TestCase):
         self.assertEqual(steps["a7_db_integrity"]["status"], "ok")
         self.assertEqual(steps["a7_audit_chain"]["status"], "ok")
         self.assertIn("a7_site_files", steps)
+        self.assertNotEqual(steps["a7_site_api_base"]["status"], "fail")
         self.assertIn("a7_site_assets", steps)
         self.assertIn("a7_payment_config", steps)
         self.assertNotEqual(steps["cleanup"]["status"], "fail")
