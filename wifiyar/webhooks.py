@@ -1,6 +1,12 @@
 """Signed webhook delivery with retry (accounting systems / website / mobile backend subscribe here)."""
 import hashlib, hmac, ipaddress, json, logging, socket, subprocess, sys
 from datetime import timedelta
+
+from requests.adapters import HTTPAdapter
+from urllib3 import PoolManager
+from urllib3.connection import HTTPConnection, HTTPSConnection
+from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
+from urllib3.util.connection import create_connection
 from urllib.parse import urlsplit
 import requests
 from . import util, secrets_store, audit
@@ -44,6 +50,105 @@ def _resolve(host, port, wait=3):
     except (OSError, ValueError, UnicodeError, subprocess.SubprocessError):
         raise UnresolvableHost("the host name of the url cannot be resolved")
 
+class _PinnedConnectionMixin:
+    """Create sockets only to the IP addresses already approved by webhook validation."""
+
+    def __init__(self, *args, pinned_ips=(), **kwargs):
+        """Keep the prevalidated destination addresses for this connection."""
+        self.pinned_ips = tuple(pinned_ips)
+        if not self.pinned_ips:
+            raise ValueError("a validated webhook address is required")
+        super().__init__(*args, **kwargs)
+
+    def _new_conn(self):
+        """Try only the prevalidated IPs; the HTTP host remains the original DNS name for Host and TLS SNI."""
+        errors = []
+        for address in self.pinned_ips:
+            try:
+                return create_connection(
+                    (address, self.port),
+                    self.timeout,
+                    source_address=self.source_address,
+                    socket_options=self.socket_options,
+                )
+            except OSError as exc:
+                errors.append(exc)
+        raise errors[-1]
+
+
+class _PinnedHTTPConnection(_PinnedConnectionMixin, HTTPConnection):
+    """HTTP connection whose TCP destination is pinned to a validated IP."""
+
+
+class _PinnedHTTPSConnection(_PinnedConnectionMixin, HTTPSConnection):
+    """HTTPS connection pinned by IP while retaining the original hostname for TLS."""
+
+
+class _PinnedHTTPConnectionPool(HTTPConnectionPool):
+    """HTTP pool that creates connections with prevalidated destination addresses."""
+
+    ConnectionCls = _PinnedHTTPConnection
+
+
+class _PinnedHTTPSConnectionPool(HTTPSConnectionPool):
+    """HTTPS pool that preserves the requested hostname while connecting to validated IPs."""
+
+    ConnectionCls = _PinnedHTTPSConnection
+
+
+class _PinnedPoolManager(PoolManager):
+    """Pool manager that supplies the validated IP set to every connection."""
+
+    def __init__(self, *args, pinned_ips, **kwargs):
+        """Store the verified addresses and install the pinned HTTP(S) pool classes."""
+        self._pinned_ips = tuple(pinned_ips)
+        super().__init__(*args, **kwargs)
+        self.pool_classes_by_scheme = dict(self.pool_classes_by_scheme)
+        self.pool_classes_by_scheme.update({
+            "http": _PinnedHTTPConnectionPool,
+            "https": _PinnedHTTPSConnectionPool,
+        })
+
+    def _new_pool(self, scheme, host, port, request_context=None):
+        """Inject only addresses validated for this request, without changing its hostname."""
+        context = dict(request_context or {})
+        context["pinned_ips"] = self._pinned_ips
+        return super()._new_pool(scheme, host, port, context)
+
+
+class _PinnedAdapter(HTTPAdapter):
+    """Requests adapter that routes HTTP(S) sockets to prevalidated IP addresses."""
+
+    def __init__(self, pinned_ips):
+        """Initialize the adapter with the resolved IP allow-list for one webhook request."""
+        self._pinned_ips = tuple(pinned_ips)
+        super().__init__(max_retries=0)
+
+    def init_poolmanager(self, connections, maxsize, block=False, **pool_kwargs):
+        """Build a pool manager using the pinned connection classes."""
+        self.poolmanager = _PinnedPoolManager(
+            num_pools=connections,
+            maxsize=maxsize,
+            block=block,
+            pinned_ips=self._pinned_ips,
+            **pool_kwargs,
+        )
+
+
+def _post_validated(url, pinned_ips, **kwargs):
+    """POST without environment proxies and connect only to addresses returned by check_url."""
+    if not pinned_ips:
+        raise UnresolvableHost("the host name of the webhook URL cannot be resolved")
+    session = requests.Session()
+    session.trust_env = False
+    session.mount("http://", _PinnedAdapter(pinned_ips))
+    session.mount("https://", _PinnedAdapter(pinned_ips))
+    try:
+        return session.post(url, **kwargs)
+    finally:
+        session.close()
+
+
 def _normalise_address(value):
     """Return an IP object with IPv4-mapped IPv6 addresses normalized to IPv4."""
     address = value if isinstance(
@@ -86,12 +191,7 @@ def _url_parts(url):
 
 
 def check_url(url, cfg):
-    """Validate a server-side webhook destination at creation and every delivery.
-
-    Public destinations require HTTPS. Private, loopback, link-local and reserved destinations are allowed
-    only when every resolved address matches WEBHOOK_PRIVATE_ALLOWLIST. WEBHOOK_ALLOW_PRIVATE is retained
-    as a migration hint only and never disables destination validation.
-    """
+    """Validate a webhook URL and return the exact IP addresses safe to connect to."""
     if not isinstance(url, str) or len(url) > 4096:
         raise ValueError("invalid webhook URL")
     parts, host, port = _url_parts(url)
@@ -99,13 +199,12 @@ def check_url(url, cfg):
     if not infos:
         raise UnresolvableHost("the host name of the webhook URL cannot be resolved")
     private_seen = False
+    addresses = []
     for info in infos:
         try:
             ip = _normalise_address(info[4][0].split("%")[0])
         except ValueError:
             raise UnresolvableHost("the host name of the webhook URL returned an invalid address")
-        if getattr(ip, "ipv4_mapped", None):
-            ip = ip.ipv4_mapped
         if not ip.is_global:
             private_seen = True
             if not _private_allowlisted(host, ip, cfg):
@@ -113,19 +212,19 @@ def check_url(url, cfg):
                 if getattr(cfg, "WEBHOOK_ALLOW_PRIVATE", False):
                     suffix += " WEBHOOK_ALLOW_PRIVATE is a legacy flag and no longer bypasses this allowlist."
                 raise ValueError("webhook destination resolves to a private or reserved address." + suffix)
+        address = str(ip)
+        if address not in addresses:
+            addresses.append(address)
     if parts.scheme == "http" and not private_seen:
         raise ValueError("public webhook destinations must use HTTPS")
     if parts.scheme == "http":
-        try:
-            allowed_http = all(
-                not _normalise_address(info[4][0].split("%")[0]).is_global
-                and _private_allowlisted(host, _normalise_address(info[4][0].split("%")[0]), cfg)
-                for info in infos
-            )
-        except ValueError:
-            allowed_http = False
-        if not allowed_http:
+        if not all(
+            not ipaddress.ip_address(address).is_global
+            and _private_allowlisted(host, ipaddress.ip_address(address), cfg)
+            for address in addresses
+        ):
             raise ValueError("HTTP is allowed only for an explicitly allowlisted private webhook destination")
+    return tuple(addresses)
 
 
 def display_url(cfg, stored_url):
@@ -208,11 +307,12 @@ def deliver_due(conn, cfg, timeout=8, limit=50, on_progress=None):
                               {"endpoint_name": ep["name"], "hostname": _url_parts(target_url)[1]})
                 else:
                     raise ValueError("unsupported stored webhook URL reference")
-                check_url(target_url, cfg)
+                pinned_ips = check_url(target_url, cfg)
                 secret = secrets_store.resolve(cfg.MASTER_KEY, ep["secret_ref"])
                 ts = str(int(now.timestamp()))
-                response = requests.post(
+                response = _post_validated(
                     target_url,
+                    pinned_ips,
                     data=o["payload"].encode(),
                     timeout=(3, timeout),
                     allow_redirects=False,

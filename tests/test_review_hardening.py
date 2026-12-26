@@ -192,6 +192,28 @@ class TestWebhookSsrf(Base):
         self.assertEqual(result[0][4], ("93.184.216.34", 443))
         self.assertEqual(run.call_args_list[0].kwargs["timeout"], 0.01)
 
+    def test_delivery_connects_to_the_same_addresses_that_were_validated(self):
+        self.add_outbox(ep_url="https://hooks.example.test/hook", n=1)
+        resolved = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
+        ok = mock.Mock(status_code=204)
+        with mock.patch("wifiyar.webhooks._resolve", return_value=resolved) as resolve:
+            with mock.patch("wifiyar.webhooks._post_validated", return_value=ok) as post:
+                result = webhooks.deliver_due(self.e.conn, self.cfg)
+        self.assertEqual(result["delivered"], 1)
+        self.assertEqual(resolve.call_count, 1, "delivery must not perform an unbound second DNS lookup")
+        self.assertEqual(post.call_args.args[0], "https://hooks.example.test/hook")
+        self.assertEqual(post.call_args.args[1], ("93.184.216.34",))
+
+    def test_https_pinned_socket_keeps_the_original_hostname(self):
+        adapter = webhooks._PinnedAdapter(("93.184.216.34",))
+        self.addCleanup(adapter.close)
+        pool = adapter.poolmanager.connection_from_url("https://hooks.example.test/hook")
+        connection = pool._new_conn()
+        self.assertEqual(connection.host, "hooks.example.test")
+        with mock.patch("wifiyar.webhooks.create_connection", return_value=object()) as connect:
+            connection._new_conn()
+        self.assertEqual(connect.call_args.args[0], ("93.184.216.34", 443))
+
     def test_delivery_rechecks_the_address(self):
         self.cfg.WEBHOOK_PRIVATE_ALLOWLIST = ["127.0.0.1"]
         self.assertEqual(self.post("http://127.0.0.1:9/hook").status_code, 201)
@@ -226,7 +248,7 @@ class TestStalledDestinationsDoNotStallTheWorker(Base):
     def test_an_unreachable_webhook_is_tried_once_per_run(self):
         self.add_outbox(n=5)
         with mock.patch(
-            "wifiyar.webhooks.requests.post",
+            "wifiyar.webhooks._post_validated",
             side_effect=requests.ConnectionError("failed https://8.8.8.8/hook/whsec-path?token=query-secret")
         ) as post:
             st = webhooks.deliver_due(self.e.conn, self.cfg)
@@ -246,14 +268,14 @@ class TestStalledDestinationsDoNotStallTheWorker(Base):
         self.add_outbox(n=2)
         self.add_outbox("https://1.1.1.1/hook", n=1)
         calls = []
-        def fake(url, **kw):
+        def fake(url, _pinned_ips, **kw):
             calls.append(url)
             if "8.8.8.8" in url:
                 raise requests.Timeout("slow")
             r = mock.Mock()
             r.status_code = 200
             return r
-        with mock.patch("wifiyar.webhooks.requests.post", side_effect=fake):
+        with mock.patch("wifiyar.webhooks._post_validated", side_effect=fake):
             st = webhooks.deliver_due(self.e.conn, self.cfg)
         self.assertEqual(sorted(calls), ["https://1.1.1.1/hook", "https://8.8.8.8/hook"])
         self.assertEqual((st["delivered"], st["retry"]), (1, 1))
@@ -261,7 +283,7 @@ class TestStalledDestinationsDoNotStallTheWorker(Base):
         self.add_outbox(n=4)
         ok = mock.Mock()
         ok.status_code = 204
-        with mock.patch("wifiyar.webhooks.requests.post", return_value=ok) as post:
+        with mock.patch("wifiyar.webhooks._post_validated", return_value=ok) as post:
             st = webhooks.deliver_due(self.e.conn, self.cfg)
         self.assertEqual((post.call_count, st["delivered"]), (4, 4))
         stored = self.e.conn.execute("SELECT url FROM webhook_endpoints ORDER BY id").fetchall()
