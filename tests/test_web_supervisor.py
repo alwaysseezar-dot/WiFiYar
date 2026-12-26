@@ -41,7 +41,7 @@ class WebSupervisorTests(unittest.TestCase):
             with mock.patch.object(web_supervisor, "_is_live", return_value=True):
                 with mock.patch.object(web_supervisor, "notify") as notify:
                     self.assertEqual(web_supervisor.run(), 0)
-        notify.assert_any_call("READY=1\\nWATCHDOG=1\\nSTATUS=WifiYar web/API ready")
+        notify.assert_any_call("READY=1\nWATCHDOG=1\nSTATUS=WifiYar web/API ready")
 
 
 if __name__ == "__main__":
