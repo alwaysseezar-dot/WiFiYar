@@ -1,7 +1,8 @@
 # فهرست نسخه‌ها و مستندات انتشار WiFiYar
 
-## نسخهٔ کاری جاری
-- **Alpha 7.2.0** — شناسهٔ برنامه: `alpha-7.2.0`؛ شاخه: `alpha_7_2_fail_safe`.
+## baseline جاری در main
+- **Alpha 7.2.0** — شناسهٔ برنامه: `alpha-7.2.0`؛ baseline نرم‌افزاری از طریق PR #20 در ۲۰۲۶-۱۲-۲۶ به شاخهٔ canonical و محافظت‌شدهٔ `main` ادغام شد.
+- شاخهٔ منبع `alpha_7_2_fail_safe` حفظ شده است؛ این شاخه، محل استقرار جاری نیست.
 - خلاصهٔ تغییرات: [CHANGELOG_ALPHA_7_2_0_FA.md](../CHANGELOG_ALPHA_7_2_0_FA.md).
 - مبنای محتوای سایت: [ALPHA_7_CONTENT_BASELINE_FA.md](ALPHA_7_CONTENT_BASELINE_FA.md).
 - وضعیت و موارد باز: [STATUS.md](../STATUS.md).
@@ -9,7 +10,10 @@
 - نقشهٔ راه: [ALPHA_ROADMAP_FA.md](../ALPHA_ROADMAP_FA.md).
 - پذیرش سخت‌افزاری آلفای آینده: [HARDWARE_ACCEPTANCE_FA.md](HARDWARE_ACCEPTANCE_FA.md).
 
-**مرز انتشار:** Alpha 7.2.0 فقط نسخهٔ کاری شاخهٔ جداست؛ tag/GitHub Release، merge به `main` یا deployment ایجاد نشده است. پذیرش واقعی VPS و سخت‌افزار هنوز باقی است.
+**مرز انتشار:** ادغام به `main` انجام شده، اما Git tag، GitHub Release و deployment ایجاد نشده‌اند. این baseline production-ready یا پذیرش سخت‌افزاری محسوب نمی‌شود. ماتریس ۸ job Alpha 7.2 شامل macOS نبود؛ سازگاری macOS برای این baseline تأیید نشده است.
+
+## کار در جریان
+- **Alpha 8** در PR #19 به `main` باز است و هنوز ادغام نشده؛ شواهد و gateهای آن باید از خود PR و `STATUS_ALPHA_8_FA.md` خوانده شوند. PR مستقل Android نیز جداگانه باقی می‌ماند.
 
 ## نسخه‌های قبلی
 - **Alpha 7.0.0** — محتوای عمومی سایت و ساعت/نشانی کافه؛ [CHANGELOG_ALPHA_7_0_0_FA.md](../CHANGELOG_ALPHA_7_0_0_FA.md).
