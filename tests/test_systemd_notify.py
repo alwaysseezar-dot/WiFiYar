@@ -21,7 +21,7 @@ class SystemdNotifyTests(unittest.TestCase):
             self.assertEqual(server.recv(128), b"WATCHDOG=1")
 
     def test_supports_systemd_abstract_socket_addresses(self):
-        address = "\\0wifiyar-test-notify"
+        address = "\0wifiyar-test-notify"
         server = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
         self.addCleanup(server.close)
         server.bind(address)
