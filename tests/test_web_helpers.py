@@ -2,7 +2,7 @@
 import unittest
 from types import SimpleNamespace
 
-from wifiyar.web.helpers import gateway_origin
+from wifiyar.web.helpers import branch_scope, gateway_origin
 
 
 class GatewayOriginTests(unittest.TestCase):
@@ -11,6 +11,10 @@ class GatewayOriginTests(unittest.TestCase):
     def origin(self, value):
         """Build a minimal config and return the shared helper result."""
         return gateway_origin(SimpleNamespace(ZARINPAL_STARTPAY_BASE=value))
+
+    def test_branch_scope_keeps_branch_id_and_global_none(self):
+        self.assertEqual(branch_scope({"branch_id": 12}), 12)
+        self.assertIsNone(branch_scope({"branch_id": None}))
 
     def test_https_origin_keeps_non_default_port_and_discards_path(self):
         self.assertEqual(
