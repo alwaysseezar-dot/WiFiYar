@@ -5,7 +5,7 @@
 ## شاخه، مبنا و وضعیت PR
 - شاخهٔ کاری: `alpha_8_operational_reliability_release-2026-12-26`.
 - مبنای یکپارچه‌سازی: شاخهٔ محافظت‌شدهٔ `main`، در زمان همگام‌سازی PR #19 با SHA `c81c82b4871e04d9a4f1f3933b08df3a94a66af7`.
-- آخرین commit ثبت‌شدهٔ این شاخه: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`.
+- آخرین head شاخه پس از به‌روزرسانی مستندات: `e78ea4be8b87ac314fd513e133fd29e94bfe8568`؛ آخرین commit محصول/تست‌های Alpha 8 که اعتبارسنجی شده: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf` (تغییرات بعدی مستنداتی‌اند).
 - PR #19: https://github.com/alwaysseezar-dot/WiFiYar/pull/19 — باز، قابل ادغام، هنوز ادغام‌نشده؛ مقصد `main` است.
 - این شاخه هنوز release نیست؛ tag، GitHub Release، deployment یا تغییر live router/payment انجام نشده است.
 
