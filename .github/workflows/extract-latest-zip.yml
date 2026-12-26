@@ -190,6 +190,8 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # The runner token cannot add workflow files; restore those with the connected GitHub app after branch creation.
+          rm -rf .github/workflows
           git add -A
           git commit -m "Import $ARCHIVE as extracted source"
           git push origin "$TARGET_BRANCH"
