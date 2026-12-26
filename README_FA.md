@@ -11,7 +11,7 @@ Backend پایتون (Flask + SQLite WAL) که از طریق **RouterOS API وا
    shared-users
 ```
 
-> **شناسهٔ نسخهٔ کد: `alpha-7.2.0` (نسخهٔ کاری Alpha 7.2.0).** شاخهٔ کاری جداگانه: `alpha_7_2_fail_safe`؛ بر پایهٔ Alpha 7.1.0 و commit `b4722a1c77a52dec1ce25ed133ac6095375adaa9`. این شاخه به‌خودی‌خود Git tag، GitHub Release، merge به `main` یا deployment ایجاد نمی‌کند. وضعیت: `STATUS.md`؛ changelog: `CHANGELOG_ALPHA_7_2_0_FA.md`؛ مبنای محتوای سایت: `docs/ALPHA_7_CONTENT_BASELINE_FA.md`؛ فهرست نسخه‌ها: `docs/RELEASES_INDEX_FA.md`.
+> **شناسهٔ نسخهٔ کد: `alpha-7.2.0` (baseline نرم‌افزاری Alpha 7.2.0).** این baseline از طریق PR #20 در ۲۰۲۶-۱۲-۲۶ به شاخهٔ canonical `main` ادغام شده است (SHA: `e3b34b6e24958d031b81fdd592a31cf58e485b97`). شاخهٔ کاری منبع `alpha_7_2_fail_safe` با SHA `b398ab7ad58b37a6af04e93ca292875557e7ed82` جداگانه حفظ شده است. این ادغام Git tag، GitHub Release یا deployment ایجاد نمی‌کند و به معنی پذیرش production یا سخت‌افزار واقعی نیست. وضعیت: `STATUS.md`؛ changelog: `CHANGELOG_ALPHA_7_2_0_FA.md`؛ مبنای محتوای سایت: `docs/ALPHA_7_CONTENT_BASELINE_FA.md`؛ فهرست نسخه‌ها: `docs/RELEASES_INDEX_FA.md`.
 
 ## امکانات اصلی (از ۵.۸) در یک نگاه
 علاوه بر هستهٔ بالا (هات‌اسپات، بسته‌ها، پرداخت، حسابداری)، این نسخه برای **کافه‌ای در فود کورت** این‌ها را دارد (جزئیات و دستور ارتقا: **`CHANGELOG_V5_8_FA.md`**):
