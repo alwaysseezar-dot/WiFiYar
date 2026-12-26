@@ -24,7 +24,7 @@ class Watchdog(unittest.TestCase):
         self.e.worker.tick()
         self.sent.clear()
         self.assertEqual(self.run_check(), "ok")
-        self.e.clock.advance(181)
+        self.e.clock.advance(watchdog.MIN_SILENCE_S + 1)
         self.assertEqual(self.run_check(), "alerted")
         self.assertEqual(self.run_check(), "still-down")
         self.e.worker.tick()
