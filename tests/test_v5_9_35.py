@@ -1,5 +1,5 @@
 """v5.9.35: the findings of the second review. Each limit has a generous default and a test showing that ordinary customers are not locked out."""
-import time, unittest
+import subprocess, time, unittest
 from datetime import timedelta
 from unittest import mock
 from tests.test_reservations import Base
@@ -171,14 +171,18 @@ class TestPasswordResetHold(Base):
 
 class TestWebhookDns(unittest.TestCase):
     def test_a_slow_dns_server_cannot_hold_the_worker(self):
-        def slow(*a, **kw):
-            time.sleep(1.5)
-            return []
+        # DNS now runs in a disposable child: simulate the OS resolver exceeding the hard timeout.
         t0 = time.time()
-        with mock.patch.object(webhooks.socket, "getaddrinfo", slow):
+        with mock.patch.object(
+            webhooks.subprocess,
+            "run",
+            side_effect=subprocess.TimeoutExpired("dns", 0.2)
+        ) as resolver:
             with self.assertRaises(webhooks.UnresolvableHost):
                 webhooks._resolve("example.org", 443, wait=0.2)
         self.assertLess(time.time() - t0, 1.0)
+        self.assertEqual(resolver.call_count, 1)
+        self.assertEqual(resolver.call_args.kwargs["timeout"], 0.2)
 
 class TestGuestIsolationHeuristic(unittest.TestCase):
     drop = {"chain": "forward", "action": "drop", "in-interface": "bridge-guest", "out-interface-list": "LAN"}
