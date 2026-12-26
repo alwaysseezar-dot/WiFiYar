@@ -183,7 +183,7 @@ class TestCodeLogin(Base):
             ).fetchone()["c"],
             4
         )
-        d2 = self.book(hour=21, phone="09127777777", pay=False)
+        d2 = self.book(hour=20, phone="09127777777", pay=False)
         w, _ = self.login(d2["public_id"], "09127777777")
         self.assertEqual(w.get("/portal/account").status_code, 302, "unpaid request cannot sign in")
         self.to(self.rsv()["ends_at"], 60)
@@ -191,7 +191,7 @@ class TestCodeLogin(Base):
         self.assertEqual(w.get("/portal/account").status_code, 302, "ended booking cannot sign in")
     def test_code_of_someone_else_does_not_open_my_account(self):
         a = self.book()
-        b = self.book(hour=21, phone="09125550000")
+        b = self.book(hour=20, phone="09125550000")
         w, _ = self.login(a["public_id"], "09125550000")
         self.assertEqual(w.get("/portal/account").status_code, 302)
     def test_home_page_offers_the_code_login(self):

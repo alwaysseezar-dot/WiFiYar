@@ -263,8 +263,8 @@ class TestClockEdits(Base):
         self.assertEqual((ch1, ch2, s2["amount"], s2["ended_at"]), (True, False, s["amount"], s["ended_at"]))
 
 class TestWarnings(Base):
-    def test_a_full_table_and_an_upcoming_reservation_warn_but_can_be_overridden(self):
-        self.go(self.table, people=2, minutes=1)
+    def test_an_occupied_whole_table_cannot_be_overridden_and_frees_after_exit(self):
+        active = self.go(self.table, people=2, minutes=1)
         with self.assertRaises(seats.SeatError) as cm:
             seats.start(
                 self.e.conn,
@@ -274,11 +274,12 @@ class TestWarnings(Base):
                 name="",
                 phone="",
                 note="",
-                staff=self.cash
+                staff=self.cash,
+                force=True
             )
-        self.assertIn("پر است", str(cm.exception))
-        self.assertIn("با وجود هشدار", str(cm.exception))
-        s, _ = seats.start(
+        self.assertIn("اشغال است", str(cm.exception))
+        self.stop(active)
+        replacement, created = seats.start(
             self.e.conn,
             self.e.cfg,
             resource_id=self.table,
@@ -289,20 +290,43 @@ class TestWarnings(Base):
             staff=self.cash,
             force=True
         )
-        self.assertEqual(s["status"], "active")
-        for i in (1, 2, 3, 4, 5, 6, 7, 8):
-            seats.start(
-                self.e.conn,
-                self.e.cfg,
-                resource_id=self.seat,
-                people=1,
-                name=f"p{i}",
-                phone="",
-                note="",
-                staff=self.cash
-            )
-        # 8 + 3 > 10 seats
-        with self.assertRaises(seats.SeatError):
+        self.assertTrue(created)
+        self.assertEqual(replacement["status"], "active")
+
+    def test_an_occupied_room_cannot_be_overridden_even_by_a_manager(self):
+        active = self.go(self.room, people=2, minutes=1)
+        for staff in (self.cash, self.row("mgr")):
+            with self.assertRaises(seats.SeatError) as cm:
+                seats.start(
+                    self.e.conn,
+                    self.e.cfg,
+                    resource_id=self.room,
+                    people=1,
+                    name="",
+                    phone="",
+                    note="",
+                    staff=staff,
+                    force=True
+                )
+            self.assertIn("اشغال است", str(cm.exception))
+        self.stop(active)
+        replacement, _ = seats.start(
+            self.e.conn,
+            self.e.cfg,
+            resource_id=self.room,
+            people=1,
+            name="",
+            phone="",
+            note="",
+            staff=self.cash,
+            force=True
+        )
+        self.assertEqual(replacement["status"], "active")
+
+    def test_force_cannot_overfill_a_shared_space(self):
+        for _ in range(8):
+            self.go(self.seat, people=1, minutes=0)
+        with self.assertRaises(seats.SeatError) as cm:
             seats.start(
                 self.e.conn,
                 self.e.cfg,
@@ -311,8 +335,11 @@ class TestWarnings(Base):
                 name="",
                 phone="",
                 note="",
-                staff=self.cash
+                staff=self.cash,
+                force=True
             )
+        self.assertIn("ظرفیت", str(cm.exception))
+
     def test_a_booking_that_starts_within_half_an_hour_is_mentioned(self):
         from datetime import timedelta
         now = util.now()
@@ -343,6 +370,21 @@ class TestWarnings(Base):
                 staff=self.cash
             )
         self.assertIn("رزرو دارد", str(cm.exception))
+        self.assertIn("رزرو آینده", str(cm.exception))
+        # A future reservation is a soft warning: force can still be used intentionally.
+        allowed, created = seats.start(
+            self.e.conn,
+            self.e.cfg,
+            resource_id=self.room,
+            people=1,
+            name="",
+            phone="",
+            note="",
+            staff=self.cash,
+            force=True
+        )
+        self.assertTrue(created)
+        self.assertEqual(allowed["status"], "active")
 
 class TestPayment(Base):
     def ended(self, rid=None, people=2, minutes=60, **kw):
@@ -658,7 +700,8 @@ class TestTwoCashDesks(Base):
                         name=f"d{n}",
                         phone="",
                         note="",
-                        staff=conn.execute("SELECT * FROM staff WHERE username='cash'").fetchone()
+                        staff=conn.execute("SELECT * FROM staff WHERE username='cash'").fetchone(),
+                        force=True
                     )
                     out.append("ok")
                 except seats.SeatError:
@@ -673,6 +716,8 @@ class TestTwoCashDesks(Base):
 
 class TestOnlineBookingSeesSeatedCustomers(Base):
     def booking(self, code="room"):
+        from wifiyar import settings
+        settings.set_many(self.e.conn, {"min_notice_minutes": 0})   # these tests book within the hour
         d = util.now().astimezone(__import__("zoneinfo").ZoneInfo(self.e.cfg.TIMEZONE)).date().isoformat()
         return self.e.client().jpost(
             "/api/v1/public/reservations",
@@ -756,7 +801,7 @@ class TestOnlineBookingSeesSeatedCustomers(Base):
         self.assertEqual(
             reservations._concurrent(self.e.conn, self.room, now, now + timedelta(minutes=30)), []
         )
-    def test_the_seat_warning_does_not_double_count_the_block(self):
+    def test_live_occupancy_rejects_a_second_room_session(self):
         seats.start(
             self.e.conn,
             self.e.cfg,
@@ -778,7 +823,7 @@ class TestOnlineBookingSeesSeatedCustomers(Base):
                 note="",
                 staff=self.cash
             )
-        self.assertIn("پر است", str(cm.exception))
+        self.assertIn("اشغال است", str(cm.exception))
 
 class TestBranches(Base):
     def setUp(self):

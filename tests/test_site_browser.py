@@ -22,6 +22,8 @@ SITE = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "site", "pi-cafe-reservation"
 )
 TZ = ZoneInfo("Asia/Tehran")
+# Fixed future time: backend and browser must agree so a slot cannot become "past" mid-test.
+TEST_NOW = datetime(2035, 6, 15, 8, 0, 0, tzinfo=timezone.utc)
 def free_port():
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
@@ -43,7 +45,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             TELEGRAM_CHAT_IDS="-1001",
             TELEGRAM_API_BASE=cls.tg.url
         )
-        cls.e.clock.t = datetime.now(timezone.utc).replace(microsecond=0)                      # the browser uses the real clock; keep the server in step
+        cls.e.clock.t = TEST_NOW
         cli.seed_pi_cafe(cls.e.conn)
         cls.e.worker.gateway = cls.e.gateway
         cls.api = make_server("127.0.0.1", cls.api_port, cls.e.app, threaded=True)
@@ -80,6 +82,8 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.reset_state()
         self.e.conn.execute("UPDATE resources SET name=REPLACE(name,'<','') WHERE 0")
         self.page = self.browser.new_page(viewport={"width": 1100, "height": 900})
+        # Freeze browser Date before any navigation; backend util.now() uses the same TEST_NOW.
+        self.page.clock.set_fixed_time(TEST_NOW)
         self.errors = []
         self._failed = []
         self.page.on("request", lambda r: self._failed.append(r.url))
@@ -160,7 +164,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         d = self.tomorrow()
         aid = self.e.customer(self.phone())
         from wifiyar.services import reservations as resv
-        for st, h in ((f"{d}T08:00", 8), (f"{d}T16:00", 7)):
+        for st, h in ((f"{d}T10:00", 6), (f"{d}T16:00", 6.5)):
             resv.create(
                 self.e.conn, self.e.cfg, account_id=aid, resource_id="s5", start=st, hours=h, source="cashier"
             )
@@ -177,8 +181,8 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p.wait_for_selector('.pin[data-code="s5"].full')
         self.assertIn("partial", p.get_attribute('.pin[data-code="s1"]', "class"))
         self.assertNotIn("full", p.get_attribute('.pin[data-code="s6"]', "class"))
-        p.click('.pin[data-code="s6"]')
-        p.wait_for_selector('.rname[data-rowcode="s6"].hl')
+        p.click('.pin[data-code="s6"]')      # a tap on the map opens the stepped picker for that space
+        p.wait_for_selector("#sheet [data-t]")
 
     def test_full_online_payment_round_trip_back_to_the_site(self):
         d = self.tomorrow()
@@ -218,6 +222,26 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
 
     def test_abandoned_payment_can_be_retried_from_my_reservations(self):
         d = self.tomorrow()
+        phone_b = self.phone()
+        self.e.customer(phone_b)
+        p = self.page
+        p.add_init_script("""
+            (() => {
+                const nativeFetch = window.fetch.bind(window);
+                window.fetch = async function(input, init) {
+                    const url = typeof input === "string" ? input : input.url;
+                    const method = String((init && init.method) || "GET").toUpperCase();
+                    const response = await nativeFetch(input, init);
+                    if (method === "POST" && url.includes("/api/v1/public/reservations/") &&
+                        url.endsWith("/pay") && !sessionStorage.getItem("wifiyar-late-pay-held")) {
+                        sessionStorage.setItem("wifiyar-late-pay-held", "1");
+                        window.__wifiyarLatePayHeld = true;
+                        await new Promise(resolve => { window.__wifiyarLatePayRelease = resolve; });
+                    }
+                    return response;
+                };
+            })();
+        """)
         p = self.open(d)
         self.pick(p, "s6", "10:00", "10:30")
         p.click("#sumGo")
@@ -231,7 +255,21 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertIn("انجام نشد", p.inner_text("#payBanner"))
         p.wait_for_selector("#trackResult [data-pay]")
         p.click("#trackResult [data-pay]")
-        p.wait_for_url("https://pay.example/**")
+        p.wait_for_function("window.__wifiyarLatePayHeld === true", timeout=15000)
+
+        # The gateway request has started, but the visitor signs into another account
+        # before its response can redirect the browser.
+        p.click("#accountBtn")
+        p.fill("#aPhone", phone_b)
+        p.fill("#aPass", "customer-pass-1")
+        p.click("#acctSubmit")
+        p.wait_for_function("document.getElementById('whoName').textContent === 'Ali'")
+        p.wait_for_function("document.getElementById('mine').textContent.includes('هنوز رزروی ندارید')")
+        p.evaluate("window.__wifiyarLatePayRelease()")
+        p.wait_for_timeout(800)
+        self.assertTrue(p.url.startswith(self.origin))
+        self.assertEqual(p.inner_text("#whoName"), "Ali")
+        self.assertIn("هنوز رزروی ندارید", p.inner_text("#mine"))
         self.assertEqual(self.e.conn.execute("SELECT COUNT(*) n FROM reservations").fetchone()["n"], 1)
 
     def test_rules_are_shown_before_paying_and_a_paid_booking_becomes_a_ticket(self):
@@ -273,6 +311,55 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             "the ticket can be reopened from 'my reservations'"
         )
 
+    def test_optional_prepayment_button_uses_server_payable_state(self):
+        """An optional deposit is payable without an active payment hold; cancellation removes that action."""
+        from wifiyar import settings
+        from wifiyar.services import reservations as resv
+
+        previous = settings.get_all(self.e.conn)
+        try:
+            settings.set_many(self.e.conn, {"prepay_mode": 1, "deposit_percent": 50})
+            phone = self.phone()
+            account_id = self.e.customer(phone)
+            day = self.tomorrow()
+            booking, created = resv.create(
+                self.e.conn,
+                self.e.cfg,
+                account_id=account_id,
+                resource_id="s6",
+                start=f"{day}T10:00",
+                hours=1,
+                source="site"
+            )
+            self.assertTrue(created)
+            self.assertFalse(booking["awaiting_payment"])
+
+            p = self.open(day)
+            self.ui_login(p, phone)
+            row = f'#mine [data-reservation-id="{booking["public_id"]}"]'
+            p.wait_for_selector(row + " [data-pay]")
+            self.assertEqual(
+                p.locator(row + " .cd").count(),
+                0,
+                "an optional payment has no mandatory-payment countdown"
+            )
+
+            p.click(row + " [data-cancel]")
+            p.wait_for_selector(row + " .badge.s-cancelled")
+            self.assertEqual(
+                p.locator(row + " [data-pay]").count(),
+                0,
+                "the server no longer marks a cancelled reservation as payable"
+            )
+        finally:
+            settings.set_many(
+                self.e.conn,
+                {
+                    "prepay_mode": previous["prepay_mode"],
+                    "deposit_percent": previous["deposit_percent"]
+                }
+            )
+
     def test_unpaid_booking_shows_a_live_countdown(self):
         d = self.tomorrow()
         p = self.open(d)
@@ -289,7 +376,13 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             "document.querySelector('#trackResult .cd').textContent.startsWith('مهلت پرداخت:')"
         )
         first = p.inner_text("#trackResult .cd")
-        p.wait_for_timeout(2200)
+        # The page clock is fixed for deterministic slot selection. Advance it explicitly here
+        # so this test still verifies that the payment countdown updates as time moves.
+        self.page.clock.set_fixed_time(TEST_NOW + timedelta(seconds=2))
+        p.wait_for_function(
+            "previous => document.querySelector('#trackResult .cd').textContent !== previous",
+            arg=first
+        )
         self.assertNotEqual(first, p.inner_text("#trackResult .cd"), "the countdown ticks every second")
 
     def test_register_login_my_reservations_and_cancel(self):
@@ -326,6 +419,665 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p.wait_for_function("document.getElementById('whoName').textContent===''")
         self.assertIsNone(p.evaluate("localStorage.getItem('piCafeToken')"))
         self.e.conn.execute("DELETE FROM settings WHERE key='prepay_mode'")
+
+    def ui_login(self, p, phone):
+        """Sign in through the account window, like a visitor."""
+        p.click("#accountBtn")
+        p.fill("#aPhone", phone)
+        p.fill("#aPass", "customer-pass-1")
+        p.click("#acctSubmit")
+        p.wait_for_function("document.getElementById('whoName').textContent==='Ali'")
+
+    def test_late_booking_response_after_account_switch_never_redirects_new_account(self):
+        phone_a, phone_b = self.phone(), self.phone()
+        account_a = self.e.customer(phone_a)
+        self.e.customer(phone_b)
+        p = self.page
+        p.add_init_script("""
+            (() => {
+                const nativeFetch = window.fetch.bind(window);
+                window.fetch = async function(input, init) {
+                    const url = typeof input === "string" ? input : input.url;
+                    const method = String((init && init.method) || "GET").toUpperCase();
+                    const response = await nativeFetch(input, init);
+                    if (method === "POST" && url.includes("/api/v1/customer/reservations") &&
+                        !sessionStorage.getItem("wifiyar-account-switch-held")) {
+                        sessionStorage.setItem("wifiyar-account-switch-held", "1");
+                        window.__wifiyarAccountSwitchHeld = true;
+                        await new Promise(resolve => { window.__wifiyarAccountSwitchRelease = resolve; });
+                    }
+                    return response;
+                };
+            })();
+        """)
+        p = self.open(self.tomorrow())
+        self.ui_login(p, phone_a)
+        self.pick(p, "s6", "18:00", "19:30")
+        p.click("#sumGo")
+        p.wait_for_function("document.getElementById('total').textContent.includes('٬')")
+        p.click("#submitBtn")
+        p.wait_for_function("window.__wifiyarAccountSwitchHeld === true", timeout=15000)
+        self.until(
+            lambda: self.row() is not None and self.row()["account_id"] == account_a,
+            "account A's reservation is committed before its response is released"
+        )
+
+        # Switch to account B while account A's successful response is still withheld.
+        p.evaluate("document.getElementById('accountBtn').click()")
+        p.wait_for_function("document.getElementById('whoName').textContent === ''")
+        p.evaluate("document.getElementById('accountBtn').click()")
+        p.fill("#aPhone", phone_b)
+        p.fill("#aPass", "customer-pass-1")
+        p.click("#acctSubmit")
+        p.wait_for_function("document.getElementById('whoName').textContent === 'Ali'")
+        p.wait_for_function("document.getElementById('mine').textContent.includes('هنوز رزروی ندارید')")
+
+        p.evaluate("window.__wifiyarAccountSwitchRelease()")
+        p.wait_for_timeout(1000)
+        self.assertTrue(
+            p.url.startswith(self.origin), "account B must not be redirected to account A's gateway flow"
+        )
+        self.assertEqual(p.evaluate("document.getElementById('whoName').textContent"), "Ali")
+        self.assertIn("هنوز رزروی ندارید", p.inner_text("#mine"))
+        self.assertEqual(self.row()["account_id"], account_a)
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
+
+    def test_a_full_day_says_so_and_offers_the_next_one(self):
+        self.page.goto(self.origin + "/index.html")
+        self.page.wait_for_selector("#pie button")
+        self.page.evaluate("document.querySelectorAll('#grid .slot').forEach(s => s.disabled = true);"
+                           "document.getElementById('grid').appendChild(document.createComment('redraw'))")
+        first = self.page.get_attribute("#dates .dchip.on", "data-date")
+        self.page.click("#pieNext")
+        self.page.wait_for_selector('#dates .dchip.on:not([data-date="%s"])' % first)
+
+    def test_the_table_chip_above_the_pie_opens_the_table_picker(self):
+        self.page.goto(self.origin + "/index.html")
+        self.page.click('#pieRooms button:has-text("میز وسط")')
+        self.page.wait_for_selector("#sheet [data-next]")
+
+    def test_the_pie_picks_the_same_slot_as_the_grid(self):
+        self.page.goto(self.origin + "/index.html")
+        self.page.click("#dates .dchip:nth-child(2)")  # tomorrow: nothing is in the past yet
+        self.page.wait_for_selector(
+            '#grid[data-date]:not([data-date="%s"])' % self.page.get_attribute("#dates .today", "data-date")
+        )
+        self.page.click('.pin[data-code="s2"]')
+        self.page.focus('#pie [data-p="4"]')
+        self.page.keyboard.press("Enter")
+        self.page.wait_for_selector('#grid .slot.sel[data-code="s2"][data-i="4"]')
+        self.assertTrue(self.page.locator("#pie button.sel").count())
+
+    def test_late_wallet_payment_response_after_account_switch_is_not_shown(self):
+        from wifiyar.services import wallet
+
+        phone_a, phone_b = self.phone(), self.phone()
+        account_a = self.e.customer(phone_a)
+        self.e.customer(phone_b)
+        if not self.e.conn.execute("SELECT 1 FROM staff WHERE username='wcash'").fetchone():
+            self.e.add_staff("wcash", "cashier")
+        staff = self.e.conn.execute("SELECT * FROM staff WHERE username='wcash'").fetchone()
+        wallet.topup_counter(
+            self.e.conn, self.e.cfg, account_id=account_a, amount=1000000,
+            method="cash", staff=staff
+        )
+        p = self.open(self.tomorrow())
+        self.ui_login(p, phone_a)
+        p.add_init_script("""
+            (() => {
+                const nativeFetch = window.fetch.bind(window);
+                window.fetch = async function(input, init) {
+                    const url = typeof input === "string" ? input : input.url;
+                    const method = String((init && init.method) || "GET").toUpperCase();
+                    const response = await nativeFetch(input, init);
+                    if (method === "POST" && url.includes("/pay-wallet") &&
+                        !sessionStorage.getItem("wifiyar-wallet-switch-held")) {
+                        sessionStorage.setItem("wifiyar-wallet-switch-held", "1");
+                        window.__wifiyarWalletSwitchHeld = true;
+                        await new Promise(resolve => { window.__wifiyarWalletSwitchRelease = resolve; });
+                    }
+                    return response;
+                };
+            })();
+        """)
+        p.reload(wait_until="domcontentloaded")
+        p.wait_for_function("document.getElementById('whoName').textContent === 'Ali'")
+        self.pick(p, "s4", "14:00", "14:30")
+        p.click("#sumGo")
+        p.wait_for_function("document.getElementById('total').textContent.includes('٬')")
+        p.wait_for_selector("#payHowBox:not([hidden])")
+        p.click("#payWallet")
+        p.click("#submitBtn")
+        p.wait_for_function("window.__wifiyarWalletSwitchHeld === true", timeout=15000)
+        row = self.row()
+        self.assertEqual((row["account_id"], row["paid_from"]), (account_a, "wallet"))
+        self.assertEqual(wallet.balance(self.e.conn, account_a), 1000000 - row["amount"])
+
+        # The wallet debit has committed, but its response is still held while B signs in.
+        p.click("#closeBtn")
+        p.click("#accountBtn")
+        p.wait_for_function("document.getElementById('whoName').textContent === ''")
+        p.click("#accountBtn")
+        p.fill("#aPhone", phone_b)
+        p.fill("#aPass", "customer-pass-1")
+        p.click("#acctSubmit")
+        p.wait_for_function("document.getElementById('whoName').textContent === 'Ali'")
+        p.wait_for_function("document.getElementById('mine').textContent.includes('هنوز رزروی ندارید')")
+        p.evaluate("window.__wifiyarWalletSwitchRelease()")
+        p.wait_for_timeout(800)
+        self.assertEqual(p.inner_text("#whoName"), "Ali")
+        self.assertIn("هنوز رزروی ندارید", p.inner_text("#mine"))
+        self.assertEqual(p.inner_html("#trackResult"), "")
+        self.assertEqual(self.row()["account_id"], account_a)
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
+        self.assertEqual(
+            wallet.balance(self.e.conn, account_a),
+            1000000 - row["amount"],
+            "releasing the late response must not debit the wallet twice"
+        )
+
+    def test_late_answer_for_the_previous_account_is_never_shown(self):      # sorts after the Telegram-counting payment test
+        """E-10: account A's slow 'my reservations' answer arrives after the visitor switched to account B."""
+        d = self.tomorrow()
+        a_phone, b_phone = self.phone(), self.phone()
+        a = self.e.customer(a_phone)
+        self.e.customer(b_phone)
+        from wifiyar.services import reservations as resv
+        resv.create(
+            self.e.conn, self.e.cfg, account_id=a, resource_id="s5", start=f"{d}T12:00", hours=1, source="cashier"
+        )
+        p = self.open(d)
+        self.ui_login(p, a_phone)
+        p.wait_for_selector("#mine .badge")
+        held = []
+        p.route("**/customer/reservations", lambda route: held.append(route))       # hold A's next answer
+        p.reload()
+        for _ in range(40):
+            if held:
+                break
+            p.wait_for_timeout(100)
+        self.assertGreaterEqual(
+            len(held), 1, "the page asked for account A's list and all responses are held"
+        )
+        p.wait_for_function("document.getElementById('whoName').textContent==='Ali'")
+        p.click("#accountBtn")                                                        # sign out
+        p.unroute("**/customer/reservations")
+        self.ui_login(p, b_phone)                                                     # now account B
+        p.wait_for_function("document.getElementById('mine').textContent.includes('هنوز رزروی ندارید')")
+        for pending_route in held:
+            pending_route.continue_()                                                   # A's stale answers arrive now
+        p.wait_for_timeout(800)
+        self.assertIn("هنوز رزروی ندارید", p.inner_text("#mine"))
+        self.assertNotIn(
+            "رزروهای حساب شما", p.inner_text("#mine"), "account A's reservations must not appear for B"
+        )
+        self.tg.calls.clear()                                  # the cashier booking above notified the (fake) staff chat
+
+    def test_every_post_carries_the_same_stable_device_id(self):
+        """R-206: the API's cookie never reaches a site on another origin, so the site sends its own stable device id."""
+        seen = []
+        phone = self.phone()
+        self.e.customer(phone)
+        p = self.open()
+        p.on(
+            "request",
+            lambda r: seen.append(
+                (r.method, r.headers.get("x-wifiyar-device"))
+            ) if "/public/" in r.url else None
+        )
+        self.ui_login(p, phone)
+        p.wait_for_function("document.getElementById('whoName').textContent.length>0")
+        p.click("#accountBtn")                                                          # sign out
+        self.ui_login(p, phone)
+        posts = [d for m, d in seen if m == "POST"]
+        self.assertGreaterEqual(len(posts), 2, seen)
+        self.assertEqual(len(set(posts)), 1, "one device, one id")
+        self.assertRegex(posts[0] or "", r"^[A-Za-z0-9_-]{16,64}$")
+        self.assertEqual(p.evaluate("localStorage.getItem('piCafeDevice')"), posts[0])
+
+    def test_guest_booking_is_recovered_after_commit_when_the_response_is_lost(self):
+        """E-02: the server commits the guest request, but the browser reloads before the POST response arrives."""
+        p = self.page
+        p.add_init_script("""
+            (() => {
+                if (sessionStorage.getItem("wifiyar-e02-held")) return;
+                const nativeFetch = window.fetch.bind(window);
+                window.fetch = async function(input, init) {
+                    const url = typeof input === "string" ? input : input.url;
+                    const method = String((init && init.method) || "GET").toUpperCase();
+                    const response = await nativeFetch(input, init);
+                    if (method === "POST" && url.includes("/api/v1/public/reservations") &&
+                        !sessionStorage.getItem("wifiyar-e02-held")) {
+                        sessionStorage.setItem("wifiyar-e02-held", "1");
+                        window.__wifiyarE02ResponseHeld = true;
+                        await new Promise(resolve => { window.__wifiyarE02Release = resolve; });
+                    }
+                    return response;
+                };
+            })();
+        """)
+        day = self.tomorrow()
+        self.open(day)
+        self.open_booking_form(p, "s6", "10:00", "10:30")
+        phone = self.phone()
+        self.fill_guest(p, "مهمان بازیابی", phone, "ملاحظهٔ خصوصی")
+        p.click("#submitBtn")
+        p.wait_for_function(
+            "window.__wifiyarE02ResponseHeld === true",
+            timeout=10000
+        )
+        self.until(
+            lambda: self.row() is not None,
+            "the server commits the reservation before the browser receives the response"
+        )
+        public_id = self.row()["public_id"]
+        self.assertEqual(
+            self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0],
+            1
+        )
+        pending = p.evaluate("JSON.parse(localStorage.getItem('piCafePendingBooking'))")
+        self.assertEqual(pending["device"], p.evaluate("localStorage.getItem('piCafeDevice')"))
+        self.assertNotIn("return_url", pending["body"])
+        self.assertNotIn("note", pending["body"])
+        gateway_requests = sum(1 for path, _ in self.e.gw.log if path.endswith("request.json"))
+        self.assertGreater(
+            gateway_requests, 0, "the first request created its payment before its response was lost"
+        )
+
+        # The first page is now discarded. A robust client must replay the same
+        # pending idempotency key and recover the booking into the guest's list.
+        with p.expect_response(
+            lambda response: response.url.endswith("/api/v1/public/reservations") and
+            response.request.method == "POST" and response.status == 200
+        ) as replay_response:
+            p.reload(wait_until="domcontentloaded")
+        self.assertEqual(replay_response.value.status, 200)
+        p.wait_for_function(
+            "code => Array.from(document.querySelectorAll('#mine [data-reservation-id]')).some(el => el.dataset.reservationId === code)",
+            arg=public_id,
+            timeout=15000
+        )
+        self.assertEqual(
+            self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0],
+            1,
+            "recovery must not create a second booking"
+        )
+        self.assertEqual(
+            sum(1 for path, _ in self.e.gw.log if path.endswith("request.json")),
+            gateway_requests,
+            "replaying the committed booking must not open a second gateway transaction"
+        )
+        self.assertEqual(
+            self.e.conn.execute("SELECT COUNT(*) FROM payments").fetchone()[0],
+            1,
+            "recovery must reuse the original payment claim"
+        )
+        self.assertIsNone(p.evaluate("localStorage.getItem('piCafePendingBooking')"))
+        self.assertEqual(
+            sum(1 for path, _ in self.e.gw.log if path.endswith("request.json")),
+            gateway_requests,
+            "the replay must not start a second gateway transaction"
+        )
+
+    def test_payment_starting_keeps_the_pending_booking_key_for_replay(self):
+        from unittest.mock import patch
+        from wifiyar.services import prepay
+
+        p = self.open(self.tomorrow())
+        self.open_booking_form(p, "s6", "10:00", "10:30")
+        self.fill_guest(p, "مهمان پرداخت", self.phone())
+        responses = []
+        p.on(
+            "response",
+            lambda response: responses.append(response.status)
+            if "/api/v1/public/reservations" in response.url else None
+        )
+
+        gateway_requests_before = sum(
+            1 for route, _ in self.e.gw.log if route.endswith("request.json")
+        )
+
+        def another_request_owns_the_live_claim(
+            conn, cfg, gw, reservation, amount, return_url=None, mobile=None
+        ):
+            """Mirror the durable pending claim held by the concurrent gateway starter."""
+            now = util.iso()
+            conn.execute(
+                "INSERT INTO payments(reservation_id,gateway,authority,amount,gateway_amount,status,"
+                "return_url,created_at,updated_at) VALUES(?,?,?,?,?,'initiated',?,?,?)",
+                (
+                    reservation["id"],
+                    gw.name,
+                    "pending:browser-test-claim",
+                    amount,
+                    gw.to_gateway_amount(amount),
+                    return_url,
+                    now,
+                    now
+                )
+            )
+            raise prepay.PrepayBusy("پرداخت در حال آغاز است؛ چند لحظه بعد دوباره امتحان کنید.")
+
+        with patch(
+            "wifiyar.web.api_common.prepay.start_ex",
+            side_effect=another_request_owns_the_live_claim
+        ):
+            with p.expect_response(
+                lambda response: response.url.endswith("/api/v1/public/reservations") and response.status == 409
+            ) as first_response:
+                p.click("#submitBtn")
+        self.assertEqual(first_response.value.status, 409)
+        self.assertEqual(first_response.value.json()["error"]["code"], "payment_starting")
+        self.assertIn(409, responses, "a live gateway claim is a retryable conflict, not a rejected booking")
+        pending = p.evaluate("JSON.parse(localStorage.getItem('piCafePendingBooking'))")
+        self.assertIsNotNone(pending, "the idempotency key must be retained while payment initiation is busy")
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
+        live_claims = self.e.conn.execute(
+            "SELECT authority,status FROM payments WHERE reservation_id=?",
+            (self.row()["id"],)
+        ).fetchall()
+        self.assertEqual(
+            [(item["authority"], item["status"]) for item in live_claims],
+            [("pending:browser-test-claim", "initiated")],
+            "the 409 response represents an existing in-flight claim"
+        )
+
+        public_id = self.row()["public_id"]
+        # A 409 means the reservation is already committed but gateway startup is still owned
+        # by another request. Recover with the retained key on a fresh page; do not re-submit
+        # the now-held slot through the stale selection in the original modal.
+        with p.expect_response(
+            lambda response: response.url.endswith("/api/v1/public/reservations") and
+            response.request.method == "POST" and response.status == 200
+        ) as replay_response:
+            p.reload(wait_until="domcontentloaded")
+        self.assertEqual(replay_response.value.status, 200)
+        p.wait_for_function(
+            "code => Array.from(document.querySelectorAll('#mine [data-reservation-id]')).some(el => el.dataset.reservationId === code)",
+            arg=public_id,
+            timeout=10000
+        )
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
+        self.assertIsNone(p.evaluate("localStorage.getItem('piCafePendingBooking')"))
+        self.assertEqual(
+            self.e.conn.execute(
+                "SELECT COUNT(*) FROM payments WHERE reservation_id=?",
+                (self.row()["id"],)
+            ).fetchone()[0],
+            1,
+            "the replay must not create another payment claim"
+        )
+        self.assertEqual(
+            sum(1 for route, _ in self.e.gw.log if route.endswith("request.json")),
+            gateway_requests_before,
+            "an idempotent replay must not start another gateway transaction"
+        )
+
+    def test_wallet_booking_recovery_never_debits_without_a_fresh_click(self):
+        from wifiyar.services import wallet
+
+        phone = "09125550127"
+        phone_b = "09125550128"
+        self.e.customer(phone_b)
+        d = self.tomorrow()
+        self.e.conn.execute("DELETE FROM accounts WHERE phone=?", (phone,))
+        if not self.e.conn.execute("SELECT 1 FROM staff WHERE username='wcash'").fetchone():
+            self.e.add_staff("wcash", "cashier")
+
+        p = self.page
+        p.add_init_script("""
+            (() => {
+                // Each navigation creates a new window; re-install the interceptor after reload.
+                // sessionStorage still prevents the original booking request from being held twice.
+                const nativeFetch = window.fetch.bind(window);
+                window.fetch = async function(input, init) {
+                    const url = typeof input === "string" ? input : input.url;
+                    const method = String((init && init.method) || "GET").toUpperCase();
+                    const response = await nativeFetch(input, init);
+                    if (method === "POST" && url.includes("/api/v1/customer/reservations") &&
+                        !sessionStorage.getItem("wifiyar-wallet-e02-held")) {
+                        sessionStorage.setItem("wifiyar-wallet-e02-held", "1");
+                        window.__wifiyarWalletE02Held = true;
+                        await new Promise(resolve => { window.__wifiyarWalletE02Release = resolve; });
+                    }
+                    if (method === "POST" && url.includes("/pay-wallet") &&
+                        !sessionStorage.getItem("wifiyar-wallet-e02-pay-held")) {
+                        sessionStorage.setItem("wifiyar-wallet-e02-pay-held", "1");
+                        window.__wifiyarWalletE02PayHeld = true;
+                        await new Promise(resolve => { window.__wifiyarWalletE02PayRelease = resolve; });
+                    }
+                    return response;
+                };
+            })();
+        """)
+        p = self.open(d)
+        p.click("#accountBtn")
+        p.click("#tabReg")
+        p.fill("#aName", "مریم")
+        p.fill("#aPhone", phone)
+        p.fill("#aPass", "customer-pass-1")
+        p.click("#acctSubmit")
+        p.wait_for_function("document.getElementById('whoName').textContent==='مریم'")
+        aid = self.e.conn.execute("SELECT id FROM accounts WHERE phone=?", (phone,)).fetchone()["id"]
+        wallet.topup_counter(
+            self.e.conn,
+            self.e.cfg,
+            account_id=aid,
+            amount=1000000,
+            method="cash",
+            staff=self.e.conn.execute("SELECT * FROM staff WHERE username='wcash'").fetchone()
+        )
+
+        p = self.open(d)
+        p.wait_for_function("document.getElementById('whoName').textContent==='مریم'")
+        self.pick(p, "s4", "14:00", "14:30")
+        p.click("#sumGo")
+        p.wait_for_function("document.getElementById('total').textContent.includes('٬')")
+        p.wait_for_selector("#payHowBox:not([hidden])")
+        p.click("#payWallet")
+        p.click("#submitBtn")
+        p.wait_for_function("window.__wifiyarWalletE02Held === true", timeout=10000)
+
+        row = self.row()
+        self.assertEqual((row["status"], row["paid_amount"]), ("pending", 0))
+        self.assertEqual(wallet.balance(self.e.conn, aid), 1000000)
+
+        with p.expect_response(
+            lambda response: response.url.endswith("/api/v1/customer/reservations") and
+            response.request.method == "POST" and response.status == 200
+        ) as replay_response:
+            p.reload(wait_until="domcontentloaded")
+        self.assertEqual(replay_response.value.status, 200)
+        p.wait_for_function(
+            "code => Array.from(document.querySelectorAll('#mine [data-reservation-id]')).some(el => el.dataset.reservationId === code)",
+            arg=row["public_id"],
+            timeout=15000
+        )
+        self.assertEqual(
+            wallet.balance(self.e.conn, aid),
+            1000000,
+            "recovery must not silently debit the wallet"
+        )
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
+        p.wait_for_selector('#mine [data-pay-wallet]')
+        p.click("#mine [data-pay-wallet]")
+        p.wait_for_function("window.__wifiyarWalletE02PayHeld === true", timeout=15000)
+        paid = self.row()
+        self.assertEqual(
+            (paid["status"], paid["paid_from"], paid["paid_amount"]),
+            ("confirmed", "wallet", paid["amount"])
+        )
+        self.assertEqual(wallet.balance(self.e.conn, aid), 1000000 - paid["amount"])
+
+        # The explicit wallet payment has committed; switch accounts before its response returns.
+        p.click("#accountBtn")
+        p.wait_for_function("document.getElementById('whoName').textContent === ''")
+        p.click("#accountBtn")
+        p.fill("#aPhone", phone_b)
+        p.fill("#aPass", "customer-pass-1")
+        p.click("#acctSubmit")
+        p.wait_for_function("document.getElementById('whoName').textContent === 'Ali'")
+        p.wait_for_function("document.getElementById('mine').textContent.includes('هنوز رزروی ندارید')")
+        p.evaluate("window.__wifiyarWalletE02PayRelease()")
+        p.wait_for_timeout(800)
+        self.assertEqual(p.inner_text("#whoName"), "Ali")
+        self.assertIn("هنوز رزروی ندارید", p.inner_text("#mine"))
+        self.assertEqual(p.inner_html("#trackResult"), "")
+        self.assertEqual(wallet.balance(self.e.conn, aid), 1000000 - paid["amount"])
+        self.assertEqual(self.row()["account_id"], aid)
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0], 1)
+
+    def test_late_public_tracking_response_is_cleared_after_account_switch(self):
+        from wifiyar.services import reservations as resv
+
+        phone_a, phone_b = self.phone(), self.phone()
+        account_a = self.e.customer(phone_a)
+        self.e.customer(phone_b)
+        d = self.tomorrow()
+        row, _ = resv.create(
+            self.e.conn, self.e.cfg, account_id=account_a, resource_id="s6",
+            start=f"{d}T10:00", hours=1, source="cashier"
+        )
+        p = self.open(d)
+        p.add_init_script("""
+            (() => {
+                const nativeFetch = window.fetch.bind(window);
+                window.fetch = async function(input, init) {
+                    const url = typeof input === "string" ? input : input.url;
+                    const method = String((init && init.method) || "GET").toUpperCase();
+                    const response = await nativeFetch(input, init);
+                    if (method === "GET" && url.includes("/api/v1/public/reservations/") &&
+                        url.includes("?phone=") && !sessionStorage.getItem("wifiyar-track-switch-held")) {
+                        sessionStorage.setItem("wifiyar-track-switch-held", "1");
+                        window.__wifiyarTrackSwitchHeld = true;
+                        await new Promise(resolve => { window.__wifiyarTrackSwitchRelease = resolve; });
+                    }
+                    return response;
+                };
+            })();
+        """)
+        p.reload(wait_until="domcontentloaded")
+        p.fill("#trackCode", row["public_id"])
+        p.fill("#trackPhone", phone_a)
+        p.locator("#trackForm").evaluate("form => form.requestSubmit()")
+        p.wait_for_function("window.__wifiyarTrackSwitchHeld === true", timeout=10000)
+
+        p.click("#accountBtn")
+        p.fill("#aPhone", phone_b)
+        p.fill("#aPass", "customer-pass-1")
+        p.click("#acctSubmit")
+        p.wait_for_function("document.getElementById('whoName').textContent === 'Ali'")
+        p.wait_for_function("document.getElementById('mine').textContent.includes('هنوز رزروی ندارید')")
+        self.assertEqual(p.inner_html("#trackResult"), "")
+        p.evaluate("window.__wifiyarTrackSwitchRelease()")
+        p.wait_for_timeout(800)
+        self.assertEqual(p.inner_html("#trackResult"), "")
+        self.assertNotIn(row["public_id"], p.inner_text("#mine"))
+        self.assertEqual(p.inner_text("#whoName"), "Ali")
+
+    def test_an_answer_for_a_closed_dialog_never_moves_the_new_one(self):
+        """E-08: close the dialog while the booking is in flight, open another: the late answer must not send the visitor to the bank or clear the new choice."""
+        d = self.tomorrow()
+        p = self.open(d)
+        self.open_booking_form(p, "s6", "18:00", "19:30")
+        self.fill_guest(p, "سارا احمدی", "09121234567")
+        held = []
+        p.route("**/public/reservations", lambda route: held.append(route))
+        p.click("#submitBtn")
+        for _ in range(40):
+            if held:
+                break
+            p.wait_for_timeout(100)
+        self.assertEqual(len(held), 1, "the booking request is held in flight")
+        p.click("#closeBtn")
+        self.open_booking_form(p, "s5", "12:00", "12:30")                               # the visitor already looks at another space
+        title = p.inner_text("#modalTitle")
+        p.unroute("**/public/reservations")
+        held[0].continue_()                                                             # the first booking is created and answered now
+        self.until(lambda: self.row() is not None, "the first booking exists on the server")
+        p.wait_for_timeout(1200)
+        self.assertEqual(self.failed_bank(), [], "no redirect to the bank for the old booking")
+        self.assertTrue(p.url.startswith(self.origin), p.url)
+        self.assertEqual(p.evaluate("document.getElementById('modal').style.display"), "block")
+        self.assertEqual(p.inner_text("#modalTitle"), title, "the new dialog is untouched")
+        self.assertIn(
+            self.row()["public_id"],
+            p.evaluate("localStorage.getItem('piCafeMine')"),
+            "the booking is still listed under 'my reservations'"
+        )
+
+    def test_an_open_dialog_shows_the_new_amount_when_the_price_changes(self):
+        """E-09: the price changes while the dialog is open; the periodic refresh re-quotes it and says so."""
+        self.page.clock.install(time=TEST_NOW)
+        d = self.tomorrow()
+        p = self.open(d)
+        self.open_booking_form(p, "s6", "18:00", "19:30")
+        p.wait_for_function("document.getElementById('total').textContent.includes('۷۰۰٬۰۰۰')")
+        rid = self.e.conn.execute("SELECT id FROM resources WHERE code='s6'").fetchone()["id"]
+        before = self.e.conn.execute(
+            "SELECT value FROM price_rules WHERE resource_id=?", (rid,)
+        ).fetchone()["value"]
+        self.addCleanup(
+            lambda: self.e.conn.execute("UPDATE price_rules SET value=? WHERE resource_id=?", (before, rid))
+        )
+        self.e.conn.execute("UPDATE price_rules SET value=300000 WHERE resource_id=?", (rid,))      # the peak price edited in the panel
+        p.clock.run_for(31000)
+        p.wait_for_function("document.getElementById('quoteMsg').textContent.includes('مبلغ به‌روز شد')")
+        self.assertNotIn("۷۰۰٬۰۰۰", p.inner_text("#total"))
+
+    def test_pressing_login_twice_sends_one_request(self):
+        """E-01: a second press while the login is in flight must not send a second request."""
+        phone = self.phone()
+        self.e.customer(phone)
+        p = self.open(self.tomorrow())
+        seen = []
+        p.route("**/public/login", lambda route: seen.append(route))
+        p.click("#accountBtn")
+        p.fill("#aPhone", phone)
+        p.fill("#aPass", "customer-pass-1")
+        p.evaluate("()=>{var f=document.getElementById('acctForm');f.requestSubmit();f.requestSubmit();}")
+        p.wait_for_timeout(600)
+        self.assertEqual(len(seen), 1, "the second press must send nothing")
+        seen[0].continue_()
+        p.wait_for_function("document.getElementById('whoName').textContent==='Ali'")
+
+    def test_signing_out_ends_the_session_on_the_server_too_and_works_without_network(self):
+        """R-402: the sign-out button revokes the Bearer session; a failing request never keeps the visitor signed in."""
+        phone = self.phone()
+        self.e.customer(phone)
+        p = self.open(self.tomorrow())
+        self.ui_login(p, phone)
+        p.wait_for_function("document.getElementById('whoName').textContent==='Ali'")
+        token = p.evaluate("()=>localStorage.getItem('piCafeToken')")
+        self.assertTrue(token)
+        seen = []
+        p.route(
+            "**/customer/logout",
+            lambda route: (seen.append(route.request.headers.get("authorization")), route.continue_())
+        )
+        p.click("#accountBtn")
+        p.wait_for_function("document.getElementById('whoName').textContent===''")
+        for _ in range(30):
+            if seen:
+                break
+            p.wait_for_timeout(100)
+        self.assertEqual(seen, ["Bearer " + token], "the server is told which session to end")
+        self.assertEqual(p.evaluate("()=>localStorage.getItem('piCafeToken')"), None)
+        # the server really ended it
+        from wifiyar.security import load_session
+        for _ in range(30):                      # the request was seen; give the server a moment to answer it
+            if load_session(self.e.conn, token, "customer_api") is None:
+                break
+            p.wait_for_timeout(100)
+        self.assertIsNone(load_session(self.e.conn, token, "customer_api"))
+        # second visit with the network down for the sign-out call: the visitor is still signed out locally
+        self.ui_login(p, phone)
+        p.wait_for_function("document.getElementById('whoName').textContent==='Ali'")
+        p.unroute("**/customer/logout")
+        p.route("**/customer/logout", lambda route: route.abort())
+        p.click("#accountBtn")
+        p.wait_for_function("document.getElementById('whoName').textContent===''")
+        self.assertEqual(p.evaluate("()=>localStorage.getItem('piCafeToken')"), None)
 
     def test_pay_a_booking_from_the_credit_then_cancel_and_get_it_back(self):
         from wifiyar.services import wallet

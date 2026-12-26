@@ -84,7 +84,7 @@ class TestOneLiveTransactionPerSubject(FoodBase):
         self.assertEqual(
             c.execute("SELECT COUNT(*) n FROM payments WHERE authority LIKE 'pending:%'").fetchone()["n"], 0
         )
-    def test_gateway_failure_releases_the_claim(self):
+    def test_ambiguous_gateway_http_failure_keeps_a_flagged_record_and_allows_a_new_start(self):
         self.order()
         c = self.e.conn
         c.execute("DELETE FROM payments")
@@ -92,8 +92,20 @@ class TestOneLiveTransactionPerSubject(FoodBase):
         self.e.gw.request_http_failures = 1
         with self.assertRaises(Exception):
             pay.start_food(c, self.e.cfg, self.e.gateway, fo)
-        self.assertEqual(c.execute("SELECT COUNT(*) n FROM payments").fetchone()["n"], 0)
-        self.assertTrue(pay.start_food(c, self.e.cfg, self.e.gateway, fo).startswith("https://pay.example/"))
+        row = c.execute("SELECT * FROM payments").fetchone()
+        self.assertIsNotNone(
+            row, "an HTTP/network failure may happen after the gateway created a transaction"
+        )
+        self.assertEqual(row["status"], "failed")
+        self.assertEqual(row["last_error"], pay.UNKNOWN_INITIATION)
+        self.assertEqual(row["needs_review"], 1)
+        pay.start_food(c, self.e.cfg, self.e.gateway, fo)        # the customer is not locked out
+        self.assertEqual(c.execute("SELECT COUNT(*) n FROM payments").fetchone()["n"], 2)
+        self.assertEqual(
+            c.execute("SELECT COUNT(*) n FROM payments WHERE status='initiated'").fetchone()["n"],
+            1,
+            "only the new attempt is live"
+        )
     def test_paid_order_cannot_be_started_again(self):
         self.order()
         self.pay()

@@ -1,4 +1,5 @@
 {% extends "portal/base.html" %}{% block body %}{# Order ticket (number and name). order_status.js polls data-state-url until the state is final. #}
+<header class="cafe-order-header"><a class="cafe-order-brand" href="{{ cfg.SITE_ORIGINS[0] if cfg.SITE_ORIGINS else '/' }}"><img src="/static/mark.webp" alt="" width="48"><b>کافه پای</b><small>فضای اشتراکی</small></a><nav><a href="{{ cfg.SITE_ORIGINS[0] if cfg.SITE_ORIGINS else '/' }}">رزرو فضای کار</a><a href="/order">منو و سفارش</a></nav></header>
 <div class="card ticket" id="ticket" data-state-url="/order/{{ fo.public_id }}/state" data-final="{{ 1 if st.final else 0 }}">
 {% if fo.number %}<div class="tnum" id="tnum">{{ fo.number }}</div><div class="tname" id="tname">{{ fo.name }}</div>{% else %}<div class="tname">{{ fo.name }}</div>{% endif %}
 <div class="tstatus st-{{ fo.status }}" id="tstatus">{{ st.label }}</div>

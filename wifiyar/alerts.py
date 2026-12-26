@@ -12,7 +12,8 @@ LABELS = {
     "queue": "صف دستورهای روتر",
     "payments": "پرداخت‌ها",
     "backup": "پشتیبان‌گیری",
-    "backup_offsite": "کپی پشتیبان بیرون از سرور"
+    "backup_offsite": "کپی پشتیبان بیرون از سرور",
+    "token_guessing": "تلاش حدس‌زدن توکن‌های اینترنت"
 }
 def _label(c):
     """Persian label of a health component; 'router:<name>' becomes the router's name."""

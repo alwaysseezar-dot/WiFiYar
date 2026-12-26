@@ -1,6 +1,6 @@
 """The guided self-test, run end to end against the fake router with a SIMULATED PERSON (answers, cable pulls, router power cycle).
 What cannot be proven here: how a real RouterOS answers the extra read-only commands, and real phones. The logic and the report can."""
-import json, os, unittest
+import json, os, re, unittest
 from tests.support.env import Env
 from wifiyar import preflight, selftest
 
@@ -8,9 +8,9 @@ class Sim:
     """Virtual clock + scripted person. sleep() moves the fake router's time forward."""
     def __init__(self, env):
         self.e, self.t, self.n, self.app_up, self.wan_up, self.stopped_at = env, 0.0, 0, True, True, None
-        env.router.extra = {"/interface/print": lambda a,
+        env.router.extra.update({"/interface/print": lambda a,
             q: [{"name": "ether1", "running": "true" if self.wan_up else "false"}],
-                            "/ip/address/print": [{"interface": "bridge-guest", "address": "10.5.0.1/24"}]}
+                            "/ip/address/print": [{"interface": "bridge-guest", "address": "10.5.0.1/24"}]})
     def clock(self):
         return self.t
     def sleep(self, s):
@@ -272,13 +272,230 @@ class TestSelfTest(unittest.TestCase):
         self.assertEqual(len(answers), 1)
         self.assertEqual(st["t4_app_stopped"], "ok")
 
+    def run_policy_section(self):
+        sim = Sim(self.e)
+        code, base = selftest.run(
+            self.e.cfg, self.e.conn, outdir=self.out, sections="1", interactive=False,
+            **{k: v for k, v in sim.hooks().items() if k not in ("ask", "text", "pause")}
+        )
+        return code, self.status(base)
+
+    def test_hap_ax3_requires_the_wifi_menu_baseline_713(self):
+        self.e.router.board_name = "hAP ax3"
+        self.e.router.version = "7.12.1"
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros"], "fail")
+        self.assertEqual(code, 2)
+
+    def test_hap_ax3_at_or_above_713_passes_the_provisioning_baseline(self):
+        self.e.router.board_name = "C53UiG+5HPaxD2HPaxD"
+        self.e.router.version = "7.13"
+        self.e.router.package_entries = [{"name": "wifi-qcom", "disabled": "false"}]
+        self.e.router.extra["/interface/wifi/print"] = [
+            {"name": "wifi1", "default-name": "wifi1", "configuration.ssid": "Cafe-Guest"},
+            {"name": "wifi2", "default-name": "wifi2", "configuration.ssid": "Cafe-Staff"}
+        ]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros"], "ok")
+        self.assertEqual(st["ax3_wifi"], "ok")
+
+    def test_hap_ax3_missing_wifi_qcom_package_or_radio_fails(self):
+        self.e.router.board_name = "hAP ax3"
+        self.e.router.version = "7.14.1"
+        self.e.router.extra["/interface/wifi/print"] = [
+            {"name": "wifi1", "default-name": "wifi1", "configuration.ssid": "Cafe-Guest"},
+            {"name": "wifi2", "default-name": "wifi2", "configuration.ssid": "Cafe-Staff"}
+        ]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ax3_wifi"], "fail")
+        self.e.router.package_entries = [{"name": "wifi-qcom", "disabled": "false"}]
+        self.e.router.extra["/interface/wifi/print"] = [
+            {"name": "wifi1", "default-name": "wifi1", "configuration.ssid": "Cafe-Guest"}
+        ]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ax3_wifi"], "fail")
+        self.e.router.package_entries = [{"name": "wifi-qcom", "disabled": "yes"}]
+        self.e.router.extra["/interface/wifi/print"] = [
+            {"name": "wifi1", "default-name": "wifi1"},
+            {"name": "wifi2", "default-name": "wifi2"}
+        ]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ax3_wifi"], "fail")
+
+    def test_policy_audit_never_checks_downloads_installs_or_reboots(self):
+        self.run_policy_section()
+        forbidden = (
+            "/system/package/update/check-for-updates",
+            "/system/package/update/download",
+            "/system/package/update/install",
+            "/system/routerboard/upgrade",
+            "/system/reboot",
+        )
+        self.assertFalse(
+            [command for command in self.e.router.log if command in forbidden],
+            "self-test must remain read-only for all update and reboot operations"
+        )
+
+    def test_stable_update_channel_https_and_certificate_validation_pass(self):
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_update_channel"], "ok")
+        self.assertEqual(st["ros_auto_updates"], "ok")
+        self.assertEqual(st["routerboot"], "ok")
+
+    def test_prerelease_routeros_version_is_rejected_on_hap_ax3(self):
+        self.e.router.board_name = "hAP ax3"
+        self.e.router.version = "7.26rc4"
+        self.e.router.package_entries = [{"name": "wifi-qcom", "disabled": "false"}]
+        self.e.router.extra["/interface/wifi/print"] = [
+            {"name": "wifi1", "default-name": "wifi1"},
+            {"name": "wifi2", "default-name": "wifi2"}
+        ]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros"], "fail")
+
+    def test_non_stable_channel_http_or_disabled_certificate_check_warns(self):
+        self.e.router.package_update = {
+            "channel": "testing", "mode": "http", "check-certificate": "no"
+        }
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_update_channel"], "warn")
+
+    def test_active_scheduler_cannot_install_routeros_automatically(self):
+        self.e.router.scheduler_entries = [{
+            "name": "nightly-upgrade", "disabled": "false",
+            "on-event": "/system package update install"
+        }]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "fail")
+        self.assertEqual(code, 2)
+
+    def test_scheduler_script_reference_is_resolved_without_leaking_script_source(self):
+        self.e.router.scheduler_entries = [{
+            "name": "nightly-upgrade", "disabled": "false",
+            "on-event": "/system script run install_ros"
+        }]
+        self.e.router.script_entries = [{
+            "name": "install_ros", "source": "/system/package/update/install"
+        }]
+        sim = Sim(self.e)
+        code, base = selftest.run(
+            self.e.cfg, self.e.conn, outdir=self.out, sections="1", interactive=False,
+            **{k: v for k, v in sim.hooks().items() if k not in ("ask", "text", "pause")}
+        )
+        self.assertEqual(self.status(base)["ros_auto_updates"], "fail")
+        with open(base + ".json", encoding="utf-8") as report_file:
+            report = json.dumps(json.load(report_file))
+        self.assertNotIn("/system/package/update/install", report)
+        self.assertNotIn('"source"', report)
+        self.assertEqual(code, 2)
+
+    def test_nested_scripts_and_scheduled_update_download_are_detected(self):
+        self.e.router.scheduler_entries = [{
+            "name": "nightly-upgrade", "disabled": "false",
+            "on-event": "/system script run launcher"
+        }]
+        self.e.router.script_entries = [
+            {"name": "launcher", "source": "/system script run fetch_upgrade"},
+            {"name": "fetch_upgrade", "source": "/system/package/update/download"}
+        ]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "fail")
+
+    def test_script_staging_auto_npk_with_fetch_is_detected(self):
+        self.e.router.scheduler_entries = [{
+            "name": "nightly-upgrade", "disabled": "false",
+            "on-event": "/system script run stage_package"
+        }]
+        self.e.router.script_entries = [{
+            "name": "stage_package",
+            "source": '/tool/fetch url="https://example.invalid/routeros.npk" dst-path="routeros.auto.npk"'
+        }]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "fail")
+
+    def test_netwatch_and_traffic_monitor_install_commands_are_detected(self):
+        self.e.router.netwatch_entries = [{
+            "host": "198.51.100.1", "disabled": "false",
+            "up-script": "/system/package/update/install"
+        }]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "fail")
+        self.e.router.netwatch_entries = []
+        self.e.router.traffic_monitor_entries = [{
+            "name": "upgrade-on-load", "disabled": "false",
+            "on-event": "/system package update install"
+        }]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "fail")
+
+    def test_cmr_remote_control_warns_and_scheduled_cmr_upgrade_fails(self):
+        self.e.router.cmr_client_entries = [{"enabled": "true"}]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "warn")
+        self.e.router.cmr_client_entries = []
+        self.e.router.cmr_upgrade_entries = [{
+            "name": "scheduled", "enabled": "true", "schedule-time": "startup"
+        }]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "fail")
+        self.assertEqual(code, 2)
+
+    def test_cmr_one_off_scheduled_upgrade_job_is_detected(self):
+        self.e.router.cmr_job_entries = [{
+            "name": "pending-upgrade", "state": "scheduled", "disabled": "false"
+        }]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "fail")
+
+    def test_disabled_scheduler_upgrade_action_is_not_reported_as_active(self):
+        self.e.router.scheduler_entries = [{
+            "name": "disabled-upgrade", "disabled": "true",
+            "on-event": "/system package update install"
+        }]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "ok")
+
+    def test_cmr_queued_busy_job_is_detected(self):
+        self.e.router.cmr_job_entries = [{
+            "name": "pending-upgrade", "state": "queued (busy)", "disabled": "false"
+        }]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "fail")
+
+    def test_auto_package_and_routerboard_auto_upgrade_are_blocking(self):
+        self.e.router.files = [{"name": "routeros-7.25.3-arm64.auto.npk"}]
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "fail")
+        self.e.router.files = []
+        self.e.router.routerboard_settings = {"auto-upgrade": "yes"}
+        code, st = self.run_policy_section()
+        self.assertEqual(st["ros_auto_updates"], "fail")
+
+    def test_routerboot_firmware_mismatch_is_a_warning_not_an_automatic_change(self):
+        self.e.router.routerboard_firmware = {
+            "current-firmware": "7.14.1", "upgrade-firmware": "7.25.3"
+        }
+        code, st = self.run_policy_section()
+        self.assertEqual(st["routerboot"], "warn")
+        self.assertEqual(st["ros_auto_updates"], "ok")
+
     def test_requirements_install_tzdata_on_windows_only(self):
         req = open(
             os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "requirements.txt"),
             encoding="utf-8"
         ).read()
         self.assertIn('tzdata>=2024.1; sys_platform == "win32"', req)
-        self.assertIn('gunicorn>=22; sys_platform != "win32"', req)
+        self.assertIn('gunicorn>=25.1; sys_platform != "win32"', req)
+
+    def test_the_service_unit_option_needs_the_gunicorn_that_has_it(self):
+        """R-305: `--no-control-socket` exists only from gunicorn 25.1; an older gunicorn refuses to start."""
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        unit = open(os.path.join(root, "deploy", "wifiyar-web.service"), encoding="utf-8").read()
+        req = open(os.path.join(root, "requirements.txt"), encoding="utf-8").read()
+        if "--no-control-socket" in unit:
+            m = re.search(r"gunicorn>=(\d+)\.(\d+)", req)
+            self.assertIsNotNone(m, "requirements.txt must name a minimum gunicorn")
+            self.assertGreaterEqual((int(m.group(1)), int(m.group(2))), (25, 1))
 
 if __name__ == "__main__":
     unittest.main()

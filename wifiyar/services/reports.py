@@ -137,13 +137,43 @@ def liability(conn, cfg, branch_id=None):
         bp
     ):
         tv += (o["amount"] // o["quantity"]) * o["un"]
-    dep = conn.execute(
-        "SELECT COALESCE(SUM(paid_amount+excess_amount-applied_amount-fee_amount-refunded_amount),0) d FROM reservations"
-    ).fetchone()["d"]
-    due = conn.execute(
-        "SELECT (SELECT COALESCE(SUM(amount),0) FROM reservation_refunds WHERE status='due')"
-        "+(SELECT COALESCE(SUM(amount),0) FROM refunds WHERE status='due') a"
-    ).fetchone()["a"]
+    dep_sql = (
+        "SELECT COALESCE(SUM(b.paid_amount+b.excess_amount-b.applied_amount-b.fee_amount-b.refunded_amount),0) d "
+        "FROM reservations b JOIN resources r ON r.id=b.resource_id "
+        "JOIN accounts a ON a.id=b.account_id"
+    )
+    refund_res_sql = (
+        "SELECT COALESCE(SUM(f.amount),0) d FROM reservation_refunds f "
+        "JOIN reservations b ON b.id=f.reservation_id JOIN resources r ON r.id=b.resource_id "
+        "JOIN accounts a ON a.id=b.account_id WHERE f.status='due'"
+    )
+    refund_order_sql = (
+        "SELECT COALESCE(SUM(f.amount),0) d FROM refunds f "
+        "JOIN orders o ON o.id=f.order_id WHERE f.status='due'"
+    )
+    refund_food_sql = (
+        "SELECT COALESCE(SUM(f.amount),0) d FROM food_refunds f "
+        "JOIN food_orders o ON o.id=f.food_order_id WHERE f.status='due'"
+    )
+    dep_params = []
+    refund_res_params = []
+    refund_order_params = []
+    refund_food_params = []
+    if branch_id is not None:
+        dep_sql += " WHERE COALESCE(r.branch_id,a.branch_id)=?"
+        dep_params.append(branch_id)
+        refund_res_sql += " AND COALESCE(r.branch_id,a.branch_id)=?"
+        refund_res_params.append(branch_id)
+        refund_order_sql += " AND o.branch_id=?"
+        refund_order_params.append(branch_id)
+        refund_food_sql += " AND o.branch_id=?"
+        refund_food_params.append(branch_id)
+    dep = conn.execute(dep_sql, dep_params).fetchone()["d"]
+    due = sum((
+        conn.execute(refund_res_sql, refund_res_params).fetchone()["d"],
+        conn.execute(refund_order_sql, refund_order_params).fetchone()["d"],
+        conn.execute(refund_food_sql, refund_food_params).fetchone()["d"]
+    ))
     return {
         "deposits_held": dep,
         "refunds_due": due,
@@ -161,12 +191,27 @@ def dashboard(conn, cfg, branch_id=None):
     count."""
     today = _today(cfg)
     s = sales(conn, cfg, today, today, branch_id)
-    live = conn.execute(
-        "SELECT COUNT(*) n, COUNT(DISTINCT account_id) c FROM sessions WHERE ended_at IS NULL"
-    ).fetchone()
-    return {"today": s["totals"], "online_now_sessions": live["n"], "online_now_customers": live["c"],
+    live_sql = (
+        "SELECT COUNT(*) n, COUNT(DISTINCT s.account_id) c "
+        "FROM sessions s JOIN routers r ON r.id=s.router_id WHERE s.ended_at IS NULL"
+    )
+    live_params = []
+    customer_sql = "SELECT COUNT(*) n FROM accounts"
+    customer_params = []
+    if branch_id is not None:
+        live_sql += " AND r.branch_id=?"
+        live_params.append(branch_id)
+        customer_sql += " WHERE branch_id=?"
+        customer_params.append(branch_id)
+    live = conn.execute(live_sql, live_params).fetchone()
+    customer_count = conn.execute(customer_sql, customer_params).fetchone()["n"]
+    return {
+        "today": s["totals"],
+        "online_now_sessions": live["n"],
+        "online_now_customers": live["c"],
         "liability": liability(conn, cfg, branch_id),
-            "customers": conn.execute("SELECT COUNT(*) n FROM accounts").fetchone()["n"]}
+        "customers": customer_count
+    }
 def _today(cfg):
     """Today's local date as 'YYYY-MM-DD'."""
     return util.now().astimezone(ZoneInfo(cfg.TIMEZONE)).date().isoformat()

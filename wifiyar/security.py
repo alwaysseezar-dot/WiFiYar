@@ -1,6 +1,6 @@
 """Credentials and web security helpers: password hashing, server-side sessions, CSRF tokens, DB-backed
 rate limits, API keys and TOTP."""
-import base64, hashlib, hmac, json, secrets
+import base64, hashlib, hmac, json, secrets, sqlite3, time
 from datetime import timedelta
 from . import util
 from .db import tx
@@ -101,12 +101,24 @@ def destroy_session(conn, token):
     """Revoke one session (logout)."""
     if token:
         conn.execute("UPDATE web_sessions SET revoked_at=? WHERE id_hash=?", (util.iso(), _h(token)))
-def revoke_subject_sessions(conn, kind, subject_id):
-    """Revoke every live session of one subject, e.g. after a password change or deactivation."""
+def revoke_subject_sessions(conn, kind, subject_id, keep_token=None):
+    """Revoke every live session of one subject, e.g. after a password change or deactivation. `keep_token` is
+    the session of the person who is doing the change: it stays signed in, every other device is signed out."""
+    if keep_token:
+        conn.execute(
+            "UPDATE web_sessions SET revoked_at=? WHERE kind=? AND subject_id=? AND revoked_at IS NULL AND id_hash!=?",
+            (util.iso(), kind, subject_id, _h(keep_token))
+        )
+        return
     conn.execute(
         "UPDATE web_sessions SET revoked_at=? WHERE kind=? AND subject_id=? AND revoked_at IS NULL",
         (util.iso(), kind, subject_id)
     )
+def revoke_customer_sessions(conn, subject_id, keep_token=None):
+    """Revoke every live session of one customer: the portal's cookie sessions ('customer') and the website's
+    Bearer sessions ('customer_api'). `keep_token` (the session making the change) stays."""
+    for kind in ("customer", "customer_api"):
+        revoke_subject_sessions(conn, kind, subject_id, keep_token=keep_token)
 def session_hash(token):
     """Hash of a session token, or an empty string when there is no token."""
     return _h(token) if token else ""
@@ -127,46 +139,180 @@ def csrf_ok(secret_key, anon, session_token, supplied):
     )
 
 # ---------- DB-backed fixed-window rate limiter (works across processes) ----------
+# SQLite 3.35 added RETURNING: use it to avoid a second SELECT while holding the write lock.
+_SQLITE_HAS_RETURNING = sqlite3.sqlite_version_info >= (3, 35, 0)
+
+def _increment_rate_limit(conn, key, window_start):
+    """Atomically increment one fixed-window counter and return its new value."""
+    if _SQLITE_HAS_RETURNING:
+        row = conn.execute(
+            "INSERT INTO rate_limits(key,window_start,count) VALUES(?,?,1) "
+            "ON CONFLICT(key,window_start) DO UPDATE SET count=count+1 RETURNING count",
+            (key, window_start)
+        ).fetchone()
+        return row["count"]
+    # Compatibility for older SQLite builds without RETURNING.
+    conn.execute(
+        "INSERT INTO rate_limits(key,window_start,count) VALUES(?,?,1) "
+        "ON CONFLICT(key,window_start) DO UPDATE SET count=count+1",
+        (key, window_start)
+    )
+    return conn.execute(
+        "SELECT count FROM rate_limits WHERE key=? AND window_start=?", (key, window_start)
+    ).fetchone()["count"]
+
 def rate_limit(conn, key, limit, window_s):
     """True if the call is allowed (and counted)."""
     # Fixed windows kept in the database, so every gunicorn process shares one counter. A burst across a
     # window edge can reach twice the limit; that is accepted in exchange for the simplicity.
     ws = int(util.now().timestamp()) // window_s * window_s
     with tx(conn):
-        conn.execute(
-            "INSERT INTO rate_limits(key,window_start,count) VALUES(?,?,1) ON CONFLICT(key,window_start) DO UPDATE SET count=count+1",
-            (key, ws)
-        )
-        c = conn.execute(
-            "SELECT count FROM rate_limits WHERE key=? AND window_start=?", (key, ws)
-        ).fetchone()["count"]
-    return c <= limit
+        count = _increment_rate_limit(conn, key, ws)
+    return count <= limit
+
+def increment_rate_limit(conn, key, window_s):
+    """Atomically increment one fixed-window counter and return the resulting count."""
+    ws = int(util.now().timestamp()) // window_s * window_s
+    with tx(conn):
+        return _increment_rate_limit(conn, key, ws)
+
+
+def rate_limits(conn, checks):
+    """Count several fixed-window limits under one write lock; stop at the first rejection."""
+    now = int(util.now().timestamp())
+    with tx(conn):
+        for key, limit, window_s in checks:
+            ws = now // window_s * window_s
+            if _increment_rate_limit(conn, key, ws) > limit:
+                return False
+    return True
+
+
 def rate_blocked(conn, key, limit, window_s):
     """True if the budget of the current window is already used up. Reads only; does not count."""
     ws = int(util.now().timestamp()) // window_s * window_s
     r = conn.execute("SELECT count FROM rate_limits WHERE key=? AND window_start=?", (key, ws)).fetchone()
     return bool(r and r["count"] >= limit)
+def _login_counter_key(cfg, kind, value):
+    """Opaque, bounded-size key for login counters; raw IPs/phones/usernames never enter rate_limits."""
+    raw = str(value or "")[:160].strip().lower()
+    digest = hmac.new(
+        cfg.SECRET_KEY.encode(), ("wifiyar-login|" + kind + "|" + raw).encode(), hashlib.sha256
+    ).hexdigest()
+    return "auth:" + kind + ":" + digest[:40]
+
+
+def _login_count(conn, key, window_s):
+    """Return the current fixed-window login counter without incrementing it."""
+    ws = int(util.now().timestamp()) // window_s * window_s
+    row = conn.execute("SELECT count FROM rate_limits WHERE key=? AND window_start=?", (key, ws)).fetchone()
+    return int(row["count"]) if row else 0
+
+
+def login_throttle(conn, cfg, ip, identifier, kind="staff"):
+    """Return (pair_blocked, delay_seconds). The hard limit is per (IP, identifier) only.
+
+    Shared-IP and global-identifier counters can add a small capped delay, but never block a whole NAT
+    or a username across networks. The same identifier derivation is used for real and invented names.
+    """
+    ident = str(identifier or "").strip().lower()[:80]
+    pair_key = _login_counter_key(cfg, "pair", f"{kind}|{ip}|{ident}")
+    ident_key = _login_counter_key(cfg, "ident", f"{kind}|{ident}")
+    ip_key = _login_counter_key(cfg, "ip", f"{kind}|{ip}")
+    pair_limit, window_s = cfg.LOGIN_RATE
+    pair_blocked = rate_blocked(conn, pair_key, pair_limit, window_s)
+    ip_count = _login_count(conn, ip_key, cfg.LOGIN_IP_RATE[1])
+    ident_count = _login_count(conn, ident_key, cfg.LOGIN_RATE[1])
+    delay = min(0.20, max(0, ip_count - 20) * 0.001 + max(0, ident_count - 5) * 0.005)
+    return pair_blocked, delay
+
+
+def login_failed(conn, cfg, ip, identifier, kind="staff"):
+    """Count a failed credential attempt uniformly, without consulting whether the identifier exists."""
+    ident = str(identifier or "").strip().lower()[:80]
+    pair_key = _login_counter_key(cfg, "pair", f"{kind}|{ip}|{ident}")
+    ident_key = _login_counter_key(cfg, "ident", f"{kind}|{ident}")
+    ip_key = _login_counter_key(cfg, "ip", f"{kind}|{ip}")
+    now = int(util.now().timestamp())
+    with tx(conn):
+        _increment_rate_limit(conn, pair_key, now // cfg.LOGIN_RATE[1] * cfg.LOGIN_RATE[1])
+        _increment_rate_limit(conn, ident_key, now // cfg.LOGIN_RATE[1] * cfg.LOGIN_RATE[1])
+        _increment_rate_limit(conn, ip_key, now // cfg.LOGIN_IP_RATE[1] * cfg.LOGIN_IP_RATE[1])
+        # Bound attacker-controlled identifier cardinality without scanning the table on every failure.
+        maintenance = _increment_rate_limit(conn, "auth:maintenance", now // 300 * 300)
+        if maintenance % 100 == 0:
+            conn.execute(
+                "DELETE FROM rate_limits WHERE key LIKE 'auth:%' AND key<>'auth:maintenance' AND window_start < ?",
+                (now - 600,)
+            )
+            auth_rows = conn.execute(
+                "SELECT COUNT(*) n FROM rate_limits WHERE key LIKE 'auth:%'"
+            ).fetchone()["n"]
+            if auth_rows > 100000:
+                conn.execute(
+                    "DELETE FROM rate_limits WHERE rowid IN (SELECT rowid FROM rate_limits WHERE key LIKE 'auth:%' AND key<>'auth:maintenance' ORDER BY window_start ASC LIMIT ?)",
+                    (auth_rows - 90000,)
+                )
+
+
+def login_delay(delay_seconds):
+    """Apply a bounded post-authentication delay after account work has completed, never inside a DB transaction."""
+    if delay_seconds > 0:
+        time.sleep(min(0.20, max(0.0, float(delay_seconds))))
+
+
+def login_audit_allowed(conn, cfg, ip, kind="staff"):
+    """Avoid an attacker turning invalid-login audit rows into an unbounded write-amplification path."""
+    key = _login_counter_key(cfg, "ip", f"{kind}|{ip}")
+    count = _login_count(conn, key, cfg.LOGIN_IP_RATE[1])
+    return count <= cfg.LOGIN_IP_RATE[0] or count % 25 == 0
+
+
+def login_audit_ref(cfg, identifier, kind="staff"):
+    """Stable non-reversible audit reference instead of storing a raw username or phone number."""
+    return _login_counter_key(cfg, "audit", f"{kind}|{identifier}")
+
+
 def login_blocked(conn, cfg, ip, username):
-    """True when this address or this user name has used up its failed staff logins."""
-    return (rate_blocked(conn, f"sl:{ip}", *cfg.LOGIN_IP_RATE)
-            or rate_blocked(conn, f"su:{username.lower()[:40]}", *cfg.LOGIN_RATE))
+    """Compatibility wrapper: only the IP/identifier pair can be hard limited."""
+    return login_throttle(conn, cfg, ip, username, "staff")[0]
 
 
-def login_failed(conn, cfg, ip, username):
-    """Count one failed staff login; successful ones are never counted."""
-    rate_limit(conn, f"sl:{ip}", *cfg.LOGIN_IP_RATE)
-    rate_limit(conn, f"su:{username.lower()[:40]}", *cfg.LOGIN_RATE)
+def login_flooded(conn, cfg, ip, username):
+    """Deprecated compatibility wrapper; global and IP pressure never skip hashes based on account existence."""
+    return False
+
+
+def flooded_login_delay():
+    """Deprecated no-op retained for older internal callers."""
+    return None
+
+
+def _key_mark(secret_key):
+    """A short fingerprint of SECRET_KEY (an HMAC of a fixed text), safe to keep in the database."""
+    return hmac.new(secret_key.encode(), b"wifiyar-key-fingerprint", hashlib.sha256).hexdigest()[:16]
 
 
 def check_key_fingerprint(conn, secret_key):
     """Remember a fingerprint of SECRET_KEY; ('degraded', note) when a different key is now in use, because
-    tokens and login codes hashed with the old key no longer work."""
-    mark = hmac.new(secret_key.encode(), b"wifiyar-key-fingerprint", hashlib.sha256).hexdigest()[:16]
+    tokens and login codes hashed with the old key no longer work. `accept_key_fingerprint` ends the warning
+    after a change made on purpose."""
+    mark = _key_mark(secret_key)
     conn.execute("INSERT OR IGNORE INTO app_meta(key,value) VALUES('secret_fp',?)", (mark,))
     stored = conn.execute("SELECT value FROM app_meta WHERE key='secret_fp'").fetchone()["value"]
     if stored == mark:
         return "ok", {}
-    return "degraded", {"note": "SECRET_KEY changed: unused tokens and codes sold before no longer work"}
+    return "degraded", {"note": "SECRET_KEY changed: unused tokens and codes sold before no longer work. If this was on "
+                                "purpose run: python -m wifiyar.cli accept-key --yes"}
+
+
+def accept_key_fingerprint(conn, secret_key):
+    """The owner changed SECRET_KEY on purpose: remember the fingerprint of the key now in use. Returns True when
+    it differed from the one remembered before (False when nothing had to change)."""
+    mark = _key_mark(secret_key)
+    row = conn.execute("SELECT value FROM app_meta WHERE key='secret_fp'").fetchone()
+    conn.execute("INSERT OR REPLACE INTO app_meta(key,value) VALUES('secret_fp',?)", (mark,))
+    return not row or row["value"] != mark
 
 
 def purge_rate_limits(conn):

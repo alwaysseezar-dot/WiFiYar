@@ -41,11 +41,13 @@ class TestRecovery(unittest.TestCase):
         acts = {r["action"] for r in self.e.conn.execute("SELECT action FROM audit_log")}
         self.assertTrue({"customer.password_reset", "customer.password_changed"} <= acts)
 
-    def test_reset_clears_lockout_and_roles_enforced(self):
+    def test_request_layer_handles_throttling_and_reset_keeps_password_recovery_working(self):
         for _ in range(5):
-            accounts.customer_login(self.e.conn, self.e.cfg, "09123456789", "bad")
+            self.assertEqual(accounts.customer_login(self.e.conn, self.e.cfg, "09123456789", "bad")[0], "bad")
+        # The account service no longer makes global lockout decisions. HTTP login routes apply
+        # the IP/identifier pair limit, so another source IP can still authenticate this account.
         self.assertEqual(
-            accounts.customer_login(self.e.conn, self.e.cfg, "09123456789", "customer-pass-1")[0], "locked"
+            accounts.customer_login(self.e.conn, self.e.cfg, "09123456789", "customer-pass-1")[0], "ok"
         )
         self.e.add_staff("mg1", "manager")
         self.e.add_staff("ca1", "cashier")

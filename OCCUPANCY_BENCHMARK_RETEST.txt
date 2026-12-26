@@ -1,0 +1,1 @@
+Focused verification request: run only tests.test_reservation_occupancy and tools/benchmark_occupancy.py on Linux with Python 3.12. This file is a CI trigger only; it does not request ZIP packaging, tagging, or a software release.

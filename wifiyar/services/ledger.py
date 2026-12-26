@@ -75,12 +75,16 @@ def post_refund(conn, order, refund_id, amount, method):
         order["currency"]
     )
 
-def journal(conn, after_id=0, limit=500):
-    """Return up to `limit` (max 1000) transactions after `after_id`, each with its lines, for the
-    accounting export."""
-    txns = conn.execute(
-        "SELECT * FROM ledger_transactions WHERE id>? ORDER BY id LIMIT ?", (after_id, min(limit, 1000))
-    ).fetchall()
+def journal(conn, after_id=0, limit=500, branch_id=None):
+    """Return up to `limit` transactions after `after_id`, optionally limited to a branch plus shared entries."""
+    sql = "SELECT * FROM ledger_transactions WHERE id>?"
+    params = [after_id]
+    if branch_id is not None:
+        sql += " AND branch_id=?"
+        params.append(branch_id)
+    sql += " ORDER BY id LIMIT ?"
+    params.append(min(limit, 1000))
+    txns = conn.execute(sql, params).fetchall()
     out = []
     for t in txns:
         ls = conn.execute(
@@ -93,10 +97,13 @@ def journal(conn, after_id=0, limit=500):
                                "debit": l["debit"], "credit": l["credit"]} for l in ls]})
     return out
 
-def trial_balance(conn, start=None, end=None):
-    """Sum debits and credits per account over [start, end) and return them with the account names."""
+def trial_balance(conn, start=None, end=None, branch_id=None):
+    """Sum debits and credits over a time range, optionally for one branch plus shared entries."""
     q = "SELECT l.account_code a, SUM(l.debit) d, SUM(l.credit) c FROM ledger_lines l JOIN ledger_transactions t ON t.id=l.txn_id WHERE 1=1"
     p = []
+    if branch_id is not None:
+        q += " AND t.branch_id=?"
+        p.append(branch_id)
     if start:
         q += " AND t.occurred_at>=?"
         p.append(start)
@@ -148,6 +155,17 @@ def _cur(conn):
     r = conn.execute("SELECT currency FROM orders ORDER BY id DESC LIMIT 1").fetchone()
     return r["currency"] if r else "IRT"
 
+
+def _reservation_branch(conn, reservation):
+    """The accounting branch for a reservation is the branch that owns its resource."""
+    row = conn.execute(
+        "SELECT COALESCE(r.branch_id,a.branch_id) branch_id "
+        "FROM reservations b JOIN resources r ON r.id=b.resource_id "
+        "JOIN accounts a ON a.id=b.account_id WHERE b.id=?",
+        (reservation["id"],)
+    ).fetchone()
+    return row["branch_id"] if row else None
+
 # money arrived before the service is delivered: online (gateway clearing) or taken from the customer's credit
 # (2120)
 def post_deposit(conn, res, payment_id, amount, via="gateway"):
@@ -160,7 +178,7 @@ def post_deposit(conn, res, payment_id, amount, via="gateway"):
             "wallet_entry",
             payment_id,
             [("2120", amount, 0), ("2100", 0, amount)],
-            None,
+            _reservation_branch(conn, res),
             f"Deposit for reservation {res['public_id']} (credit)",
             _cur(conn)
         )
@@ -170,7 +188,7 @@ def post_deposit(conn, res, payment_id, amount, via="gateway"):
         "payment",
         payment_id,
         [("1200", amount, 0), ("2100", 0, amount)],
-        None,
+        _reservation_branch(conn, res),
         f"Deposit for reservation {res['public_id']}",
         _cur(conn)
     )
@@ -183,7 +201,7 @@ def post_deposit_fee(conn, res, amount):                              # part of 
         "reservation",
         res["id"],
         [("2100", amount, 0), ("4020", 0, amount)],
-        None,
+        _reservation_branch(conn, res),
         f"Fee kept from deposit of {res['public_id']}",
         _cur(conn)
     )
@@ -196,7 +214,7 @@ def post_refund_due(conn, res, refund_id, amount):                    # decided 
         "reservation_refund",
         refund_id,
         [("2100", amount, 0), ("2110", 0, amount)],
-        None,
+        _reservation_branch(conn, res),
         f"Refund due for {res['public_id']}",
         _cur(conn)
     )
@@ -209,7 +227,7 @@ def post_refund_done(conn, res, refund_id, amount, method="gateway"):  # money a
         "reservation_refund",
         refund_id,
         [("2110", amount, 0), (METHOD_ACCOUNT[method], 0, amount)],
-        None,
+        _reservation_branch(conn, res),
         f"Refund paid for {res['public_id']}",
         _cur(conn)
     )

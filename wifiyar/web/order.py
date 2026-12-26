@@ -12,9 +12,9 @@ bp = Blueprint("order", __name__)
 
 def _limited(key, n, w):
     """Strict per device (anonymous cookie); the per-IP ceiling is generous because a whole food court can share one NAT address."""
-    if not security.rate_limit(g.conn, f"{key}:d:{g.anon}", n, w):
-        return True
-    return not security.rate_limit(g.conn, f"{key}:ip:{client_ip()}", n * 40, w)
+    return not security.rate_limits(
+        g.conn, [(f"{key}:d:{g.anon}", n, w), (f"{key}:ip:{client_ip()}", n * 40, w)]
+    )
 
 def _gateway_origin(cfg):
     """Origin (scheme://host) of the bank's StartPay page for the CSP form-action; empty when not

@@ -84,15 +84,28 @@ def claim(conn, cfg, row):
         try:
             aid, _ = orders.redeem_token(conn, cfg, code)
         except orders.OrderError as e:
-            raise GuestError(
-                {
-                    "busy": "تلاش‌های ناموفق زیاد بوده؛ چند دقیقه بعد دوباره امتحان کنید.",
-                    "used": "این خرید قبلاً استفاده شده است.",
-                    "expired": "مهلت استفاده پایان یافته است.",
-                    "revoked": "این خرید باطل شده است."
-                }.get(str(e), "خرید معتبر نیست.")
-            )
-        acc = conn.execute("SELECT * FROM accounts WHERE id=?", (aid,)).fetchone()
+            # Another request may have redeemed this same voucher between voucher_login()
+            # and redeem_token(). Resolve the race by logging into the account it just created.
+            # The token redemption transaction has completed (or another claimant won).
+            # Read the voucher account directly instead of re-entering voucher_login: a
+            # second login attempt is not needed and can duplicate login-side effects.
+            acc2 = conn.execute(
+                "SELECT * FROM accounts WHERE login_code_hash=? AND kind='voucher'",
+                (util.token_hash(cfg.SECRET_KEY, code),)
+            ).fetchone()
+            if acc2 is not None and acc2["status"] == "active":
+                acc = acc2
+            else:
+                raise GuestError(
+                    {
+                        "busy": "تلاش‌های ناموفق زیاد بوده؛ چند دقیقه بعد دوباره امتحان کنید.",
+                        "used": "این خرید قبلاً استفاده شده است.",
+                        "expired": "مهلت استفاده پایان یافته است.",
+                        "revoked": "این خرید باطل شده است."
+                    }.get(str(e), "خرید معتبر نیست.")
+                )
+        else:
+            acc = conn.execute("SELECT * FROM accounts WHERE id=?", (aid,)).fetchone()
     with tx(conn):
         conn.execute(
             "UPDATE guest_orders SET claimed_at=COALESCE(claimed_at,?) WHERE order_id=?",

@@ -78,6 +78,10 @@ class TestCheckinWindow(Base):
         self.assertEqual(resv.sweep(self.e.conn, self.e.cfg)["no_show"], 1)
 
 class TestActiveReservationCap(Base):
+    def setUp(self):
+        super().setUp()      # these cases are written for a 09:00-23:00 day
+        settings.set_many(self.e.conn, {"open_time": "09:00", "close_time": "23:00"}, "test")
+
     def make(self, hour, **kw):
         return resv.create(
             self.e.conn, self.e.cfg, account_id=self.aid, resource_id=self.r1, start=self.at(hour), hours=1,
@@ -109,6 +113,10 @@ class TestActiveReservationCap(Base):
         self.make(13)
 
 class TestPriceAndHours(Base):
+    def setUp(self):
+        super().setUp()      # these cases are written for a 09:00-23:00 day
+        settings.set_many(self.e.conn, {"open_time": "09:00", "close_time": "23:00"}, "test")
+
     def test_a_twenty_minute_slot_does_not_add_a_toman_of_float_noise(self):
         settings.set_many(self.e.conn, {"slot_minutes": 20, "min_slots": 2}, "test")
         self.e.conn.execute("UPDATE resources SET price_per_hour=100000 WHERE id=?", (self.r1,))

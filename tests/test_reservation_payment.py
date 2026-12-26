@@ -143,16 +143,13 @@ class TestFullPaymentFlow(Base):
         )
         self.assertTrue(all(c in (200, 303) for c in res))
 
-    def test_event_table_paid_but_still_needs_approval(self):
+    def test_paid_event_table_is_confirmed_without_the_manager(self):
         self.book(res="event", hour=18, hours=2)
         self.pay_at_gateway()
         r = self.row()
-        self.assertEqual((r["status"], r["awaiting_payment"], r["paid_amount"]), ("pending", 0, 1000000))
+        self.assertEqual((r["status"], r["awaiting_payment"], r["paid_amount"]), ("confirmed", 0, 1000000))
         t = self.texts()
-        self.assertTrue(any("رزرو جدید" in x and "پرداخت‌شده آنلاین" in x for x in t))
-        self.tg.press("-1001", f"rv:{r['public_id']}:ok", uid_from=7001)
-        self.e.worker.fast_tick()
-        self.assertEqual(self.row()["status"], "confirmed")
+        self.assertTrue(any("پرداخت آنلاین انجام شد" in x and "رزرو قطعی شد" in x for x in t))
 
     def test_awaiting_reservation_cannot_be_confirmed_by_hand(self):
         self.book()
@@ -400,7 +397,7 @@ class TestVisitAndMoney(Base):
         self.book(res="event")
         self.pay_at_gateway()
         rid = self.row()["id"]
-        self.assertEqual(self.o.jpost(f"/api/v1/reservations/{rid}/reject", {}).status_code, 200)
+        self.assertEqual(self.o.jpost(f"/api/v1/reservations/{rid}/cancel", {}).status_code, 200)
         self.assertEqual((self.row()["refunded_amount"], self.net("2110")), (1000000, 1000000))
 
     def test_books_stay_consistent_end_to_end(self):
@@ -410,7 +407,7 @@ class TestVisitAndMoney(Base):
         self.book(res="event", hour=19, phone="09125550000")
         self.pay_at_gateway()
         self.o.jpost(f"/api/v1/reservations/{self.row(0)['id']}/check-in", {})
-        self.o.jpost(f"/api/v1/reservations/{self.row(1)['id']}/reject", {})
+        self.o.jpost(f"/api/v1/reservations/{self.row(1)['id']}/cancel", {})
         key = self.o.jpost(
             "/api/v1/api-keys", {"name": "acc", "scopes": ["accounting:read"]}
         ).get_json()["data"]["api_key"]

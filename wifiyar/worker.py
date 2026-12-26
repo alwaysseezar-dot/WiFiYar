@@ -84,6 +84,10 @@ class Worker:
             self._guard("alerts", lambda: alerts.process(c, cfg) + alerts.remind_offsite(c, cfg), out)
         if self._due("webhooks", 10, force):
             self._guard("webhooks", lambda: webhooks.deliver_due(c, cfg), out)
+        if self._due("audit_incremental", 30, force):
+            self._guard("audit_incremental", self._verify_audit_incremental, out)
+        if self._due("token_brake", 30, force):
+            self._guard("token_brake", lambda: orders.refresh_token_brake(c, cfg), out)
         if self._due("health", 30, force):
             self._guard("health", lambda: health.run_checks(c, cfg), out)
         if self._backup_due():
@@ -150,9 +154,20 @@ class Worker:
             audit.log(self.conn, "router.down", "router", r["id"], {"error": text[:200]})
         return {"error": text[:120]}
 
+    def _verify_audit_incremental(self):
+        """Verify new audit rows since the last checkpoint and update integrity health."""
+        good, info = audit.verify_incremental(self.conn)
+        health.set_state(self.conn, "audit_integrity", "ok" if good else "degraded",
+                         {"mode": "incremental", "verified_through": info if good else None,
+                          "first_bad_id": None if good else info})
+        return {"ok": good, "verified_through": info if good else None}
+
     def cleanup(self):
-        """Housekeeping: purge rate-limit counters, expired and long-revoked web sessions, finished router
-        commands older than 3 days and other old rows."""
+        """Housekeeping plus periodic FULL audit-chain verification; audit rows are never pruned."""
+        good, info = audit.full_verify_and_checkpoint(self.conn)
+        health.set_state(self.conn, "audit_integrity", "ok" if good else "degraded",
+                         {"mode": "full", "rows": info if good else None,
+                          "first_bad_id": None if good else info})
         security.purge_rate_limits(self.conn)
         self.conn.execute(
             "DELETE FROM web_sessions WHERE expires_at<? OR revoked_at<?",
@@ -169,7 +184,7 @@ class Worker:
         self.conn.execute(      # a notification nobody ever opened does not live for ever either
             "DELETE FROM notifications WHERE seen_at IS NULL AND created_at<?", (util.iso(util.now() - timedelta(days=90)),)
         )
-        return {"ok": True}
+        return {"ok": good, "audit_rows": info if good else None, "first_bad_id": None if good else info}
 
 # the systemd unit lists the exit codes below in RestartPreventExitStatus so a refused copy does not restart
 # in a loop

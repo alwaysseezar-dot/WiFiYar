@@ -29,6 +29,27 @@ class TestEnvFile(unittest.TestCase):
             ),
             (8, 12, True, False, 0, 60)
         )
+    def test_production_rejects_explicitly_disabled_secure_cookie(self):
+        with self.assertRaisesRegex(RuntimeError, "COOKIE_SECURE"):
+            Config(env={"APP_ENV": "production", "SECRET_KEY": "s" * 48,
+                        "MASTER_KEY": "not-used-by-config-yet", "COOKIE_SECURE": "0"})
+
+    def test_production_cookie_secure_defaults_on_and_development_can_disable(self):
+        prod = Config(env={"APP_ENV": "production", "SECRET_KEY": "s" * 48,
+                          "MASTER_KEY": "not-used-by-config-yet"})
+        dev = Config(env={"APP_ENV": "development", "COOKIE_SECURE": "0"})
+        self.assertTrue(prod.COOKIE_SECURE)
+        self.assertFalse(dev.COOKIE_SECURE)
+
+    def test_private_webhook_allowlist_is_parsed_and_digits_only_warns(self):
+        with self.assertLogs("wifiyar.config", level="WARNING"):
+            c = Config(env={
+                "WEBHOOK_PRIVATE_ALLOWLIST": "192.168.88.10,accounting.lan,10.20.0.0/24",
+                "TOKEN_CODE_DIGITS_ONLY": "1",
+                "TOKEN_GLOBAL_FAIL_ACTION": "warn"
+            })
+        self.assertEqual(c.WEBHOOK_PRIVATE_ALLOWLIST, ["192.168.88.10", "accounting.lan", "10.20.0.0/24"])
+
     def test_a_hash_without_a_space_before_it_stays_in_the_value(self):
         self.assertEqual(Config(env={"SECRET_KEY": "abc#def" + "x" * 40}).SECRET_KEY, "abc#def" + "x" * 40)
     def test_the_example_file_loads_and_has_no_inline_comments(self):

@@ -38,13 +38,16 @@ def long_code_lines(path):
     biggest = collections.defaultdict(int)
     inner = set()
     fstring_starts = []
+    # PEP 701 f-string tokens are exposed only by newer Python versions.
+    fstring_start = getattr(tokenize, "FSTRING_START", None)
+    fstring_end = getattr(tokenize, "FSTRING_END", None)
     for t in tokenize.generate_tokens(io.StringIO(src).readline):
         if t.type == tokenize.STRING:
             start, end = t.start, t.end
-        elif t.type == tokenize.FSTRING_START:
+        elif fstring_start is not None and t.type == fstring_start:
             fstring_starts.append(t.start)
             continue
-        elif t.type == tokenize.FSTRING_END:
+        elif fstring_end is not None and t.type == fstring_end:
             start, end = fstring_starts.pop(), t.end
         elif t.type == tokenize.COMMENT:
             biggest[t.start[0]] = max(biggest[t.start[0]], t.end[1] - t.start[1])

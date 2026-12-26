@@ -1,0 +1,111 @@
+# Changelog
+
+## [Unreleased]
+
+## [alpha-7.0.0] - 2026-12-25
+
+### Added
+- Publish the supplied Cafe Pi location and 10:00–22:30 opening hours on the customer website.
+- Add visit/location details and a reservation call-to-action to the About page; keep the local preview aligned.
+- Add static regression coverage for the location and closing time.
+- Add the Alpha 7 content-scope note and Persian release changelog.
+
+### Changed
+- Update the application version and project documentation to Alpha 7.0.0 on branch `alpha_7`.
+- Keep pricing, capacity, availability, payment and cancellation rules server-driven.
+- Remove legacy Alpha 4, Alpha 5 and Android ZIP bundles from the Alpha 7 branch; release packaging excludes nested ZIP files.
+- Run the full validation workflow on `alpha_7` with Alpha 7 artifact names.
+
+### Notes
+- Café closing time is 22:30. The online reservation window also ends at 22:30.
+- GitHub Actions run `51824317688` passed all eight jobs on code commit `ce43a1e4f54db18841856aa542f9b21727b4b1d`; the package archive was built and verified.
+- No unverified phone number, precise postal address, gallery photo or custom policy has been invented.
+- No tag, GitHub Release, merge to `main` or deployment is created by this branch build.
+
+## [alpha-6.0.1] - 2026-12-25
+
+### Added
+- Enforce transactional whole-room occupancy and shared-space capacity invariants, including the cashier floor-map endpoint.
+- Add a controlled RouterOS upgrade policy for the hAP ax³ target: Stable-only initial installation, no unattended upgrades, encrypted backups, manual acceptance, and documented recovery.
+- Extend the guided self-test with read-only checks for update-channel security, scheduled package installs, CMR upgrade rules, auto-install packages, and RouterBOOT firmware status.
+- Add a source-package build and archive-security verification job to the Alpha 6 GitHub Actions workflow.
+- Add bounded RouterOS API word/sentence/command processing and absolute command deadlines.
+- Add a target-host scrypt benchmark utility to measure candidate password-hashing profiles under representative concurrency before changing production parameters.
+- Add audit-chain incremental verification and periodic full verification/checkpointing, plus backup-sidecar metadata derived from the exact SQLite backup snapshot.
+- Add token-brake health degradation, threshold alerting, and recovery notification while retaining the safe warn-by-default policy.
+
+### Changed
+- Clarify in the cashier and floor-map interfaces that override applies only to future-reservation warnings, never current occupancy or physical capacity.
+- Document the existing local `img/logo.webp` hero fallback; the optional real `cafe.jpg` asset has not been supplied.
+- Scope authentication hard lockouts to the source-IP/submitted-identifier pair; shared-IP and identifier history can add only a small bounded delay, not a site-wide or cross-IP account lock.
+- Make public registration rejection responses uniform for duplicate and invalid customer details, with low-volume velocity auditing.
+- Encrypt webhook destination URLs at rest, redact endpoint paths/query strings from owner-facing views and audit details, validate destinations on creation and delivery, require HTTPS for public endpoints, restrict private destinations to an explicit allowlist, and disable redirects.
+- Pin reviewed GitHub Actions dependencies to full commit SHAs, add weekly Dependabot updates, and remove the obsolete workflow that copied ZIP contents over Git-tracked source.
+- Add TLS 1.2 and TLS 1.3 to the sample Nginx configuration.
+- Preserve the existing scrypt parameters pending measurement on the actual target VPS; no unbenchmarked increase in CPU or memory cost is enabled.
+
+### Fixed
+- Align floor occupancy tests with the current Cafe Pi seed resource codes.
+- Align the room-occupancy assertion with the enforced occupied-room invariant.
+- Fix a test import line that exceeded the repository's 110-character style limit.
+- Make browser timing deterministic and reset editable café settings between browser cases to prevent cross-test state leakage.
+
+### Security
+- Remove the production RouterOS legacy MD5 challenge-response fallback. RouterOS API login support is explicitly limited to RouterOS 6.43+; use API-SSL with certificate validation/pinning or a secure tunnel.
+- Reject an explicit insecure Secure-cookie opt-out in production and apply the central secure-cookie setting to the guest claim cookie.
+- Reduce login/account-enumeration exposure through pair-scoped throttling and uniform public credential failures.
+- Store webhook URLs encrypted and avoid persisting raw delivery exception text or URL credentials in audit/error output.
+
+### Security review disposition — 16 findings
+- **#1 Browser timing:** deterministic backend/browser time and test-isolation fixes are in place; the Chromium regression passed three consecutive runs on the final commit.
+- **#2 Password hashing:** benchmark utility added. Production scrypt parameters remain unchanged until the target VPS benchmark demonstrates acceptable latency and memory headroom.
+- **#3 Worker polling:** reviewed; no reproducible material polling defect was found, so no speculative scheduling change was made.
+- **#4 Branch isolation:** existing branch-scope checks and regression coverage were retained; no new defect was confirmed.
+- **#5 API-key writes:** existing transactional writes and hashed-secret handling were verified; no code change was required.
+- **#6 and #14 Login lockout/enumeration:** hard limits are pair-scoped, with bounded shared counters and existence-independent failure handling; there is no global username lockout.
+- **#7 Environment parsing:** existing comment/trailing-value parsing behavior was reviewed and retained; no defect was confirmed.
+- **#8 Action pinning:** reviewed workflow actions are pinned to immutable full commit SHAs; Dependabot is configured for weekly Actions updates. Android workflow pins are maintained separately on `android_alpha_0_2_security_pins`.
+- **#9 Nginx TLS:** sample configuration explicitly permits TLS 1.2 and TLS 1.3 and passes `nginx -t` in CI.
+- **#10 RouterOS protocol bounds:** length, word, sentence, command, and deadline limits are enforced and covered by software tests; real-router acceptance remains deferred.
+- **#11 Audit integrity/retention:** incremental and full-chain verification plus exact-backup-snapshot sidecar metadata are implemented; audit rows remain append-only and are not pruned.
+- **#12 Secure cookies:** production configuration rejects an insecure cookie setting; guest claim cookies use the central secure-cookie policy.
+- **#13 Token guessing:** threshold alerts and health degradation/recovery are implemented; global redemption blocking remains opt-in and the default remains warn.
+- **#15 Registration enumeration:** duplicate and invalid customer input share the same public rejection shape; phone ownership still requires a future OTP flow.
+- **#16 Webhooks:** encryption, redaction, destination allowlisting, per-delivery revalidation, HTTPS enforcement for public endpoints, and redirect suppression are implemented. DNS rebinding between validation and the HTTP client's own resolution remains a documented follow-up.
+
+### Validation
+- Final branch commit tested by CI before this documentation-only update: `ec7573deb1e9741e2aaf7a12248f2cc944cc0ae4` on `alpha_6_security_hardening`.
+- GitHub Actions run `51796135087`, attempt 3, completed successfully with all 8 jobs green: Python 3.11/3.12/3.13 regression, Chromium browser regression, Windows smoke, static/Nginx checks, dependency/Bandit audit, and source-package verification.
+- Chromium browser regression passed three consecutive runs on the same code commit (attempts 1, 2, and 3).
+- The source package was built by the same successful workflow. This is software-CI evidence, not a substitute for VPS, live-service, or physical-hardware acceptance.
+
+### Notes and remaining gates
+- Application version metadata is `alpha-6.0.1`.
+- The working branch is `alpha_6_security_hardening`; its base is `alpha_6_routeros_upgrade_governance`. The `main` branch remains untouched.
+- Real-router, payment-gateway, printer, production-site, and restore-drill acceptance are deferred to a later hardware/pilot stage and tracked in `docs/HARDWARE_ACCEPTANCE_FA.md`.
+- The target-VPS scrypt benchmark remains pending because the production VPS is not available for measurement.
+- Webhook DNS-rebinding mitigation by connecting to the already-validated IP while preserving TLS SNI/Host remains follow-up work.
+- OTP-based phone ownership verification, rotation of any credentials that may exist in historical audit records, and independently controlled offsite preservation of backup sidecars remain operational/future work.
+- This branch build does not create a Git tag, GitHub Release, merge to `main`, or deployment.
+
+All notable project changes are documented here. Historical Alpha notes remain in their corresponding `CHANGELOG_ALPHA_*_FA.md` files.
+
+## [alpha-4.0.1] - 2026-12-23
+
+### Added
+- A deployable standalone Cafe Pi About page, plus independent local previews for the home page, About page, and menu/order page.
+- A release index that points to current and historical project documentation.
+
+### Changed
+- Aligned project version metadata and its regression test with `alpha-4.0.1`.
+- Integrated the 13 numbered middle-table seats (`s7`) through reservation preview, API, and service validation.
+- Set the reservation closing time to 22:30 in the current configuration and preview data.
+- Updated the Cafe Pi site navigation for the operational `/order` route and standalone About page.
+- Flattened the release archive to a repository-root layout and aligned the selected CI workflows with the Alpha 4.0.1 branch layout.
+- Updated status and README references while preserving historical Alpha 1–3 changelogs.
+
+### Notes
+- This archive is a reviewable working package; it does not itself create a Git branch, tag, hosted release, merge, or deployment.
+- Clarified the cashier and floor-map override controls: they apply only to future-reservation warnings; current occupancy and physical capacity remain non-overridable.
+- Added a current Bandit triage report with exact run metrics, B324 removal, and reviewed B608/B104/B704 classifications.
+- Added a UI regression test that preserves the distinction between a future reservation warning and a hard occupancy/capacity rejection.
