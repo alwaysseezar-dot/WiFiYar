@@ -108,7 +108,12 @@ def main(argv=None):
         sys.exit(run_forever(cfg, build_gateway(cfg)) or 0)
     if a.cmd == "watchdog":
         from . import watchdog  # no migration here: this only reads the heartbeat and keeps one flag
-        print(watchdog.check(db.connect(cfg.DB_PATH), cfg))
+        conn = db.connect(cfg.DB_PATH)
+        try:
+            print("worker:", watchdog.check(conn, cfg))
+            print("web:", watchdog.check_web(conn, cfg))
+        finally:
+            conn.close()
         return
     c = _conn(cfg)
     if a.cmd == "migrate":
