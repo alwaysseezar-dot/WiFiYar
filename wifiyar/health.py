@@ -202,7 +202,7 @@ def overall(conn, cfg):
     if "worker" not in comps:
         progress_at = worker_progress_at(conn, cfg)
         age = (util.now() - progress_at).total_seconds() if progress_at else None
-        status = "ok" if age is not None and 0 <= age <= worker_stale_after(cfg) else "down"
+        status = "ok" if age is not None and 0 <= age < worker_stale_after(cfg) else "down"
         comps["worker"] = {"status": status, "detail": {"note": "worker progress marker or DB heartbeat"}}
     comps["api"] = {"status": "ok", "detail": {}}
     worst = max((c["status"] for c in comps.values()), key=lambda s: ORDER[s], default="ok")
