@@ -127,6 +127,6 @@ jobs:
           python -m py_compile wifiyar/selftest.py wifiyar/selftest_alpha7.py wifiyar/watchdog.py wifiyar/systemd_notify.py wifiyar/web_supervisor.py wifiyar/worker.py wifiyar/webhooks.py wifiyar/backup.py wifiyar/audit.py wifiyar/health.py wifiyar/cli.py wifiyar/web/system.py tests/test_selftest_alpha7.py tests/test_watchdog.py tests/test_systemd_notify.py tests/test_worker_systemd_progress.py tests/test_web_watchdog.py tests/test_web_supervisor.py tests/test_web_liveness.py tests/test_audit_backup_anchor.py
       - name: Run targeted self-test and recovery regression
         run: |
-          python -m unittest -v tests.test_systemd_notify tests.test_worker_systemd_progress tests.test_audit_backup_anchor tests.test_watchdog tests.test_web_watchdog tests.test_web_supervisor tests.test_web_liveness tests.test_selftest_alpha7 tests.test_selftest tests.test_selftest_vps tests.test_version tests.test_review_hardening
+          python -m unittest -v tests.test_systemd_notify tests.test_worker_systemd_progress tests.test_audit_backup_anchor tests.test_watchdog tests.test_web_watchdog tests.test_web_supervisor tests.test_web_liveness tests.test_selftest_alpha7 tests.test_selftest tests.test_selftest_vps tests.test_version tests.test_review_hardening tests.test_installer_https
       - name: Check project style
         run: python -m unittest -v tests.test_code_style

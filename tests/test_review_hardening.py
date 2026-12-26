@@ -1,6 +1,6 @@
 """Security review follow-up: staff JSON login limited like /admin, 2FA enforced on the JSON API, webhook SSRF, a failing Telegram/webhook must not stall the single
 worker, NAT-safe API throttles, durable commits, guest-isolation self-test check, no phone numbers in access logs."""
-import os, sqlite3, tempfile, unittest
+import json, os, socket, sqlite3, subprocess, tempfile, unittest
 from unittest import mock
 import requests
 from tests.support.web import WebEnv
@@ -178,6 +178,20 @@ class TestWebhookSsrf(Base):
         self.assertEqual(self.post("http://127.0.0.1:9/hook").status_code, 201)
         row = self.e.conn.execute("SELECT url FROM webhook_endpoints ORDER BY id DESC LIMIT 1").fetchone()
         self.assertTrue(row["url"].startswith("enc:"), "full endpoint URL is encrypted at rest")
+    def test_dns_timeout_does_not_leave_a_resolver_thread_blocked(self):
+        row = [[socket.AF_INET, socket.SOCK_STREAM, 6, "", ["93.184.216.34", 443]]]
+        completed = subprocess.CompletedProcess(["python"], 0, json.dumps(row), "")
+        with mock.patch(
+            "wifiyar.webhooks.subprocess.run",
+            side_effect=[subprocess.TimeoutExpired("dns", 0.01), completed]
+        ) as run:
+            with self.assertRaises(webhooks.UnresolvableHost):
+                webhooks._resolve("slow.example", 443, wait=0.01)
+            result = webhooks._resolve("healthy.example", 443, wait=1)
+        self.assertEqual(run.call_count, 2, "each lookup gets a fresh process after a timeout")
+        self.assertEqual(result[0][4], ("93.184.216.34", 443))
+        self.assertEqual(run.call_args_list[0].kwargs["timeout"], 0.01)
+
     def test_delivery_rechecks_the_address(self):
         self.cfg.WEBHOOK_PRIVATE_ALLOWLIST = ["127.0.0.1"]
         self.assertEqual(self.post("http://127.0.0.1:9/hook").status_code, 201)

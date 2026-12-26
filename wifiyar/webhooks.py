@@ -1,6 +1,5 @@
 """Signed webhook delivery with retry (accounting systems / website / mobile backend subscribe here)."""
-import hashlib, hmac, ipaddress, json, logging, socket
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as _LookupTimeout
+import hashlib, hmac, ipaddress, json, logging, socket, subprocess, sys
 from datetime import timedelta
 from urllib.parse import urlsplit
 import requests
@@ -16,12 +15,33 @@ def sign(secret, ts, body):
 class UnresolvableHost(ValueError):
     pass
 
-_DNS = ThreadPoolExecutor(max_workers=2, thread_name_prefix="wy-dns")
+_RESOLVE_SCRIPT = (
+    "import json, socket, sys\n"
+    "try:\n"
+    "    print(json.dumps(socket.getaddrinfo(sys.argv[1], int(sys.argv[2]), type=socket.SOCK_STREAM)))\n"
+    "except OSError:\n"
+    "    raise SystemExit(2)\n"
+)
+
+
 def _resolve(host, port, wait=3):
-    """getaddrinfo has no timeout of its own; a slow DNS server must not hold the single worker loop."""
+    """Resolve in a disposable child process so a stalled system resolver cannot exhaust permanent threads."""
     try:
-        return _DNS.submit(socket.getaddrinfo, host, port, type=socket.SOCK_STREAM).result(timeout=wait)
-    except (socket.gaierror, UnicodeError, _LookupTimeout):
+        result = subprocess.run(
+            [sys.executable, "-c", _RESOLVE_SCRIPT, host, str(port)],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=wait,
+            check=True,
+        )
+        rows = json.loads(result.stdout)
+        infos = [(int(row[0]), int(row[1]), int(row[2]), row[3], tuple(row[4])) for row in rows]
+        if not infos:
+            raise ValueError("empty DNS response")
+        return infos
+    except (OSError, ValueError, UnicodeError, subprocess.SubprocessError):
         raise UnresolvableHost("the host name of the url cannot be resolved")
 
 def _normalise_address(value):

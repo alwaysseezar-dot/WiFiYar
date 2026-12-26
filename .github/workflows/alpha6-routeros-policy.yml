@@ -8,6 +8,8 @@ on:
       - alpha_7
       - alpha_7_1
       - alpha_7_2_fail_safe
+    paths:
+      - ".github/workflows/alpha6-routeros-policy.yml"
   pull_request:
     branches:
       - alpha_7
