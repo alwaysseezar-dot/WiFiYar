@@ -1,5 +1,7 @@
 """Alert when the background worker stops. The worker sends every other alert, so this runs on its own
 (deploy/wifiyar-watchdog.timer, once a minute)."""
+import requests
+
 from . import alerts, util, health
 
 MIN_SILENCE_S = health.WORKER_STALE_MIN_S  # includes the systemd watchdog restart window
@@ -24,4 +26,36 @@ def check(conn, cfg):
         conn.execute("INSERT INTO kv_state(key,value) VALUES(?,?)", (_KEY, util.iso()))
         return "alerted"
     conn.execute("DELETE FROM kv_state WHERE key=?", (_KEY,))
+    return "recovered"
+
+
+_WEB_KEY = "watchdog_web_down"
+_WEB_LIVE_URL = "http://127.0.0.1:8000/live"
+
+
+def _web_is_live():
+    """Probe the Gunicorn liveness endpoint without depending on Worker health."""
+    try:
+        response = requests.get(_WEB_LIVE_URL, timeout=(1, 3), allow_redirects=False)
+        return response.status_code == 200
+    except requests.RequestException:
+        return False
+
+
+def check_web(conn, cfg, probe=None):
+    """Send one alert when the local web API stops responding and one when it recovers."""
+    live = (probe or _web_is_live)()
+    down = not live
+    reported = conn.execute("SELECT 1 FROM kv_state WHERE key=?", (_WEB_KEY,)).fetchone() is not None
+    if down == reported:
+        return "still-down" if down else "ok"
+    if not alerts.configured(cfg):
+        return "no-channel"
+    state = "از کار افتاده" if down else "دوباره سالم شد"
+    if not alerts.send(cfg, f"{'🔴' if down else '🟢'} {cfg.BRAND}: {alerts.LABELS['web']} {state}."):
+        return "send-failed"
+    if down:
+        conn.execute("INSERT INTO kv_state(key,value) VALUES(?,?)", (_WEB_KEY, util.iso()))
+        return "alerted"
+    conn.execute("DELETE FROM kv_state WHERE key=?", (_WEB_KEY,))
     return "recovered"
