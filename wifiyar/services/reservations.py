@@ -27,7 +27,11 @@ def parse_start(cfg, value):
         d = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     except ValueError:
         raise ResError("زمان شروع نامعتبر است.")
-    return (d if d.tzinfo else d.replace(tzinfo=util.cafe_timezone(cfg))).astimezone(timezone.utc).replace(microsecond=0)
+    return (
+        (d if d.tzinfo else d.replace(tzinfo=util.cafe_timezone(cfg)))
+        .astimezone(timezone.utc)
+        .replace(microsecond=0)
+    )
 def _t(s):
     """'HH:MM' as minutes since midnight."""
     h, m = s.split(":")
