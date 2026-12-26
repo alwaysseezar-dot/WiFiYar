@@ -140,7 +140,7 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
 
     def test_visual_acceptance_screenshots_for_portal_and_staff_login(self):
         """Capture the customer portal and staff sign-in on small and desktop viewports without page overflow."""
-        for label, width in (("mobile-360", 360), ("desktop-1440", 1440)):
+        for label, width in (("mobile-320", 320), ("mobile-360", 360), ("desktop-1440", 1440)):
             self.page.set_viewport_size({"width": width, "height": 900})
             for page_name, route in (("customer-portal", "/portal/"), ("staff-login", "/admin/login")):
                 self.page.goto(f"{self.base}{route}")
@@ -416,8 +416,16 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
                 };
             };
         """)
-        p.set_viewport_size({"width": 360, "height": 900})
+        p.set_viewport_size({"width": 320, "height": 900})
         p.goto(f"{self.base}/admin/seats")
+        small = self.capture_visual(p, "seat-sound-mobile-320.png")
+        self.assertLessEqual(
+            small["scroll_width"],
+            small["client_width"] + 1,
+            f"seating page must not overflow at 320px: {small}",
+        )
+
+        p.set_viewport_size({"width": 360, "height": 900})
         mobile = self.capture_visual(p, "seat-sound-mobile-360.png")
         self.assertLessEqual(mobile["scroll_width"], mobile["client_width"] + 1)
         button = p.locator("#seat-sound-toggle")
