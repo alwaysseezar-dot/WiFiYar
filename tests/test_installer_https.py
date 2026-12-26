@@ -28,7 +28,13 @@ CERT_OK=$CERT_OK_VALUE
 write_nginx
 cat "$NGINX_AVAIL/wifiyar"
 """
-        env = dict(os.environ, INSTALLER=INSTALLER, TMP=temp, LE_WEBROOT=os.path.join(temp, "acme"), CERT_OK_VALUE=str(cert_ok))
+        env = dict(
+            os.environ,
+            INSTALLER=INSTALLER,
+            TMP=temp,
+            LE_WEBROOT=os.path.join(temp, "acme"),
+            CERT_OK_VALUE=str(cert_ok),
+        )
         result = subprocess.run(
             ["bash", "-c", script], cwd=ROOT, env=env, text=True, capture_output=True, check=True
         )
