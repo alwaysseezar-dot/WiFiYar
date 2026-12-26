@@ -4,6 +4,18 @@
 **تاریخ:** ۲۰۲۶-۱۲-۲۶
 **وضعیت:** پیاده‌سازی نرم‌افزاری این بخش کامل و CI هدفمند سبز است؛ PR برای بازبینی آماده می‌شود. هیچ merge/release/deployment انجام نشده است.
 
+## به‌روزرسانی وضعیت و پذیرش — ۲۰۲۶-۱۲-۲۷
+
+- شاخهٔ کاری: `alpha_8_operational_reliability_release-2026-12-26`؛ مقصد PR #19 اکنون `main` محافظت‌شده است. PR هنوز باز و ادغام‌نشده است.
+- head فعلی این گزارش: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`؛ مبنای main هنگام همگام‌سازی: `c81c82b4871e04d9a4f1f3933b08df3a94a66af7`.
+- تست‌های Worker warning و POS shortcuts صریحاً عرض ۳۲۰ پیکسل را نیز بررسی می‌کنند؛ به‌همراه ۳۶۰ و ۱۴۴۰ پیکسل. seating sounds از قبل هر سه اندازه را پوشش می‌داد.
+- workflow Alpha 8 برای PR به `main` و push به `main` تنظیم شده؛ push روی feature branch دیگر اجرای تکراری جدا از PR ایجاد نمی‌کند و تغییرات browser-test در path filter پوشش داده شده‌اند.
+- CI exact-head، run `52018510312` (attempt 2): ۱۰۰ تست هدفمند، ۷ تست style/reference، تست‌های مرورگر و upload artifact موفق شدند.
+- benchmark ۷۰ دستگاه و یک IP مبدأ: ۰ خطای 5xx/network، ۰ پاسخ 429 و aggregate p95=۰٫۶۷s در اجرای مجدد موفق. اجرای اول روی همان SHA p95=۲٫۲۹s و fail بود؛ آستانهٔ ۲s تغییر نکرد و retry روی همان SHA موفق شد.
+- branch guard `52018510377` و focused recovery `52018510329` روی همان head موفق شدند.
+- artifact جدید: https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52018510312/artifacts/17938898515
+- این نتایج software/CI acceptance هستند؛ remote/offsite restore، SMS provider، VPS، hardware/router/Wi-Fi، live payment و printer/ISP همچنان خارج از این batch هستند. هیچ merge/release/deployment انجام نشده است.
+
 ## CSP و helperهای مشترک
 - helper مشترک `gateway_origin(cfg)` در `wifiyar/web/helpers.py` ساخته شد و `portal.py` و `order.py` از آن استفاده می‌کنند.
 - scheme فقط HTTP/HTTPS؛ hostname و port بررسی؛ credential داخل URL رد؛ IDNA به ASCII تبدیل؛ مسیر/پرس‌وجو وارد CSP form-action نمی‌شود.
