@@ -11,6 +11,7 @@ on:
       - "wifiyar/selftest_alpha7.py"
       - "wifiyar/watchdog.py"
       - "wifiyar/systemd_notify.py"
+      - "wifiyar/web_supervisor.py"
       - "wifiyar/worker.py"
       - "wifiyar/webhooks.py"
       - "wifiyar/backup.py"
@@ -19,12 +20,16 @@ on:
       - "wifiyar/cli.py"
       - "wifiyar/alerts.py"
       - "wifiyar/__init__.py"
+      - "wifiyar/web/system.py"
       - "wifiyar/web/static/fadigits.js"
       - "deploy/wifiyar-watchdog.service"
       - "deploy/wifiyar-watchdog.timer"
       - "deploy/wifiyar-worker.service"
+      - "deploy/wifiyar-web.service"
       - "deploy/install-server.sh"
       - "tests/test_watchdog.py"
+      - "tests/test_web_watchdog.py"
+      - "tests/test_web_supervisor.py"
       - "tests/test_systemd_notify.py"
       - "tests/test_worker_systemd_progress.py"
       - "tests/test_audit_backup_anchor.py"
@@ -51,6 +56,7 @@ on:
       - "wifiyar/selftest_alpha7.py"
       - "wifiyar/watchdog.py"
       - "wifiyar/systemd_notify.py"
+      - "wifiyar/web_supervisor.py"
       - "wifiyar/worker.py"
       - "wifiyar/webhooks.py"
       - "wifiyar/backup.py"
@@ -59,12 +65,16 @@ on:
       - "wifiyar/cli.py"
       - "wifiyar/alerts.py"
       - "wifiyar/__init__.py"
+      - "wifiyar/web/system.py"
       - "wifiyar/web/static/fadigits.js"
       - "deploy/wifiyar-watchdog.service"
       - "deploy/wifiyar-watchdog.timer"
       - "deploy/wifiyar-worker.service"
+      - "deploy/wifiyar-web.service"
       - "deploy/install-server.sh"
       - "tests/test_watchdog.py"
+      - "tests/test_web_watchdog.py"
+      - "tests/test_web_supervisor.py"
       - "tests/test_systemd_notify.py"
       - "tests/test_worker_systemd_progress.py"
       - "tests/test_audit_backup_anchor.py"
@@ -88,7 +98,7 @@ permissions:
 
 jobs:
   focused-selftest:
-    name: Focused self-test and recovery regression / Python 3.12
+    name: Focused self-test and fail-safe recovery / Python 3.12
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -108,9 +118,9 @@ jobs:
           python -m pip install -r requirements-lock.txt
       - name: Compile changed modules
         run: |
-          python -m py_compile wifiyar/selftest.py wifiyar/selftest_alpha7.py wifiyar/watchdog.py wifiyar/systemd_notify.py wifiyar/worker.py wifiyar/webhooks.py wifiyar/backup.py wifiyar/audit.py wifiyar/health.py wifiyar/cli.py tests/test_selftest_alpha7.py tests/test_watchdog.py tests/test_systemd_notify.py tests/test_worker_systemd_progress.py tests/test_audit_backup_anchor.py
+          python -m py_compile wifiyar/selftest.py wifiyar/selftest_alpha7.py wifiyar/watchdog.py wifiyar/systemd_notify.py wifiyar/web_supervisor.py wifiyar/worker.py wifiyar/webhooks.py wifiyar/backup.py wifiyar/audit.py wifiyar/health.py wifiyar/cli.py wifiyar/web/system.py tests/test_selftest_alpha7.py tests/test_watchdog.py tests/test_systemd_notify.py tests/test_worker_systemd_progress.py tests/test_web_watchdog.py tests/test_web_supervisor.py tests/test_audit_backup_anchor.py
       - name: Run targeted self-test and recovery regression
         run: |
-          python -m unittest -v tests.test_systemd_notify tests.test_worker_systemd_progress tests.test_audit_backup_anchor tests.test_watchdog tests.test_selftest_alpha7 tests.test_selftest tests.test_selftest_vps tests.test_version tests.test_review_hardening
+          python -m unittest -v tests.test_systemd_notify tests.test_worker_systemd_progress tests.test_audit_backup_anchor tests.test_watchdog tests.test_web_watchdog tests.test_web_supervisor tests.test_selftest_alpha7 tests.test_selftest tests.test_selftest_vps tests.test_version tests.test_review_hardening
       - name: Check project style
         run: python -m unittest -v tests.test_code_style
