@@ -3,7 +3,6 @@ gateway, and only then does the order enter the café's queue with a daily numbe
 on the counter; the customer collects it by name/number. Cancelling a paid order creates a refund that a manager pays back IN PERSON."""
 import json, re
 from datetime import timedelta
-from zoneinfo import ZoneInfo
 from .. import util, audit, settings
 from ..db import tx, atomic
 from . import ledger, events, shifts
@@ -30,7 +29,7 @@ COUNTER_METHODS = ("cash", "pos", "transfer")
 
 def _local(cfg, dt=None):
     """A datetime (default: now) in the café's timezone."""
-    return (dt or util.now()).astimezone(ZoneInfo(cfg.TIMEZONE))
+    return (dt or util.now()).astimezone(util.cafe_timezone(cfg))
 def _clean(v, n):
     """Squash whitespace, drop control characters and < >, and cut to `n` characters."""
     return re.sub(r"[\x00-\x1f\x7f<>]", "", re.sub(r"\s+", " ", str(v or ""))).strip()[:n]

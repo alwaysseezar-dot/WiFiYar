@@ -3,7 +3,6 @@ rate (per person for the middle seats, per table / per room otherwise, with the 
 Sitting down does NOT include internet: that is sold separately (token, online purchase, account)."""
 import json, math
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
 from .. import util, audit, settings
 from ..db import tx
 from . import ledger, events, reservations, tab as tab_svc, accounts, shifts
@@ -13,12 +12,9 @@ class SeatError(ValueError):
 PAY_METHODS = {"cash": "نقد", "pos": "کارتخوان", "transfer": "کارت‌به‌کارت", "tab": "ثبت روی حساب مشتری"}
 COUNTER_METHODS = ("cash", "pos", "transfer")
 
-def _tz(cfg):
-    """The café's timezone."""
-    return ZoneInfo(cfg.TIMEZONE)
 def local_hm(cfg, iso):
     """ISO UTC time as local HH:MM."""
-    return util.parse(iso).astimezone(_tz(cfg)).strftime("%H:%M")
+    return util.parse(iso).astimezone(util.cafe_timezone(cfg)).strftime("%H:%M")
 
 _DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
 
@@ -34,7 +30,7 @@ def parse_hm(cfg, hm, now):
         assert 0 <= h < 24 and 0 <= m < 60
     except Exception:
         raise SeatError("ساعت را به شکل ۱۴:۳۰ وارد کنید.")
-    local = now.astimezone(_tz(cfg)).replace(hour=h, minute=m, second=0, microsecond=0)
+    local = now.astimezone(util.cafe_timezone(cfg)).replace(hour=h, minute=m, second=0, microsecond=0)
     if local.astimezone(timezone.utc) > now:
         local -= timedelta(days=1)
     return local.astimezone(timezone.utc)
@@ -59,7 +55,7 @@ def _price(conn, cfg, r, start, minutes, people):
     summed as hourly rates and divided once at the end, so there is no floating drift. Returns (amount, segments) - consecutive minutes at the same rate are one segment."""
     from . import pricing
     rules = pricing.load(conn, r["id"])
-    tz = _tz(cfg)
+    tz = util.cafe_timezone(cfg)
     acc = 0
     segs = []
     for t in range(minutes):

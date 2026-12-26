@@ -15,6 +15,7 @@ from ..sync import queue
 from ..payments import service as pay
 from ..payments.base import GatewayRejected, GatewayUnavailable
 from .auth import client_ip, set_session, spend_ok
+from .helpers import gateway_origin
 from . import wy
 
 bp = Blueprint("portal", __name__)
@@ -546,13 +547,6 @@ def buy(plan_id):
         return redirect(url_for("portal.account"))
     return redirect(url, 303)
 
-def _gateway_origin():
-    """Origin (scheme://host) of the bank's StartPay page, allowed as a form target in the CSP; empty when
-    not configured."""
-    from urllib.parse import urlparse as _up
-    p = _up(wy().cfg.ZARINPAL_STARTPAY_BASE)
-    return f"{p.scheme}://{p.netloc}" if p.scheme in ("http", "https") and p.netloc else ""
-
 @bp.get("/portal/internet")
 def internet_page():
     """Buy internet WITHOUT an account: pick a plan, give a mobile number, pay; this device is connected when the payment is verified."""
@@ -560,7 +554,7 @@ def internet_page():
     on = guest_svc.enabled(g.conn) and wy().gateway is not None
     r = _ctx_router()
     mac = g.portal.get("mac")
-    g.csp_form = _gateway_origin() or g.csp_form
+    g.csp_form = gateway_origin(wy().cfg) or g.csp_form
     return render_template("portal/internet.html", on=on, has_ctx=bool(r and mac),
         pending=guest_svc.pending_for_device(g.conn, mac, _guest_keys()),
                            plans=plans.list_sellable(g.conn, "online", r["branch_id"] if r else None) if on else [],

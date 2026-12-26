@@ -12,8 +12,8 @@ except Exception:
     HAVE = False
 from tests.support.browser_helpers import BrowserHelpers
 from tests.support.web import WebEnv
-from wifiyar import util
-from wifiyar.services import food, accounts, wallet, withdrawals
+from wifiyar import health, util
+from wifiyar.services import food, accounts, wallet, withdrawals, seats as seat_service
 
 MAC, IP = "aa:bb:cc:00:00:41", "10.5.0.41"
 def free_port():
@@ -154,6 +154,32 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
                     metrics["client_width"] + 1,
                     f"{page_name} {label} document must not overflow horizontally: {metrics}"
                 )
+
+    def test_worker_failure_banner_is_visible_and_responsive(self):
+        """Show branch-scoped cashiers the Worker outage and capture mobile/desktop evidence."""
+        self.e.add_staff("branch-cashier", "cashier", branch_id=1)
+        self.e.worker._progress("last-good-step")
+        self.e.clock.advance(health.worker_stale_after(self.e.cfg))
+        self.staff("branch-cashier")
+        p = self.page
+
+        for label, width in (("mobile-360", 360), ("desktop-1440", 1440)):
+            p.set_viewport_size({"width": width, "height": 900})
+            p.goto(f"{self.base}/admin/")
+            banner = p.locator('[role="alert"]')
+            banner.wait_for(state="visible")
+            self.assertIn("کارهای پس‌زمینه در دسترس نیستند", banner.inner_text())
+            metrics = self.capture_visual(p, f"worker-down-{label}.png")
+            self.assertLessEqual(
+                metrics["scroll_width"],
+                metrics["client_width"] + 1,
+                f"worker alert must not cause horizontal overflow at {width}px: {metrics}"
+            )
+
+        self.e.worker._progress("recovered-step")
+        p.reload()
+        self.assertEqual(p.locator('[role="alert"]').count(), 0)
+
 
     def test_codes_the_clerk_reads_keep_latin_digits_and_redeem(self):
         """The Persian-digit pass must not touch codes: sale, correction message, two-step key."""
@@ -334,6 +360,105 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertEqual(p.evaluate("window.__printed"), 1)
         p.goto(f"{self.base}/admin/queue/{o['id']}/label?print=1")
         self.until(lambda: p.evaluate("window.__printed") == 1, "the label prints itself", 4)
+    def test_pos_shortcuts_only_move_focus_and_never_submit(self):
+        self.staff("cash")
+        p = self.page
+        for label, width in (("mobile-360", 360), ("desktop-1440", 1440)):
+            p.set_viewport_size({"width": width, "height": 900})
+            p.goto(f"{self.base}/admin/pos")
+            metrics = self.capture_visual(p, f"pos-shortcuts-{label}.png")
+            self.assertLessEqual(
+                metrics["scroll_width"],
+                metrics["client_width"] + 1,
+                f"POS must not overflow at {width}px: {metrics}",
+            )
+            token_button = p.locator("#pos-token-sale")
+            phone_input = p.locator("#pos-customer-phone")
+
+            p.keyboard.press("F2")
+            self.assertTrue(token_button.evaluate("(element) => document.activeElement === element"))
+            self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0], 0)
+
+            p.keyboard.press("F3")
+            self.assertTrue(phone_input.evaluate("(element) => document.activeElement === element"))
+            self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0], 0)
+
+    def test_seat_entry_and_exit_sounds_are_opt_in(self):
+        self.staff("cash")
+        p = self.page
+        import time
+
+        def wait_for_tone(frequency):
+            deadline = time.monotonic() + 3
+            while time.monotonic() < deadline:
+                if frequency in p.evaluate("window.__wiyarTones"):
+                    return
+                time.sleep(0.05)
+            self.fail(f"expected {frequency}Hz seating tone; observed {p.evaluate('window.__wiyarTones')}")
+
+        p.add_init_script("""
+            window.__wiyarTones = [];
+            window.AudioContext = function () {
+                this.state = "running";
+                this.destination = {};
+                this.resume = function () { return Promise.resolve(); };
+                this.createGain = function () {
+                    return {gain: {value: 0}, connect: function () {}};
+                };
+                this.createOscillator = function () {
+                    var oscillator = {
+                        frequency: {value: 0},
+                        connect: function () {},
+                        start: function () { window.__wiyarTones.push(this.frequency.value); },
+                        stop: function () {}
+                    };
+                    return oscillator;
+                };
+            };
+        """)
+        p.set_viewport_size({"width": 360, "height": 900})
+        p.goto(f"{self.base}/admin/seats")
+        mobile = self.capture_visual(p, "seat-sound-mobile-360.png")
+        self.assertLessEqual(mobile["scroll_width"], mobile["client_width"] + 1)
+        button = p.locator("#seat-sound-toggle")
+        self.assertEqual(button.get_attribute("aria-pressed"), "false")
+        self.assertEqual(p.evaluate("window.__wiyarTones.length"), 0)
+
+        button.click()
+        self.assertEqual(button.get_attribute("aria-pressed"), "true")
+        self.assertEqual(p.evaluate("window.__wiyarTones[0]"), 660)
+
+        staff = self.srow("cash")
+        session, created = seat_service.start(
+            self.e.conn,
+            self.e.cfg,
+            resource_id=self.seat,
+            people=1,
+            name="آزمایش صدا",
+            phone=None,
+            note=None,
+            staff=staff,
+            idem_key="seat-sound-entry-exit",
+        )
+        self.assertTrue(created)
+        p.evaluate("window.dispatchEvent(new Event('focus'))")
+        wait_for_tone(880)
+        self.assertEqual(
+            p.locator('.seatcard[data-session-id="' + str(session["id"]) + '"]').count(),
+            1,
+        )
+
+        p.set_viewport_size({"width": 1440, "height": 900})
+        p.evaluate("window.dispatchEvent(new Event('focus'))")
+        desktop = self.capture_visual(p, "seat-sound-desktop-1440.png")
+        self.assertLessEqual(desktop["scroll_width"], desktop["client_width"] + 1)
+
+        seat_service.stop(self.e.conn, self.e.cfg, session["id"], staff)
+        p.evaluate("window.dispatchEvent(new Event('focus'))")
+        wait_for_tone(440)
+        self.assertIn(880, p.evaluate("window.__wiyarTones"))
+        self.assertIn(440, p.evaluate("window.__wiyarTones"))
+
     def test_seats_page_clock_ticks_and_the_whole_flow_works_in_the_browser(self):
         self.staff("cash")
         p = self.page

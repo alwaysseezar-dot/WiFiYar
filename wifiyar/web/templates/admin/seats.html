@@ -1,6 +1,6 @@
 {% extends "admin/base.html" %}{% block title %}حاضرین{% endblock %}{% block body %}{# Seated customers. The cards come from _seat_cards.html, which seats.js re-fetches from /admin/seats/fragment. #}
 <h1>حاضرین کافه</h1>
-<p class="hint">{{ rule }}</p>
+<p class="hint">{{ rule }}</p><div class="toolbar"><button type="button" id="seat-sound-toggle" aria-pressed="false">🔔 فعال‌سازی صدای ورود و خروج</button><span class="mut">صدا اختیاری است و فقط پس از فعال‌سازی پخش می‌شود.</span></div>
 <div id="seats-wrap">{% include "admin/_seat_cards.html" %}</div>
 <div class="card"><h2>ورود مشتری</h2><form method="post" action="/admin/seats/start">{{ csrf_field() }}<input type="hidden" name="idem" value="{{ idem }}">
 <label>کجا می‌نشیند؟</label><select name="resource" required>{% for sp in spaces %}<option value="{{ sp.id }}">{{ sp.name }} — {{ sp.price_per_hour|money }} {{ cfg.CURRENCY_LABEL }} {{ 'هر ساعت (هر نفر)' if sp.per_person and not sp.whole_only else 'هر ساعت' }}</option>{% endfor %}</select>

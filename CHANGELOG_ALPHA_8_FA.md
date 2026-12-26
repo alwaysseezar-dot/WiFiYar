@@ -1,0 +1,47 @@
+# Alpha 8 — قابلیت اطمینان عملیاتی و گردش کار صندوقدار
+
+**شاخهٔ کاری:** `alpha_8_operational_reliability_2026-12-26`
+**تاریخ:** ۲۰۲۶-۱۲-۲۶
+**وضعیت:** پیاده‌سازی نرم‌افزاری این بخش کامل و CI هدفمند سبز است؛ PR برای بازبینی آماده می‌شود. هیچ merge/release/deployment انجام نشده است.
+
+## CSP و helperهای مشترک
+- helper مشترک `gateway_origin(cfg)` در `wifiyar/web/helpers.py` ساخته شد و `portal.py` و `order.py` از آن استفاده می‌کنند.
+- scheme فقط HTTP/HTTPS؛ hostname و port بررسی؛ credential داخل URL رد؛ IDNA به ASCII تبدیل؛ مسیر/پرس‌وجو وارد CSP form-action نمی‌شود.
+- `util.cafe_timezone(cfg)` جای lookupهای تکراری timezone را برای رزرو، صندلی، سفارش غذا و floor map گرفت.
+- `branch_scope(staff)` محدودهٔ شعبه را متمرکز می‌کند؛ `_bs()` به‌عنوان wrapper سازگاری برای `floor.py` حفظ شد.
+- `_clean` و `_int` یکی نشدند؛ رفتارهای sanitization، default و error آن‌ها متفاوت است و ادغام می‌توانست اعتبارسنجی را تغییر دهد.
+
+## Worker و داشبورد صندوقدار
+- `health.worker_status` وضعیت Worker را با همان آستانهٔ stale مورد استفادهٔ health/watchdog محاسبه می‌کند.
+- صفحهٔ داشبورد، برای نقش‌های شعبه‌ای نیز هشدار دسترس‌پذیر outage نشان می‌دهد؛ لینک سلامت فقط در صورت داشتن مجوز نمایش داده می‌شود.
+- با برگشت progress معتبر، هشدار در refresh بعدی پاک می‌شود.
+
+## بازیابی backup روی دیتابیس مجزا
+- تست جدید backup مبدأ را به مسیر دیتابیس مقصد مستقل restore می‌کند.
+- قبل از جایگزینی مقصد، safety backup ساخته و checksum آن بررسی می‌شود.
+- دادهٔ اصلی، staff/router و audit chain پس از restore بررسی می‌شوند.
+- فایل backup دست‌کاری‌شده باید با checksum mismatch رد شود و marker مقصد قبلی حفظ شود.
+- این تمرین از دو دیتابیس مستقل روی runner استفاده می‌کند؛ هنوز یک ماشین واقعی دوم یا مقصد remote/offsite آزمایش نشده است. کلیدهای رمزنگاری بین مبدأ و مقصد باید یکسان باشند.
+
+## POS و اعلان ورود/خروج صندلی
+- F2 فوکوس را به دکمهٔ فروش توکن می‌برد؛ F3 فوکوس را به فیلد موبایل می‌برد. این میان‌برها هیچ فرم فروش/پرداختی را submit نمی‌کنند.
+- صدای ورود/خروج صندلی پیش‌فرض خاموش است. صندوقدار باید با کلیک آن را فعال کند؛ پس از opt-in ورود و خروج صدای متمایز دارند.
+- خطای AudioContext یا نبود پشتیبانی مرورگر نباید عملیات اصلی را مختل کند.
+- مرورگر صفحه‌های POS و صندلی را در ۳۶۰ و ۱۴۴۰ پیکسل بررسی می‌کند و overflow افقی را رد می‌کند.
+
+## Benchmark و CI
+- benchmark اکنون فرمان واقعی `web_supervisor.gunicorn_command()` را استفاده می‌کند و فقط bind و WSGI target محلی را تغییر می‌دهد.
+- سناریو: ۷۰ دستگاه مجازی با یک IP مبدأ مشترک، یک round، از طریق Gunicorn با تنظیم تولیدی.
+- نتیجهٔ run `52001333628`: تمام endpointهای benchmark پاسخ ۲۰۰ داشتند؛ 5xx/network error = 0؛ HTTP 429 = 0؛ p95 تجمیعی = 1.01s.
+- همان run: ۱۰۰ تست هدفمند Python، ۷ تست style/reference، سه تست مرورگر (Worker، POS، seating sounds) و artifact upload همگی پاس شدند.
+- CI: https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52001333628
+- artifact: https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52001333628/artifacts/17932803325
+
+## مواردی که عمداً باز مانده‌اند
+- انتخاب SMS/OTP provider و credentialها نیازمند تصمیم مالک است.
+- انتقال remote/offsite واقعی و restore از مقصد بیرونی نیازمند endpoint و اعتبارنامهٔ مقصد است؛ تست دو دیتابیس محلی معادل آن نیست.
+- ممیزی گستردهٔ دسترس‌پذیری/RTL شامل screen reader، تباین، تاریخ شمسی و اندازه‌های بیشتر هنوز کامل نشده است.
+- VPS واقعی، MikroTik، Wi-Fi، پرداخت live، چاپگر و ISP در مراحل پذیرش بیرونی/فیزیکی باقی می‌مانند.
+
+## مرز پذیرش
+Alpha 8 هنوز release یا production-ready اعلام نمی‌شود. نتیجهٔ CI فقط پذیرش نرم‌افزاری روی commit مشخص است؛ merge، release و deployment به‌صورت جداگانه و با تأیید مالک انجام می‌شود.

@@ -2,7 +2,6 @@
 slot-by-slot inside one write transaction (no double booking even under concurrency), money lands on the customer's tab at check-in."""
 import json, math
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
 from .. import util, audit, settings
 from ..db import tx
 from . import events, tab, prepay
@@ -22,16 +21,17 @@ LABEL = {
     "no_show": "عدم حضور"
 }
 
-def _tz(cfg):
-    """The café's timezone."""
-    return ZoneInfo(cfg.TIMEZONE)
 def parse_start(cfg, value):
     """ISO string with offset (…+03:30 / Z) or local 'YYYY-MM-DDTHH:MM' (café timezone) -> aware UTC datetime."""
     try:
         d = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     except ValueError:
         raise ResError("زمان شروع نامعتبر است.")
-    return (d if d.tzinfo else d.replace(tzinfo=_tz(cfg))).astimezone(timezone.utc).replace(microsecond=0)
+    return (
+        (d if d.tzinfo else d.replace(tzinfo=util.cafe_timezone(cfg)))
+        .astimezone(timezone.utc)
+        .replace(microsecond=0)
+    )
 def _t(s):
     """'HH:MM' as minutes since midnight."""
     h, m = s.split(":")
@@ -80,7 +80,7 @@ def _space_price(conn, cfg, r, start_utc, minutes, people, slot):
     rules = pricing.load(conn, r["id"])
     total = 0
     adj = 0
-    tz = _tz(cfg)
+    tz = util.cafe_timezone(cfg)
     t = 0
     breakdown = []
     while t < minutes:
@@ -105,7 +105,7 @@ def check_rules(conn, cfg, pol, r, s, minutes, people):
     """Validate a booking request against the policies; returns the (possibly adjusted) people count. Raises ResError with a customer-readable message."""
     now = util.now()
     slot = pol["slot_minutes"]
-    ls = s.astimezone(_tz(cfg))
+    ls = s.astimezone(util.cafe_timezone(cfg))
     if not pol["reservation_enabled"]:
         raise ResError("رزرو آنلاین فعلاً غیرفعال است.")
     if minutes <= 0 or minutes % slot or ls.minute % slot or ls.second:
@@ -292,7 +292,7 @@ def day_summary(conn, cfg, day):
     # Preserve the empty-floor behavior: no resources means an empty summary, even for an unused date.
     if not resources:
         return []
-    tz = _tz(cfg)
+    tz = util.cafe_timezone(cfg)
     try:
         d = datetime.strptime(day, "%Y-%m-%d").date()
     except ValueError:
@@ -435,7 +435,7 @@ def availability(conn, cfg, resource_id, day):
     r = resolve_resource(conn, resource_id)
     resource_id = r["id"]
     pol = settings.get_all(conn)
-    tz = _tz(cfg)
+    tz = util.cafe_timezone(cfg)
     try:
         d = datetime.strptime(day, "%Y-%m-%d").date()
     except ValueError:
@@ -618,9 +618,8 @@ def _payload(conn, cfg, r):
 def describe(conn, cfg, r):
     """A short Persian text for a reservation: space, date, time, people, customer, amount and online
     payment."""
-    from zoneinfo import ZoneInfo
     p = _payload(conn, cfg, r)
-    tz = _tz(cfg)
+    tz = util.cafe_timezone(cfg)
     s = util.parse(r["starts_at"]).astimezone(tz)
     e = util.parse(r["ends_at"]).astimezone(tz)
     return (
@@ -856,7 +855,7 @@ def day_grid(conn, cfg, day):
     """Everything the calendar screen needs in ONE call: for the chosen date, every space with each slot's state and price (cinema-style picker)."""
     from . import pricing
     pol = settings.get_all(conn)
-    tz = _tz(cfg)
+    tz = util.cafe_timezone(cfg)
     try:
         d = datetime.strptime(day, "%Y-%m-%d").date()
     except ValueError:
