@@ -5,6 +5,12 @@ from . import util, security
 from .db import schema_version, latest_version
 
 ORDER = {"ok": 0, "degraded": 1, "down": 2}
+WORKER_STALE_MIN_S = 720
+
+
+def worker_stale_after(cfg):
+    """Allow one bounded systemd watchdog/restart window before declaring the worker down."""
+    return max(WORKER_STALE_MIN_S, int(cfg.POLL_INTERVAL) * 4 + 30)
 
 def set_state(conn, component, status, detail=None):
     """Insert or update a component's health row with its status and detail."""
@@ -161,7 +167,7 @@ def overall(conn, cfg):
         st = r["status"]
         if (
             r["component"] == "worker"
-            and (util.now() - util.parse(r["checked_at"])).total_seconds() > cfg.POLL_INTERVAL * 4 + 30
+            and (util.now() - util.parse(r["checked_at"])).total_seconds() > worker_stale_after(cfg)
         ):
             st = "down"
         comps[r["component"]] = {
