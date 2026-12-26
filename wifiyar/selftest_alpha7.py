@@ -121,7 +121,8 @@ def _site_checks(ctx):
         "a7_site_files",
         "Customer website files are packaged",
         "fail" if missing_required else "ok",
-        ", ".join(missing_required) if missing_required else f"{len(REQUIRED_SITE_FILES)} required files present",
+        ", ".join(missing_required)
+        if missing_required else f"{len(REQUIRED_SITE_FILES)} required files present",
         "Restore the missing files under site/pi-cafe-reservation and rebuild the release package.",
         SECTION,
     )
@@ -340,7 +341,10 @@ def _operations_checks(ctx):
             f"https={public_url.scheme == 'https'}; secure_cookie={cfg.COOKIE_SECURE}; "
             f"trusted_proxy_hops={cfg.TRUSTED_PROXY_HOPS}"
         )
-        security_hint = "Use HTTPS and COOKIE_SECURE=1; confirm proxy trust matches the actual reverse-proxy topology."
+        security_hint = (
+            "Use HTTPS and COOKIE_SECURE=1; confirm proxy trust matches the actual "
+            "reverse-proxy topology."
+        )
         if not proxy_ok and security_status == "ok":
             security_status = "warn"
             security_detail += "; no trusted proxy hops configured"
@@ -385,7 +389,8 @@ def _operations_checks(ctx):
         "Online payment configuration (no transaction attempted)",
         payment_status,
         payment_detail,
-        "Configure the supported Zarinpal gateway with a merchant ID and HTTPS API/start-payment URLs, or leave payments disabled.",
+        "Configure the supported Zarinpal gateway with a merchant ID and HTTPS URLs, "
+        "or leave payments disabled.",
         SECTION,
     )
 
