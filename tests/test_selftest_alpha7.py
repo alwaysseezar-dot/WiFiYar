@@ -41,7 +41,7 @@ class TestAlpha7AutomaticSelfTest(unittest.TestCase):
             report = json.load(stream)
         return code, {step["id"]: step for step in report["steps"]}
 
-    def test_section_five_runs_without_a_registered_router(self):
+    def test_section_five_runs_without_selecting_a_router(self):
         """Section 5 must remain useful before router hardware is configured."""
         code, steps = self.run_section()
         self.assertIn("a7_public_config", steps)
@@ -58,7 +58,7 @@ class TestAlpha7AutomaticSelfTest(unittest.TestCase):
         self.assertNotEqual(steps["a7_site_api_base"]["status"], "fail")
         self.assertIn("a7_site_assets", steps)
         self.assertIn("a7_payment_config", steps)
-        self.assertNotEqual(steps["cleanup"]["status"], "fail")
+        self.assertNotIn("cleanup", steps)
 
     def test_public_reservation_api_failure_is_reported(self):
         """A non-200 or non-JSON public endpoint fails the self-test."""
