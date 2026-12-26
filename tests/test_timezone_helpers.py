@@ -2,6 +2,7 @@
 import unittest
 from datetime import datetime, timezone
 from types import SimpleNamespace
+from zoneinfo import ZoneInfoNotFoundError
 
 from wifiyar import util
 
@@ -19,7 +20,7 @@ class CafeTimezoneTests(unittest.TestCase):
 
     def test_invalid_timezone_is_not_silently_replaced(self):
         cfg = SimpleNamespace(TIMEZONE="Not/A_Real_Zone")
-        with self.assertRaises(Exception):
+        with self.assertRaises(ZoneInfoNotFoundError):
             util.cafe_timezone(cfg)
 
 
