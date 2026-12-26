@@ -5,7 +5,7 @@
 ## شاخه، مبنا و وضعیت PR
 - شاخهٔ کاری: `alpha_8_operational_reliability_release-2026-12-26`.
 - مبنای یکپارچه‌سازی: شاخهٔ محافظت‌شدهٔ `main`، در زمان همگام‌سازی PR #19 با SHA `c81c82b4871e04d9a4f1f3933b08df3a94a66af7`.
-- آخرین head شاخه پس از به‌روزرسانی مستندات: `e78ea4be8b87ac314fd513e133fd29e94bfe8568`؛ آخرین commit محصول/تست‌های Alpha 8 که اعتبارسنجی شده: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf` (تغییرات بعدی مستنداتی‌اند).
+- head فعلی PR #19 طبق metadata GitHub: `00abf40ba4ff15e3b87652e9a37b304f910d9fea`؛ آخرین commit محصول/تست‌های Alpha 8: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf` (تغییرات بعدی فقط مستنداتی‌اند).
 - PR #19: https://github.com/alwaysseezar-dot/WiFiYar/pull/19 — باز، قابل ادغام، هنوز ادغام‌نشده؛ مقصد `main` است.
 - این شاخه هنوز release نیست؛ tag، GitHub Release، deployment یا تغییر live router/payment انجام نشده است.
 
@@ -20,9 +20,10 @@
 - workflow عملیاتی Alpha 8 به PRهای مقصد `main` متصل شده؛ اجرای تکراری push روی feature branch حذف شده و تغییرات صرفاً browser-test نیز workflow را فعال می‌کنند.
 - پوشش responsive در ۳۲۰، ۳۶۰ و ۱۴۴۰ پیکسل برای Worker warning و POS shortcuts؛ seating sounds نیز در همین سه اندازه آزموده می‌شود.
 
-## اعتبارسنجی روی آخرین commit
-- commit آزموده‌شده: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`.
-- Alpha 8 operational checks، run `52018510312`، attempt 2: موفق.
+## اعتبارسنجی روی head فعلی PR
+- head فعلی PR: `00abf40ba4ff15e3b87652e9a37b304f910d9fea`; آخرین commit محصول/تست: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`؛ تغییرات میان این دو فقط مستنداتی‌اند.
+- Alpha 8 operational checks، run `52019653070` روی head فعلی PR: موفق.
+- focused self-test/recovery، run `52019653137`: موفق؛ branch guard، run `52019653079`: موفق.
 - ۱۰۰ تست هدفمند Python: موفق.
 - ۷ تست style/module-reference: موفق.
 - تست مرورگر Worker warning در ۳۲۰/۳۶۰/۱۴۴۰ پیکسل: موفق.
@@ -30,8 +31,9 @@
 - screenshot artifact: https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52018510312/artifacts/17938898515
 - benchmark با ۷۰ مشتری مجازی از یک IP مبدأ مشترک، یک round و Gunicorn با پیکربندی سرویس: همهٔ endpointها بدون 5xx/network error و بدون HTTP 429؛ p95 تجمیعی در تکرار موفق ۰٫۶۷ ثانیه بود.
 - اجرای اول همان benchmark روی همان commit به دلیل p95 تجمیعی ۲٫۲۹ ثانیه (بیشتر از حد ۲ ثانیه) fail شد؛ اجرای مجدد همان job روی همان SHA با p95 برابر ۰٫۶۷ ثانیه پاس شد. آستانه تغییر نکرده است؛ نتیجهٔ اول به‌عنوان نوسان مشاهده‌شده حفظ می‌شود، نه اینکه از گزارش حذف شود.
-- Alpha 7.2 branch guard، run `52018510377`: موفق.
-- focused self-test/recovery، run `52018510329`: موفق.
+- Alpha 7.2 branch guard، run `52019653079`: موفق.
+- focused self-test/recovery، run `52019653137`: موفق.
+- اجرای قبلی روی commit محصول/تست، runهای `52018510377` و `52018510329` نیز موفق بودند.
 - اجرای تاریخی baseline Alpha 8، run `52002320808` روی commit قدیمی‌تر `acf49e66dd9759de051ab6c094d51c4aaf0fe256` نیز موفق بود؛ آن نتیجه جایگزین شواهد exact-head بالا نیست.
 
 ## موارد باقی‌مانده
