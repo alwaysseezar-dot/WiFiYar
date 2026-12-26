@@ -23,6 +23,31 @@ sudo bash deploy/install-server.sh
 - اگر پشتیبان‌گیری **شکست بخورد** (دیسک پر، خطای دسترسی)، هر `BACKUP_RETRY_MINUTES` (پیش‌فرض ۳۰) دوباره تلاش می‌شود، نه بعد از یک فاصلهٔ کامل. ردیف سلامت `backup` هم اگر آخرین پشتیبان از دو برابر فاصله قدیمی‌تر باشد «degraded» می‌شود.
 - خطای غیرمنتظره در پیمایش یک روتر، همان روتر را «down» با `internal error: ...` علامت می‌زند و پیمایش بقیه ادامه دارد.
 
+### بازیابی خودکار سرویس‌ها
+
+- **Worker:** سرویس `wifiyar-worker` از `Type=notify` و `WatchdogSec=660s` استفاده می‌کند. پس از هر مرحلهٔ موفق و در جریان تحویل webhook، ساخت/تأیید پشتیبان و بررسی زنجیرهٔ ممیزی، پیام پیشرفت به systemd فرستاده می‌شود. اگر هیچ پیشرفتی تا ۱۱ دقیقه نرسد، systemd پردازش را متوقف می‌کند و طبق `Restart=always` دوباره بالا می‌آورد.
+- **وب/API:** سرویس `wifiyar-web` با `wifiyar.web_supervisor` اجرا می‌شود. این ناظر ابتدا پاسخ HTTP مسیر داخلی `/live` را می‌سنجد و فقط پس از پاسخ ۲۰۰ سرویس را Ready اعلام می‌کند. سه probe ناموفق پیاپی باعث توقف پیام‌های watchdog می‌شود؛ systemd در مهلت ۶۰ ثانیه‌ای آن را restart می‌کند. مسیر `/live` مستقل از سلامت Worker است؛ بنابراین خرابی Worker باعث restart بی‌دلیل Gunicorn نمی‌شود. Gunicorn همچنین timeout شصت‌ثانیه‌ای workerهای خودش را دارد.
+- هر دو سرویس پس از شکست عادی نیز با فاصلهٔ ۵ ثانیه restart می‌شوند. برای جلوگیری از حلقهٔ بی‌پایان، حداکثر ۵ بار در ۱۵ دقیقه شروع می‌شوند؛ پس از آن systemd جلوی شروع‌های پی‌درپی را می‌گیرد و باید علت در لاگ بررسی شود.
+- ناظر مستقل `wifiyar-watchdog.timer` هر دقیقه اجرا می‌شود. پس از ۱۲ دقیقه سکوت Worker یا ماندگاری قطعی خرابی وب، یک هشدار می‌فرستد؛ هنگام بازیابی نیز پیام سبز ارسال می‌شود. کانال هشدار باید تنظیم باشد وگرنه خروجی `no-channel` است.
+- کدهای خروج ۳ و ۴ Worker عمداً از restart خودکار مستثنا هستند: این کدها به معنی قفل بودن دیتابیس توسط Worker دیگری یا در دسترس نبودن قفل تک‌نمونه‌اند؛ پیش از هر اقدام، نمونهٔ دوم را پیدا کنید.
+- این سازوکار **پردازش‌ها** را بازیابی می‌کند، نه دادهٔ خراب را. هیچ دیتابیسی به‌طور خودکار به نسخهٔ قدیمی برگردانده نمی‌شود. خرابی DB، شکست ممیزی یا restore نیازمند بررسی و بازیابی کنترل‌شده از پشتیبان معتبر و همان `MASTER_KEY` و `SECRET_KEY` است.
+- چون این timer روی همان VPS اجرا می‌شود، خاموشی کامل VPS، قطع شبکهٔ خود سرور یا از دسترس خارج شدن سیستم‌عامل را نمی‌تواند گزارش کند. برای این حالت پایشگر بیرونی با مقصد هشدار مستقل از VPS لازم است.
+
+برای بررسی وضعیت و لاگ‌ها:
+
+```bash
+systemctl status wifiyar-web wifiyar-worker wifiyar-watchdog.timer
+journalctl -u wifiyar-web -u wifiyar-worker -u wifiyar-watchdog -n 100 --no-pager
+systemctl list-timers wifiyar-watchdog.timer
+```
+
+برای راه‌اندازی دوبارهٔ سرویس‌ها پس از رفع علت:
+
+```bash
+sudo systemctl reset-failed wifiyar-web wifiyar-worker
+sudo systemctl restart wifiyar-web wifiyar-worker
+```
+
 ### پشتیبان بیرون از سرور (حتماً تنظیم کنید)
 پیش‌فرض، پشتیبان‌ها فقط در `BACKUP_DIR` (معمولاً `/var/lib/wifiyar/backups`) روی **همین سرور** می‌مانند؛ اگر دیسک یا سرور از بین برود، پشتیبان‌ها هم می‌روند. تا زمانی که یکی از دو راه زیر تنظیم نشود، ردیف `backup_offsite` در `/admin/health` «degraded» است و هر ۲۴ ساعت یک پیام کامل (با همین راهنما) از راه کانال هشدار (`ALERT_*`) یا ربات کارکنان می‌رسد. مالک می‌تواند در صفحهٔ «سلامت» دکمهٔ «تمدید ۲۴ ساعته» را بزند تا پیام بعدی یک روز دیرتر برسد.
 
@@ -67,6 +92,6 @@ sudo bash deploy/setup-wireguard.sh
 - بعد از `--add-router` پاسخی نیامد: پورت UDP 51820 باید در همهٔ فایروال‌ها (ufw و پنل VPS) باز باشد و کلید عمومی سرور و آدرس endpoint در روتر درست باشد (`/interface wireguard peers print`).
 - لاگ‌ها: `journalctl -u wifiyar-web -n 50` و `journalctl -u wifiyar-worker -n 50`.
 
-## هشدار از کار افتادن Worker
-نصب‌کننده `wifiyar-watchdog.timer` را فعال می‌کند. بررسی: `systemctl list-timers wifiyar-watchdog.timer` و `journalctl -u wifiyar-watchdog -n 5`.
-خروجی `no-channel` یعنی کانال هشدار (ALERT_TELEGRAM_TOKEN و ALERT_TELEGRAM_CHAT_ID، یا ALERT_WEBHOOK_URL) تنظیم نشده است.
+## هشدار و بازیابی سرویس‌ها
+نصب‌کننده `wifiyar-watchdog.timer` را فعال می‌کند. این timer هم Worker و هم مسیر داخلی وب را بررسی می‌کند. وضعیت را با `systemctl list-timers wifiyar-watchdog.timer` و لاگ را با `journalctl -u wifiyar-watchdog -n 20` ببینید.
+خروجی `no-channel` یعنی کانال هشدار (ALERT_TELEGRAM_TOKEN و ALERT_TELEGRAM_CHAT_ID، یا ALERT_WEBHOOK_URL) تنظیم نشده است. برای بازیابی خرابی کل VPS، یک پایشگر بیرونی لازم است؛ راهنمای بالا را ببینید.
