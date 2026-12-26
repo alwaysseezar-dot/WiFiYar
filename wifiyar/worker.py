@@ -2,7 +2,7 @@
 Run exactly one instance:  python -m wifiyar.worker"""
 import errno, logging, os, signal, sys, time
 from datetime import timedelta
-from . import util, db, health, backup, audit, security
+from . import util, db, health, backup, audit, security, systemd_notify
 from .routeros.api import RouterOSError
 from .services import credits, orders, reservations, rsv_internet, guest
 from . import telegram
@@ -44,7 +44,7 @@ class Worker:
     def _scheduled_backup(self):
         """Make a scheduled backup and reset the backup clock; when it fails the clock stays, so it is
         retried soon."""
-        result = backup.create(self.cfg, "scheduled", self.conn)      # an exception leaves the clock alone (the step guard logs it) -> retried soon
+        result = backup.create(self.cfg, "scheduled", self.conn, progress=lambda: self._progress("backup"))      # an exception leaves the clock alone (the step guard logs it) -> retried soon
         self._last["backup"] = util.now()
         self._backup_tried = None
         return result
@@ -56,6 +56,14 @@ class Worker:
             self._last[key] = now
             return True
         return False
+    def _progress(self, step):
+        """Refresh the durable worker heartbeat and systemd watchdog after real work completes."""
+        try:
+            health.heartbeat(self.conn, {"interval": self.cfg.POLL_INTERVAL, "step": step})
+        except Exception:
+            log.exception("worker heartbeat write failed during %s", step)
+        systemd_notify.notify("WATCHDOG=1")
+
     def _guard(self, name, fn, out):
         """Run one worker step and store its result in `out`; a failure is logged and stored as {error} so
         the other steps still run."""
@@ -64,6 +72,8 @@ class Worker:
         except Exception as e:
             log.exception("worker step %s failed", name)
             out[name] = {"error": str(e)[:200]}
+        finally:
+            self._progress(name)
 
     def tick(self, force=False):
         """One worker cycle: run each step (expiry, router command queue, router polling and the other
@@ -83,7 +93,9 @@ class Worker:
         if self._due("alerts", 15, force):
             self._guard("alerts", lambda: alerts.process(c, cfg) + alerts.remind_offsite(c, cfg), out)
         if self._due("webhooks", 10, force):
-            self._guard("webhooks", lambda: webhooks.deliver_due(c, cfg), out)
+            self._guard("webhooks", lambda: webhooks.deliver_due(
+                c, cfg, on_progress=lambda: self._progress("webhooks")
+            ), out)
         if self._due("audit_incremental", 30, force):
             self._guard("audit_incremental", self._verify_audit_incremental, out)
         if self._due("token_brake", 30, force):
@@ -140,6 +152,8 @@ class Worker:
                 # was not wrapped) must not stop the polling of the others
                 log.exception("polling router %s failed", r["code"])
                 res[r["code"]] = self._router_failed(r, "internal error: %s: %s" % (type(e).__name__, e))
+            finally:
+                self._progress("router:" + r["code"])
         return res
 
     def _router_failed(self, r, text):
@@ -277,10 +291,12 @@ def run_forever(cfg, gateway=None):
         {"lock": lock.state, "reason": lock.reason}
     )
     w = Worker(cfg, conn, gateway=gateway)
+    health.heartbeat(conn, {"interval": cfg.POLL_INTERVAL, "state": "starting"})
     stop = []
     signal.signal(signal.SIGTERM, lambda *a: stop.append(1))
     signal.signal(signal.SIGINT, lambda *a: stop.append(1))
     log.info("worker started (poll every %ss)", cfg.POLL_INTERVAL)
+    systemd_notify.notify("READY=1\nWATCHDOG=1\nSTATUS=WifiYar worker ready")
     next_full = 0
     while not stop:
         if time.time() >= next_full:
@@ -297,7 +313,10 @@ def run_forever(cfg, gateway=None):
                 w.fast_tick()
             except Exception:
                 log.exception("fast tick failed")
+            finally:
+                w._progress("fast_tick")
         time.sleep(2)
+    systemd_notify.notify("STOPPING=1")
     w.pool.close()
     log.info("worker stopped")
     lock.release()
