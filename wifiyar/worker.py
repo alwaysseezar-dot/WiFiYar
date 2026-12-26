@@ -323,8 +323,9 @@ def run_forever(cfg, gateway=None):
         {"lock": lock.state, "reason": lock.reason}
     )
     w = Worker(cfg, conn, gateway=gateway)
-    health.heartbeat(conn, {"interval": cfg.POLL_INTERVAL, "state": "starting"})
-    w._write_progress_marker("starting", force=True)
+    # Do not refresh the durable heartbeat merely because the process started.
+    # A process that repeatedly hangs after startup must remain stale for the
+    # independent watchdog until it completes a real Worker step.
     stop = []
     signal.signal(signal.SIGTERM, lambda *a: stop.append(1))
     signal.signal(signal.SIGINT, lambda *a: stop.append(1))
