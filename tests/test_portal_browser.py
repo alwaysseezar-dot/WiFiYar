@@ -137,6 +137,23 @@ class TestPortalPagesInBrowser(unittest.TestCase):
     def srow(self, u):
         return self.e.conn.execute("SELECT * FROM staff WHERE username=?", (u,)).fetchone()
 
+    def test_visual_acceptance_screenshots_for_portal_and_staff_login(self):
+        """Capture the customer portal and staff sign-in on small and desktop viewports without page overflow."""
+        for label, width in (("mobile-360", 360), ("desktop-1440", 1440)):
+            self.page.set_viewport_size({"width": width, "height": 900})
+            for page_name, route in (("customer-portal", "/portal/"), ("staff-login", "/admin/login")):
+                self.page.goto(f"{self.base}{route}")
+                self.page.wait_for_selector("body")
+                metrics = self.capture_visual(
+                    self.page,
+                    f"{page_name}-{label}.png"
+                )
+                self.assertLessEqual(
+                    metrics["scroll_width"],
+                    metrics["client_width"] + 1,
+                    f"{page_name} {label} document must not overflow horizontally: {metrics}"
+                )
+
     def test_codes_the_clerk_reads_keep_latin_digits_and_redeem(self):
         """The Persian-digit pass must not touch codes: sale, correction message, two-step key."""
         from wifiyar.services import shifts

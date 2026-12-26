@@ -1,6 +1,6 @@
 """Shared pieces of the Playwright tests: a clean database for every test, the calendar helpers, and the booking and
 payment steps that many tests repeat (so a test reads as a story, not as thirty lines of clicks)."""
-import time
+import os, time
 from datetime import timedelta
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
@@ -21,6 +21,17 @@ RESET_TABLES = (
 
 class BrowserHelpers:
     """Mixin for a TestCase that has `self.e` (WebEnv), `self.page`, `self.origin`, `self.api_base` and `self.tg`."""
+
+    def capture_visual(self, page, filename):
+        """Save browser evidence when CI provides an artifact folder and return document-width measurements."""
+        artifacts = os.environ.get("WIFIYAR_BROWSER_ARTIFACTS")
+        if artifacts:
+            os.makedirs(artifacts, exist_ok=True)
+            page.screenshot(path=os.path.join(artifacts, filename), full_page=True)
+        return page.evaluate(
+            "() => ({client_width: document.documentElement.clientWidth, "
+            "scroll_width: document.documentElement.scrollWidth})"
+        )
 
     # ---- state
     # -------------------------------------------------------------------------------------------------

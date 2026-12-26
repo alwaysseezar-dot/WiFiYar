@@ -1198,6 +1198,21 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         for bad in ("piCafePrices", "نمایشی", "toggleAdmin", "onclick="):
             self.assertNotIn(bad, html)
 
+    def test_visual_acceptance_screenshots_for_mobile_and_desktop(self):
+        """Capture the customer reservation site at 360px and desktop width; reject document-level horizontal overflow."""
+        for label, width in (("mobile-360", 360), ("desktop-1440", 1440)):
+            self.page.set_viewport_size({"width": width, "height": 900})
+            p = self.open(self.tomorrow())
+            p.evaluate("window.scrollTo(0, 0)")
+            p.wait_for_function("document.fonts.status === 'loaded'")
+            metrics = self.capture_visual(p, f"site-reservations-{label}.png")
+            self.assertLessEqual(
+                metrics["scroll_width"],
+                metrics["client_width"] + 1,
+                f"{label} document must not overflow horizontally: {metrics}"
+            )
+            self.assertGreater(p.locator("#grid .slot").count(), 0)
+
     def test_submit_button_is_never_covered_on_a_short_screen(self):
         """Regression: the sticky price bar once covered the booking dialog's submit button on short screens (the click was swallowed)."""
         self.page.set_viewport_size({"width": 800, "height": 520})
