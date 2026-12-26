@@ -25,6 +25,7 @@ EMAIL=${CERT_EMAIL:-}
 ASSUME_YES=0
 FIREWALL=1
 CERT_OK=0
+ACME_ROOT=${LE_WEBROOT:-/var/www/letsencrypt}
 valid_ipv4() {   # four numbers 0-255 without leading zeros ("999.1.1.1" and "01.2.3.4" are refused); pure bash, no extra package needed
   local ip=$1 o; local -a p; IFS=. read -r -a p <<< "$ip"
   [[ $ip =~ ^[0-9]+(\.[0-9]+){3}$ ]] || return 1
@@ -224,7 +225,7 @@ install_services() {
 
 write_nginx() {
   local f="$NGINX_AVAIL/wifiyar"
-  mkdir -p "$NGINX_AVAIL" "$NGINX_ENABLED" /var/www/letsencrypt/.well-known/acme-challenge
+  mkdir -p "$NGINX_AVAIL" "$NGINX_ENABLED" "$ACME_ROOT/.well-known/acme-challenge"
   valid_ipv4 "$SERVER_TUN_IP" || die "SERVER_TUN_IP='$SERVER_TUN_IP' is not an IPv4 address"
   local allow_lines="    allow 127.0.0.1;"$'\n'"    allow ${SERVER_TUN_IP%.*}.0/24;"$'\n'
   local a; for a in ${ADMIN_ALLOW//,/ }; do
@@ -233,7 +234,7 @@ write_nginx() {
   done
   local server_names=$PORTAL
   [[ -n $SITE ]] && server_names+=" $SITE"
-  local acme_loc=$'  location ^~ /.well-known/acme-challenge/ {\n    root /var/www/letsencrypt;\n    default_type text/plain;\n    try_files $uri =404;\n  }\n'
+  local acme_loc=$'  location ^~ /.well-known/acme-challenge/ {\n    root $ACME_ROOT;\n    default_type text/plain;\n    try_files $uri =404;\n  }\n'
   if [[ $CERT_OK -ne 1 ]]; then
     # Until a certificate is installed, port 80 serves ACME challenges only.
     cat > "$f" <<EOF

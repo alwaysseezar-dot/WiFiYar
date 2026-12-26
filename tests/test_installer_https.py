@@ -22,6 +22,7 @@ SITE=cafe.example.test
 APP_DIR=/srv/wifiyar
 NGINX_AVAIL="$TMP/available"
 NGINX_ENABLED="$TMP/enabled"
+LE_WEBROOT="$TMP/acme"
 SERVER_TUN_IP=10.99.0.1
 ADMIN_ALLOW=
 CERT_OK=$CERT_OK_VALUE
@@ -33,6 +34,10 @@ cat "$NGINX_AVAIL/wifiyar"
             ["bash", "-c", script], cwd=ROOT, env=env, text=True, capture_output=True, check=True
         )
         return result.stdout
+
+    def test_installer_shell_syntax_is_valid(self):
+        result = subprocess.run(["bash", "-n", INSTALLER], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_without_certificate_only_acme_challenge_is_open(self):
         rendered = self.render(0)
