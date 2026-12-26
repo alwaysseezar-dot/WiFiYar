@@ -1,9 +1,9 @@
 # Guided self-test: checks this PC, the router and the portal, asks you to do a few physical steps (join the Wi-Fi, unplug a cable ...)
 # and saves ONE report file (passwords removed) that you can send for troubleshooting.
-#   ./windows/Run-SelfTest.ps1                  -> everything (sections 0-4)
+#   ./windows/Run-SelfTest.ps1                  -> everything (sections 0-5)
 #   ./windows/Run-SelfTest.ps1 -Sections 0,1    -> only the PC and router checks
 #   ./windows/Run-SelfTest.ps1 -Cleanup         -> only remove leftover test users from the router
-param([string]$Sections = '0,1,2,3,4', [string]$Router = '', [switch]$Cleanup, [switch]$Auto)
+param([string]$Sections = '0,1,2,3,4,5', [string]$Router = '', [switch]$Cleanup, [switch]$Auto)
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path $PSScriptRoot -Parent
 Set-Location $Root
