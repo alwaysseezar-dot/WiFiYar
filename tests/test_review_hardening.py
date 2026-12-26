@@ -245,6 +245,23 @@ class TestWebhookSsrf(Base):
         )
 
 class TestStalledDestinationsDoNotStallTheWorker(Base):
+    def test_worker_defers_webhook_io_and_processes_one_event_per_cycle(self):
+        order = []
+        with mock.patch.object(
+            self.e.worker, "config_watch", side_effect=lambda: order.append("config")
+        ):
+            with mock.patch(
+                "wifiyar.worker.webhooks.deliver_due",
+                side_effect=lambda *args, **kwargs: order.append("webhooks") or {
+                    "delivered": 0, "retry": 0, "dead": 0
+                }
+            ) as deliver:
+                self.e.worker.tick(force=True)
+        self.assertEqual(order, ["config", "webhooks"])
+        self.assertEqual(deliver.call_count, 1)
+        self.assertEqual(deliver.call_args.kwargs["limit"], 1)
+        self.assertEqual(deliver.call_args.kwargs["timeout"], 3)
+
     def add_outbox(self, ep_url="https://8.8.8.8/hook", n=3):
         eid = self.e.conn.execute(
             "INSERT INTO webhook_endpoints(name,url,secret_ref,created_at) VALUES('a',?,'x',?)", (ep_url, util.iso())

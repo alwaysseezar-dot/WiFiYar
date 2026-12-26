@@ -124,10 +124,6 @@ class Worker:
             self._guard("payments", lambda: pay.reconcile(c, cfg, self.gateway), out)
         if self._due("alerts", 15, force):
             self._guard("alerts", lambda: alerts.process(c, cfg) + alerts.remind_offsite(c, cfg), out)
-        if self._due("webhooks", 10, force):
-            self._guard("webhooks", lambda: webhooks.deliver_due(
-                c, cfg, on_progress=lambda: self._progress("webhooks")
-            ), out)
         if self._due("audit_incremental", 30, force):
             self._guard("audit_incremental", self._verify_audit_incremental, out)
         if self._due("token_brake", 30, force):
@@ -146,6 +142,12 @@ class Worker:
             self._guard("rsv_internet", lambda: rsv_internet.sync(c, cfg), out)
         self._guard("telegram", self.fast_tick, out)
         self._guard("config", self.config_watch, out)
+        # Deliver webhooks last, with one short request per cycle, so an unavailable endpoint
+        # cannot delay expiry, router polling, payment reconciliation, reservations or health checks.
+        if self._due("webhooks", 10, force):
+            self._guard("webhooks", lambda: webhooks.deliver_due(
+                c, cfg, timeout=3, limit=1, on_progress=lambda: self._progress("webhooks")
+            ), out)
         health.heartbeat(c, {"interval": cfg.POLL_INTERVAL})
         return out
 

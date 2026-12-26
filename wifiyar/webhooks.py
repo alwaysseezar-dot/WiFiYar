@@ -314,7 +314,7 @@ def deliver_due(conn, cfg, timeout=8, limit=50, on_progress=None):
                     target_url,
                     pinned_ips,
                     data=o["payload"].encode(),
-                    timeout=(3, timeout),
+                    timeout=(1, timeout),
                     allow_redirects=False,
                     headers={
                         "Content-Type": "application/json",
