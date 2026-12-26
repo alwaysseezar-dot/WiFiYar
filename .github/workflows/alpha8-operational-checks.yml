@@ -104,6 +104,12 @@ jobs:
       - name: Verify cashier Worker warning at mobile and desktop widths
         run: python -m unittest -v tests.test_portal_browser.TestPortalPagesInBrowser.test_worker_failure_banner_is_visible_and_responsive
 
+      - name: Verify POS focus shortcuts and opt-in seating sounds
+        run: |
+          python -m unittest -v \\
+            tests.test_portal_browser.TestPortalPagesInBrowser.test_pos_shortcuts_only_move_focus_and_never_submit \\
+            tests.test_portal_browser.TestPortalPagesInBrowser.test_seat_entry_and_exit_sounds_are_opt_in
+
       - name: Upload cashier Worker warning screenshots
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
