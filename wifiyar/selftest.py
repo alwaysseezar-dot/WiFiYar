@@ -1,10 +1,10 @@
-"""Guided self-test:  python -m wifiyar.cli selftest [router_code] [--sections 0,1,2,3,4] [--auto] [--cleanup]
+"""Guided self-test:  python -m wifiyar.cli selftest [router_code] [--sections 0,1,2,3,4,5] [--auto] [--cleanup]
 
 It checks this PC, the router and the portal, asks the person at the keyboard to do the physical steps (join the Wi-Fi, unplug a
 cable, power-cycle the router ...), measures what happens, and writes ONE report (Markdown + JSON, secrets removed) that can be handed
 over for troubleshooting.
 
-Sections:  0 this PC / install   1 router + network   2 portal + customer login   3 connecting, limits, speed   4 failures
+Sections:  0 this PC / install   1 router + network   2 portal + customer login   3 connecting, limits, speed   4 failures   5 Alpha 7 website, public API and operations
 
 Sections 3 and 4 use a throw-away hotspot user (zz_selftest_*) created directly on the router, so they NEVER touch the sales
 database. The names do not start with the router's user prefix, so the running app ignores them. Everything is removed at the end
@@ -23,7 +23,8 @@ ACTIVE_PREFIX = "zz_selftest"
 DOWN_KBPS, UP_KBPS = 2048, 1024
 TAGS = {"ok": "[ OK ]", "warn": "[WARN]", "fail": "[FAIL]", "skip": "[SKIP]", "info": "[INFO]"}
 SECTION_NAMES = {"0": "0. This PC and the installation", "1": "1. Router and network", "2": "2. Portal and customer login",
-                 "3": "3. Connecting, limits and speed", "4": "4. Stability and failures"}
+                 "3": "3. Connecting, limits and speed", "4": "4. Stability and failures",
+                 "5": "5. Alpha 7 website, public API and operations"}
 
 _SECRETS = [(re.compile(r"(?i)\b(password|passwd|secret|token|master_key|secret_key|api_key)(\s*[=:]\s*)\S+"), r"\1\2<hidden>"),
             (re.compile(r"[A-Za-z0-9+/_=-]{32,}"), "<hidden>")]
@@ -1473,7 +1474,13 @@ def sec4(ctx):
         section=S
     )
 
-SECTIONS = {"0": sec0, "1": sec1, "2": sec2, "3": sec3, "4": sec4}
+def sec5(ctx):
+    """Section 5: run automatic, read-only Alpha 7 website and operations diagnostics."""
+    from . import selftest_alpha7
+    selftest_alpha7.run(ctx)
+
+
+SECTIONS = {"0": sec0, "1": sec1, "2": sec2, "3": sec3, "4": sec4, "5": sec5}
 
 # ================================================================ cleanup + entry points
 def cleanup(ctx):
@@ -1499,7 +1506,7 @@ def run(
     cfg,
     conn,
     router_code=None,
-    sections="0,1,2,3,4",
+    sections="0,1,2,3,4,5",
     vps=False,
     interactive=True,
     cleanup_only=False,
@@ -1516,32 +1523,37 @@ def run(
                  {"date": datetime.now().isoformat(timespec="seconds"), "wifiyar": __version__,
                   "python": platform.python_version(), "os": platform.platform(),
                   "sections": sections, "mode": "guided" if interactive else "automatic only"})
-    q = "SELECT * FROM routers" + (" WHERE code=?" if router_code else "")
-    found = conn.execute(q, (router_code,) if router_code else ()).fetchall()
-    if len(found) != 1:
-        rep.add(
-            "router",
-            "Which router?",
-            "fail",
-            f"{len(found)} routers match",
-            "Register one with Setup-Router.bat, or name it: selftest <router_code>.",
-            "Start"
-        )
-        return 2, rep.base
-    router = found[0]
-    try:
-        adapter = routers.build_adapter(cfg, router)
-    # a wrong MASTER_KEY raises a crypto error whose type we do not want to guess
-    except Exception as e:
-        rep.add(
-            "router_secret",
-            "Cannot read the stored router password",
-            "fail",
-            f"{type(e).__name__}: {e}",
-            "The .env (MASTER_KEY) differs from the one used when the router was registered. Run Setup-Router.bat again.",
-            "Start"
-        )
-        return 2, rep.base
+    selected = [x.strip() for x in sections.split(",") if x.strip() in SECTIONS]
+    router_independent = bool(selected) and all(x == "5" for x in selected) and not cleanup_only
+    if router_independent:
+        router, adapter = None, None
+    else:
+        q = "SELECT * FROM routers" + (" WHERE code=?" if router_code else "")
+        found = conn.execute(q, (router_code,) if router_code else ()).fetchall()
+        if len(found) != 1:
+            rep.add(
+                "router",
+                "Which router?",
+                "fail",
+                f"{len(found)} routers match",
+                "Register one with Setup-Router.bat, or name it: selftest <router_code>.",
+                "Start"
+            )
+            return 2, rep.base
+        router = found[0]
+        try:
+            adapter = routers.build_adapter(cfg, router)
+        # a wrong MASTER_KEY raises a crypto error whose type we do not want to guess
+        except Exception as e:
+            rep.add(
+                "router_secret",
+                "Cannot read the stored router password",
+                "fail",
+                f"{type(e).__name__}: {e}",
+                "The .env (MASTER_KEY) differs from the one used when the router was registered. Run Setup-Router.bat again.",
+                "Start"
+            )
+            return 2, rep.base
     ctx = Ctx(cfg, conn, router, adapter, rep, interactive=interactive, vps=vps, **hooks)
     try:
         if cleanup_only:
@@ -1551,7 +1563,7 @@ def run(
                 "\nWifiYar self-test. Answer y (as expected) / n (problem) / s (skip). Ctrl+C stops the test safely."
             )
             try:
-                for k in [x.strip() for x in sections.split(",") if x.strip() in SECTIONS]:
+                for k in selected:
                     ctx.say(f"\n=== {SECTION_NAMES[k]} ===")
                     SECTIONS[k](ctx)
             except KeyboardInterrupt:
@@ -1566,12 +1578,13 @@ def run(
                     "Cleanup"
                 )
     finally:
-        if not cleanup_only:
+        if not cleanup_only and adapter is not None:
             try:
                 cleanup(ctx)
             except KeyboardInterrupt:
                 pass
-        adapter.close()
+        if adapter is not None:
+            adapter.close()
     c = rep.counts()
     print(
         f"\nDone: {c['ok']} OK, {c['warn']} warnings, {c['fail']} failed, {c['skip']} skipped.\nSend this file for review:\n  {rep.base}.md"
