@@ -63,7 +63,7 @@ jobs:
       - name: Compile changed modules
         run: |
           python -m py_compile wifiyar/web/helpers.py wifiyar/web/portal.py wifiyar/web/order.py wifiyar/health.py wifiyar/web/admin_home.py
-          python -m py_compile tests/test_web_helpers.py tests/test_backup_restore.py tests/test_dashboard_worker_alert.py
+          python -m py_compile tests/test_web_helpers.py tests/test_backup_restore.py tests/test_dashboard_worker_alert.py tests/test_benchmark_portal.py tests/test_portal_browser.py tools/benchmark_portal.py
 
       - name: Run focused Alpha 8 regressions
         run: |
@@ -78,8 +78,10 @@ jobs:
       - name: Prepare browser evidence directory
         run: echo "WIFIYAR_BROWSER_ARTIFACTS=$RUNNER_TEMP/alpha8-browser-evidence" >> "$GITHUB_ENV"
 
-      - name: Install Chromium for targeted browser acceptance
-        run: python -m playwright install --with-deps chromium
+      - name: Install pinned Playwright and Chromium
+        run: |
+          python -m pip install playwright==1.66.1
+          python -m playwright install --with-deps chromium
 
       - name: Verify cashier Worker warning at mobile and desktop widths
         run: python -m unittest -v tests.test_portal_browser.TestPortalPagesInBrowser.test_worker_failure_banner_is_visible_and_responsive
