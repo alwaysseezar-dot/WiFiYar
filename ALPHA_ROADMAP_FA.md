@@ -106,7 +106,7 @@
 - PR [#19](https://github.com/alwaysseezar-dot/WiFiYar/pull/19) به `main` باز است و هنوز ادغام نشده؛ کار Android جداست.
 - آخرین commit محصول/تست: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`.
 - آخرین head مستنداتی که سه check مربوط به PR روی آن موفق شدند: `00abf40ba4ff15e3b87652e9a37b304f910d9fea`؛ commitهای بعدی فقط مستندات را تغییر داده‌اند و source/tests/workflowها را تغییر نداده‌اند.
-- head ثبت‌شدهٔ شاخه در این به‌روزرسانی: `5a314dcbd9bc51428492074da21fcb146961494d`.
+- head شاخه در زمان این به‌روزرسانی: `6c6ecb1d211fa3e51dbdb998c0564c4e1b9145d2`.
 
 **تکمیل‌شده و آزموده‌شده**
 - helper مشترک CSP payment origin، timezone و branch-scope؛ helperهای با رفتار متفاوت عمداً ادغام نشدند.
@@ -117,7 +117,8 @@
 
 **شواهد CI و محدودیت تفسیر**
 - روی head مستنداتی `00abf40...`: Alpha 8 operational checks [run 52019653070](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52019653070)، branch guard [run 52019653079](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52019653079) و focused recovery [run 52019653137](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52019653137) همگی موفق شدند. اجرای Alpha 8 شامل ۱۰۰ تست هدفمند Python، ۷ تست style/reference، browser tests و benchmark است.
-- روی آخرین head مستنداتیِ ثبت‌شده در این به‌روزرسانی `5a314dc...`: branch guard [run 52021240892](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52021240892) موفق شد؛ operational checks [run 52021240890](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52021240890) و focused recovery [run 52021240926](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52021240926) هنگام ثبت این متن هنوز در حال اجرا بودند. وضعیت in-progress به معنی PASS نیست.
+- روی آخرین head شاخه در زمان این ویرایش `6c6ecb1...`: branch guard [run 52021518365](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52021518365)، operational checks [run 52021518386](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52021518386) و focused recovery [run 52021518318](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52021518318) هنگام ثبت این متن هنوز در حال اجرا بودند. وضعیت in-progress به معنی PASS نیست.
+- اجرای intermediate docs-only head `5a314dc...` در operational/recovery با وضعیت cancelled پایان یافت چون commit جدیدتر جایگزینش کرد؛ این cancellationها نه PASS هستند و نه شکست تست محصول.
 - نتیجهٔ Alpha 7.2 full matrix، نتیجهٔ full-suite Alpha 8 نیست. تست‌های Alpha 8 به SHA و دامنهٔ خودشان محدودند.
 
 **موارد باقی‌مانده**
