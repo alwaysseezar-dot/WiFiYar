@@ -3,7 +3,7 @@ import unittest
 from datetime import timedelta
 from unittest import mock
 
-from wifiyar import alerts, watchdog
+from wifiyar import alerts, health, watchdog
 
 from .support.env import Env
 
@@ -35,12 +35,10 @@ class Watchdog(unittest.TestCase):
 
     def test_worker_alert_triggers_at_exact_stale_threshold(self):
         self.e.worker.tick()
-        progress = __import__("wifiyar.health", fromlist=["worker_progress_at"]).worker_progress_at(
-            self.e.conn, self.e.cfg
+        progress = health.worker_progress_at(self.e.conn, self.e.cfg)
+        self.e.clock.t = progress + timedelta(
+            seconds=health.worker_stale_after(self.e.cfg)
         )
-        self.e.clock.t = progress + timedelta(seconds=__import__("wifiyar.health", fromlist=["worker_stale_after"]).worker_stale_after(
-            self.e.cfg
-        ))
         self.assertEqual(self.run_check(), "alerted")
 
     def test_a_failed_delivery_is_tried_again(self):
