@@ -102,11 +102,12 @@
 
 ### alpha-8 🔧 — قابلیت اطمینان عملیاتی و گردش کار صندوقدار (PR #19 باز)
 
-**وضعیت PR و تفکیک SHAها**
+**وضعیت PR و مبنا**
 - PR [#19](https://github.com/alwaysseezar-dot/WiFiYar/pull/19) به `main` باز است و هنوز ادغام نشده؛ کار Android جداست.
-- آخرین commit محصول/تست: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`.
-- آخرین head مستنداتی که سه check مربوط به PR روی آن موفق شدند: `00abf40ba4ff15e3b87652e9a37b304f910d9fea`؛ commitهای بعدی فقط مستندات را تغییر داده‌اند و source/tests/workflowها را تغییر نداده‌اند.
-- head شاخه در زمان این به‌روزرسانی: `6c6ecb1d211fa3e51dbdb998c0564c4e1b9145d2`.
+- پس از ادغام PR مستنداتی #26، head فعلی `main` برابر `ddbc128143434e51f608a6db82a835612c952f70` است.
+- شاخهٔ PR #19 در آخرین مقایسه ۱ commit از `main` عقب و ۱۶ commit جلو بود؛ پیش از merge باید branch با main همگام و تغییرات هم‌پوشان roadmap بازبینی شوند.
+- head شاخهٔ PR #19 که آخرین CI روی آن اجرا شد: `6c6ecb1d211fa3e51dbdb998c0564c4e1b9145d2`.
+- آخرین commit محصول/تست: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`؛ تغییرات بعدی مستنداتی‌اند.
 
 **تکمیل‌شده و آزموده‌شده**
 - helper مشترک CSP payment origin، timezone و branch-scope؛ helperهای با رفتار متفاوت عمداً ادغام نشدند.
@@ -115,10 +116,10 @@
 - تست‌های ۳۲۰/۳۶۰/۱۴۴۰ پیکسل برای بخش‌های Worker/POS/seating.
 - benchmark با ۷۰ مشتری مجازی از یک IP مبدأ؛ اجرای نخست p95=۲٫۲۹s و FAIL، retry روی همان SHA با p95=۰٫۶۷s و PASS؛ آستانهٔ ۲s تغییر نکرد.
 
-**شواهد CI و محدودیت تفسیر**
-- روی head مستنداتی `00abf40...`: Alpha 8 operational checks [run 52019653070](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52019653070)، branch guard [run 52019653079](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52019653079) و focused recovery [run 52019653137](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52019653137) همگی موفق شدند. اجرای Alpha 8 شامل ۱۰۰ تست هدفمند Python، ۷ تست style/reference، browser tests و benchmark است.
-- روی آخرین head شاخه در زمان این ویرایش `6c6ecb1...`: branch guard [run 52021518365](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52021518365)، operational checks [run 52021518386](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52021518386) و focused recovery [run 52021518318](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52021518318) هنگام ثبت این متن هنوز در حال اجرا بودند. وضعیت in-progress به معنی PASS نیست.
-- اجرای intermediate docs-only head `5a314dc...` در operational/recovery با وضعیت cancelled پایان یافت چون commit جدیدتر جایگزینش کرد؛ این cancellationها نه PASS هستند و نه شکست تست محصول.
+**شواهد CI روی head شاخهٔ PR #19 — همه موفق ✅**
+- Alpha 8 operational checks [run 52021518386](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52021518386): موفق؛ ۱۰۰ تست هدفمند Python، ۷ تست style/reference، browser tests و benchmark پاس شدند.
+- Alpha 7.2 branch guard [run 52021518365](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52021518365): موفق.
+- focused self-test/recovery [run 52021518318](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52021518318): موفق.
 - نتیجهٔ Alpha 7.2 full matrix، نتیجهٔ full-suite Alpha 8 نیست. تست‌های Alpha 8 به SHA و دامنهٔ خودشان محدودند.
 
 **موارد باقی‌مانده**
@@ -127,7 +128,7 @@
 - ممیزی دسترس‌پذیری/RTL کامل (screen reader، contrast، keyboard، تاریخ شمسی و بازبینی اندازه‌های بیشتر).
 - VPS واقعی، پایش بیرونی، روتر/Wi-Fi، پرداخت live، چاپگر/حسابداری و ISP.
 
-Alpha 8 هنوز release یا production-ready نیست. ادغام PR #19، tag، GitHub Release و deployment جداگانه‌اند و هنوز انجام نشده‌اند.
+Alpha 8 از نظر تست‌های نرم‌افزاری ثبت‌شده روی head مشخص، CI هدفمند سبز دارد؛ اما تا همگام‌سازی PR با `main`، تکمیل موارد باز، بازبینی و تأیید مالک، ادغام نهایی/انتشار/استقرار انجام‌شده محسوب نمی‌شود.
 
 ### alpha-9 ⏳ ❓ — پایلوت واقعی
 - نصب روی روتر و درگاه واقعی کافه، چند روز استفادهٔ واقعی، جمع‌آوری مشکلات.
