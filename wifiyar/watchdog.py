@@ -80,10 +80,10 @@ def check_web(conn, cfg, probe=None):
         )
 
     delay = max(120, int(cfg.ALERT_DELAY_S))
-    if age < delay:
-        return "confirming-down"
     if not alerts.configured(cfg):
         return "no-channel"
+    if age < delay:
+        return "confirming-down"
     if not alerts.send(cfg, f"🔴 {cfg.BRAND}: {alerts.LABELS['web']} از کار افتاده است."):
         return "send-failed"
     conn.execute(
