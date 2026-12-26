@@ -1,6 +1,6 @@
 """Background worker: usage polling/enforcement, command queue, expiry, payment reconciliation, webhooks, health, backups.
 Run exactly one instance:  python -m wifiyar.worker"""
-import errno, logging, os, signal, sys, time
+import errno, json, logging, os, signal, sys, time
 from datetime import timedelta
 from . import util, db, health, backup, audit, security, systemd_notify
 from .routeros.api import RouterOSError
@@ -58,14 +58,37 @@ class Worker:
             self._last[key] = now
             return True
         return False
+    def _write_progress_marker(self, step):
+        """Atomically persist a secret-free progress marker outside the SQLite database."""
+        if self.cfg.DB_PATH == ":memory:":
+            return
+        directory = os.path.dirname(os.path.realpath(self.cfg.DB_PATH))
+        path = os.path.join(directory, ".wifiyar-worker-progress.json")
+        temporary = path + ".%s.tmp" % os.getpid()
+        try:
+            os.makedirs(directory, exist_ok=True)
+            with open(temporary, "w", encoding="utf-8") as stream:
+                json.dump({"at": util.iso(), "step": step, "pid": os.getpid()}, stream)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.chmod(temporary, 0o600)
+            os.replace(temporary, path)
+        except OSError:
+            log.exception("worker progress marker could not be written")
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+
     def _progress(self, step, persist=True):
-        """Feed systemd after progress; optionally persist the heartbeat outside long SQLite operations."""
+        """Feed systemd after progress; optionally persist the DB heartbeat outside long SQLite operations."""
         if persist:
             try:
                 health.heartbeat(self.conn, {"interval": self.cfg.POLL_INTERVAL, "step": step})
             except Exception:
                 log.exception("worker heartbeat write failed during %s", step)
                 return
+        self._write_progress_marker(step)
         systemd_notify.notify("WATCHDOG=1")
 
     def _guard(self, name, fn, out):
@@ -296,6 +319,7 @@ def run_forever(cfg, gateway=None):
     )
     w = Worker(cfg, conn, gateway=gateway)
     health.heartbeat(conn, {"interval": cfg.POLL_INTERVAL, "state": "starting"})
+    w._write_progress_marker("starting")
     stop = []
     signal.signal(signal.SIGTERM, lambda *a: stop.append(1))
     signal.signal(signal.SIGINT, lambda *a: stop.append(1))
