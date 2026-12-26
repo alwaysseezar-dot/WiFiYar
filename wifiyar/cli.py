@@ -66,9 +66,9 @@ def main(argv=None):
     )
     s.add_argument("router_code")
     s.add_argument("--apply", action="store_true")
-    s = sub.add_parser("selftest", help="guided test of this PC, the router and the portal; writes a report")
+    s = sub.add_parser("selftest", help="automatic and guided checks of this PC, router, portal, customer site and operations; writes a report")
     s.add_argument("router_code", nargs="?")
-    s.add_argument("--sections", default="0,1,2,3,4", help="comma list of sections, e.g. 0,1")
+    s.add_argument("--sections", default="0,1,2,3,4,5", help="comma list of sections; section 5 is automatic and read-only")
     s.add_argument("--auto", action="store_true", help="no questions: only the automatic checks")
     s.add_argument(
         "--vps", action="store_true", help="the app runs on a VPS and reaches the router through the tunnel"
