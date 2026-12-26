@@ -42,7 +42,9 @@ class WorkerSystemdProgressTests(unittest.TestCase):
     def test_sidecar_progress_keeps_health_current_without_sqlite_heartbeat(self):
         self.env.worker._progress("before_long_operation")
         self.env.clock.advance(health.WORKER_STALE_MIN_S + 1)
-        self.env.worker._progress("inside_long_sqlite_operation", persist=False)
+        next_mono = self.env.worker._progress_marker_last_mono + 11
+        with mock.patch("wifiyar.worker.time.monotonic", return_value=next_mono):
+            self.env.worker._progress("inside_long_sqlite_operation", persist=False)
         _, components = health.overall(self.env.conn, self.env.cfg)
         self.assertEqual(components["worker"]["status"], "ok")
 
