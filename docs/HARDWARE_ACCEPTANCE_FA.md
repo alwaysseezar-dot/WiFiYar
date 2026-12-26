@@ -81,9 +81,9 @@ journalctl -u wifiyar-web -u wifiyar-worker -u wifiyar-watchdog -n 100 --no-page
 
 ## ۵. شواهد تصویری مرورگر (Alpha 7.2)
 
-- [ ] در اجرای Chromium، artifactهای `site-reservations-mobile-360.png` و `site-reservations-desktop-1440.png` وجود دارند.
-- [ ] artifactهای `customer-portal-mobile-360.png`، `customer-portal-desktop-1440.png`، `staff-login-mobile-360.png` و `staff-login-desktop-1440.png` ذخیره شده‌اند.
-- [ ] فایل‌ها واقعاً بازبینی شده‌اند؛ متن، فرم‌ها، کادرهای ورودی و دکمه‌ها بریده نشده‌اند و صفحه overflow افقی ناخواسته ندارد.
-- [ ] نتایج آزمون و تصاویر از همان commit هستند؛ تصویر قدیمی جایگزین شاهد commit فعلی نیست.
+- [x] در اجرای Chromium، artifact `17930853817` شامل `site-reservations-mobile-360.png` و `site-reservations-desktop-1440.png` است.
+- [x] همان artifact شامل `customer-portal-mobile-360.png`، `customer-portal-desktop-1440.png`، `staff-login-mobile-360.png` و `staff-login-desktop-1440.png` نیز هست.
+- [x] هر شش فایل بازبینی شدند؛ متن/فرم‌ها و دکمه‌ها در تصویرها بریده نشده‌اند و overflow افقی ناخواستهٔ سند دیده نشد.
+- [x] نتیجهٔ آزمون و تصاویر از commit `2252e423089d05cc8b1172850bdb415a02523c5b` هستند؛ اجرای کامل `51996736412` موفق است. Artifact تا ۲۰۲۷-۰۱-۰۹ نگهداری می‌شود.
 
 آزمون‌های بالا فقط screenshot گرفتن نیستند: تست عرض سند را با عرض viewport مقایسه می‌کند. اسکرین‌شات‌های CI شواهد نرم‌افزاری‌اند و پذیرش روی گوشی واقعی یا مرورگرهای موبایل را جایگزین نمی‌کنند.
