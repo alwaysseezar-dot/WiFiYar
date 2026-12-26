@@ -25,6 +25,16 @@ env:
   QUICKCHR_DATA_DIR: ${{ runner.temp }}/wifiyar-quickchr
 
 jobs:
+  # Push events can be created while this workflow is introduced on a feature
+  # branch. Keep those runs explicitly green and never boot CHR outside Alpha 7.2.
+  skip-non-target-branch:
+    name: Skip CHR integration outside Alpha 7.2
+    if: github.ref != 'refs/heads/alpha_7_2_fail_safe'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Explain the scope
+        run: echo "CHR integration is restricted to alpha_7_2_fail_safe; no virtual router was started."
+
   chr-integration:
     name: RouterOS CHR / QEMU TCG / API integration
     if: github.ref == 'refs/heads/alpha_7_2_fail_safe'
