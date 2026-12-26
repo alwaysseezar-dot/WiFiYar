@@ -1,0 +1,41 @@
+name: One-time worker reflow
+
+on:
+  push:
+    branches:
+      - alpha_7_2_fail_safe
+    paths:
+      - ".github/workflows/reflow-worker-once.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  reflow-worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out the recovery branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Run the project formatter on the changed Worker module
+        run: python tools/reflow.py wifiyar/worker.py
+      - name: Commit only the formatter output
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- wifiyar/worker.py; then
+            echo "Worker already matches project formatting."
+            exit 0
+          fi
+          git diff --check -- wifiyar/worker.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- wifiyar/worker.py
+          git commit -m "style: reflow worker module"
+          git push origin HEAD:alpha_7_2_fail_safe
