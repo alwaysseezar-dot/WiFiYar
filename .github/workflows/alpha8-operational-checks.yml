@@ -11,6 +11,7 @@ on:
       - "tests/test_web_helpers.py"
       - "tests/test_backup_restore.py"
       - "tests/test_dashboard_worker_alert.py"
+      - "tests/test_portal_browser.py"
       - "tests/test_food_orders.py"
       - "tools/benchmark_portal.py"
       - ".github/workflows/alpha8-operational-checks.yml"
@@ -74,6 +75,24 @@ jobs:
           python tools/check_code.py
           python -m unittest -v tests.test_code_style
 
+      - name: Prepare browser evidence directory
+        run: echo "WIFIYAR_BROWSER_ARTIFACTS=$RUNNER_TEMP/alpha8-browser-evidence" >> "$GITHUB_ENV"
+
+      - name: Install Chromium for targeted browser acceptance
+        run: python -m playwright install --with-deps chromium
+
+      - name: Verify cashier Worker warning at mobile and desktop widths
+        run: python -m unittest -v tests.test_portal_browser.TestPortalPagesInBrowser.test_worker_failure_banner_is_visible_and_responsive
+
+      - name: Upload cashier Worker warning screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wifiyar-alpha8-worker-warning-browser-evidence
+          path: ${{ runner.temp }}/alpha8-browser-evidence
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Exercise 70 devices sharing one source IP
         run: python tools/benchmark_portal.py --devices 70 --rounds 1
 
@@ -83,6 +102,7 @@ jobs:
           {
             echo "### Alpha 8 operational acceptance"
             echo "- Focused tests: gateway CSP origin, two-database backup/restore, cashier Worker warning, order CSP, watchdog and web liveness."
+            echo "- Browser evidence: cashier Worker warning at 360px and 1440px, including recovery." 
             echo "- Shared-NAT scenario: 70 virtual clients through the local Gunicorn benchmark; all clients share the runner source IP."
             echo "- Not covered: SMS provider OTP, live VPS/offsite object storage, live payment, printer or physical RouterOS acceptance."
           } >> "$GITHUB_STEP_SUMMARY"
