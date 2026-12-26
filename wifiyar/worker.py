@@ -19,6 +19,7 @@ class Worker:
         clocks."""
         self.cfg, self.conn, self.pool, self.gateway = cfg, conn, pool or AdapterPool(cfg), gateway
         self._last = {"backup": self._backup_clock(), "cleanup": util.now()}
+        self._progress_marker_last_mono = 0.0
     def _backup_clock(self):
         """When the last scheduled-backup interval started. NOT "now" at every start: a worker that is restarted more often than the interval (a deploy, an OOM kill)
         would otherwise never reach its first backup. The newest backup file wins; with none yet, the time of the very first start of the worker counts."""
@@ -58,9 +59,12 @@ class Worker:
             self._last[key] = now
             return True
         return False
-    def _write_progress_marker(self, step):
-        """Atomically persist a secret-free progress marker outside the SQLite database."""
+    def _write_progress_marker(self, step, force=False):
+        """Atomically persist a secret-free marker, throttled during long SQLite operations."""
         if self.cfg.DB_PATH == ":memory:":
+            return
+        now_mono = time.monotonic()
+        if not force and now_mono - self._progress_marker_last_mono < 10:
             return
         directory = os.path.dirname(os.path.realpath(self.cfg.DB_PATH))
         path = os.path.join(directory, ".wifiyar-worker-progress.json")
@@ -73,6 +77,7 @@ class Worker:
                 os.fsync(stream.fileno())
             os.chmod(temporary, 0o600)
             os.replace(temporary, path)
+            self._progress_marker_last_mono = now_mono
         except OSError:
             log.exception("worker progress marker could not be written")
             try:
@@ -88,7 +93,7 @@ class Worker:
             except Exception:
                 log.exception("worker heartbeat write failed during %s", step)
                 return
-        self._write_progress_marker(step)
+        self._write_progress_marker(step, force=persist)
         systemd_notify.notify("WATCHDOG=1")
 
     def _guard(self, name, fn, out):
@@ -319,7 +324,7 @@ def run_forever(cfg, gateway=None):
     )
     w = Worker(cfg, conn, gateway=gateway)
     health.heartbeat(conn, {"interval": cfg.POLL_INTERVAL, "state": "starting"})
-    w._write_progress_marker("starting")
+    w._write_progress_marker("starting", force=True)
     stop = []
     signal.signal(signal.SIGTERM, lambda *a: stop.append(1))
     signal.signal(signal.SIGINT, lambda *a: stop.append(1))
