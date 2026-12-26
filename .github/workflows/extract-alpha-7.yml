@@ -1,0 +1,145 @@
+name: Extract Alpha 7 archive to a clean branch
+
+on:
+  push:
+    branches:
+      - zip-dump
+    paths:
+      - "WiFiYar-Alpha-7_0_0-newUI (3).zip"
+      - ".github/workflows/extract-alpha-7.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wifiyar-alpha7-extraction
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    env:
+      ARCHIVE: "WiFiYar-Alpha-7_0_0-newUI (3).zip"
+      TARGET_BRANCH: alpha_7_0_0_unpacked
+    steps:
+      - name: Check out the archive branch
+        uses: actions/checkout@v4
+        with:
+          ref: zip-dump
+          fetch-depth: 0
+
+      - name: Safely extract the Alpha 7 ZIP
+        id: unpack
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+          import shutil
+          import stat
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          archive = Path(os.environ["ARCHIVE"])
+          if not archive.is_file():
+              raise SystemExit(f"Archive not found: {archive}")
+
+          entries = []
+          total_size = 0
+          seen = set()
+          with zipfile.ZipFile(archive) as zf:
+              infos = zf.infolist()
+              if len(infos) > 50000:
+                  raise SystemExit("Archive contains too many entries (limit: 50,000).")
+
+              for info in infos:
+                  name = info.filename
+                  if not name or "\\\\" in name:
+                      raise SystemExit(f"Invalid archive path: {name!r}")
+                  path = PurePosixPath(name)
+                  if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
+                      raise SystemExit(f"Unsafe archive path: {name!r}")
+                  if path.parts and (":" in path.parts[0] or path.parts[0].lower() == ".git"):
+                      raise SystemExit(f"Disallowed archive path: {name!r}")
+
+                  mode = info.external_attr >> 16
+                  kind = stat.S_IFMT(mode)
+                  if kind == stat.S_IFLNK or (kind not in (0, stat.S_IFREG, stat.S_IFDIR)):
+                      raise SystemExit(f"Links or special files are not allowed: {name!r}")
+
+                  if info.is_dir():
+                      continue
+                  key = "/".join(path.parts).casefold()
+                  if key in seen:
+                      raise SystemExit(f"Duplicate/case-colliding archive path: {name!r}")
+                  seen.add(key)
+                  total_size += info.file_size
+                  if total_size > 1_500_000_000:
+                      raise SystemExit("Uncompressed archive exceeds the 1.5 GB safety limit.")
+                  entries.append((info, path.parts))
+
+              if not entries:
+                  raise SystemExit("The archive contains no files.")
+
+              # Strip one common wrapper directory when every file is inside it.
+              first_parts = {parts[0] for _, parts in entries}
+              strip_wrapper = len(first_parts) == 1 and all(len(parts) > 1 for _, parts in entries)
+              wrapper = next(iter(first_parts)) if strip_wrapper else None
+
+              destination = Path(os.environ["RUNNER_TEMP"]) / "wifiyar-alpha7-extracted"
+              if destination.exists():
+                  shutil.rmtree(destination)
+              destination.mkdir(parents=True)
+
+              for info, parts in entries:
+                  relative = parts[1:] if strip_wrapper else parts
+                  if not relative:
+                      continue
+                  target = destination.joinpath(*relative)
+                  resolved = target.resolve()
+                  if not resolved.is_relative_to(destination.resolve()):
+                      raise SystemExit(f"Path escaped extraction directory: {info.filename!r}")
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with zf.open(info) as source, target.open("wb") as output:
+                      shutil.copyfileobj(source, output)
+
+          count = len(entries)
+          print(f"Extracted {count} files ({total_size:,} uncompressed bytes).")
+          if wrapper:
+              print(f"Removed common top-level wrapper directory: {wrapper}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"file_count={count}\n")
+              output.write(f"uncompressed_bytes={total_size}\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("## Alpha 7 archive extraction\n\n")
+              summary.write(f"- Archive: `{archive.name}`\n")
+              summary.write(f"- Files extracted: **{count:,}**\n")
+              summary.write(f"- Uncompressed size: **{total_size:,} bytes**\n")
+              summary.write(f"- Wrapper directory stripped: **{wrapper or 'none'}**\n")
+          PY
+
+      - name: Create a clean branch containing the extracted project
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --heads origin "refs/heads/$TARGET_BRANCH" >/dev/null 2>&1; then
+            echo "Target branch already exists: $TARGET_BRANCH"
+            exit 1
+          fi
+
+          git switch --create "$TARGET_BRANCH"
+
+          # Remove the staging-branch files from this branch only.
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf -- {} +
+          cp -a "$RUNNER_TEMP/wifiyar-alpha7-extracted/." .
+
+          if [ -z "$(find . -mindepth 1 -maxdepth 1 ! -name .git -print -quit)" ]; then
+            echo "Extraction produced an empty repository tree."
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Import WiFiYar Alpha 7 source from archive"
+          git push origin "$TARGET_BRANCH"
