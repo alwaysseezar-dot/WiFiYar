@@ -1,5 +1,6 @@
 """The watchdog reports a silent worker, which the worker cannot do itself."""
 import unittest
+from datetime import timedelta
 from unittest import mock
 
 from wifiyar import alerts, watchdog

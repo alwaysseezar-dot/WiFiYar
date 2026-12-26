@@ -218,7 +218,7 @@ def public_reservation_cancel(public_id):
     if not r:
         return err(404, "not_found", "رزرو پیدا نشد.")
     try:
-        return ok({"status": resv.cancel_by_customer(g.conn, wy().cfg, public_id, r["account_id"])["status"]})
+        return ok({"status": resv.cancel_by_customer(g.conn, wy().cfg, r["id"], r["account_id"])["status"]})
     except resv.ResError as e:
         return err(422, "cancel_failed", str(e))
 
