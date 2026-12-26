@@ -49,6 +49,19 @@ class TestDeployFiles(unittest.TestCase):
                 "PrivateDevices=true"
             ):
                 self.assertIn(k, s, rel)
+        worker = read("deploy/wifiyar-worker.service")
+        web = read("deploy/wifiyar-web.service")
+        self.assertIn("Type=notify", worker)
+        self.assertIn("WatchdogSec=660s", worker)
+        self.assertIn("RestartPreventExitStatus=3 4", worker)
+        self.assertIn("ExecStart=/opt/wifiyar/venv/bin/python -m wifiyar.web_supervisor", web)
+        self.assertIn("Type=notify", web)
+        self.assertIn("WatchdogSec=60s", web)
+        self.assertIn("RestartSec=5", web)
+        self.assertIn("StartLimitBurst=5", web)
+        self.assertIn("wifiyar-watchdog.timer", read("deploy/install-server.sh"))
+        self.assertIn("OnUnitActiveSec=1min", read("deploy/wifiyar-watchdog.timer"))
+
     def test_the_mikrotik_template_protects_the_guest_bridge(self):
         s = read("mikrotik/wifiyar-setup.rsc")
         self.assertNotIn("bridge-lan", s)
