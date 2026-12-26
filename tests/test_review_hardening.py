@@ -193,7 +193,21 @@ class TestWebhookSsrf(Base):
         self.assertEqual(run.call_args_list[0].kwargs["timeout"], 0.01)
 
     def test_delivery_connects_to_the_same_addresses_that_were_validated(self):
-        self.add_outbox(ep_url="https://hooks.example.test/hook", n=1)
+        from wifiyar import secrets_store
+        endpoint_id = self.e.conn.execute(
+            "INSERT INTO webhook_endpoints(name,url,secret_ref,created_at) VALUES(?,?,?,?)",
+            (
+                "pinned",
+                "https://hooks.example.test/hook",
+                secrets_store.encrypt(self.cfg.MASTER_KEY, "whsec_x"),
+                util.iso(),
+            )
+        ).lastrowid
+        self.e.conn.execute(
+            "INSERT INTO webhook_outbox(endpoint_id,event_id,event_type,payload,next_attempt_at,created_at) "
+            "VALUES(?,?,?,?,?,?)",
+            (endpoint_id, "pinned-event", "test", "{}", util.iso(), util.iso())
+        )
         resolved = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
         ok = mock.Mock(status_code=204)
         with mock.patch("wifiyar.webhooks._resolve", return_value=resolved) as resolve:
