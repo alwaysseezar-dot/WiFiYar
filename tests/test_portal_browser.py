@@ -363,17 +363,25 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
     def test_pos_shortcuts_only_move_focus_and_never_submit(self):
         self.staff("cash")
         p = self.page
-        p.goto(f"{self.base}/admin/pos")
-        token_button = p.locator("#pos-token-sale")
-        phone_input = p.locator("#pos-customer-phone")
+        for label, width in (("mobile-360", 360), ("desktop-1440", 1440)):
+            p.set_viewport_size({"width": width, "height": 900})
+            p.goto(f"{self.base}/admin/pos")
+            metrics = self.capture_visual(p, f"pos-shortcuts-{label}.png")
+            self.assertLessEqual(
+                metrics["scroll_width"],
+                metrics["client_width"] + 1,
+                f"POS must not overflow at {width}px: {metrics}",
+            )
+            token_button = p.locator("#pos-token-sale")
+            phone_input = p.locator("#pos-customer-phone")
 
-        p.keyboard.press("F2")
-        self.assertTrue(token_button.evaluate("(element) => document.activeElement === element"))
-        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0], 0)
+            p.keyboard.press("F2")
+            self.assertTrue(token_button.evaluate("(element) => document.activeElement === element"))
+            self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0], 0)
 
-        p.keyboard.press("F3")
-        self.assertTrue(phone_input.evaluate("(element) => document.activeElement === element"))
-        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0], 0)
+            p.keyboard.press("F3")
+            self.assertTrue(phone_input.evaluate("(element) => document.activeElement === element"))
+            self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0], 0)
 
     def test_seat_entry_and_exit_sounds_are_opt_in(self):
         self.staff("cash")
@@ -398,7 +406,10 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
                 };
             };
         """)
+        p.set_viewport_size({"width": 360, "height": 900})
         p.goto(f"{self.base}/admin/seats")
+        mobile = self.capture_visual(p, "seat-sound-mobile-360.png")
+        self.assertLessEqual(mobile["scroll_width"], mobile["client_width"] + 1)
         button = p.locator("#seat-sound-toggle")
         self.assertEqual(button.get_attribute("aria-pressed"), "false")
         self.assertEqual(p.evaluate("window.__wiyarTones.length"), 0)
@@ -422,7 +433,15 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertTrue(created)
         p.evaluate("window.dispatchEvent(new Event('focus'))")
         p.wait_for_function("window.__wiyarTones.includes(880)")
-        self.assertEqual(p.locator('.seatcard[data-session-id="' + str(session["id"]) + '"]').count(), 1)
+        self.assertEqual(
+            p.locator('.seatcard[data-session-id="' + str(session["id"]) + '"]').count(),
+            1,
+        )
+
+        p.set_viewport_size({"width": 1440, "height": 900})
+        p.evaluate("window.dispatchEvent(new Event('focus'))")
+        desktop = self.capture_visual(p, "seat-sound-desktop-1440.png")
+        self.assertLessEqual(desktop["scroll_width"], desktop["client_width"] + 1)
 
         seat_service.stop(self.e.conn, self.e.cfg, session["id"], staff)
         p.evaluate("window.dispatchEvent(new Event('focus'))")
