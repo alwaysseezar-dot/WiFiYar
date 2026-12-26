@@ -12,7 +12,7 @@ except Exception:
     HAVE = False
 from tests.support.browser_helpers import BrowserHelpers
 from tests.support.web import WebEnv
-from wifiyar import util
+from wifiyar import health, util
 from wifiyar.services import food, accounts, wallet, withdrawals
 
 MAC, IP = "aa:bb:cc:00:00:41", "10.5.0.41"
@@ -154,6 +154,32 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
                     metrics["client_width"] + 1,
                     f"{page_name} {label} document must not overflow horizontally: {metrics}"
                 )
+
+    def test_worker_failure_banner_is_visible_and_responsive(self):
+        """Show branch-scoped cashiers the Worker outage and capture mobile/desktop evidence."""
+        self.e.add_staff("branch-cashier", "cashier", branch_id=1)
+        self.e.worker._progress("last-good-step")
+        self.e.clock.advance(health.worker_stale_after(self.e.cfg))
+        self.staff("branch-cashier")
+        p = self.page
+
+        for label, width in (("mobile-360", 360), ("desktop-1440", 1440)):
+            p.set_viewport_size({"width": width, "height": 900})
+            p.goto(f"{self.base}/admin/")
+            banner = p.locator('[role="alert"]')
+            banner.wait_for(state="visible")
+            self.assertIn("کارهای پس‌زمینه در دسترس نیستند", banner.inner_text())
+            metrics = self.capture_visual(p, f"worker-down-{label}.png")
+            self.assertLessEqual(
+                metrics["scroll_width"],
+                metrics["client_width"] + 1,
+                f"worker alert must not cause horizontal overflow at {width}px: {metrics}"
+            )
+
+        self.e.worker._progress("recovered-step")
+        p.reload()
+        self.assertEqual(p.locator('[role="alert"]').count(), 0)
+
 
     def test_codes_the_clerk_reads_keep_latin_digits_and_redeem(self):
         """The Persian-digit pass must not touch codes: sale, correction message, two-step key."""
