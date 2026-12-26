@@ -191,7 +191,7 @@ def overall(conn, cfg):
         if r["component"] == "worker":
             progress_at = worker_progress_at(conn, cfg)
             age = (util.now() - progress_at).total_seconds() if progress_at else None
-            if age is None or age > worker_stale_after(cfg) or age < 0:
+            if age is None or age >= worker_stale_after(cfg) or age < 0:
                 st = "down"
         comps[r["component"]] = {
             "status": st,

@@ -14,7 +14,7 @@ def check(conn, cfg):
     progress_at = health.worker_progress_at(conn, cfg)
     limit = health.worker_stale_after(cfg)
     age = (util.now() - progress_at).total_seconds() if progress_at else None
-    down = age is None or age < 0 or age > limit
+    down = age is None or age < 0 or age >= limit
     reported = conn.execute("SELECT 1 FROM kv_state WHERE key=?", (_KEY,)).fetchone() is not None
     if down == reported:
         return "still-down" if down else "ok"

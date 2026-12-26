@@ -487,6 +487,18 @@ class TestHealthAndSecrets(unittest.TestCase):
             )
         finally:
             e.close()
+    def test_worker_is_down_at_the_exact_stale_threshold(self):
+        e = Env(BACKUP_COPY_DIR=tempfile.mkdtemp())
+        try:
+            e.worker.tick(force=True)
+            progress = health.worker_progress_at(e.conn, e.cfg)
+            self.assertIsNotNone(progress)
+            e.clock.t = progress + datetime.timedelta(seconds=health.worker_stale_after(e.cfg))
+            _, comps = health.overall(e.conn, e.cfg)
+            self.assertEqual(comps["worker"]["status"], "down")
+        finally:
+            e.close()
+
     def test_secret_store(self):
         k = secrets_store.encrypt("0" * 43 + "=", "pw") if False else None
         from cryptography.fernet import Fernet
