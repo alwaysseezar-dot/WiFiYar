@@ -42,11 +42,12 @@ class WebWatchdogTests(unittest.TestCase):
     def test_web_alert_waits_for_a_configured_channel(self):
         self.env.cfg.ALERT_WEBHOOK_URL = ""
         self.assertEqual(
-            watchdog.check_web(self.env.conn, self.env.cfg, probe=lambda: False), "confirming-down"
+            watchdog.check_web(self.env.conn, self.env.cfg, probe=lambda: False), "no-channel"
         )
-        self.env.clock.advance(max(60, int(self.env.cfg.ALERT_DELAY_S)) + 1)
-        self.assertEqual(watchdog.check_web(self.env.conn, self.env.cfg, probe=lambda: False), "no-channel")
-        self.assertEqual(self.sent, [])
+        self.env.clock.advance(max(120, int(self.env.cfg.ALERT_DELAY_S)) + 1)
+        self.env.cfg.ALERT_WEBHOOK_URL = "https://hooks.example.test/alerts"
+        self.assertEqual(watchdog.check_web(self.env.conn, self.env.cfg, probe=lambda: False), "alerted")
+        self.assertEqual(len(self.sent), 1)
 
 
 if __name__ == "__main__":
