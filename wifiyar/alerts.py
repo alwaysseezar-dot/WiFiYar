@@ -8,6 +8,7 @@ log = logging.getLogger("wifiyar.alerts")
 LABELS = {
     "database": "دیتابیس",
     "worker": "سرویس پایش (Worker)",
+    "web": "سرویس وب (Gunicorn)",
     "internet": "اینترنت سرور",
     "queue": "صف دستورهای روتر",
     "payments": "پرداخت‌ها",
