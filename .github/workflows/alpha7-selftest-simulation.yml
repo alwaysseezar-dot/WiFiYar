@@ -76,7 +76,7 @@ jobs:
           {
             echo "# Alpha 7.1.0 self-test simulation"
             echo
-            echo "- GitHub Environment: `alpha7-selftest-simulation`"
+            echo "- GitHub Environment: alpha7-selftest-simulation"
             echo "- Runtime: ephemeral Ubuntu 24.04 runner / Python 3.12"
             echo "- Router: FakeRouterOS only; no real MikroTik is contacted."
             echo "- Human actions: scripted operator responses, simulated WAN cable removal, simulated router power cycle, virtual clock."
@@ -84,12 +84,19 @@ jobs:
             echo "- Isolation: temporary test database and fake router state; no production secrets or payment calls."
             echo "- Limitation: this cannot verify real Wi-Fi association, captive-portal behavior on physical phones, RF conditions, real WAN recovery, or hardware timing."
             echo
-            if grep -q "FAILED (\|ERROR:" selftest-simulation.log 2>/dev/null; then
-              echo "**Result:** one or more tests failed. Inspect the uploaded log."
+            if grep -q "FAILED (\\|ERROR:" selftest-simulation.log 2>/dev/null; then
+              echo "**Regression tests:** failed. Inspect the uploaded log."
             elif grep -q "OK$" selftest-simulation.log 2>/dev/null; then
-              echo "**Result:** test suite passed."
+              echo "**Regression tests:** passed."
             else
-              echo "**Result:** incomplete or cancelled; inspect the uploaded log."
+              echo "**Regression tests:** incomplete or cancelled; inspect the uploaded log."
+            fi
+            if grep -Fq "about.html: menu-preview.html" selftest-simulation.log 2>/dev/null; then
+              echo
+              echo "**Application diagnostic finding:** about.html references the missing menu-preview.html file."
+            fi
+            if grep -Fq "https://portal.example.com/api/v1" selftest-simulation.log 2>/dev/null; then
+              echo "**Application diagnostic warning:** site/config.js still uses the portal.example.com placeholder API URL."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
