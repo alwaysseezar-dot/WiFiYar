@@ -32,6 +32,7 @@ jobs:
         shell: bash
         run: |
           python - <<'PY'
+          import os
           import re
           import subprocess
           from pathlib import Path
@@ -96,7 +97,7 @@ jobs:
 
               for info in infos:
                   name = info.filename
-                  if not name or "\\\\" in name:
+                  if not name or chr(92) in name:
                       raise SystemExit(f"Invalid archive path: {name!r}")
                   clean_name = name[:-1] if name.endswith("/") else name
                   raw_parts = clean_name.split("/")
