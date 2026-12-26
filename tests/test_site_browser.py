@@ -1202,7 +1202,18 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         """Capture the customer reservation site at 360px and desktop width; reject document-level horizontal overflow."""
         for label, width in (("mobile-360", 360), ("desktop-1440", 1440)):
             self.page.set_viewport_size({"width": width, "height": 900})
-            p = self.open(self.tomorrow())
+            p = self.page
+            day = self.tomorrow()
+            p.goto(self.origin + "/index.html")
+            p.wait_for_function(
+                "() => document.querySelectorAll('#grid .slot').length > 0"
+            )
+            p.locator(f'.dchip[data-date="{day}"]').click()
+            p.wait_for_function(
+                "(day) => document.getElementById('grid').dataset.date === day && "
+                "document.querySelectorAll('#grid .slot').length > 0",
+                arg=day
+            )
             p.evaluate("window.scrollTo(0, 0)")
             p.wait_for_function("document.fonts.status === 'loaded'")
             metrics = self.capture_visual(p, f"site-reservations-{label}.png")
