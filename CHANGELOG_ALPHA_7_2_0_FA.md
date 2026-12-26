@@ -49,6 +49,7 @@
 - commit کد: `2252e423089d05cc8b1172850bdb415a02523c5b`.
 - اجرای متمرکز `51996351697`: موفق؛ ۲۵۱ تست هدفمند و ۷ تست سبک کد پاس شدند.
 - اجرای کامل `51996736412`: موفق؛ هر ۸ job پاس شدند (Python 3.11، 3.12، 3.13، Windows، Chromium، static/Nginx، dependency audit/Bandit و source package).
+- این ماتریس ۸ job شامل macOS نبود؛ بنابراین برای commit Alpha 7.2.0 هیچ نتیجهٔ PASS مک ثبت نشده است. macOS در Alpha 3 نیز در changelog تاریخی NOT RUN/تأییدنشده است؛ PASS قدیمی Alpha 2.8 را نمی‌توان به کد جدیدتر تعمیم داد.
 - branch guard `51996351755`: موفق و check اجباری شاخه.
 - artifact تصاویر: `17930853817`، شش PNG موبایل/دسکتاپ؛ بازبینی دیداری انجام شد. لینک CI: https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/51996736412
 - تمام این نتایج CI نرم‌افزاری/شبیه‌سازی‌شده‌اند؛ اجرای واقعی systemd، VPS، hAP ax³/RouterOS، زرین‌پال عملیاتی و چاپگر هنوز در چک‌لیست پذیرش باقی است.

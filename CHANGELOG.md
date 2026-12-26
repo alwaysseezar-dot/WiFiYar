@@ -16,7 +16,10 @@
 - Add mobile (360px) and desktop (1440px) browser visual-evidence tests for the reservation site, customer portal and staff login.
 
 ### Notes
-- Alpha 7.2.0 is a working branch only. VPS/systemd and physical-router/payment/printer acceptance remain outstanding.
+- Alpha 7.2.0 was promoted to the canonical `main` branch through PR #20 on 2026-12-26 (merge commit `e3b34b6e24958d031b81fdd592a31cf58e485b97`). The source branch `alpha_7_2_fail_safe` remains preserved.
+- This promotion is a reviewed software baseline, not a Git tag, GitHub Release, production deployment, or live-system acceptance.
+- The Alpha 7.2.0 full CI result (8/8 jobs) did **not** include a macOS job; macOS compatibility for this code baseline remains unverified. Historical macOS results from earlier Alpha branches do not substitute for a current-commit run.
+- VPS/systemd, physical-router/Wi-Fi, live payment, printer, independent offsite restore, and other operational acceptance remain outstanding. See `STATUS.md` and `docs/HARDWARE_ACCEPTANCE_FA.md`.
 
 ## [alpha-7.0.0] - 2026-12-25
 
