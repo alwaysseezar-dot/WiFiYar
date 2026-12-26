@@ -66,7 +66,7 @@ jobs:
 
       - name: Run focused Alpha 8 regressions
         run: |
-          python -m unittest -v             tests.test_web_helpers             tests.test_backup_restore             tests.test_dashboard_worker_alert             tests.test_food_orders             tests.test_web_watchdog             tests.test_web_liveness
+          python -m unittest -v             tests.test_web_helpers             tests.test_backup_restore             tests.test_dashboard_worker_alert tests.test_benchmark_portal tests.test_food_orders             tests.test_web_watchdog             tests.test_web_liveness
 
       - name: Check project style and module references
         run: |
