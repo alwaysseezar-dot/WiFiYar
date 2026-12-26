@@ -40,9 +40,20 @@ class Sim:
     def tcp_open(self, host, port, timeout=3):
         return True if port == self.e.router.port else self.app_up
     def hooks(self):
-        return dict(ask=self.ask, text=self.text, pause=self.pause, sleep=self.sleep, clock=self.clock,
-            tcp_open=self.tcp_open, ping=lambda h: True,
-                    http_get=lambda url, timeout=6: (200, url, '{"ok":true,"data":{}}'), local_ip=lambda h: "192.168.88.253", say=lambda m: None)
+        return dict(
+            ask=self.ask,
+            text=self.text,
+            pause=self.pause,
+            sleep=self.sleep,
+            clock=self.clock,
+            tcp_open=self.tcp_open,
+            ping=lambda h: True,
+            http_get=lambda url, timeout=6: (
+                200, url, '{"ok":true,"data":{}}'
+            ),
+            local_ip=lambda h: "192.168.88.253",
+            say=lambda m: None,
+        )
 
 class TestSelfTest(unittest.TestCase):
     def setUp(self):
