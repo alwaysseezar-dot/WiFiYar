@@ -70,7 +70,10 @@ class TestSelfTest(unittest.TestCase):
         return sim, code, base
     @staticmethod
     def status(base):
-        return {s["id"]: s["status"] for s in json.loads(Path(base + ".json").read_text(encoding="utf-8"))["steps"]}
+        report = json.loads(
+            Path(base + ".json").read_text(encoding="utf-8")
+        )
+        return {s["id"]: s["status"] for s in report["steps"]}
 
     def test_full_guided_run_with_a_cooperative_person(self):
         sim, code, base = self.run_st()
@@ -94,7 +97,8 @@ class TestSelfTest(unittest.TestCase):
                 continue
             self.assertEqual(st[sid], "ok", (sid, st.get(sid)))
         self.assertEqual(st["t3_speed"], "skip")
-        self.assertEqual(st["pf_walled"], "ok")                    # IP portal -> dst-address entry is recognised (was a false FAIL)
+        # IP portal -> dst-address entry is recognised (was a false FAIL).
+        self.assertEqual(st["pf_walled"], "ok")
         self.assertEqual(st["t4_app_stopped"], "ok")
         self.assertEqual(self.e.router.users, {}, "test users must be removed from the router")
         self.assertEqual(self.e.router.profiles.get("zz_selftest"), None)
