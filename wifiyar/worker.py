@@ -57,11 +57,12 @@ class Worker:
             return True
         return False
     def _progress(self, step):
-        """Refresh the durable worker heartbeat and systemd watchdog after real work completes."""
+        """Refresh the heartbeat and systemd watchdog only after durable progress is recorded."""
         try:
             health.heartbeat(self.conn, {"interval": self.cfg.POLL_INTERVAL, "step": step})
         except Exception:
             log.exception("worker heartbeat write failed during %s", step)
+            return
         systemd_notify.notify("WATCHDOG=1")
 
     def _guard(self, name, fn, out):
