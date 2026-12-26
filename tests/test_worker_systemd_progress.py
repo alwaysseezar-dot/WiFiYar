@@ -26,6 +26,7 @@ class WorkerSystemdProgressTests(unittest.TestCase):
         notify.assert_called_once_with("WATCHDOG=1")
 
     def test_progress_callbacks_can_update_marker_without_writing_sqlite(self):
+        self.env.worker._progress("initial_heartbeat")
         before = self.env.conn.execute(
             "SELECT detail FROM health_state WHERE component='worker'"
         ).fetchone()["detail"]
