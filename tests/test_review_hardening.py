@@ -24,9 +24,9 @@ class TestDeployFiles(unittest.TestCase):
         self.assertIn("REQUIRE_2FA_ROLES=owner,manager", read("deploy/install-server.sh"))
         self.assertIn("REQUIRE_2FA_ROLES=owner,manager", read("deploy/.env.example"))
     def test_access_logs_do_not_carry_the_query_string(self):
-        self.assertIn("%(U)s", read("deploy/wifiyar-web.service"))
-        self.assertNotIn("%(r)s", read("deploy/wifiyar-web.service"))
-        self.assertNotIn("%(q)s", read("deploy/wifiyar-web.service"))
+        self.assertIn("%(U)s", read("wifiyar/web_supervisor.py"))
+        self.assertNotIn("%(r)s", read("wifiyar/web_supervisor.py"))
+        self.assertNotIn("%(q)s", read("wifiyar/web_supervisor.py"))
         for rel in ("deploy/nginx.conf", "deploy/install-server.sh"):
             s = read(rel)
             self.assertIn("log_format wifiyar_noquery", s)
