@@ -6,6 +6,7 @@ SENSITIVE = ("password", "secret", "code", "token", "authorization", "pass", "ke
 
 
 def _progress(callback, count):
+    """Call a progress callback every 512 verified audit rows."""
     if callback and count % 512 == 0:
         try:
             callback()
