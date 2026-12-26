@@ -3,7 +3,7 @@ name: WiFiYar Alpha 8 operational checks
 on:
   push:
     branches:
-      - alpha_8_operational_reliability_2026-12-26
+      - alpha_8_operational_reliability_release-2026-12-26
     paths:
       - "wifiyar/web/**"
       - "wifiyar/health.py"
@@ -26,7 +26,7 @@ on:
       - ".github/workflows/alpha8-operational-checks.yml"
   pull_request:
     branches:
-      - alpha_7_2_fail_safe
+      - main
     paths:
       - "wifiyar/web/**"
       - "wifiyar/health.py"
@@ -43,6 +43,7 @@ on:
       - "tests/test_reservations.py"
       - "tests/test_backup_restore.py"
       - "tests/test_dashboard_worker_alert.py"
+      - "tests/test_portal_browser.py"
       - "tests/test_food_orders.py"
       - "tools/benchmark_portal.py"
       - ".github/workflows/alpha8-operational-checks.yml"
@@ -101,7 +102,7 @@ jobs:
           python -m pip install playwright==1.66.1
           python -m playwright install --with-deps chromium
 
-      - name: Verify cashier Worker warning at mobile and desktop widths
+      - name: Verify cashier Worker warning at 320px, 360px and desktop widths
         run: python -m unittest -v tests.test_portal_browser.TestPortalPagesInBrowser.test_worker_failure_banner_is_visible_and_responsive
 
       - name: Verify POS focus shortcuts and opt-in seating sounds
@@ -125,7 +126,7 @@ jobs:
           {
             echo "### Alpha 8 operational acceptance"
             echo "- Focused tests: gateway CSP origin, two-database backup/restore, cashier Worker warning, order CSP, watchdog and web liveness."
-            echo "- Browser evidence: cashier Worker warning at 360px and 1440px, including recovery." 
+            echo "- Browser evidence: Worker warning and POS shortcuts at 320px, 360px and 1440px; seating sounds at 320px, 360px and 1440px, including Worker recovery."
             echo "- Shared-NAT scenario: 70 virtual clients through the local Gunicorn benchmark; all clients share the runner source IP."
             echo "- Not covered: SMS provider OTP, live VPS/offsite object storage, live payment, printer or physical RouterOS acceptance."
           } >> "$GITHUB_STEP_SUMMARY"
