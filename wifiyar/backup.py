@@ -1,7 +1,18 @@
 """Online SQLite backups (consistent while the app runs), integrity-verified restore with safety copy, retention."""
-import glob, hashlib, json, os, shlex, shutil, sqlite3, subprocess
+import glob, hashlib, json, logging, os, shlex, shutil, sqlite3, subprocess
 from datetime import datetime, timezone
 from . import util, db
+
+log = logging.getLogger("wifiyar.backup")
+
+
+def _progress(progress):
+    if progress:
+        try:
+            progress()
+        except Exception:
+            log.exception("backup progress callback failed")
+
 
 class BackupError(Exception):
     pass
@@ -35,7 +46,7 @@ def _audit_snapshot(path):
         c.close()
 
 
-def create(cfg, kind="manual", conn=None):
+def create(cfg, kind="manual", conn=None, progress=None):
     """Make a backup of the database in BACKUP_DIR, named with the UTC time and the kind; an existing file
     is never overwritten."""
     os.makedirs(cfg.BACKUP_DIR, mode=0o700, exist_ok=True)
@@ -49,13 +60,21 @@ def create(cfg, kind="manual", conn=None):
     tmp = final + ".part"
     src = sqlite3.connect(cfg.DB_PATH)
     dst = sqlite3.connect(tmp)
-    # SQLite online backup API: consistent snapshot, no downtime
+    # SQLite online backup API: consistent snapshot, no downtime. Page batches
+    # keep the worker watchdog fresh without weakening the snapshot guarantees.
+    _progress(progress)
     try:
-        src.backup(dst)
+        src.backup(
+            dst,
+            pages=128,
+            progress=lambda status, remaining, total: _progress(progress),
+            sleep=0.1,
+        )
     finally:
         dst.close()
         src.close()
-    ok, msg = verify(tmp)
+    ok, msg = verify(tmp, progress=progress)
+    _progress(progress)
     if not ok:
         os.remove(tmp)
         raise BackupError("backup failed verification: " + msg)
@@ -124,8 +143,8 @@ def _version(path):
     finally:
         c.close()
 
-def verify(path):
-    """Open a backup read-only and run the integrity and foreign-key checks; returns (ok, reason)."""
+def verify(path, progress=None):
+    """Open a backup read-only and run integrity/foreign-key checks; optionally report SQLite VM progress."""
     try:
         c = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
         try:
