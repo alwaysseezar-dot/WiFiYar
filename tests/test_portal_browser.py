@@ -13,7 +13,7 @@ except Exception:
 from tests.support.browser_helpers import BrowserHelpers
 from tests.support.web import WebEnv
 from wifiyar import health, util
-from wifiyar.services import food, accounts, wallet, withdrawals
+from wifiyar.services import food, accounts, wallet, withdrawals, seats as seat_service
 
 MAC, IP = "aa:bb:cc:00:00:41", "10.5.0.41"
 def free_port():
@@ -360,6 +360,76 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertEqual(p.evaluate("window.__printed"), 1)
         p.goto(f"{self.base}/admin/queue/{o['id']}/label?print=1")
         self.until(lambda: p.evaluate("window.__printed") == 1, "the label prints itself", 4)
+    def test_pos_shortcuts_only_move_focus_and_never_submit(self):
+        self.staff("cash")
+        p = self.page
+        p.goto(f"{self.base}/admin/pos")
+        token_button = p.locator("#pos-token-sale")
+        phone_input = p.locator("#pos-customer-phone")
+
+        p.keyboard.press("F2")
+        self.assertTrue(token_button.evaluate("(element) => document.activeElement === element"))
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0], 0)
+
+        p.keyboard.press("F3")
+        self.assertTrue(phone_input.evaluate("(element) => document.activeElement === element"))
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0], 0)
+
+    def test_seat_entry_and_exit_sounds_are_opt_in(self):
+        self.staff("cash")
+        p = self.page
+        p.add_init_script("""
+            window.__wiyarTones = [];
+            window.AudioContext = function () {
+                this.state = "running";
+                this.destination = {};
+                this.resume = function () { return Promise.resolve(); };
+                this.createGain = function () {
+                    return {gain: {value: 0}, connect: function () {}};
+                };
+                this.createOscillator = function () {
+                    var oscillator = {
+                        frequency: {value: 0},
+                        connect: function () {},
+                        start: function () { window.__wiyarTones.push(this.frequency.value); },
+                        stop: function () {}
+                    };
+                    return oscillator;
+                };
+            };
+        """)
+        p.goto(f"{self.base}/admin/seats")
+        button = p.locator("#seat-sound-toggle")
+        self.assertEqual(button.get_attribute("aria-pressed"), "false")
+        self.assertEqual(p.evaluate("window.__wiyarTones.length"), 0)
+
+        button.click()
+        self.assertEqual(button.get_attribute("aria-pressed"), "true")
+        self.assertEqual(p.evaluate("window.__wiyarTones[0]"), 660)
+
+        staff = self.srow("cash")
+        session, created = seat_service.start(
+            self.e.conn,
+            self.e.cfg,
+            resource_id=self.seat,
+            people=1,
+            name="آزمایش صدا",
+            phone=None,
+            note=None,
+            staff=staff,
+            idem_key="seat-sound-entry-exit",
+        )
+        self.assertTrue(created)
+        p.evaluate("window.dispatchEvent(new Event('focus'))")
+        p.wait_for_function("window.__wiyarTones.includes(880)")
+        self.assertEqual(p.locator('.seatcard[data-session-id="' + str(session["id"]) + '"]').count(), 1)
+
+        seat_service.stop(self.e.conn, self.e.cfg, session["id"], staff)
+        p.evaluate("window.dispatchEvent(new Event('focus'))")
+        p.wait_for_function("window.__wiyarTones.includes(440)")
+        self.assertIn(880, p.evaluate("window.__wiyarTones"))
+        self.assertIn(440, p.evaluate("window.__wiyarTones"))
+
     def test_seats_page_clock_ticks_and_the_whole_flow_works_in_the_browser(self):
         self.staff("cash")
         p = self.page
