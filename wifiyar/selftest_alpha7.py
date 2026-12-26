@@ -263,20 +263,21 @@ def _operations_checks(ctx):
     """Check worker freshness, local backup integrity and production security settings."""
     cfg = ctx.cfg
     row = ctx.conn.execute(
-        "SELECT status, checked_at FROM health_state WHERE component='worker'"
+        "SELECT status FROM health_state WHERE component='worker'"
     ).fetchone()
-    if not row:
+    progress_at = health.worker_progress_at(ctx.conn, cfg)
+    if not row or not progress_at:
         worker_status = "warn" if cfg.PRODUCTION else "info"
-        worker_detail = "no worker heartbeat has been recorded"
+        worker_detail = "no worker heartbeat/progress marker has been recorded"
     else:
         try:
-            age = (util.now() - util.parse(row["checked_at"])).total_seconds()
+            age = (util.now() - progress_at).total_seconds()
             stale_after = health.worker_stale_after(cfg)
             healthy = row["status"] == "ok" and 0 <= age <= stale_after
             worker_status = "ok" if healthy else "warn"
-            worker_detail = f"state={row['status']}; heartbeat age={age:.0f}s"
+            worker_detail = f"state={row['status']}; progress age={age:.0f}s"
         except Exception:
-            worker_status, worker_detail = "warn", "worker heartbeat timestamp is invalid"
+            worker_status, worker_detail = "warn", "worker progress timestamp is invalid"
     ctx.rep.add(
         "a7_worker",
         "Background worker heartbeat",
