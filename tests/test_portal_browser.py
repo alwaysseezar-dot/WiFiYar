@@ -386,6 +386,16 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
     def test_seat_entry_and_exit_sounds_are_opt_in(self):
         self.staff("cash")
         p = self.page
+        import time
+
+        def wait_for_tone(frequency):
+            deadline = time.monotonic() + 3
+            while time.monotonic() < deadline:
+                if frequency in p.evaluate("window.__wiyarTones"):
+                    return
+                time.sleep(0.05)
+            self.fail(f"expected {frequency}Hz seating tone; observed {p.evaluate('window.__wiyarTones')}")
+
         p.add_init_script("""
             window.__wiyarTones = [];
             window.AudioContext = function () {
@@ -432,7 +442,7 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
         )
         self.assertTrue(created)
         p.evaluate("window.dispatchEvent(new Event('focus'))")
-        p.wait_for_function("window.__wiyarTones.includes(880)")
+        wait_for_tone(880)
         self.assertEqual(
             p.locator('.seatcard[data-session-id="' + str(session["id"]) + '"]').count(),
             1,
@@ -445,7 +455,7 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
 
         seat_service.stop(self.e.conn, self.e.cfg, session["id"], staff)
         p.evaluate("window.dispatchEvent(new Event('focus'))")
-        p.wait_for_function("window.__wiyarTones.includes(440)")
+        wait_for_tone(440)
         self.assertIn(880, p.evaluate("window.__wiyarTones"))
         self.assertIn(440, p.evaluate("window.__wiyarTones"))
 
