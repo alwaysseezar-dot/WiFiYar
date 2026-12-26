@@ -9,8 +9,7 @@ on:
       - ".github/workflows/alpha7-selftest.yml"
       - "wifiyar/selftest.py"
       - "wifiyar/selftest_alpha7.py"
-      - "wifiyar/watchdog.py"
-      - "wifiyar/worker.py"
+undefined      - "wifiyar/worker.py"
       - "wifiyar/cli.py"
       - "wifiyar/webhooks.py"
       - "wifiyar/alerts.py"
@@ -21,6 +20,9 @@ on:
       - "deploy/wifiyar-worker.service"
       - "deploy/install-server.sh"
       - "tests/test_watchdog.py"
+      - "tests/test_systemd_notify.py"
+      - "tests/test_worker_systemd_progress.py"
+      - "tests/test_audit_backup_anchor.py"
       - "tests/test_selftest_alpha7.py"
       - "tests/test_selftest.py"
       - "tests/test_selftest_vps.py"
@@ -94,9 +96,9 @@ jobs:
           python -m pip install -r requirements-lock.txt
       - name: Compile changed modules
         run: |
-          python -m py_compile wifiyar/selftest.py wifiyar/selftest_alpha7.py wifiyar/watchdog.py wifiyar/worker.py wifiyar/cli.py tests/test_selftest_alpha7.py tests/test_watchdog.py
+          python -m py_compile wifiyar/selftest.py wifiyar/selftest_alpha7.py wifiyar/watchdog.py wifiyar/systemd_notify.py wifiyar/worker.py wifiyar/cli.py tests/test_selftest_alpha7.py tests/test_watchdog.py tests/test_systemd_notify.py tests/test_worker_systemd_progress.py
       - name: Run targeted self-test and recovery regression
         run: |
-          python -m unittest -v tests.test_watchdog tests.test_selftest_alpha7 tests.test_selftest tests.test_selftest_vps tests.test_version tests.test_review_hardening
+          python -m unittest -v tests.test_systemd_notify tests.test_worker_systemd_progress tests.test_audit_backup_anchor tests.test_watchdog tests.test_selftest_alpha7 tests.test_selftest tests.test_selftest_vps tests.test_version tests.test_review_hardening
       - name: Check project style
         run: python -m unittest -v tests.test_code_style
