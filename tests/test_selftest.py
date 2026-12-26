@@ -42,7 +42,7 @@ class Sim:
     def hooks(self):
         return dict(ask=self.ask, text=self.text, pause=self.pause, sleep=self.sleep, clock=self.clock,
             tcp_open=self.tcp_open, ping=lambda h: True,
-                    http_get=lambda url, timeout=6: (200, url, "ok"), local_ip=lambda h: "192.168.88.253", say=lambda m: None)
+                    http_get=lambda url, timeout=6: (200, url, '{"ok":true,"data":{}}'), local_ip=lambda h: "192.168.88.253", say=lambda m: None)
 
 class TestSelfTest(unittest.TestCase):
     def setUp(self):
