@@ -77,3 +77,13 @@ journalctl -u wifiyar-web -u wifiyar-worker -u wifiyar-watchdog -n 100 --no-page
 
 ## ثبت نتیجه
 تاریخ، نسخه، تجهیزات (مدل روتر، نسخهٔ RouterOS، چاپگر)، موارد ردشده و اقدام اصلاحی را اینجا یا در یک فایل جدا ثبت کنید.
+
+
+## ۵. شواهد تصویری مرورگر (Alpha 7.2)
+
+- [ ] در اجرای Chromium، artifactهای `site-reservations-mobile-360.png` و `site-reservations-desktop-1440.png` وجود دارند.
+- [ ] artifactهای `customer-portal-mobile-360.png`، `customer-portal-desktop-1440.png`، `staff-login-mobile-360.png` و `staff-login-desktop-1440.png` ذخیره شده‌اند.
+- [ ] فایل‌ها واقعاً بازبینی شده‌اند؛ متن، فرم‌ها، کادرهای ورودی و دکمه‌ها بریده نشده‌اند و صفحه overflow افقی ناخواسته ندارد.
+- [ ] نتایج آزمون و تصاویر از همان commit هستند؛ تصویر قدیمی جایگزین شاهد commit فعلی نیست.
+
+آزمون‌های بالا فقط screenshot گرفتن نیستند: تست عرض سند را با عرض viewport مقایسه می‌کند. اسکرین‌شات‌های CI شواهد نرم‌افزاری‌اند و پذیرش روی گوشی واقعی یا مرورگرهای موبایل را جایگزین نمی‌کنند.

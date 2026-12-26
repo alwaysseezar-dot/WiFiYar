@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+### Security
+- Fail closed on HTTP until the installer has successfully issued and loaded the HTTPS certificate; expose only the ACME challenge path in that state.
+- Pin webhook connections to the DNS addresses that passed validation, while preserving the original hostname for HTTPS SNI and certificate checks; disable environment proxy routing.
+- Run webhook DNS resolution in a killable child process with a hard timeout rather than leaving resolver threads occupied.
+
+### Reliability
+- Run webhook delivery after core Worker tasks, at most one event per cycle, with bounded connect/read timeouts.
+- Treat Worker progress as stale at the exact configured threshold in both health reporting and the independent watchdog.
+
+### Fixed
+- Accept ASCII, Persian and Arabic numerals in public reservation tracking and cancellation codes without altering stored public IDs.
+- Add mobile (360px) and desktop (1440px) browser visual-evidence tests for the reservation site, customer portal and staff login.
+
+### Notes
+- Alpha 7.2.0 is a working branch only. VPS/systemd and physical-router/payment/printer acceptance remain outstanding.
+
 ## [alpha-7.0.0] - 2026-12-25
 
 ### Added
