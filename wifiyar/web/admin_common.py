@@ -12,11 +12,12 @@ from ..services import (
 from .. import settings as settings_mod
 from ..sync import queue
 from .auth import staff_page, public_page, client_ip, set_session
+from .helpers import branch_scope
 from . import wy
 
 def _bs():
     """Branch id of the signed-in staff member; None means all branches."""
-    return g.staff["branch_id"]
+    return branch_scope(g.staff)
 
 def _own_order(oid):
     """Load an order the staff member may see (own orders unless sales.view_all, own branch); 404
