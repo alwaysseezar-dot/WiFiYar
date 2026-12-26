@@ -5,6 +5,7 @@ from unittest import mock
 
 from tests.support.env import Env
 from wifiyar import health
+from wifiyar.worker import Worker
 
 
 class WorkerSystemdProgressTests(unittest.TestCase):
@@ -44,6 +45,17 @@ class WorkerSystemdProgressTests(unittest.TestCase):
         self.env.worker._progress("inside_long_sqlite_operation", persist=False)
         _, components = health.overall(self.env.conn, self.env.cfg)
         self.assertEqual(components["worker"]["status"], "ok")
+
+    def test_restarting_worker_object_does_not_refresh_old_progress(self):
+        self.env.worker._progress("last_completed_step")
+        previous = health.worker_progress_at(self.env.conn, self.env.cfg)
+        self.env.clock.advance(health.WORKER_STALE_MIN_S + 1)
+
+        Worker(self.env.cfg, self.env.conn, pool=self.env.pool)
+
+        self.assertEqual(health.worker_progress_at(self.env.conn, self.env.cfg), previous)
+        _, components = health.overall(self.env.conn, self.env.cfg)
+        self.assertEqual(components["worker"]["status"], "down")
 
     def test_worker_becomes_stale_when_database_and_sidecar_progress_stop(self):
         self.env.worker._progress("last_step")
