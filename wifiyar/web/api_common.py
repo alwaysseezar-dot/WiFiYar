@@ -413,8 +413,9 @@ def _pay_link(r, b, mobile=None):
     return ok({"payment": {"url": url, "amount": due}})
 
 def _guest_row(public_id, phone):
-    """Find a reservation by public id and the phone it was booked with; None when the phone is missing or
-    wrong."""
+    """Find a reservation by public id and the phone it was booked with; None when either value is missing or
+    wrong. Public reservation codes accept Persian, Arabic or ASCII digits."""
+    public_id = util.ascii_digits(str(public_id or ""))
     phone = util.norm_phone(str(phone or ""))
     return g.conn.execute(
         "SELECT r.*,a.phone FROM reservations r JOIN accounts a ON a.id=r.account_id WHERE r.public_id=? AND a.phone=?",

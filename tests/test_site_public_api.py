@@ -356,10 +356,17 @@ class TestGuestRequests(Base):
         sent = self.tg.sent()
         self.assertIn("رزرو جدید", sent[0]["text"])
         self.assertEqual(len(sent[0]["reply_markup"]["inline_keyboard"][0]), 2)
+        # Public reservation codes may be entered with ASCII, Persian or Arabic numerals.
+        persian_code = d["public_id"].translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
+        arabic_code = d["public_id"].translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
         st = self.site.get(
-            f"/api/v1/public/reservations/{d['public_id']}?phone=09121234567"
+            f"/api/v1/public/reservations/{persian_code}?phone=09121234567"
         ).get_json()["data"]
         self.assertEqual((st["status"], st["status_label"]), ("pending", "در انتظار تأیید"))
+        st = self.site.get(
+            f"/api/v1/public/reservations/{arabic_code}?phone=09121234567"
+        ).get_json()["data"]
+        self.assertEqual(st["public_id"], d["public_id"])
         self.assertEqual(
             self.site.get(f"/api/v1/public/reservations/{d['public_id']}?phone=09129999999").status_code,
             404,
@@ -382,7 +389,7 @@ class TestGuestRequests(Base):
         )
         self.assertEqual(
             self.site.jpost(
-                f"/api/v1/public/reservations/{d['public_id']}/cancel", {"phone": "۰۹۱۲۱۲۳۴۵۶۷"}, csrf=False
+                f"/api/v1/public/reservations/{arabic_code}/cancel", {"phone": "۰۹۱۲۱۲۳۴۵۶۷"}, csrf=False
             ).status_code,
             200
         )
