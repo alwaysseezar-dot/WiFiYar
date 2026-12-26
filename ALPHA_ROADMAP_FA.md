@@ -94,7 +94,7 @@
 
 ### alpha-8 🔧 — قابلیت اطمینان عملیاتی و گردش کار صندوقدار
 
-**وضعیت:** بخش نرم‌افزاری این آلفا روی شاخهٔ جداگانه توسعه یافته و PR #19 اکنون به `main` محافظت‌شده مقصد می‌گیرد؛ PR هنوز باز و ادغام‌نشده است. head فعلی شاخه پس از اصلاح مستندات: `e78ea4be8b87ac314fd513e133fd29e94bfe8568`؛ commit محصول/تست آزموده‌شده: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`.
+**وضعیت:** بخش نرم‌افزاری این آلفا روی شاخهٔ جداگانه توسعه یافته و PR #19 اکنون به `main` محافظت‌شده مقصد می‌گیرد؛ PR هنوز باز و ادغام‌نشده است. head فعلی PR طبق metadata GitHub: `00abf40ba4ff15e3b87652e9a37b304f910d9fea`؛ commit محصول/تست آزموده‌شده: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`.
 
 #### انجام‌شده و آزمون‌شده ✅
 
@@ -108,9 +108,9 @@
 
 #### اعتبارسنجی آخرین head ✅
 
-- PR: [#19](https://github.com/alwaysseezar-dot/WiFiYar/pull/19)، مقصد `main`، head `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`.
-- Alpha 8 operational checks: [run 52018510312](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52018510312)، attempt 2؛ ۱۰۰ تست هدفمند، ۷ تست style/reference، browser tests و benchmark پاس شدند.
-- branch guard: [run 52018510377](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52018510377) موفق؛ focused recovery: [run 52018510329](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52018510329) موفق.
+- PR: [#19](https://github.com/alwaysseezar-dot/WiFiYar/pull/19)، مقصد `main`؛ head فعلی `00abf40ba4ff15e3b87652e9a37b304f910d9fea`؛ آخرین commit محصول/تست `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`.
+- Alpha 8 operational checks: [run 52019653070](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52019653070)؛ ۱۰۰ تست هدفمند، ۷ تست style/reference، browser tests و benchmark پاس شدند.
+- branch guard: [run 52019653079](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52019653079) موفق؛ focused recovery: [run 52019653137](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52019653137) موفق.
 - benchmark در اجرای اول روی همان SHA به علت p95=۲٫۲۹s fail شد؛ اجرای مجدد همان job با p95=۰٫۶۷s موفق شد. آستانهٔ ۲s تغییر نکرد.
 - screenshot artifact: [17938898515](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52018510312/artifacts/17938898515).
 
