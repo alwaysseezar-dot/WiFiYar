@@ -12,6 +12,29 @@ def worker_stale_after(cfg):
     """Allow one bounded systemd watchdog/restart window before declaring the worker down."""
     return max(WORKER_STALE_MIN_S, int(cfg.POLL_INTERVAL) * 4 + 30)
 
+
+def worker_progress_at(conn, cfg):
+    """Return the newest durable Worker progress time from its sidecar marker or DB heartbeat."""
+    latest = None
+    if cfg.DB_PATH != ":memory:":
+        marker = os.path.join(os.path.dirname(os.path.realpath(cfg.DB_PATH)), ".wifiyar-worker-progress.json")
+        try:
+            with open(marker, encoding="utf-8") as stream:
+                latest = util.parse(json.load(stream)["at"])
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    row = conn.execute(
+        "SELECT checked_at FROM health_state WHERE component='worker'"
+    ).fetchone()
+    if row:
+        try:
+            database_time = util.parse(row["checked_at"])
+            if latest is None or database_time > latest:
+                latest = database_time
+        except (TypeError, ValueError):
+            pass
+    return latest
+
 def set_state(conn, component, status, detail=None):
     """Insert or update a component's health row with its status and detail."""
     now = util.iso()
@@ -165,11 +188,11 @@ def overall(conn, cfg):
     comps = {}
     for r in conn.execute("SELECT * FROM health_state ORDER BY component"):
         st = r["status"]
-        if (
-            r["component"] == "worker"
-            and (util.now() - util.parse(r["checked_at"])).total_seconds() > worker_stale_after(cfg)
-        ):
-            st = "down"
+        if r["component"] == "worker":
+            progress_at = worker_progress_at(conn, cfg)
+            age = (util.now() - progress_at).total_seconds() if progress_at else None
+            if age is None or age > worker_stale_after(cfg) or age < 0:
+                st = "down"
         comps[r["component"]] = {
             "status": st,
             "since": r["since"],
@@ -177,7 +200,10 @@ def overall(conn, cfg):
             "detail": json.loads(r["detail"])
         }
     if "worker" not in comps:
-        comps["worker"] = {"status": "down", "detail": {"note": "worker has never reported"}}
+        progress_at = worker_progress_at(conn, cfg)
+        age = (util.now() - progress_at).total_seconds() if progress_at else None
+        status = "ok" if age is not None and 0 <= age <= worker_stale_after(cfg) else "down"
+        comps["worker"] = {"status": status, "detail": {"note": "worker progress marker or DB heartbeat"}}
     comps["api"] = {"status": "ok", "detail": {}}
     worst = max((c["status"] for c in comps.values()), key=lambda s: ORDER[s], default="ok")
     return worst, comps
