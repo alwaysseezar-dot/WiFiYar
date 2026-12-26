@@ -35,3 +35,8 @@ def gateway_origin(cfg):
 
     authority = f"{host}:{port}" if port is not None else host
     return f"{scheme}://{authority}"
+
+
+def branch_scope(staff):
+    """Return the staff member's branch id; None denotes access across all branches."""
+    return staff["branch_id"]
