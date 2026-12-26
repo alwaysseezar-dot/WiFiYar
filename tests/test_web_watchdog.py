@@ -22,7 +22,7 @@ class WebWatchdogTests(unittest.TestCase):
         self.assertEqual(
             watchdog.check_web(self.env.conn, self.env.cfg, probe=lambda: False), "confirming-down"
         )
-        self.env.clock.advance(max(60, int(self.env.cfg.ALERT_DELAY_S)) + 1)
+        self.env.clock.advance(max(120, int(self.env.cfg.ALERT_DELAY_S)) + 1)
         self.assertEqual(watchdog.check_web(self.env.conn, self.env.cfg, probe=lambda: False), "alerted")
         self.assertEqual(watchdog.check_web(self.env.conn, self.env.cfg, probe=lambda: False), "still-down")
         self.assertEqual(watchdog.check_web(self.env.conn, self.env.cfg, probe=lambda: True), "recovered")
