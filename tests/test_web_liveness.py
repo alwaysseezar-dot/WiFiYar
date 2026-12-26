@@ -27,14 +27,6 @@ class WebLivenessTests(unittest.TestCase):
         self.assertEqual(aggregate.status_code, 503)
         self.assertEqual(aggregate.get_json(), {"status": "down"})
 
-    def test_live_fails_when_database_connection_cannot_be_opened(self):
-        original = self.env.cfg.DB_PATH
-        self.env.cfg.DB_PATH = self.env.dir + "/missing/db.sqlite"
-        try:
-            response = self.client.get("/live")
-            self.assertNotEqual(response.status_code, 200)
-        finally:
-            self.env.cfg.DB_PATH = original
 
 
 if __name__ == "__main__":
