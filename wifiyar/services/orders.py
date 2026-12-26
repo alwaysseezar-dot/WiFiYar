@@ -1,7 +1,7 @@
 """Orders = the single source of sales truth (online + cashier). Fulfilment is exactly-once via a compare-and-set on order status."""
 import hashlib, json, secrets
 from .. import util, audit, security
-from ..db import tx
+from ..db import tx, atomic
 from .. import rbac
 from . import credits, ledger, plans, events, shifts
 
@@ -42,6 +42,19 @@ def create_order(conn, cfg, *, channel, plan_id, account_id=None, quantity=1, ki
         raise OrderError("plan not available")
     if not plan["sell_online" if channel == "online" else "sell_cashier"]:
         raise OrderError("plan not sold on this channel")
+    if branch_id is None:
+        branch_id = plan["branch_id"]
+    account = (
+        conn.execute("SELECT branch_id FROM accounts WHERE id=?", (account_id,)).fetchone()
+        if account_id else None
+    )
+    if account_id and not account:
+        raise OrderError("account not found")
+    if account and account["branch_id"] is not None:
+        if branch_id is not None and account["branch_id"] != branch_id:
+            raise OrderError("account and plan belong to different branches")
+        if branch_id is None:
+            branch_id = account["branch_id"]
     if branch_id is not None and plan["branch_id"] not in (None, branch_id):
         raise OrderError("plan not available at this branch")
     list_total = plan["price"] * quantity
@@ -147,6 +160,7 @@ def _new_token(conn, cfg, o, snap, batch, delivered, price_each, redeem_days=Non
                 raise
     raise OrderError("token generation failed")
 
+@atomic
 def sell_at_cashier(
     conn,
     cfg,
@@ -169,6 +183,12 @@ def sell_at_cashier(
     if redeem_days is not None and kind != "token":
         raise OrderError("redeem_days applies to tokens only")
     branch = staff["branch_id"]
+    if account_id and branch is not None:
+        account = conn.execute(
+            "SELECT branch_id FROM accounts WHERE id=?", (account_id,)
+        ).fetchone()
+        if not account or account["branch_id"] not in (None, branch):
+            raise OrderError("customer is not available at this branch")
     o, created = create_order(conn, cfg, channel="cashier", plan_id=plan_id, account_id=account_id,
         quantity=quantity, kind=kind, payment_method=payment_method,
                               discount_code=discount_code, staff=staff, branch_id=branch,
@@ -181,28 +201,44 @@ def sell_at_cashier(
     return o, delivered, True
 
 # ---------------- tokens ----------------
+def refresh_token_brake(conn, cfg):
+    """Publish global token-guessing state and a recovery event when its fixed window rolls over."""
+    from .. import health
+    now = int(util.now().timestamp())
+    window_s = 600
+    window_start = now // window_s * window_s
+    row = conn.execute(
+        "SELECT count FROM rate_limits WHERE key='tkfail:all' AND window_start=?", (window_start,)
+    ).fetchone()
+    count = int(row["count"]) if row else 0
+    old = conn.execute("SELECT status FROM health_state WHERE component='token_guessing'").fetchone()
+    active = count >= cfg.TOKEN_GLOBAL_FAIL_MAX
+    status = "degraded" if active else "ok"
+    if active and (old is None or old["status"] != "degraded"):
+        audit.log(conn, "token.guessing_suspected", "token", None,
+                  {"failures_per_10_min": count, "action": cfg.TOKEN_GLOBAL_FAIL_ACTION})
+    elif not active and old is not None and old["status"] == "degraded":
+        audit.log(conn, "token.guessing_recovered", "token", None,
+                  {"window_seconds": window_s, "action": cfg.TOKEN_GLOBAL_FAIL_ACTION})
+    health.set_state(conn, "token_guessing", status,
+                     {"failures_in_window": count, "threshold": cfg.TOKEN_GLOBAL_FAIL_MAX,
+                      "action": cfg.TOKEN_GLOBAL_FAIL_ACTION, "window_seconds": window_s})
+    return {"status": status, "failures": count}
+
+
 def redeem_token(conn, cfg, code, account=None):
-    """Every way of entering a token code goes through here, so the guessing brake is applied once for all of them: after TOKEN_GLOBAL_FAIL_MAX failed
-    entries in 10 minutes (from all clients together, so rotating MAC addresses does not help) entry pauses until the window ends."""
-    if (
-        cfg.TOKEN_GLOBAL_FAIL_ACTION == "block"
-        and security.rate_blocked(conn, "tkfail:all", cfg.TOKEN_GLOBAL_FAIL_MAX, 600)
+    """Apply the global token guessing brake. Warn mode alerts but never pauses café-wide redemption."""
+    refresh_token_brake(conn, cfg)
+    if cfg.TOKEN_GLOBAL_FAIL_ACTION == "block" and security.rate_blocked(
+        conn, "tkfail:all", cfg.TOKEN_GLOBAL_FAIL_MAX, 600
     ):
         raise OrderError("busy")
     try:
         return _redeem_token(conn, cfg, code, account)
     except OrderError as e:
         if str(e) in ("invalid", "used", "expired", "revoked"):
-            was = security.rate_blocked(conn, "tkfail:all", cfg.TOKEN_GLOBAL_FAIL_MAX, 600)
-            security.rate_limit(conn, "tkfail:all", cfg.TOKEN_GLOBAL_FAIL_MAX, 600)
-            if not was and security.rate_blocked(conn, "tkfail:all", cfg.TOKEN_GLOBAL_FAIL_MAX, 600):        # logged once per window, when the limit is first reached
-                audit.log(
-                    conn,
-                    "token.guessing_suspected",
-                    "token",
-                    None,
-                    {"failures_per_10_min": cfg.TOKEN_GLOBAL_FAIL_MAX, "action": cfg.TOKEN_GLOBAL_FAIL_ACTION}
-                )
+            security.increment_rate_limit(conn, "tkfail:all", 600)
+            refresh_token_brake(conn, cfg)
         raise
 
 def _redeem_token(conn, cfg, code, account=None):
@@ -252,7 +288,10 @@ def revoke_token(conn, token_id, reason, staff=None):
     """Revoke a token that is still unused (audited); any other token is refused."""
     with tx(conn):
         t = conn.execute("SELECT * FROM tokens WHERE id=?", (token_id,)).fetchone()
-        if not t or t["status"] != "unused":
+        if (
+            not t or t["status"] != "unused"
+            or (staff and staff["branch_id"] is not None and t["branch_id"] != staff["branch_id"])
+        ):
             raise OrderError("only unused tokens can be revoked")
         conn.execute("UPDATE tokens SET status='revoked' WHERE id=?", (token_id,))
         audit.log(conn, "token.revoked", "token", token_id, {"reason": reason})
@@ -272,9 +311,12 @@ def pay_from_wallet(conn, cfg, account, *, plan_id, quantity=1, discount_code=No
     if not wallet.enabled(conn):
         raise OrderError("اعتبار پولی فعلاً فعال نیست.")
     with tx(conn):
-        order, created = create_order(conn, cfg, channel="online", plan_id=plan_id,
+        order, created = create_order(
+            conn, cfg, channel="online", plan_id=plan_id,
             account_id=account["id"], quantity=quantity, payment_method="gateway",
-                                      discount_code=discount_code, idem_scope=f"wallet:{account['id']}", idem_key=idem_key)
+            discount_code=discount_code, idem_scope=f"wallet:{account['id']}",
+            idem_key=idem_key, branch_id=account["branch_id"]
+        )
         # double tap / refresh: never charge twice
         if not created or order["status"] != "awaiting_payment":
             return order, None, False
@@ -287,7 +329,8 @@ def pay_from_wallet(conn, cfg, account, *, plan_id, quantity=1, discount_code=No
                     "spend_plan",
                     "order",
                     order["id"],
-                    note=order["public_id"]
+                    note=order["public_id"],
+                    branch_id=order["branch_id"]
                 )
             except wallet.WalletError as e:
                 raise OrderError(str(e))
@@ -303,6 +346,8 @@ def refund_order(conn, order_id, amount, reason, method, staff, revoke_credit=Tr
         o = conn.execute("SELECT * FROM orders WHERE id=?", (order_id,)).fetchone()
         if not o or o["status"] not in ("paid", "partially_refunded"):
             raise OrderError("order is not refundable")
+        if staff and staff["branch_id"] is not None and o["branch_id"] != staff["branch_id"]:
+            raise OrderError("order is not available at this branch")
         left = o["amount"] - o["refunded_amount"]
         if amount is None:
             amount = left
@@ -338,7 +383,10 @@ def refund_order(conn, order_id, amount, reason, method, staff, revoke_credit=Tr
             ledger.post_refund(conn, o, rid, amount, m)
         if m == "wallet" and o["account_id"]:
             from . import wallet
-            wallet.credit_refund(conn, o["account_id"], amount, "refund", rid, note=f"order {o['public_id']}")
+            wallet.credit_refund(
+                conn, o["account_id"], amount, "refund", rid,
+                note=f"order {o['public_id']}", branch_id=o["branch_id"]
+            )
         accts = set()
         if revoke_credit and total >= o["amount"]:   # credit is only revoked on a full refund
             for g in conn.execute(
@@ -392,6 +440,7 @@ def refund_order(conn, order_id, amount, reason, method, staff, revoke_credit=Tr
 
 ORDER_REFUND_METHODS = ("gateway", "cash", "pos", "transfer")        # the gateway panel, or handed over in person
 
+@atomic
 def refund_done(conn, refund_id, staff, method="gateway", cfg=None):
     """Record that a due refund of an internet sale was paid out with `method` and post it in the ledger;
     refuses an unknown method, a refund that is not due, and cash paid out without an open shift."""
@@ -400,6 +449,14 @@ def refund_done(conn, refund_id, staff, method="gateway", cfg=None):
     if staff:
         shifts.require_open(conn, cfg, staff, method, OrderError)
     with tx(conn):
+        rf = conn.execute("SELECT * FROM refunds WHERE id=?", (refund_id,)).fetchone()
+        if not rf or rf["status"] != "due":
+            raise OrderError("این برگشت وجه قبلاً انجام شده یا وجود ندارد.")
+        o = conn.execute("SELECT * FROM orders WHERE id=?", (rf["order_id"],)).fetchone()
+        if not o:
+            raise OrderError("سفارش بازپرداخت پیدا نشد.")
+        if staff and staff["branch_id"] is not None and o["branch_id"] != staff["branch_id"]:
+            raise OrderError("بازپرداخت متعلق به شعبهٔ دیگری است.")
         # compare-and-set on 'due': two people pressing the button cannot both pay it out
         n = conn.execute(
             "UPDATE refunds SET status='done',done_at=?,done_by=?,method=? WHERE id=? AND status='due'",
@@ -407,8 +464,6 @@ def refund_done(conn, refund_id, staff, method="gateway", cfg=None):
         ).rowcount
         if n != 1:
             raise OrderError("این برگشت وجه قبلاً انجام شده یا وجود ندارد.")
-        rf = conn.execute("SELECT * FROM refunds WHERE id=?", (refund_id,)).fetchone()
-        o = conn.execute("SELECT * FROM orders WHERE id=?", (rf["order_id"],)).fetchone()
         ledger.post_order_refund_done(conn, o, refund_id, rf["amount"], method)
         audit.log(
             conn,
@@ -473,6 +528,8 @@ def correct_sale(conn, cfg, order_id, reason, staff, new_plan_id=None):
         o = conn.execute("SELECT * FROM orders WHERE id=?", (order_id,)).fetchone()
         if not o or o["status"] != "paid":
             raise OrderError("این فروش قابل اصلاح نیست.")
+        if staff and staff["branch_id"] is not None and o["branch_id"] != staff["branch_id"]:
+            raise OrderError("این فروش متعلق به شعبهٔ دیگری است.")
         if not _may_correct(conn, staff, o):
             raise OrderError("فقط فروش خودتان در همین شیفت را می‌توانید اصلاح کنید؛ بقیه با مدیر است.")
         if not credit_is_unused(conn, o):

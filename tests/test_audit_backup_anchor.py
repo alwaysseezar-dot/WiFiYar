@@ -1,0 +1,51 @@
+"""Audit cursor is an optimization; full verification and backup-sidecar anchoring remain authoritative."""
+import json
+import os
+import tempfile
+import unittest
+from tests.support.env import Env
+from wifiyar import audit, backup, util
+
+
+class AuditBackupAnchor(unittest.TestCase):
+    def setUp(self):
+        self.e = Env()
+
+    def tearDown(self):
+        self.e.close()
+
+    def test_incremental_checkpoint_and_periodic_full_verification(self):
+        audit.log(self.e.conn, "test.one", "test", 1, {"ok": True})
+        last_id = self.e.conn.execute("SELECT MAX(id) FROM audit_log").fetchone()[0]
+        self.assertEqual(audit.verify_incremental(self.e.conn), (True, last_id))
+        audit.log(self.e.conn, "test.two", "test", 2, {"ok": True})
+        last_id = self.e.conn.execute("SELECT MAX(id) FROM audit_log").fetchone()[0]
+        self.assertEqual(audit.verify_incremental(self.e.conn), (True, last_id))
+        self.assertTrue(audit.full_verify_and_checkpoint(self.e.conn)[0])
+        # Simulate a DB administrator who can alter the schema and bypass application append-only triggers.
+        # The same-database cursor cannot detect rewrites before its checkpoint; full verification can.
+        self.e.conn.execute("DROP TRIGGER trg_audit_noupdate")
+        self.e.conn.execute("UPDATE audit_log SET action='tampered' WHERE id=1")
+        self.assertEqual(audit.verify_incremental(self.e.conn), (True, last_id))
+        self.assertFalse(audit.full_verify_and_checkpoint(self.e.conn)[0])
+
+    def test_backup_manifest_describes_the_exact_snapshot_and_is_copied_offsite(self):
+        audit.log(self.e.conn, "test.backup", "test", 1, {})
+        offsite = tempfile.mkdtemp(prefix="wy_offsite_")
+        self.e.cfg.BACKUP_COPY_DIR = offsite
+        info = backup.create(self.e.cfg, "manual", self.e.conn)
+        sidecar = os.path.join(self.e.cfg.BACKUP_DIR, info["filename"] + ".json")
+        with open(sidecar, encoding="utf-8") as fh:
+            manifest = json.load(fh)
+        self.assertEqual(manifest["sha256"], info["sha256"])
+        rows = self.e.conn.execute("SELECT id,row_hash FROM audit_log ORDER BY id").fetchall()
+        self.assertEqual(manifest["audit_snapshot"]["row_count"], len(rows))
+        self.assertEqual(manifest["audit_snapshot"]["first_id"], rows[0]["id"])
+        self.assertEqual(manifest["audit_snapshot"]["last_id"], rows[-1]["id"])
+        self.assertEqual(manifest["audit_snapshot"]["head_hash"], rows[-1]["row_hash"])
+        self.assertTrue(os.path.exists(os.path.join(offsite, info["filename"])))
+        self.assertTrue(os.path.exists(os.path.join(offsite, info["filename"] + ".json")))
+
+
+if __name__ == "__main__":
+    unittest.main()

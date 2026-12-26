@@ -1,0 +1,1 @@
+Build the source ZIP from the current optimization branch only. Include the updated TEST_EXECUTION_REPORT_FA.md and CHANGELOG_OPTIMIZATION_FA.md. Packaging is separate from tests; do not run any test suite. Requested source ref: optimization.

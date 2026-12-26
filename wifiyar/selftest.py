@@ -19,7 +19,8 @@ from .routeros.api import RouterOSError, RouterOSTrap
 TEST_PROFILE = "zz_selftest"
 TEST_USERS = ("zz_selftest_u1", "zz_selftest_u2", "zz_selftest_u3")
 ACTIVE_PREFIX = "zz_selftest"
-DOWN_KBPS, UP_KBPS = 2048, 1024             # the test profile's speed limit, so the speed check has a known target
+# the test profile's speed limit, so the speed check has a known target
+DOWN_KBPS, UP_KBPS = 2048, 1024
 TAGS = {"ok": "[ OK ]", "warn": "[WARN]", "fail": "[FAIL]", "skip": "[SKIP]", "info": "[INFO]"}
 SECTION_NAMES = {"0": "0. This PC and the installation", "1": "1. Router and network", "2": "2. Portal and customer login",
                  "3": "3. Connecting, limits and speed", "4": "4. Stability and failures"}
@@ -53,7 +54,8 @@ class Report:
                 f"\n        -> {hint}" if hint and status in ("fail", "warn") else ""
             )
         )
-        self.save()                                       # saved after EVERY step: a crash or a power-cycle never loses results
+        # saved after EVERY step: a crash or a power-cycle never loses results
+        self.save()
         return s
 
     def counts(self):
@@ -304,7 +306,8 @@ def sec0(ctx):
         from zoneinfo import ZoneInfo
         ZoneInfo(cfg.TIMEZONE)
         rep.add("tz", "Time-zone database", "ok", cfg.TIMEZONE, section=S)
-    except Exception as e:                                  # ZoneInfoNotFoundError / missing tzdata: no need to guess the exact type
+    # ZoneInfoNotFoundError / missing tzdata: no need to guess the exact type
+    except Exception as e:
         rep.add(
             "tz",
             "Time-zone database",
@@ -393,7 +396,7 @@ def _sec0_vps(ctx, host, port):
             "Without it the backups die with the server's disk.", S)
     st, d = security.check_key_fingerprint(ctx.conn, cfg.SECRET_KEY)
     rep.add("secret_key", "SECRET_KEY is the one used so far", "ok" if st == "ok" else "warn", str(d or "same key"),
-            "Restore the old key from the backup of .env, or tell customers their unused tokens must be reissued.", S)
+            "Restore the old key from the backup of .env; if the change was on purpose, tell customers their unused tokens must be reissued and run: python -m wifiyar.cli accept-key --yes", S)
 
 
 # ================================================================ 1. router + network
@@ -412,6 +415,276 @@ def _ssids(ctx):
                 if "ssid" in k.lower() and v:
                     found.add(v)
     return found
+
+def _is_hap_ax3(board):
+    """Identify the hAP ax³ without classifying other AX models as this specific target."""
+    value = re.sub(r"\s+", "", str(board or "")).lower()
+    return (
+        "hapax3" in value or "hapax³" in value or "hapax^3" in value
+        or "c53uig+5hpaxd2hpaxd" in value
+    )
+
+
+def _routeros_update_install(text):
+    """Find RouterOS package install/download or staged auto-package/reboot commands."""
+    value = str(text or "").lower().replace("\\", "/")
+    value = re.sub(r"\s+", " ", value)
+    package_action = re.search(
+        r"(?:/system\s+package\s+update\s+(?:install|download)|"
+        r"/system/package/update/(?:install|download)|"
+        r"system\s+package\s+update\s+(?:install|download)|"
+        r"system/package/update/(?:install|download))\b",
+        value
+    )
+    staged_package = (
+        re.search(r"\.auto\.npk\b", value)
+        and re.search(r"(?:/tool\s+fetch|/tool/fetch|/file\s+copy|/file/copy|dst-path|copy-from)", value)
+    )
+    return bool(package_action or staged_package)
+
+
+def _row_enabled(row):
+    """RouterOS print rows commonly expose disabled; absent means enabled."""
+    if str(row.get("disabled", "false")).lower() in ("true", "yes", "1"):
+        return False
+    return str(row.get("enabled", "true")).lower() not in ("false", "no", "0")
+
+
+def _read_optional_menu(ctx, path):
+    """Return (rows, unavailable, error); unsupported RouterOS menus are not read failures."""
+    rows, error = ctx.rows(path)
+    if rows is not None:
+        return rows, False, None
+    if re.search(r"(?i)(no such command|unknown command|bad command name)", str(error or "")):
+        return [], True, None
+    return None, False, error or "read failed"
+
+
+def _check_routeros_update_policy(ctx, res, files, files_error, section):
+    """Read-only policy checks. This function never checks for, downloads, installs or schedules updates."""
+    rep = ctx.rep
+    details, issues, unverified = [], [], []
+
+    # The channel only determines which builds are offered; it does not itself install updates.
+    update_rows, _, update_error = _read_optional_menu(ctx, "/system/package/update/print")
+    if update_rows:
+        update = update_rows[0]
+        channel = str(update.get("channel", "")).lower()
+        mode = str(update.get("mode", "")).lower()
+        certificate = str(update.get("check-certificate", "")).lower()
+        details.append(
+            f"channel={channel or '?'}; mode={mode or '?'}; check-certificate={certificate or '?'}"
+        )
+        missing = [name for name, value in (
+            ("channel", channel), ("mode", mode), ("check-certificate", certificate)
+        ) if not value]
+        wrong = []
+        if channel and channel != "stable":
+            wrong.append("channel is not stable")
+        if mode and mode != "https":
+            wrong.append("update transport is not HTTPS")
+        if certificate and certificate not in ("yes", "yes-with-crl"):
+            wrong.append("update certificate checking is disabled")
+        if wrong:
+            rep.add(
+                "ros_update_channel", "RouterOS update source is Stable with HTTPS verification", "warn",
+                "; ".join(wrong) + ("; missing: " + ", ".join(missing) if missing else ""),
+                "In Winbox: System > Packages > Check For Updates. Select Stable, HTTPS and certificate checking. "
+                "This selects the update source; it does not install updates.",
+                section
+            )
+        elif missing:
+            rep.add(
+                "ros_update_channel", "RouterOS update source is Stable with HTTPS verification", "warn",
+                "Could not verify: " + ", ".join(missing),
+                "Inspect /system/package/update/print in Winbox; the self-test will not change these settings.",
+                section
+            )
+        else:
+            rep.add(
+                "ros_update_channel", "RouterOS update source is Stable with HTTPS verification", "ok",
+                "; ".join(details), section=section
+            )
+    else:
+        rep.add(
+            "ros_update_channel", "RouterOS update source is Stable with HTTPS verification", "warn",
+            update_error or "update settings were not returned",
+            "Inspect System > Packages > Check For Updates and confirm channel=stable, mode=https, "
+            "check-certificate=yes. No update check or installation was started.",
+            section
+        )
+
+    # Resolve inline scripts and script names used by active schedulers/monitors. Never put
+    # source text in reports.
+    script_rows, _, script_error = _read_optional_menu(ctx, "/system/script/print")
+    if script_rows is None:
+        unverified.append("system scripts")
+        scripts = {}
+    else:
+        scripts = {
+            str(row.get("name", "")).lower(): str(row.get("source", ""))
+            for row in script_rows if row.get("name") and _row_enabled(row)
+        }
+
+    def sources_for(event, seen=None):
+        """Resolve an event and its nested script references without exposing source text in reports."""
+        source = str(event or "")
+        visited = set(seen or ())
+        found = [source]
+        for name, body in scripts.items():
+            if name and name not in visited and re.search(
+                r"(?i)(?<![a-z0-9_-])" + re.escape(name) + r"(?![a-z0-9_-])", source
+            ):
+                found.extend(sources_for(body, visited | {name}))
+        return found
+
+    schedulers, _, err = _read_optional_menu(ctx, "/system/scheduler/print")
+    if schedulers is None:
+        unverified.append("scheduler")
+    else:
+        for row in schedulers:
+            if _row_enabled(row):
+                event = row.get("on-event", "")
+                if any(_routeros_update_install(source) for source in sources_for(event)):
+                    issues.append("scheduler:" + str(row.get("name") or row.get(".id") or "unnamed"))
+
+    netwatch, _, err = _read_optional_menu(ctx, "/tool/netwatch/print")
+    if netwatch is None:
+        unverified.append("Netwatch")
+    else:
+        for row in netwatch:
+            if _row_enabled(row):
+                events = (row.get("up-script", ""), row.get("down-script", ""))
+                if any(_routeros_update_install(src) for event in events for src in sources_for(event)):
+                    issues.append(
+                        "netwatch:" + str(row.get("host") or row.get("name") or row.get(".id") or "unnamed")
+                    )
+
+    monitors, _, err = _read_optional_menu(ctx, "/tool/traffic-monitor/print")
+    if monitors is None:
+        unverified.append("traffic monitor")
+    else:
+        for row in monitors:
+            if _row_enabled(row) and any(
+                _routeros_update_install(src) for src in sources_for(row.get("on-event", ""))
+            ):
+                issues.append("traffic-monitor:" + str(row.get("name") or row.get(".id") or "unnamed"))
+
+    # CMR may be absent on an older release. If a client is enabled, its remote controller can
+    # influence upgrades; this router cannot prove what rules exist on that controller.
+    cmr_client, _, cmr_client_error = _read_optional_menu(ctx, "/cmr/client/print")
+    remote_cmr = bool(cmr_client and any(_row_enabled(row) for row in cmr_client))
+    if cmr_client is None:
+        unverified.append("CMR client")
+    cmr_rules, _, cmr_rules_error = _read_optional_menu(ctx, "/cmr/upgrade/print")
+    if cmr_rules is None:
+        unverified.append("CMR upgrade rules")
+    else:
+        for row in cmr_rules:
+            schedule = str(row.get("schedule-time", "")).strip().lower()
+            if _row_enabled(row) and schedule not in ("", "none", "never", "disabled", "no"):
+                issues.append("CMR upgrade rule:" + str(row.get("name") or row.get(".id") or "unnamed"))
+
+    cmr_jobs, _, cmr_jobs_error = _read_optional_menu(ctx, "/cmr/upgrade/job/print")
+    if cmr_jobs is None:
+        unverified.append("CMR upgrade jobs")
+    else:
+        active_job_states = (
+            "scheduled", "queued", "queued (busy)", "waiting devices", "waiting for devices", "version check", "processing"
+        )
+        for row in cmr_jobs:
+            state = str(row.get("state", "")).strip().lower()
+            if _row_enabled(row) and state in active_job_states:
+                issues.append("active CMR upgrade job:" + str(row.get("name") or row.get(".id") or state))
+
+    cmr_server, _, cmr_server_error = _read_optional_menu(ctx, "/cmr/print")
+    if cmr_server is None:
+        unverified.append("CMR server")
+    elif any(_row_enabled(row) for row in cmr_server) and not remote_cmr:
+        details.append("CMR server enabled (review management scope)")
+
+    if files is None:
+        unverified.append("router files")
+    else:
+        auto_packages = [
+            str(row.get("name") or row.get("filename") or "")
+            for row in files
+            if str(row.get("name") or row.get("filename") or "").lower().endswith(".auto.npk")
+        ]
+        if auto_packages:
+            issues.extend("auto package:" + name for name in auto_packages)
+
+    rb_settings, _, rb_settings_error = _read_optional_menu(
+        ctx, "/system/routerboard/settings/print"
+    )
+    if rb_settings is None:
+        unverified.append("RouterBOOT settings")
+    else:
+        for row in rb_settings:
+            value = str(row.get("auto-upgrade", "no")).lower()
+            if value in ("yes", "true", "1", "enabled"):
+                issues.append("RouterBOOT automatic firmware upgrade")
+
+    if issues:
+        status = "fail"
+        detail = "Automatic install mechanism(s) found: " + ", ".join(issues)
+        hint = (
+            "Do not rely on this router until the automatic upgrade mechanism has been reviewed and disabled. "
+            "Inspect the named Scheduler/Netwatch/traffic-monitor/CMR entries, remove only the unintended install action, "
+            "and delete any .auto.npk package after safely retaining it off-router if needed. "
+            "Also set RouterBOARD auto-upgrade=no. See docs/ROUTEROS_UPDATE_POLICY_FA.md."
+        )
+    elif unverified:
+        status = "warn"
+        detail = "Could not fully verify: " + ", ".join(sorted(set(unverified)))
+        hint = (
+            "Use a RouterOS administrator with read permission for the listed menus, then run the self-test again. "
+            "A WARN is not proof that automatic upgrades are disabled."
+        )
+    elif remote_cmr:
+        status = "warn"
+        detail = "CMR client is enabled; an external controller may manage upgrades outside this router's visible scheduler."
+        hint = "Review the CMR controller and its upgrade policy, or disable CMR client management if it is not required."
+    else:
+        status = "ok"
+        detail = (
+            "No recognised package-update automation or .auto.npk file found in the inspected local configuration; "
+            "RouterBOARD auto-upgrade is off. This static scan is a heuristic, not proof against dynamic scripts or external controllers."
+        )
+        hint = ""
+    rep.add(
+        "ros_auto_updates", "No recognised unattended RouterOS or RouterBOOT upgrade action found",
+        status, detail, hint, section
+    )
+
+    rb_rows, _, rb_error = _read_optional_menu(ctx, "/system/routerboard/print")
+    if rb_rows:
+        current = str(rb_rows[0].get("current-firmware", "")).strip()
+        available = str(rb_rows[0].get("upgrade-firmware", "")).strip()
+        if current and available:
+            same = current == available
+            rep.add(
+                "routerboot", "RouterBOOT firmware is current", "ok" if same else "warn",
+                f"current-firmware={current}; upgrade-firmware={available}",
+                "" if same else (
+                    "Review this only during a planned maintenance window. If the RouterOS update has completed and "
+                    "the vendor recommends it, run /system/routerboard/upgrade then reboot. Never run it from self-test."
+                ),
+                section
+            )
+        else:
+            rep.add(
+                "routerboot", "RouterBOOT firmware is current", "warn",
+                f"current-firmware={current or '?'}; upgrade-firmware={available or '?'}",
+                "Open System > RouterBOARD and inspect the firmware versions manually.", section
+            )
+    else:
+        rep.add(
+            "routerboot", "RouterBOOT firmware is current", "warn",
+            rb_error or "RouterBOARD firmware fields were not returned",
+            "Open System > RouterBOARD and inspect Current Firmware and Upgrade Firmware.", section
+        )
+
 
 def sec1(ctx):
     """Section 1: router readiness through the pre-flight checks (API, encryption, hotspot, rights, login,
@@ -438,17 +711,24 @@ def sec1(ctx):
         )
     res = ad.system_resource()
     v = _ver(res["version"])
-    rep.add(
-        "ros",
-        "RouterOS version",
-        "ok" if v and v >= (7, 13) else "info",
-        f"{res['version']} on {res['board']}, up {res['uptime_s']} s",
-        "" if v
-        and v >= (
-            7, 13
-        ) else "Older than 7.13: fine while the Wi-Fi checks below pass. Updating (System > Packages > Check For Updates) is still recommended.",
-        S
-    )
+    ax3 = _is_hap_ax3(res.get("board"))
+    ax3_ok = bool(v and v >= (7, 13))
+    ros_detail = f"{res['version']} on {res['board']}, up {res['uptime_s']} s"
+    if ax3:
+        ros_status = "ok" if ax3_ok else "fail"
+        ros_hint = "" if ax3_ok else (
+            "The current hAP ax³ Setup-Network wizard requires the /interface/wifi menu (RouterOS 7.13+). "
+            "Upgrade deliberately using docs/ROUTEROS_UPDATE_POLICY_FA.md; do not use a Testing/Development release."
+        )
+    else:
+        ros_status = "ok" if v and v >= (7, 13) else "info"
+        ros_hint = "" if v and v >= (7, 13) else (
+            "This router is below the hAP ax³ wizard baseline. Confirm support for this different model and its Wi-Fi package."
+        )
+    if re.search(r"(?i)(?:rc|beta|alpha|testing|development)", str(res.get("version") or "")):
+        ros_status = "fail"
+        ros_hint = "A prerelease/testing build is installed. Production policy requires a Stable release."
+    rep.add("ros", "RouterOS version and hAP ax³ provisioning baseline", ros_status, ros_detail, ros_hint, S)
     # bridges / ports
     br, e = ctx.rows("/interface/bridge/print")
     ports, e2 = ctx.rows("/interface/bridge/port/print")
@@ -484,6 +764,34 @@ def sec1(ctx):
         "Names still starting with MikroTik- mean the network script did not finish." if default else "",
         S
     )
+    if ax3:
+        wifi_rows, wifi_error = ctx.rows("/interface/wifi/print")
+        package_rows, package_error = ctx.rows("/system/package/print")
+        if wifi_rows is None or package_rows is None:
+            detail = "Wi-Fi interfaces: " + str(
+                wifi_error or "readable"
+            ) + "; packages: " + str(package_error or "readable")
+            status = "warn"
+            hint = "Check read permissions and confirm wifi-qcom plus both hAP ax³ radios are present in Winbox."
+        else:
+            wifi_ids = {
+                str(row.get("default-name") or row.get("name") or "").lower()
+                for row in wifi_rows
+            }
+            has_radios = {"wifi1", "wifi2"}.issubset(wifi_ids)
+            has_wifi_qcom = any(
+                str(row.get("name", "")).lower() == "wifi-qcom"
+                and _row_enabled(row)
+                for row in package_rows
+            )
+            if not has_wifi_qcom:
+                status, hint = "fail", "Install/enable the matching wifi-qcom package for this hAP ax³ and RouterOS build, then reboot and rerun self-test."
+            elif not wifi_rows or not has_radios:
+                status, hint = "fail", "The hAP ax³ Wi-Fi radios wifi1 and wifi2 were not both found. Check the Wi-Fi package and radio configuration."
+            else:
+                status, hint = "ok", ""
+            detail = f"wifi-qcom={'present' if has_wifi_qcom else 'missing'}; radio identifiers={sorted(wifi_ids)}"
+        rep.add("ax3_wifi", "hAP ax³ Wi-Fi package and radios are present", status, detail, hint, S)
     hs, e = ctx.rows("/ip/hotspot/print")
     mine = [h for h in hs or [] if h.get("name") == r["hotspot_server"]]
     rep.add("hs_iface", "Hotspot runs on bridge-guest and is enabled",
@@ -581,6 +889,7 @@ def sec1(ctx):
         S
     )
     files, e = ctx.rows("/file/print")
+    _check_routeros_update_policy(ctx, res, files, e, S)
     for name in ("hotspot/login.html", "hotspot/alogin.html"):
         f = next((x for x in files or [] if x.get("name") == name), None)
         if files is None:
@@ -646,7 +955,7 @@ def sec2(ctx):
         if ctx.vps and sid == "admin" and code == 200:
             # from the server itself the panel should be closed; open means the address list does not apply
             rep.add("http_admin", f"GET {path}", "warn", "HTTP 200: the panel answers this address",
-                    "Check ADMIN_ALLOW / the nginx allow list: only the cafe's fixed IP may open /admin.", S)
+                    "Check ADMIN_ALLOW / the nginx allow list: only localhost, the WireGuard network and an address guests cannot use may open /admin (never the cafe's own public IP).", S)
             continue
         rep.add(
             "http_" + sid,
@@ -1222,7 +1531,8 @@ def run(
     router = found[0]
     try:
         adapter = routers.build_adapter(cfg, router)
-    except Exception as e:                                # a wrong MASTER_KEY raises a crypto error whose type we do not want to guess
+    # a wrong MASTER_KEY raises a crypto error whose type we do not want to guess
+    except Exception as e:
         rep.add(
             "router_secret",
             "Cannot read the stored router password",

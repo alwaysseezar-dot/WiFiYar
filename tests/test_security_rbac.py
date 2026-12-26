@@ -261,37 +261,39 @@ class Hardening(unittest.TestCase):
             "token from another session is useless"
         )
 
-    def test_login_rate_limit_and_lockout(self):
+    def test_login_rate_limit_is_scoped_to_ip_and_username_pair(self):
         w = self.e.client()
-        for i in range(4):
-            self.assertEqual(
-                w.jpost("/api/v1/auth/login", {"username": "own", "password": "wrong" + str(i)}).status_code,
-                401
+
+        def attempt(ip, username, password):
+            token = w.c.get(
+                "/api/v1/csrf", environ_overrides={"REMOTE_ADDR": ip}
+            ).get_json()["data"]["csrf_token"]
+            return w.c.post(
+                "/api/v1/auth/login",
+                data=json.dumps({"username": username, "password": password}),
+                content_type="application/json",
+                headers={"X-CSRF-Token": token},
+                environ_overrides={"REMOTE_ADDR": ip}
             )
+
+        attacker_ip = "198.51.100.51"
+        for i in range(10):
+            self.assertEqual(attempt(attacker_ip, "own", f"wrong-{i}").status_code, 401)
         self.assertEqual(
-            w.jpost("/api/v1/auth/login", {"username": "own", "password": "wrong5"}).status_code, 401
+            attempt(attacker_ip, "own", "a-very-long-passphrase").status_code, 429,
+            "the same IP/username pair is throttled"
         )
         self.assertEqual(
-            w.jpost(
-                "/api/v1/auth/login", {"username": "own", "password": "a-very-long-passphrase"}
-            ).status_code,
-            401,
-            "locked out even with the right password"
+            attempt("198.51.100.52", "own", "a-very-long-passphrase").status_code, 200,
+            "a failed-login flood from another IP must not lock the staff account"
         )
-        self.e.clock.advance(6 * 60)
-        self.assertEqual(
-            w.jpost(
-                "/api/v1/auth/login", {"username": "own", "password": "a-very-long-passphrase"}
-            ).status_code,
-            200
-        )
+
         w2 = self.e.client()
         codes = [
-            w2.jpost(
-                "/api/v1/auth/login", {"username": "nobody", "password": "x"}
-            ).status_code for _ in range(12)
+            w2.jpost("/api/v1/auth/login", {"username": "nobody", "password": "x"}).status_code
+            for _ in range(12)
         ]
-        self.assertEqual(codes[-1], 429)
+        self.assertEqual(codes[-1], 429, "invented usernames receive the same pair-scoped throttle")
         self.assertIn(401, codes)
 
     def test_token_bruteforce_rate_limited(self):

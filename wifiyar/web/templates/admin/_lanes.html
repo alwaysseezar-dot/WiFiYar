@@ -1,0 +1,4 @@
+<div class="card lanes"><h2>امروز در یک نگاه</h2>
+{% for room, bars in lanes.items() %}<div class="lane"><b>{{ room }}</b><svg width="100%" height="34" role="img" aria-label="{{ room }}: {% for b in bars %}{{ b.label }}؛ {% endfor %}"><rect class="track" width="100%" height="34" rx="8"/>{% for b in bars %}<rect class="bar {{ b.status }}" x="{{ b.x }}%" width="{{ b.w }}%" y="3" height="28" rx="6"><title>{{ b.label }}</title></rect>{% endfor %}{% if now_x is not none %}<rect class="nowline" x="{{ now_x }}%" width="2" height="34"/>{% endif %}</svg><small class="mut">{% for b in bars %}<span>{{ b.label }}</span> {% endfor %}</small></div>
+{% else %}<p class="mut">امروز رزرو فعالی نیست.</p>{% endfor %}
+<p class="mut legend">تیره: حاضر · طلایی: تأییدشده · خط‌چین: منتظر تأیید · خط قرمز: الان</p></div>

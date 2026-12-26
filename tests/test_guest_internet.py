@@ -42,7 +42,7 @@ class TestFlow(Base):
     def test_door_and_plan_page(self):
         h = self.w.get("/portal/").get_data(as_text=True)
         self.assertIn('href="/portal/internet"', h)
-        self.assertIn("بدون ساخت حساب", h)
+        self.assertIn("فقط با شمارهٔ موبایل", h)
         p = self.w.get("/portal/internet")
         t = p.get_data(as_text=True)
         self.assertIn("یک ساعته", t)

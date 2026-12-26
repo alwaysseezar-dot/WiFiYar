@@ -4,7 +4,7 @@ import time
 from datetime import timedelta
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
-from wifiyar import util
+from wifiyar import settings, util
 
 TZ = ZoneInfo("Asia/Tehran")
 # Tables a test may fill. payments has no AUTOINCREMENT, so after a DELETE its next id is one an earlier test
@@ -25,10 +25,11 @@ class BrowserHelpers:
     # ---- state
     # -------------------------------------------------------------------------------------------------
     def reset_state(self):
-        """Every test starts from empty reservation, payment and ledger tables.
+        """Reset booking data and editable settings so browser tests cannot leak state into one another.
         The append-only ledger triggers are lifted only for this reset and put back exactly as they were: a stale ledger
         deposit would otherwise make fulfil() believe a re-used payment id was already booked and never confirm the booking."""
         c = self.e.conn
+        settings.set_many(c, {key: spec[0] for key, spec in settings.SPEC.items()}, who="browser-test-reset")
         for table in RESET_TABLES:
             c.execute(f"DELETE FROM {table}")
         triggers = c.execute(
@@ -73,12 +74,15 @@ class BrowserHelpers:
         return p
 
     def slot(self, code, hhmm):
-        i = (int(hhmm[:2]) - 8) * 2 + (1 if hhmm[3:] == "30" else 0)
-        return f'.slot[data-code="{code}"][data-i="{i}"]'
+        """Locate a slot by the displayed local time, independent of configurable opening hours."""
+        return f'.slot[data-code="{code}"][title^="{hhmm} ·"]'
 
     def pick(self, p, code, start, end_last_slot):
-        p.click(self.slot(code, start))
-        p.click(self.slot(code, end_last_slot))
+        for hhmm in (start, end_last_slot):    # centre it first: the sticky header and name column can lie over a cell
+            p.eval_on_selector(
+                self.slot(code, hhmm), "e => e.scrollIntoView({block: 'center', inline: 'center'})"
+            )
+            p.click(self.slot(code, hhmm))
 
     def open_booking_form(self, p, code="s6", start="18:00", end_last_slot="19:30"):
         """Pick the range and open the booking form (the modal)."""

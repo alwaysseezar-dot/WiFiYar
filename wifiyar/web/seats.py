@@ -38,8 +38,28 @@ def _view():
     return dict(active=rows, unpaid=un, methods=seats.PAY_METHODS)
 
 def _back():
-    """Redirect to the seats page."""
+    """Redirect to the seats page, or back to the settle page when that is where the form was sent from."""
+    sid = (request.view_args or {}).get("sid")
+    if sid and request.form.get("next") == "settle":
+        return redirect(url_for("seats.seats_settle", sid=sid))
     return redirect(url_for("seats.seats_page"))
+
+@bp.get("/seats/<int:sid>/settle")
+@staff_page("seats.manage")
+def seats_settle(sid):
+    """One session on one screen: register the exit, then record the money. Uses the same forms as the seats page."""
+    x = _mine(sid)
+    cfg = wy().cfg
+    amount, minutes = x["amount"] or 0, x["billed_minutes"] or 0
+    if x["status"] == "active":
+        amount, minutes = seats.estimate(g.conn, cfg, x, util.now())
+    # menu orders still open on this session are settled by the same payment, so they belong in the total
+    from ..services import food
+    menu = sum(o["amount"] for o in food.open_orders(g.conn, sid))
+    time_due = amount if x["status"] in ("active", "ended") else 0
+    room = g.conn.execute("SELECT name FROM resources WHERE id=?", (x["resource_id"],)).fetchone()
+    return render_template("admin/settle.html", x=x, room=room["name"], amount=amount, minutes=minutes, menu=menu, time_due=time_due,
+                           since=seats.local_hm(cfg, x["started_at"]), methods=seats.PAY_METHODS)
 
 @bp.get("/seats")
 @staff_page("seats.manage")
@@ -204,8 +224,11 @@ def seats_receipt(sid):
     cfg = wy().cfg
     steps = json.loads(s["breakdown"] or "[]")
     rates = sorted({(b["rate"], b.get("rule")) for b in steps}, key=lambda x: x[0])
+    orders = g.conn.execute(
+        "SELECT o.* FROM food_orders o JOIN seat_orders l ON l.order_id=o.id WHERE l.session_id=?", (sid,)).fetchall()
     return render_template(
         "admin/seat_receipt.html",
+        orders=orders,
         s=s,
         start=seats.local_hm(cfg, s["started_at"]),
         end=seats.local_hm(cfg, s["ended_at"]),

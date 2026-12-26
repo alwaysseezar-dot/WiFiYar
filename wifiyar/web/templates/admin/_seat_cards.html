@@ -2,7 +2,7 @@
 <h2>در کافه ({{ active|length }})</h2>
 <div class="seatgrid">{% for s, amount, minutes, start in active %}<div class="seatcard"><div class="qhead"><span class="qname">{{ s.name or 'مشتری' }}</span><span class="tag">{{ s.resource }}</span></div>
 <div class="seatclock"><span class="elapsed" data-start="{{ s.started_at }}">0:00</span><small>از ساعت {{ start }}{% if s.people > 1 %} · {{ s.people }} نفر{% endif %}</small></div>
-<div class="seatamt">تا الان: <b>{{ amount|money }}</b> {{ cfg.CURRENCY_LABEL }}{% if not minutes %} <small>(هنوز رایگان)</small>{% endif %}</div>{% if s.note %}<p class="qnote">📝 {{ s.note }}</p>{% endif %}
+<div class="seatamt est">تخمین تا الان: <b>{{ amount|money }}</b> {{ cfg.CURRENCY_LABEL }}{% if not minutes %} <small>(هنوز رایگان)</small>{% endif %}</div>{% if s.note %}<p class="qnote">📝 {{ s.note }}</p>{% endif %}
 <form method="post" action="/admin/seats/{{ s.id }}/stop" class="stopform">{{ csrf_field() }}<input name="ended" class="ltr small" placeholder="ساعت خروج (اختیاری) ۱۴:۳۰" maxlength="5" inputmode="numeric"><button class="ok">خروج و محاسبهٔ هزینه</button></form>
 <details class="fold"><summary>لغو (اشتباه ثبت شده)</summary><form method="post" action="/admin/seats/{{ s.id }}/cancel">{{ csrf_field() }}<input name="reason" maxlength="120" placeholder="علت" required><button class="danger">لغو</button></form></details></div>
 {% else %}<p class="mut">الان کسی ثبت نشده است.</p>{% endfor %}</div>

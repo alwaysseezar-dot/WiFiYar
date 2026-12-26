@@ -1,4 +1,4 @@
-{% extends "admin/base.html" %}{% block body %}<h1>قیمت‌گذاری شناور</h1>{# Peak and off-peak pricing rules per room or table. #}
+{% extends "admin/base.html" %}{% block body %}<h1>قیمت‌گذاری شناور</h1><p><a class="btn" href="/admin/pricing/hours">جدول ساعت به ساعت</a></p>{# Peak and off-peak pricing rules per room or table. #}
 <p class="hint">قیمت پایهٔ هر فضا در «اتاق‌ها و میزها» است. اینجا می‌گویید در چه روز و ساعتی قیمت تغییر کند. اگر چند قانون با هم جور شد، قانون مخصوص همان فضا و قانون دارای تاریخ مشخص جلوتر است. هر تغییر همین الان روی سایت و صندوق اعمال می‌شود.</p>
 <div class="card"><h2>قانون‌های فعلی</h2>{% for q, text in rules %}<div class="plan"><span class="{{ 'dim' if not q.active }}">{% if q.name %}<b>{{ q.name }}</b><br>{% endif %}{{ text }}</span>
 <span><a class="btn small ghost" href="/admin/pricing?edit={{ q.id }}#form">ویرایش</a> <form class="inline" method="post" action="/admin/pricing/{{ q.id }}/toggle">{{ csrf_field() }}<button class="small ghost">{{ 'غیرفعال' if q.active else 'فعال' }}</button></form>

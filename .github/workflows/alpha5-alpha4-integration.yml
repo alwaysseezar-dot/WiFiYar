@@ -1,0 +1,308 @@
+name: Alpha 5 portal + Alpha 4 seating integration
+
+on:
+  push:
+    branches:
+      - alpha_5_portal_plus_alpha4_seating
+    paths:
+      - .github/workflows/alpha5-alpha4-integration.yml
+      - .github/scripts/merge_alpha4_alpha5.py
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  integrate:
+    name: Build integrated Alpha 5 source on isolated branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      commit_sha: ${{ steps.commit.outputs.commit_sha }}
+    steps:
+      - name: Checkout integration branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch and verify the exact Alpha 4 and Alpha 5 archives from main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main --depth=1
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          import subprocess
+          import zipfile
+          import tempfile
+
+          archives = [
+              ("WiFiYar-alpha-4-seating-fixes.zip", "41b91ff348802f475d0f939b03ae02334d156a03"),
+              ("WiFiYar-alpha-5-portal.zip", "ce9d53cd2f6f5c3fc4829b578aff85ab1bb9d99e"),
+          ]
+          temp = Path(__import__("os").environ["RUNNER_TEMP"])
+          roots = {}
+          for filename, expected in archives:
+              data = subprocess.run(
+                  ["git", "show", f"origin/main:{filename}"],
+                  check=True, stdout=subprocess.PIPE
+              ).stdout
+              actual = hashlib.sha1(b"blob " + str(len(data)).encode() + bytes([0]) + data).hexdigest()
+              if actual != expected:
+                  raise SystemExit(f"Git blob integrity mismatch for {filename}: {actual}")
+              archive = temp / filename
+              archive.write_bytes(data)
+              extracted = temp / (filename.replace(".zip", "-extracted"))
+              extracted.mkdir()
+              with zipfile.ZipFile(archive) as zf:
+                  for info in zf.infolist():
+                      parts = Path(info.filename).parts
+                      if Path(info.filename).is_absolute() or ".." in parts:
+                          raise SystemExit(f"Unsafe path in {filename}: {info.filename}")
+                  zf.extractall(extracted)
+              project = extracted / "WiFiYar-alpha-4.0.1"
+              if not project.is_dir():
+                  raise SystemExit(f"Expected project root missing in {filename}")
+              roots[filename] = project
+              print(f"Verified {filename}: {len(data)} bytes; Git blob SHA {actual}")
+          (temp / "alpha4-project-path.txt").write_text(str(roots[archives[0][0]]), encoding="utf-8")
+          (temp / "alpha5-project-path.txt").write_text(str(roots[archives[1][0]]), encoding="utf-8")
+          PY
+
+      - name: Make Alpha 5 the clean working tree baseline
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          import shutil
+          temp = Path(os.environ["RUNNER_TEMP"])
+          source = Path((temp / "alpha5-project-path.txt").read_text(encoding="utf-8"))
+          repo = Path.cwd()
+          preserve = {".git", ".github", "WiFiYar-alpha-4-seating-fixes.zip", "WiFiYar-alpha-5-portal.zip"}
+          for item in list(repo.iterdir()):
+              if item.name in preserve:
+                  continue
+              if item.is_dir() and not item.is_symlink():
+                  shutil.rmtree(item)
+              else:
+                  item.unlink()
+          for item in source.iterdir():
+              if item.name == ".github":
+                  continue
+              target = repo / item.name
+              if item.is_dir() and not item.is_symlink():
+                  shutil.copytree(item, target, dirs_exist_ok=True)
+              else:
+                  shutil.copy2(item, target)
+          print("Replaced repository application tree with exact Alpha 5 project contents; preserved current GitHub workflows.")
+          PY
+
+      - name: Apply selective Alpha 4 reliability fixes to Alpha 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          python .github/scripts/merge_alpha4_alpha5.py \
+            --alpha4 "$(cat "$RUNNER_TEMP/alpha4-project-path.txt")" \
+            --alpha5 "$(cat "$RUNNER_TEMP/alpha5-project-path.txt")" \
+            --repo-root "$GITHUB_WORKSPACE"
+
+      - name: Review patch hygiene and commit integration
+        id: commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "feat: integrate Alpha 4 seating safety into Alpha 5 portal"
+          git fetch origin "${GITHUB_REF_NAME}"
+          git rebase "origin/${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  static-validation:
+    name: Static checks / Ubuntu 24.04 / Python 3.12
+    needs: integrate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout integrated commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.integrate.outputs.commit_sha }}
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - name: Install locked dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+      - name: Formatting, compilation, JavaScript and internal static checks
+        run: |
+          python tools/reflow.py --check
+          python -m compileall -q wifiyar tests tools
+          node --check site/pi-cafe-reservation/app.js
+          node --check site/pi-cafe-reservation/pie.js
+          python tools/check_code.py
+
+  linux-regression:
+    name: Full regression / Python ${{ matrix.python }}
+    needs: integrate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - name: Checkout integrated commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.integrate.outputs.commit_sha }}
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - name: Install locked dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+      - name: Run complete non-browser test suite
+        id: tests
+        run: python tools/run_tests.py -t 240 -j 4
+      - name: Upload per-file test logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: alpha5-alpha4-regression-py${{ matrix.python }}
+          path: /tmp/wifiyar-tests/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  browser-regression:
+    name: Browser regression / Chromium
+    needs: integrate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout integrated commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.integrate.outputs.commit_sha }}
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - name: Install project and browser dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Run all browser tests
+        run: python tools/run_tests.py --all browser -t 300 -j 2
+      - name: Upload browser test logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: alpha5-alpha4-browser-regression
+          path: /tmp/wifiyar-tests/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  windows-smoke:
+    name: Windows smoke tests
+    needs: integrate
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout integrated commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.integrate.outputs.commit_sha }}
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install locked dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+      - name: Compile and run Windows-compatible smoke suites
+        shell: pwsh
+        run: |
+          python -m compileall -q wifiyar tests tools
+          $env:PYTHONUTF8 = "1"
+          python -m unittest -v tests.test_code_style tests.test_db_connection tests.test_rate_limits_batch tests.test_reservation_occupancy tests.test_run_tests_tool tests.test_api_input_checks tests.test_windows_scripts tests.test_selftest_vps
+
+  security-and-release:
+    name: Dependency audit and release archive validation
+    needs: integrate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout integrated commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.integrate.outputs.commit_sha }}
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install audit tools and locked dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+          python -m pip install pip-audit bandit
+      - name: Audit locked third-party dependencies
+        run: pip-audit -r requirements-lock.txt
+      - name: Generate Bandit report for manual triage
+        if: always()
+        run: |
+          bandit -r wifiyar -ll -ii -x wifiyar/migrations -f json -o "$RUNNER_TEMP/bandit.json" || true
+          bandit -r wifiyar -ll -ii -x wifiyar/migrations || true
+      - name: Build and verify sanitized release archive
+        run: |
+          python tools/make_release.py --out "$RUNNER_TEMP/wifiyar-alpha5-alpha4-integrated.zip"
+          python tools/make_release.py --verify "$RUNNER_TEMP/wifiyar-alpha5-alpha4-integrated.zip"
+          python - <<'PY'
+          from pathlib import Path
+          import zipfile, os
+          path = Path(os.environ["RUNNER_TEMP"]) / "wifiyar-alpha5-alpha4-integrated.zip"
+          with zipfile.ZipFile(path) as z:
+              names = z.namelist()
+          assert not any(n.endswith("/.dev_secret_key") or "/.dev_secret_key" in n for n in names)
+          print(f"Release ZIP contains {len(names)} files and excludes local development secrets.")
+          PY
+      - name: Upload sanitized release and security report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: alpha5-alpha4-integrated-release-candidate
+          path: |
+            ${{ runner.temp }}/wifiyar-alpha5-alpha4-integrated.zip
+            ${{ runner.temp }}/bandit.json
+          if-no-files-found: warn
+          retention-days: 14
+
+# Re-run integration workflow after applying the reviewed patch-script corrections.

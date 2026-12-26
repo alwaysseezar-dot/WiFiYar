@@ -3,6 +3,7 @@ so the existing router row has to be updated in place (same id) instead of faili
 import os, unittest
 from tests.support.web import WebEnv
 from wifiyar import routers, secrets_store
+from wifiyar.routeros.api import RouterOSConnectionError
 
 class TestRouterUpdate(unittest.TestCase):
     def setUp(self):
@@ -43,6 +44,53 @@ class TestRouterUpdate(unittest.TestCase):
             routers.update_router_connection(
                 self.e.conn, self.e.cfg, "nope", host="1.2.3.4", username="u", password="p"
             )
+
+    def test_production_rejects_plain_router_on_create_update_and_adapter_build(self):
+        self.e.cfg.PRODUCTION = True
+        existing = self.e.conn.execute("SELECT * FROM routers WHERE id=?", (self.e.router_id,)).fetchone()
+        with self.assertRaisesRegex(RouterOSConnectionError, "TLS"):
+            routers.build_adapter(self.e.cfg, existing)
+        with self.assertRaisesRegex(ValueError, "TLS"):
+            routers.update_router_connection(
+                self.e.conn, self.e.cfg, "r1", host="192.168.88.2", username="api",
+                password="new-password", use_tls=False
+            )
+        before = self.e.conn.execute("SELECT COUNT(*) n FROM routers").fetchone()["n"]
+        with self.assertRaisesRegex(ValueError, "TLS"):
+            routers.create_router(
+                self.e.conn, self.e.cfg, branch_id=self.bid, code="plain-prod", name="plain",
+                host="192.168.88.3", username="api", password="secret", use_tls=False
+            )
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) n FROM routers").fetchone()["n"], before)
+
+    def test_production_requires_certificate_validation_or_a_pin(self):
+        self.e.cfg.PRODUCTION = True
+        with self.assertRaisesRegex(ValueError, "certificate"):
+            routers.create_router(
+                self.e.conn, self.e.cfg, branch_id=self.bid, code="unverified", name="unverified",
+                host="192.168.88.3", username="api", password="secret",
+                use_tls=True, tls_verify=False
+            )
+        rid = routers.create_router(
+            self.e.conn, self.e.cfg, branch_id=self.bid, code="pinned", name="pinned",
+            host="192.168.88.4", username="api", password="secret",
+            use_tls=True, tls_verify=False, tls_fingerprint="ab" * 32
+        )
+        self.assertEqual(
+            self.e.conn.execute("SELECT tls_verify FROM routers WHERE id=?", (rid,)).fetchone()["tls_verify"],
+            0
+        )
+        with self.assertRaisesRegex(ValueError, "certificate"):
+            routers.update_router_connection(
+                self.e.conn, self.e.cfg, "pinned", host="192.168.88.5", username="api",
+                password="new-secret", use_tls=True, tls_verify=False
+            )
+        routers.update_router_connection(
+            self.e.conn, self.e.cfg, "pinned", host="192.168.88.5", username="api",
+            password="new-secret", use_tls=True, tls_verify=False, tls_fingerprint="cd" * 32
+        )
+        row = self.e.conn.execute("SELECT * FROM routers WHERE code='pinned'").fetchone()
+        self.assertEqual((row["tls_verify"], row["tls_fingerprint"]), (0, "cd" * 32))
 
     def test_cli_has_update_flag_and_wizard_uses_it(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

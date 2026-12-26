@@ -26,16 +26,19 @@ def _ctx_router():
         "SELECT * FROM routers WHERE code=? AND enabled=1", (code,)
     ).fetchone() if code else None
 
-def _limited(key, rate, ident=None):
-    """NAT-safe throttling. In a café every customer may reach the portal through the SAME source IP, so the strict budget is per device (MAC from the
-    hotspot redirect) and per identifier (phone), while the per-IP budget is only a generous flood ceiling (30x)."""
+def _limited(key, rate, ident=None, include_ip=True, device_only=False):
+    """NAT-safe throttling. Authentication can omit the shared-IP ceiling and use the
+    anonymous device cookie when a hotspot MAC is unavailable. Other portal actions retain
+    the existing generous per-IP ceiling.
+    """
     n, w = rate
-    who = g.portal.get("mac") or client_ip()
-    if not security.rate_limit(g.conn, f"{key}:c:{who}", n, w):
-        return True
-    if ident and not security.rate_limit(g.conn, f"{key}:i:{ident}", n, w):
-        return True
-    return not security.rate_limit(g.conn, f"{key}:ip:{client_ip()}", n * 30, w)
+    who = g.portal.get("mac") or (g.device if device_only else client_ip())
+    checks = [(f"{key}:c:{who}", n, w)]
+    if ident:
+        checks.append((f"{key}:i:{ident}", n, w))
+    if include_ip:
+        checks.append((f"{key}:ip:{client_ip()}", n * 30, w))
+    return not security.rate_limits(g.conn, checks)
 
 def _login_allow(router):
     """{host or host:port} the hotspot login form of THIS router may be posted to: the router's own host, its configured login origins, and the global list."""
@@ -91,24 +94,31 @@ def entry(code):
     mac = util.norm_mac(request.args.get("mac", ""))
     # every hit may write a session row: strict per device, generous per address (a whole café shares one
     # public IP)
-    if (
-        not security.rate_limit(g.conn, f"en:m:{mac or client_ip()}", 60, 600)
-        or not security.rate_limit(g.conn, f"en:ip:{client_ip()}", 1800, 600)
-    ):
-        abort(429)
     ip = request.args.get("ip", "")
     ctx = {"router": code, "mac": mac, "ip": ip if len(ip) < 46 else "",
         "login_url": _hotspot_login_url(request.args.get("link-login-only"), r),
            "orig": _http_url(request.args.get("link-orig")), "at": util.iso()}
     cfg = wy().cfg
-    if g.portal_sess and g.cust_token:
-        # the hotspot redirects the browser again: still the same sign-in
-        if g.customer and (g.portal or {}).get("via"):
-            ctx["via"] = g.portal["via"]
-        security.update_session(g.conn, g.cust_token, data=ctx)
-    else:
-        # nobody is signed in yet: this row only carries the hotspot context, so it lives hours, not days
-        set_session("customer", None, cfg.PORTAL_ANON_SESSION_HOURS * 3600, ctx)
+    with tx(g.conn):
+        allowed = security.rate_limits(
+            g.conn,
+            (
+                (f"en:m:{mac or client_ip()}", 60, 600),
+                (f"en:ip:{client_ip()}", 1800, 600),
+            ),
+        )
+        if allowed:
+            if g.portal_sess and g.cust_token:
+                # the hotspot redirects the browser again: still the same sign-in
+                if g.customer and (g.portal or {}).get("via"):
+                    ctx["via"] = g.portal["via"]
+                security.update_session(g.conn, g.cust_token, data=ctx)
+            else:
+                # nobody is signed in yet: this row only carries the hotspot context, so it lives hours, not
+                # days
+                set_session("customer", None, cfg.PORTAL_ANON_SESSION_HOURS * 3600, ctx)
+    if not allowed:
+        abort(429)
     g.portal = ctx
     if g.customer:
         # Returning customer with a valid login cookie: connect without any click. Trust comes from the secret
@@ -158,19 +168,25 @@ def reservation_login():
     so an unpaid request or an old code never opens an account. The internet itself still depends on the booking's reserved hours."""
     cfg = wy().cfg
     phone = util.norm_phone(request.form.get("phone", ""))
-    if _limited("rl", cfg.LOGIN_RATE, phone[:20]):
+    if _limited("rl", cfg.LOGIN_RATE, include_ip=False, device_only=True):
+        abort(429)
+    blocked, delay = security.login_throttle(g.conn, cfg, client_ip(), phone, "reservation")
+    if blocked:
         abort(429)
     code = (request.form.get("code", "") or "").strip()[:40]
     row = g.conn.execute("""SELECT a.* FROM reservations r JOIN accounts a ON a.id=r.account_id WHERE r.public_id=? AND a.phone=? AND a.status='active'
                             AND r.status IN ('confirmed','checked_in') AND r.ends_at>?""", (code, phone, util.iso())).fetchone() if phone and code else None
     if not row:
-        audit.log(
-            g.conn,
-            "customer.login_failed",
-            "account",
-            None,
-            {"reason": "reservation_code", "phone": phone[:20]}
-        )
+        security.login_failed(g.conn, cfg, client_ip(), phone, "reservation")
+        security.login_delay(delay)
+        if security.login_audit_allowed(g.conn, cfg, client_ip(), "reservation"):
+            audit.log(
+                g.conn,
+                "customer.login_failed",
+                "account",
+                None,
+                {"reason": "reservation_code", "identifier_ref": security.login_audit_ref(cfg, phone, "reservation")}
+            )
         flash("شماره یا کد رزرو درست نیست، یا رزرو هنوز قطعی نشده/تمام شده است.", "error")
         return redirect(url_for("portal.home"))
     _login_ok(row, "reservation")
@@ -183,26 +199,27 @@ def reservation_login():
 def login():
     """Phone and password sign-in; rate-limited per phone."""
     cfg = wy().cfg
-    if _limited("cl", cfg.LOGIN_RATE, util.norm_phone(request.form.get("phone", ""))[:20]):
+    phone = util.norm_phone(request.form.get("phone", ""))
+    if _limited("cl", cfg.LOGIN_RATE, include_ip=False, device_only=True):
+        abort(429)
+    blocked, delay = security.login_throttle(g.conn, cfg, client_ip(), phone, "customer")
+    if blocked:
         abort(429)
     st, acc = accounts.customer_login(
-        g.conn, cfg, request.form.get("phone", ""), request.form.get("password", "")
+        g.conn, cfg, phone, request.form.get("password", "")
     )
     if st != "ok":
-        audit.log(
-            g.conn,
-            "customer.login_failed",
-            "account",
-            None,
-            {"reason": st, "phone": util.norm_phone(request.form.get("phone", ""))[:20]}
-        )
-        flash(
-            {
-                "locked": "ورود موقتاً محدود شده است؛ چند دقیقه بعد تلاش کنید.",
-                "suspended": "حساب شما مسدود است."
-            }.get(st, "شماره یا رمز عبور نادرست است."),
-            "error"
-        )
+        security.login_failed(g.conn, cfg, client_ip(), phone, "customer")
+        security.login_delay(delay)
+        if security.login_audit_allowed(g.conn, cfg, client_ip(), "customer"):
+            audit.log(
+                g.conn,
+                "customer.login_failed",
+                "account",
+                None,
+                {"reason": "invalid_credentials", "identifier_ref": security.login_audit_ref(cfg, phone, "customer")}
+            )
+        flash("شماره یا رمز عبور نادرست است.", "error")
         return redirect(url_for("portal.home"))
     _login_ok(acc, "password")
     if acc["pw_reset_pending"]:
@@ -329,6 +346,7 @@ def account():
                            tab_due=tab_svc.balance(g.conn, a["id"]),
                            can_withdraw=withdrawals.withdrawable(g.conn, a["id"]),
                            open_withdrawal=withdrawals.open_request(g.conn, a["id"]),
+                           wd_recent=withdrawals.recent(g.conn, a["id"]), wd_fa=withdrawals.STATUS_FA,
                            wal_min=settings_mod.get(g.conn, "wallet_min_topup"),
                            online_enabled=bool(wy().gateway), has_ctx=bool(r and mac), mac=mac,
                            online=online, net=_net_state(), idem=uuid.uuid4().hex,
@@ -465,7 +483,8 @@ def change_password():
         abort(429)
     try:
         accounts.change_customer_password(
-            g.conn, wy().cfg, g.customer["id"], request.form.get("old", ""), request.form.get("new", "")
+            g.conn, wy().cfg, g.customer["id"], request.form.get("old", ""), request.form.get("new", ""),
+            keep_session_token=g.cust_token
         )
         flash("رمز عبور تغییر کرد.", "success")
     except accounts.AccountError as e:
@@ -595,7 +614,7 @@ def internet_buy(plan_id):
             max_age=guest_svc.CLAIM_HOURS * 3600,
             httponly=True,
             samesite="Lax",
-            secure=request.is_secure,
+            secure=cfg.COOKIE_SECURE,
             path="/portal"
         )
     return resp

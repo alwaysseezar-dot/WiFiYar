@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
 """Load test: N virtual phones use the captive portal at the same time (open the page, register, open the account
-page, connect, poll the connection state). Every phone has its own cookies, MAC address and phone number, but all of
+page, connect, poll the connection state) and the public reservation website API (config and the day grid). Every phone has its own cookies, MAC address and phone number, but all of
 them come from ONE address, like the cafe's customers do.
 
   python tools/load_test.py https://test.example.org --devices 50 --router r1 --yes-this-is-a-test-server
 
 It CREATES customers on the target, so it refuses to run without the flag: use a test server, never the live one.
 Criteria (R-107): no 5xx at all, 95% of requests under 2 seconds. Answers 429 are counted apart: they mean a
-per-address limit was hit by phones that share one address, which is a finding, not noise."""
+per-address limit was hit by phones that share one address, which is a finding, not noise - and for the reservation
+website steps (site_*) a 429 FAILS the run (R-001: the page refreshes every 30 s, so it is never rare). Those two quick
+steps are judged apart and are not mixed into the 2-second p95, so they cannot make the portal look faster."""
 import argparse, re, statistics, sys, threading, time, uuid
+from datetime import date, timedelta
 
 import requests
 
 CSRF = re.compile(r'name="csrf_token" value="([0-9a-f]+)"')
-STEPS = ("entry", "home", "register", "account", "connect", "net_state")
+SITE_STEPS = ("site_config", "site_day")
+STEPS = ("entry", "home", "register", "account", "connect", "net_state") + SITE_STEPS
 
 
 def _csrf(html):
@@ -33,6 +37,7 @@ class Device(threading.Thread):
             number >> 8 & 255, number & 255, int(run_id[:2], 16), int(run_id[2:4], 16), int(run_id[4:6], 16))
         self.phone = "0912%07d" % (int(run_id[:5], 16) % 10 ** 4 * 1000 + number)
         self.s = requests.Session()
+        self.day = (date.today() + timedelta(days=1)).isoformat()
 
     def step(self, name, method, path, **kw):
         """Run one request, record its status and time, and return the response (None on a network error)."""
@@ -62,6 +67,8 @@ class Device(threading.Thread):
             if acc is not None and acc.status_code == 200:
                 self.step("connect", "POST", "/portal/connect", data={"csrf_token": _csrf(acc.text)})
                 self.step("net_state", "GET", "/portal/net-state")
+            self.step("site_config", "GET", "/api/v1/public/config")
+            self.step("site_day", "GET", "/api/v1/public/day", params={"date": self.day})
             time.sleep(self.think)
 
 
@@ -83,14 +90,18 @@ def run(base, devices=50, rounds=2, router="r1", think=0.2):
 
 
 def judge(out):
-    """Summarise per step and decide: (lines, exit_code). Exit 0 only with no 5xx / network error and p95 < 2 s."""
-    lines, bad, limited, secs = [], 0, 0, []
+    """Summarise per step and decide: (lines, exit_code). Exit 0 only with no 5xx / network error, portal p95 < 2 s and no
+    429 on the reservation website steps."""
+    lines, bad, limited, secs, site_limited = [], 0, 0, [], 0
     for s in STEPS:
         rows = out[s]
         if not rows:
             continue
         t = sorted(x[1] for x in rows)
-        secs += t
+        if s not in SITE_STEPS:
+            secs += t
+        else:
+            site_limited += sum(1 for x in rows if x[0] == 429)
         five = sum(1 for x in rows if x[0] == 0 or x[0] >= 500)
         lim = sum(1 for x in rows if x[0] == 429)
         bad, limited = bad + five, limited + lim
@@ -100,11 +111,15 @@ def judge(out):
         )
     secs.sort()
     p95_all = secs[min(len(secs) - 1, int(len(secs) * 0.95))] if secs else 0
-    ok = bad == 0 and p95_all < 2.0
+    ok = bad == 0 and p95_all < 2.0 and site_limited == 0
     lines.append(f"all        5xx/err={bad} 429={limited} p95={p95_all:.2f}s in {out['_seconds']:.0f}s -> "
                  + ("PASS" if ok else "FAIL"))
     if limited:
         lines.append("note: 429 answers mean a per-address limit stopped phones that share one address.")
+    if site_limited:
+        lines.append(
+            f"FAIL: {site_limited} answers 429 on the reservation website steps (phones sharing one address are refused)."
+        )
     return lines, 0 if ok else 1
 
 

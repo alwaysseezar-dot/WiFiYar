@@ -22,6 +22,9 @@ def free_port():
     s.close()
     return p
 
+# The panel shows Persian digits; compare amounts and clocks in Latin digits.
+LATIN_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")
+
 @unittest.skipUnless(HAVE, "Playwright/Chromium not available")
 class TestPortalPagesInBrowser(unittest.TestCase):
     @classmethod
@@ -162,7 +165,7 @@ class TestPortalPagesInBrowser(unittest.TestCase):
         p = self.page
         p.goto(f"{self.base}/payment/callback/zarinpal?Authority={a}&Status=OK")
         p.wait_for_selector("#ticket")
-        self.assertEqual(p.inner_text("#tnum"), "1")
+        self.assertEqual(p.inner_text("#tnum"), "۱")
         self.assertIn("علی", p.inner_text("#tname"))
         self.assertIn("ثبت شد", p.inner_text("#tstatus"))
         food.advance(self.e.conn, fo["id"], "preparing", self.srow("cash"))
@@ -254,17 +257,17 @@ class TestPortalPagesInBrowser(unittest.TestCase):
         p = self.page
         p.goto(f"{self.base}/admin/seats")
         p.wait_for_selector("#seats-wrap")
-        self.assertIn("الان کسی ثبت نشده", p.inner_text("#seat-cards"))
+        self.assertIn("الان کسی ثبت نشده", p.inner_text("#seat-cards").translate(LATIN_DIGITS))
         p.select_option('select[name="resource"]', str(self.seat))
         p.fill('input[name="people"]', "2")
         p.fill('form[action="/admin/seats/start"] input[name="name"]', "مریم")
         p.click("text=ثبت ورود")
         p.wait_for_selector(".seatcard:has-text('مریم')")
-        first = p.inner_text(".seatcard .elapsed")
+        first = p.inner_text(".seatcard .elapsed").translate(LATIN_DIGITS)
         p.wait_for_timeout(2300)
-        self.assertNotEqual(first, p.inner_text(".seatcard .elapsed"), "the clock ticks every second")
-        self.assertIn("هنوز رایگان", p.inner_text(".seatcard"))
-        self.assertIn("2 نفر", p.inner_text(".seatcard").replace("۲", "2"))
+        self.assertNotEqual(first, p.inner_text(".seatcard .elapsed").translate(LATIN_DIGITS), "the clock ticks every second")
+        self.assertIn("هنوز رایگان", p.inner_text(".seatcard").translate(LATIN_DIGITS))
+        self.assertIn("2 نفر", p.inner_text(".seatcard").translate(LATIN_DIGITS).replace("۲", "2"))
         from datetime import timedelta
         self.e.conn.execute(
             "UPDATE seat_sessions SET started_at=?", (util.iso(util.now() - timedelta(minutes=50)),)
@@ -273,7 +276,7 @@ class TestPortalPagesInBrowser(unittest.TestCase):
         p.wait_for_selector(".seatcard:has-text('مریم')")
         p.click("text=خروج و محاسبهٔ هزینه")
         p.wait_for_selector(".seatcard.due")
-        due = p.inner_text(".seatcard.due")
+        due = p.inner_text(".seatcard.due").translate(LATIN_DIGITS)
         self.assertIn("80,000", due)
         self.assertIn("60 دقیقه", due.replace("۶۰", "60"))
         s = self.e.conn.execute("SELECT * FROM seat_sessions").fetchone()
@@ -282,7 +285,7 @@ class TestPortalPagesInBrowser(unittest.TestCase):
             p.click(".seatcard.due >> text=رسید")
         rec = pg.value
         rec.wait_for_load_state()
-        self.assertIn("80,000", rec.inner_text("body"))
+        self.assertIn("80,000", rec.inner_text("body").translate(LATIN_DIGITS))
         rec.close()
         p.click(".seatcard.due >> text=ثبت پرداخت")
         self.until(
@@ -299,12 +302,12 @@ class TestPortalPagesInBrowser(unittest.TestCase):
             f"{self.base}/portal/r/r1?mac={MAC}&ip={IP}&link-login-only=http://10.5.0.1/login&link-orig=http://example.com/"
         )
         p.goto(f"{self.base}/portal/")
-        self.assertIn("خرید اینترنت", p.inner_text("body"))
+        self.assertIn("اینترنت می‌خوای؟", p.inner_text("body"))
         p.click('a[href="/portal/internet"]')
         p.wait_for_selector("#gform")
         p.fill('input[name="phone"]', "09121234567")
         # POST -> 303 -> bank is allowed by form-action
-        p.locator("button", has_text="20").first.click()
+        p.locator("button", has_text="۲۰").first.click()
         a = self.bank()
         self.assertEqual(self.e.conn.execute("SELECT kind,status FROM orders").fetchone()["kind"], "token")
         self.e.gw.pay(a)

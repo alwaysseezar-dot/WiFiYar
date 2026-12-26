@@ -136,11 +136,15 @@ def run_checks(conn, cfg, internet=True):
         "degraded" if stuck else "ok",
         {"stuck_verifications": stuck, "gateway": cfg.PAYMENT_GATEWAY or "not_configured"}
     )
-    review = conn.execute("SELECT COUNT(*) n FROM payments WHERE needs_review=1").fetchone()["n"]
+    from .payments.common import QUIET_START_SQL, UNKNOWN_INITIATION      # imported here: health is loaded very early
+    quiet = (UNKNOWN_INITIATION, UNKNOWN_INITIATION)                          # lost-response starts are not manager work (see QUIET_START_SQL)
+    review = conn.execute(
+        f"SELECT COUNT(*) n FROM payments WHERE needs_review=1 AND NOT {QUIET_START_SQL}", quiet
+    ).fetchone()["n"]
     # waiting in the queue for 24 h (not: the payment itself is old)
     old_review = conn.execute(
-        "SELECT COUNT(*) n FROM payments WHERE needs_review=1 AND COALESCE(review_since,updated_at)<?",
-        (util.iso(now - timedelta(hours=24)),)
+        f"SELECT COUNT(*) n FROM payments WHERE needs_review=1 AND NOT {QUIET_START_SQL} AND COALESCE(review_since,updated_at)<?",
+        (*quiet, util.iso(now - timedelta(hours=24)))
     ).fetchone()["n"]
     set_state(
         conn,

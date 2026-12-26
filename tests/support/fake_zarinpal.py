@@ -12,6 +12,8 @@ class FakeZarinpal:
         self.verify_http_failures = 0
         self.verify_errors = []
         self.request_http_failures = 0
+        self.unverified_http_failures = 0
+        self.unverified_calls = 0
         self.verify_calls = 0
         self.log = []
         outer = self
@@ -31,6 +33,8 @@ class FakeZarinpal:
                     outer.log.append((self.path, body))
                     if self.path.endswith("request.json"):
                         return self._send(*outer._request(body))
+                    if self.path.endswith("unVerified.json"):
+                        return self._send(*outer._unverified(body))
                     if self.path.endswith("verify.json"):
                         return self._send(*outer._verify(body))
                 self._send(404, {})
@@ -88,6 +92,25 @@ class FakeZarinpal:
         return 200, {
             "data": {
                 "code": 100, "message": "Paid", "ref_id": t["ref"], "card_pan": "603799******1234", "fee": 100
+            },
+            "errors": []
+        }
+    def _unverified(self, b):
+        self.unverified_calls += 1
+        if self.unverified_http_failures:
+            self.unverified_http_failures -= 1
+            return 503, {}
+        if b.get("merchant_id") != self.merchant:
+            return self._err(-9, "merchant invalid")
+        return 200, {
+            "data": {
+                "code": 100,
+                "message": "Success",
+                "authorities": [
+                    {"authority": a, "amount": t["amount"], "callback_url": t["callback"], "referer": "", "date": ""}
+                    for a, t in self.txs.items()
+                    if t["paid"] and not t["verified"]
+                ]
             },
             "errors": []
         }

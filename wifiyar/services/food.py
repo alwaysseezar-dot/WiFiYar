@@ -5,7 +5,7 @@ import json, re
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 from .. import util, audit, settings
-from ..db import tx
+from ..db import tx, atomic
 from . import ledger, events, shifts
 
 class FoodError(ValueError):
@@ -80,7 +80,30 @@ def create(conn, cfg, *, name, items, note="", account_id=None, branch_id=None, 
     if not name:
         raise FoodError("نام را وارد کنید تا سفارش با همان نام تحویل داده شود.")
     note = _clean(note, 120)
-    lines, total, n_items = _lines(conn, items)
+    lines, total, n_items = _lines(conn, items, branch_id=branch_id)
+    selected_ids = [line["menu_id"] for line in lines]
+    selected_branches = {
+        row["branch_id"] for row in conn.execute(
+            "SELECT DISTINCT branch_id FROM menu_items WHERE id IN (%s)" %
+            ",".join("?" for _ in selected_ids), selected_ids
+        ).fetchall() if row["branch_id"] is not None
+    }
+    if branch_id is None:
+        if len(selected_branches) > 1:
+            raise FoodError("اقلام سفارش متعلق به شعبه‌های متفاوت هستند.")
+        branch_id = next(iter(selected_branches), None)
+    if account_id:
+        account = conn.execute(
+            "SELECT branch_id FROM accounts WHERE id=?", (account_id,)
+        ).fetchone()
+        if not account:
+            raise FoodError("حساب مشتری پیدا نشد.")
+        if (
+            branch_id is not None and account["branch_id"] not in (None, branch_id)
+        ):
+            raise FoodError("مشتری و سفارش متعلق به شعبه‌های متفاوت هستند.")
+        if branch_id is None:
+            branch_id = account["branch_id"]
     if total < cfg.MIN_ONLINE_AMOUNT:
         raise FoodError(f"حداقل مبلغ سفارش آنلاین {cfg.MIN_ONLINE_AMOUNT:,} {cfg.CURRENCY_LABEL} است.")
     return _insert(
@@ -95,8 +118,9 @@ def create(conn, cfg, *, name, items, note="", account_id=None, branch_id=None, 
         idem_key=idem_key
     )
 
-def _lines(conn, items):
-    """Price comes from OUR menu at this moment. Returns (lines, total, number_of_items)."""
+def _lines(conn, items, branch_id=None):
+    """Price menu items and reject any item outside the requested branch."""
+
     want = {}
     for it in items or []:
         try:
@@ -117,6 +141,8 @@ def _lines(conn, items):
         m = conn.execute("SELECT * FROM menu_items WHERE id=? AND active=1", (mid,)).fetchone()
         if not m:
             raise FoodError("یکی از اقلام دیگر در منو نیست؛ صفحه را تازه کنید.")
+        if branch_id is not None and m["branch_id"] not in (None, branch_id):
+            raise FoodError("یکی از اقلام متعلق به شعبهٔ دیگری است.")
         if m["sold_out"]:
             raise FoodError(f"«{m['name']}» تمام شده است.")
         lines.append({"menu_id": m["id"], "name": m["name"], "price": m["price"], "qty": q})
@@ -158,6 +184,39 @@ def _insert(
         )
     return conn.execute("SELECT * FROM food_orders WHERE id=?", (cur.lastrowid,)).fetchone(), True
 
+def serve_open(conn, cfg, fo):
+    """Send a seated customer's order to the queue now; the money is taken at exit (settle_open)."""
+    day = _local(cfg).date().isoformat()
+    num = conn.execute(
+        "SELECT COALESCE(MAX(number),0)+1 n FROM food_orders WHERE day=?", (day,)
+    ).fetchone()["n"]
+    conn.execute("UPDATE food_orders SET status='paid',paid_at=?,day=?,number=? WHERE id=?",
+                 (util.iso(), day, num, fo["id"]))
+
+
+def open_orders(conn, session_id):
+    """Orders of a seat session that are still to be paid."""
+    return conn.execute(
+        "SELECT o.* FROM food_orders o JOIN seat_orders l ON l.order_id=o.id "
+        "WHERE l.session_id=? AND o.paid_with IS NULL AND o.status<>'cancelled'", (session_id,)).fetchall()
+
+
+def settle_open(conn, cfg, session_id, method, staff):
+    """Take the money of a session's open orders, into the cash shift of the person taking it."""
+    with tx(conn):
+        orders = open_orders(conn, session_id)
+        if orders and method not in COUNTER_METHODS:
+            raise FoodError("این نشست سفارش باز دارد؛ نقدی، کارت‌خوان یا کارت‌به‌کارت را انتخاب کنید.")
+        if orders:
+            shifts.require_open(conn, cfg, staff, method, FoodError)
+        for fo in orders:
+            conn.execute("UPDATE food_orders SET paid_with=?,paid_at=?,sold_by=? WHERE id=?",
+                         (method, util.iso(), staff["id"], fo["id"]))
+            ledger.post_food_counter_sale(
+                conn, conn.execute("SELECT * FROM food_orders WHERE id=?", (fo["id"],)).fetchone(), method)
+
+
+@atomic
 def create_counter(conn, cfg, *, name, items, note="", method, staff, idem_key=None):
     """An order taken and PAID at the counter (cash / card reader / transfer). It joins the same queue and the same daily numbering at once; the money
     belongs to the cash shift of the person who took it."""
@@ -166,7 +225,7 @@ def create_counter(conn, cfg, *, name, items, note="", method, staff, idem_key=N
     shifts.require_open(conn, cfg, staff, method, FoodError)
     name = _clean(name, 30) or "مشتری"
     note = _clean(note, 120)
-    lines, total, n_items = _lines(conn, items)
+    lines, total, n_items = _lines(conn, items, branch_id=staff["branch_id"])
     with tx(conn):
         fo, created = _insert(
             conn,
@@ -205,7 +264,8 @@ def pay_with_wallet(conn, cfg, fo):
                 "spend_food",
                 "food_order",
                 fo["id"],
-                note=fo["public_id"]
+                note=fo["public_id"],
+                branch_id=fo["branch_id"]
             )
         except wallet.WalletError as e:
             raise FoodError(str(e))
@@ -264,7 +324,10 @@ def advance(conn, fid, to, staff):
     moved it already)."""
     with tx(conn):
         fo = conn.execute("SELECT * FROM food_orders WHERE id=?", (fid,)).fetchone()
-        if not fo:
+        if not fo or (
+            staff and staff["branch_id"] is not None
+            and fo["branch_id"] != staff["branch_id"]
+        ):
             raise FoodError("سفارش پیدا نشد.")
         if to not in TRANSITIONS.get(fo["status"], ()):
             raise FoodError(
@@ -284,12 +347,19 @@ def cancel(conn, cfg, fid, staff, reason):
         raise FoodError("علت لغو را بنویسید.")
     with tx(conn):
         fo = conn.execute("SELECT * FROM food_orders WHERE id=?", (fid,)).fetchone()
-        if not fo or fo["status"] not in OPEN_STATES:
+        if (
+            not fo or fo["status"] not in OPEN_STATES
+            or (staff and staff["branch_id"] is not None and fo["branch_id"] != staff["branch_id"])
+        ):
             raise FoodError("فقط سفارش‌های پرداخت‌شده و تحویل‌نشده قابل لغو هستند.")
         conn.execute(
             "UPDATE food_orders SET status='cancelled',cancelled_at=?,cancel_reason=?,staff_id=? WHERE id=?",
             (util.iso(), reason, staff["id"], fid)
         )
+        if fo["paid_with"] is None and conn.execute(
+                "SELECT 1 FROM seat_orders WHERE order_id=?", (fid,)).fetchone():
+            audit.log(conn, "food.cancelled", "food_order", fid, {"reason": reason, "unpaid": True})
+            return None
         rid = conn.execute(
             "INSERT INTO food_refunds(food_order_id,amount,reason,created_at) VALUES(?,?,?,?)",
             (fid, fo["amount"], reason, util.iso())
@@ -316,6 +386,7 @@ def cancel(conn, cfg, fid, staff, reason):
         )
     return rid
 
+@atomic
 def refund_done(conn, rid, staff, method, cfg=None):
     """Record an owed café refund as paid with `method`; one already recorded is refused, and 'wallet' puts
     the money back on the customer's credit."""
@@ -327,12 +398,18 @@ def refund_done(conn, rid, staff, method, cfg=None):
         if not r or r["status"] != "due":
             raise FoodError("این برگشت وجه قبلاً ثبت شده یا وجود ندارد.")
         fo = conn.execute("SELECT * FROM food_orders WHERE id=?", (r["food_order_id"],)).fetchone()
+        if (
+            not fo
+            or (staff and staff["branch_id"] is not None and fo["branch_id"] != staff["branch_id"])
+        ):
+            raise FoodError("سفارش یا بازپرداخت پیدا نشد.")
         if method == "wallet":                                              # an order paid with credit (or by a known customer) goes back to the credit
             if not fo["account_id"]:
                 raise FoodError("این سفارش حساب مشتری ندارد؛ برگشت وجه را نقد یا کارتی بدهید.")
             from . import wallet
             wallet.credit_refund(
-                conn, fo["account_id"], r["amount"], "food_refund", rid, note=f"order {fo['public_id']}"
+                conn, fo["account_id"], r["amount"], "food_refund", rid,
+                note=f"order {fo['public_id']}", branch_id=fo["branch_id"]
             )
         conn.execute(
             "UPDATE food_refunds SET status='done',method=?,done_at=?,done_by=? WHERE id=?",
@@ -342,8 +419,14 @@ def refund_done(conn, rid, staff, method, cfg=None):
         audit.log(conn, "food.refund_done", "food_order", fo["id"], {"amount": r["amount"], "method": method})
 
 def set_sold_out(conn, mid, sold_out, staff):
-    """Switch a menu item's sold-out flag (audited); an unknown item changes nothing."""
+    """Switch a menu item's sold-out flag (audited); branch staff may change only their branch items."""
     with tx(conn):
+        item = conn.execute("SELECT branch_id FROM menu_items WHERE id=?", (mid,)).fetchone()
+        if (
+            not item
+            or (staff and staff["branch_id"] is not None and item["branch_id"] != staff["branch_id"])
+        ):
+            return False
         n = conn.execute(
             "UPDATE menu_items SET sold_out=?,updated_at=? WHERE id=?",
             (1 if sold_out else 0, util.iso(), mid)
@@ -358,19 +441,39 @@ def set_sold_out(conn, mid, sold_out, staff):
             )
     return bool(n)
 
-def queue(conn):
-    """Paid orders waiting in the café queue (paid, preparing, ready), oldest payment first."""
-    return conn.execute(
-        "SELECT * FROM food_orders WHERE status IN ('paid','preparing','ready') ORDER BY paid_at,id"
-    ).fetchall()
-def recent(conn, limit=15):
-    """The latest delivered or cancelled orders."""
-    return conn.execute(
-        "SELECT * FROM food_orders WHERE status IN ('delivered','cancelled') ORDER BY COALESCE(delivered_at,cancelled_at) DESC LIMIT ?",
-        (limit,)
-    ).fetchall()
-def refunds_due(conn):
-    """Refunds still owed, with their order details."""
-    return conn.execute(
-        "SELECT r.*,f.number,f.name,f.public_id,f.account_id,f.paid_with FROM food_refunds r JOIN food_orders f ON f.id=r.food_order_id WHERE r.status='due' ORDER BY r.id"
-    ).fetchall()
+# a seated customer's order goes to the kitchen with status 'paid' before any money is taken: screens must say
+# so
+UNPAID = ("(food_orders.paid_with IS NULL AND EXISTS(SELECT 1 FROM seat_orders l WHERE l.order_id=food_orders.id))"
+          " AS unpaid")
+
+def queue(conn, branch_id=None):
+    """Orders waiting in the café queue (paid, or to be paid at exit), optionally limited to one branch."""
+    sql = f"SELECT *,{UNPAID} FROM food_orders WHERE status IN ('paid','preparing','ready')"
+    params = []
+    if branch_id is not None:
+        sql += " AND branch_id=?"
+        params.append(branch_id)
+    return conn.execute(sql + " ORDER BY paid_at,id", params).fetchall()
+
+def recent(conn, limit=15, branch_id=None):
+    """Latest delivered or cancelled orders, optionally limited to one branch."""
+    sql = f"SELECT *,{UNPAID} FROM food_orders WHERE status IN ('delivered','cancelled')"
+    params = []
+    if branch_id is not None:
+        sql += " AND branch_id=?"
+        params.append(branch_id)
+    sql += " ORDER BY COALESCE(delivered_at,cancelled_at) DESC LIMIT ?"
+    params.append(limit)
+    return conn.execute(sql, params).fetchall()
+
+def refunds_due(conn, branch_id=None):
+    """Refunds still owed, optionally restricted to one branch."""
+    sql = (
+        "SELECT r.*,f.number,f.name,f.public_id,f.account_id,f.paid_with "
+        "FROM food_refunds r JOIN food_orders f ON f.id=r.food_order_id WHERE r.status='due'"
+    )
+    params = []
+    if branch_id is not None:
+        sql += " AND f.branch_id=?"
+        params.append(branch_id)
+    return conn.execute(sql + " ORDER BY r.id", params).fetchall()
