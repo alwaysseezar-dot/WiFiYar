@@ -104,8 +104,8 @@
 
 **وضعیت PR و مبنا**
 - PR [#19](https://github.com/alwaysseezar-dot/WiFiYar/pull/19) به `main` باز است و هنوز ادغام نشده؛ کار Android جداست.
-- پس از ادغام PR مستنداتی #26، head فعلی `main` برابر `ddbc128143434e51f608a6db82a835612c952f70` است.
-- شاخهٔ PR #19 در آخرین مقایسه ۱ commit از `main` عقب و ۱۶ commit جلو بود؛ پیش از merge باید branch با main همگام و تغییرات هم‌پوشان roadmap بازبینی شوند.
+- پس از ادغام PR #26، head شاخهٔ `main` برابر `ddbc128143434e51f608a6db82a835612c952f70` شد؛ PR #27 نیز وضعیت Alpha 8 roadmap را اصلاح کرد. head فعلی `main`: `232540dbd13ff1627ce6c43a04b3d7730cd8251e`.
+- آخرین مقایسهٔ شاخهٔ PR #19 با `main` نشان می‌دهد branch واگراست: ۱۶ commit جلو و ۲ commit عقب است (۱۶ ahead / ۲ behind). پیش از merge باید branch با main همگام و تغییرات هم‌پوشان roadmap بازبینی شوند.
 - head شاخهٔ PR #19 که آخرین CI روی آن اجرا شد: `6c6ecb1d211fa3e51dbdb998c0564c4e1b9145d2`.
 - آخرین commit محصول/تست: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`؛ تغییرات بعدی مستنداتی‌اند.
 
