@@ -22,7 +22,6 @@ env:
   ROUTEROS_CHR_VERSION: "7.25.3"
   QUICKCHR_VERSION: "0.10.0"
   CHR_PORT_BASE: "18000"
-  QUICKCHR_DATA_DIR: ${{ runner.temp }}/wifiyar-quickchr
 
 jobs:
   # Push events can be created while this workflow is introduced on a feature
