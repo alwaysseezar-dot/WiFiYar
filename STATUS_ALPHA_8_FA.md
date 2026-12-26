@@ -5,7 +5,7 @@
 ## شاخه، مبنا و وضعیت PR
 - شاخهٔ کاری: `alpha_8_operational_reliability_release-2026-12-26`.
 - مبنای یکپارچه‌سازی: شاخهٔ محافظت‌شدهٔ `main`، در زمان همگام‌سازی PR #19 با SHA `c81c82b4871e04d9a4f1f3933b08df3a94a66af7`.
-- head فعلی PR #19 طبق metadata GitHub: `00abf40ba4ff15e3b87652e9a37b304f910d9fea`؛ آخرین commit محصول/تست‌های Alpha 8: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf` (تغییرات بعدی فقط مستنداتی‌اند).
+- آخرین head مستنداتی که سه check مربوط به PR روی آن موفق شدند: `00abf40ba4ff15e3b87652e9a37b304f910d9fea`؛ آخرین commit محصول/تست‌های Alpha 8: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`. head جاری PR #19 را از metadata خود GitHub بخوانید؛ ممکن است commitهای مستنداتی بعدی داشته باشد.
 - PR #19: https://github.com/alwaysseezar-dot/WiFiYar/pull/19 — باز، قابل ادغام، هنوز ادغام‌نشده؛ مقصد `main` است.
 - این شاخه هنوز release نیست؛ tag، GitHub Release، deployment یا تغییر live router/payment انجام نشده است.
 
@@ -20,9 +20,9 @@
 - workflow عملیاتی Alpha 8 به PRهای مقصد `main` متصل شده؛ اجرای تکراری push روی feature branch حذف شده و تغییرات صرفاً browser-test نیز workflow را فعال می‌کنند.
 - پوشش responsive در ۳۲۰، ۳۶۰ و ۱۴۴۰ پیکسل برای Worker warning و POS shortcuts؛ seating sounds نیز در همین سه اندازه آزموده می‌شود.
 
-## اعتبارسنجی روی head فعلی PR
+## آخرین اعتبارسنجی کامل موفق
 - head فعلی PR: `00abf40ba4ff15e3b87652e9a37b304f910d9fea`; آخرین commit محصول/تست: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`؛ تغییرات میان این دو فقط مستنداتی‌اند.
-- Alpha 8 operational checks، run `52019653070` روی head فعلی PR: موفق.
+- Alpha 8 operational checks، run `52019653070` روی head مستنداتی `00abf40...`: موفق.
 - focused self-test/recovery، run `52019653137`: موفق؛ branch guard، run `52019653079`: موفق.
 - ۱۰۰ تست هدفمند Python: موفق.
 - ۷ تست style/module-reference: موفق.
