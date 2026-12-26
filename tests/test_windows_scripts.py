@@ -64,7 +64,17 @@ class TestScriptStructure(unittest.TestCase):
                 l.strip() for l in read(f).splitlines() if len(l.strip()) >= 40
                 and not l.strip().startswith("#")
             ]
-            dups = [l[:70] for l, c in collections.Counter(lines).items() if c > 1]
+            repeated = [l for l, c in collections.Counter(lines).items() if c > 1]
+            if os.path.basename(f) == "install-server.sh":
+                # The portal and optional cafe-site TLS virtual hosts intentionally share one certificate.
+                shared_tls = {
+                    "ssl_certificate /etc/letsencrypt/live/$PORTAL/fullchain.pem;",
+                    "ssl_certificate_key /etc/letsencrypt/live/$PORTAL/privkey.pem;",
+                    "include /etc/letsencrypt/options-ssl-nginx.conf;",
+                    "ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;",
+                }
+                repeated = [line for line in repeated if line not in shared_tls]
+            dups = [line[:70] for line in repeated]
             self.assertEqual(dups, [], f"{os.path.basename(f)} has repeated lines")
 
     def test_powershell_is_ascii_and_balanced(self):
