@@ -66,3 +66,7 @@ sudo bash deploy/setup-wireguard.sh
 - `pip` به PyPI نرسید: متغیر `PIP_INDEX_URL` را روی یک میرور بگذارید و دوباره اجرا کنید.
 - بعد از `--add-router` پاسخی نیامد: پورت UDP 51820 باید در همهٔ فایروال‌ها (ufw و پنل VPS) باز باشد و کلید عمومی سرور و آدرس endpoint در روتر درست باشد (`/interface wireguard peers print`).
 - لاگ‌ها: `journalctl -u wifiyar-web -n 50` و `journalctl -u wifiyar-worker -n 50`.
+
+## هشدار از کار افتادن Worker
+نصب‌کننده `wifiyar-watchdog.timer` را فعال می‌کند. بررسی: `systemctl list-timers wifiyar-watchdog.timer` و `journalctl -u wifiyar-watchdog -n 5`.
+خروجی `no-channel` یعنی کانال هشدار (ALERT_TELEGRAM_TOKEN و ALERT_TELEGRAM_CHAT_ID، یا ALERT_WEBHOOK_URL) تنظیم نشده است.

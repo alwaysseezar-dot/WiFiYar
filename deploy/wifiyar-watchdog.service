@@ -1,0 +1,26 @@
+[Unit]
+Description=WifiYar watchdog (alerts when the worker stops)
+After=network.target
+[Service]
+Type=oneshot
+User=wifiyar
+WorkingDirectory=/opt/wifiyar
+EnvironmentFile=/etc/wifiyar/wifiyar.env
+ExecStart=/opt/wifiyar/venv/bin/python -m wifiyar.cli watchdog
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/wifiyar
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+SystemCallArchitectures=native

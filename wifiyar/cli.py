@@ -27,6 +27,7 @@ def main(argv=None):
     sub.add_parser("check")
     sub.add_parser("verify-audit")
     sub.add_parser("worker")
+    sub.add_parser("watchdog")
     s = sub.add_parser("init")
     s.add_argument("--branch-code", default="main")
     s.add_argument("--branch-name", default="Main")
@@ -105,6 +106,10 @@ def main(argv=None):
         from .worker import run_forever
         from .web import build_gateway
         sys.exit(run_forever(cfg, build_gateway(cfg)) or 0)
+    if a.cmd == "watchdog":
+        from . import watchdog  # no migration here: this only reads the heartbeat and keeps one flag
+        print(watchdog.check(db.connect(cfg.DB_PATH), cfg))
+        return
     c = _conn(cfg)
     if a.cmd == "migrate":
         print("schema version", db.schema_version(c))

@@ -214,9 +214,11 @@ create_owner() {
 }
 
 install_services() {
-  cp "$SRC_DIR/deploy/wifiyar-web.service" "$SRC_DIR/deploy/wifiyar-worker.service" /etc/systemd/system/
+  cp "$SRC_DIR/deploy/wifiyar-web.service" "$SRC_DIR/deploy/wifiyar-worker.service" \
+    "$SRC_DIR/deploy/wifiyar-watchdog.service" "$SRC_DIR/deploy/wifiyar-watchdog.timer" /etc/systemd/system/
   systemctl daemon-reload
   systemctl enable wifiyar-web wifiyar-worker
+  systemctl enable --now wifiyar-watchdog.timer
   systemctl restart wifiyar-web wifiyar-worker
 }
 

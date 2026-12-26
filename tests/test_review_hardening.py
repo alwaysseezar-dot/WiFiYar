@@ -36,7 +36,9 @@ class TestDeployFiles(unittest.TestCase):
                 s.replace("\\$request", "$request").split("log_format", 1)[1].split(";", 1)[0] + " "
             )
     def test_systemd_units_are_hardened(self):
-        for rel in ("deploy/wifiyar-web.service", "deploy/wifiyar-worker.service"):
+        for rel in (
+            "deploy/wifiyar-web.service", "deploy/wifiyar-worker.service", "deploy/wifiyar-watchdog.service"
+        ):
             s = read(rel)
             for k in (
                 "NoNewPrivileges=true",

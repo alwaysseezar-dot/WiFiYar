@@ -189,6 +189,18 @@ class TestPortalPagesInBrowser(unittest.TestCase):
         day.select_option("")
         self.assertEqual(field.input_value(), "")
 
+    def test_persian_digits_leave_paths_alone_and_reach_dropdowns(self):
+        self.staff("mgr")
+        p = self.page
+        p.goto(f"{self.base}/admin/pos")
+        p.evaluate("""() => {
+            document.body.insertAdjacentHTML('beforeend',
+              '<p id="t1">هر 24 ساعت در «/var/lib/wy9/bk/» و BACKUP_COPY_DIR=/mnt/disk2</p>' +
+              '<select id="t2"><option value="a">40,000 تومان</option><option>12</option></select>');
+        }""")
+        self.assertEqual(p.inner_text("#t1"), "هر ۲۴ ساعت در «/var/lib/wy9/bk/» و BACKUP_COPY_DIR=/mnt/disk2")
+        self.assertEqual(p.locator("#t2 option").all_text_contents(), ["۴۰,۰۰۰ تومان", "12"])  # no value: the text is sent
+
     def test_order_page_cart_bank_redirect_and_live_status(self):
         p = self.page
         p.goto(f"{self.base}/order")
