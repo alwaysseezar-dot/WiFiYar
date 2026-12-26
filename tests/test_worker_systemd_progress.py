@@ -37,6 +37,19 @@ class WorkerSystemdProgressTests(unittest.TestCase):
         self.assertEqual(after, before)
         notify.assert_called_once_with("WATCHDOG=1")
 
+    def test_sidecar_progress_keeps_health_current_without_sqlite_heartbeat(self):
+        self.env.worker._progress("before_long_operation")
+        self.env.clock.advance(health.WORKER_STALE_MIN_S + 1)
+        self.env.worker._progress("inside_long_sqlite_operation", persist=False)
+        _, components = health.overall(self.env.conn, self.env.cfg)
+        self.assertEqual(components["worker"]["status"], "ok")
+
+    def test_worker_becomes_stale_when_database_and_sidecar_progress_stop(self):
+        self.env.worker._progress("last_step")
+        self.env.clock.advance(health.WORKER_STALE_MIN_S + 1)
+        _, components = health.overall(self.env.conn, self.env.cfg)
+        self.assertEqual(components["worker"]["status"], "down")
+
     def test_worker_does_not_feed_watchdog_when_heartbeat_write_fails(self):
         with mock.patch("wifiyar.worker.health.heartbeat", side_effect=RuntimeError("database unavailable")):
             with mock.patch("wifiyar.worker.systemd_notify.notify") as notify:
