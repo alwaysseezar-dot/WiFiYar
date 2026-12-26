@@ -147,6 +147,8 @@ def verify(path, progress=None):
     """Open a backup read-only and run integrity/foreign-key checks; optionally report SQLite VM progress."""
     try:
         c = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        if progress:
+            c.set_progress_handler(lambda: (_progress(progress), 0)[1], 100000)
         try:
             r = c.execute("PRAGMA integrity_check").fetchone()[0]
             if r != "ok":
