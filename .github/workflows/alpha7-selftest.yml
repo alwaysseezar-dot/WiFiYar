@@ -93,6 +93,10 @@ on:
       - "windows/Run-SelfTest.ps1"
   workflow_dispatch:
 
+concurrency:
+  group: alpha7-recovery-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
