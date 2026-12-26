@@ -14,6 +14,7 @@ WorkingDirectory=/opt/wifiyar
 EnvironmentFile=/etc/wifiyar/wifiyar.env
 ExecStart=/opt/wifiyar/venv/bin/python -m wifiyar.web_supervisor
 Restart=always
+RestartSec=5
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=read-only
