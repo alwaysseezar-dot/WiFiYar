@@ -1,0 +1,1 @@
+Focused verification request: verify the portal benchmark mirrors deploy/wifiyar-web.service, then run only the 100-concurrent-client portal load acceptance on Linux with Python 3.12. The 50-client run already passed and must not be repeated. Do not run the general test matrix and do not create a ZIP/release.

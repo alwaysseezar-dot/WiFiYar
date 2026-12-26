@@ -1,5 +1,5 @@
 """v5.9.35: the findings of the second review. Each limit has a generous default and a test showing that ordinary customers are not locked out."""
-import time, unittest
+import subprocess, time, unittest
 from datetime import timedelta
 from unittest import mock
 from tests.test_reservations import Base
@@ -78,6 +78,10 @@ class TestCheckinWindow(Base):
         self.assertEqual(resv.sweep(self.e.conn, self.e.cfg)["no_show"], 1)
 
 class TestActiveReservationCap(Base):
+    def setUp(self):
+        super().setUp()      # these cases are written for a 09:00-23:00 day
+        settings.set_many(self.e.conn, {"open_time": "09:00", "close_time": "23:00"}, "test")
+
     def make(self, hour, **kw):
         return resv.create(
             self.e.conn, self.e.cfg, account_id=self.aid, resource_id=self.r1, start=self.at(hour), hours=1,
@@ -109,6 +113,10 @@ class TestActiveReservationCap(Base):
         self.make(13)
 
 class TestPriceAndHours(Base):
+    def setUp(self):
+        super().setUp()      # these cases are written for a 09:00-23:00 day
+        settings.set_many(self.e.conn, {"open_time": "09:00", "close_time": "23:00"}, "test")
+
     def test_a_twenty_minute_slot_does_not_add_a_toman_of_float_noise(self):
         settings.set_many(self.e.conn, {"slot_minutes": 20, "min_slots": 2}, "test")
         self.e.conn.execute("UPDATE resources SET price_per_hour=100000 WHERE id=?", (self.r1,))
@@ -163,14 +171,18 @@ class TestPasswordResetHold(Base):
 
 class TestWebhookDns(unittest.TestCase):
     def test_a_slow_dns_server_cannot_hold_the_worker(self):
-        def slow(*a, **kw):
-            time.sleep(1.5)
-            return []
+        # DNS now runs in a disposable child: simulate the OS resolver exceeding the hard timeout.
         t0 = time.time()
-        with mock.patch.object(webhooks.socket, "getaddrinfo", slow):
+        with mock.patch.object(
+            webhooks.subprocess,
+            "run",
+            side_effect=subprocess.TimeoutExpired("dns", 0.2)
+        ) as resolver:
             with self.assertRaises(webhooks.UnresolvableHost):
                 webhooks._resolve("example.org", 443, wait=0.2)
         self.assertLess(time.time() - t0, 1.0)
+        self.assertEqual(resolver.call_count, 1)
+        self.assertEqual(resolver.call_args.kwargs["timeout"], 0.2)
 
 class TestGuestIsolationHeuristic(unittest.TestCase):
     drop = {"chain": "forward", "action": "drop", "in-interface": "bridge-guest", "out-interface-list": "LAN"}

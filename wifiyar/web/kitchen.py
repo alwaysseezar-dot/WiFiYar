@@ -10,17 +10,34 @@ bp = Blueprint("kitchen", __name__, url_prefix="/admin")
 def _view():
     """Data for the queue cards: live orders with their items, recent orders, refunds due and the highest
     live order id."""
-    return dict(orders=[(o, food.items_of(o)) for o in food.queue(g.conn)], recent=food.recent(g.conn),
-        refunds=food.refunds_due(g.conn),
+    branch_id = g.staff["branch_id"] if g.staff else None
+    return dict(
+        orders=[(o, food.items_of(o)) for o in food.queue(g.conn, branch_id)],
+        recent=food.recent(g.conn, branch_id=branch_id),
+        refunds=food.refunds_due(g.conn, branch_id),
                 methods=food.REFUND_METHODS, status_fa=food.STATUS_FA,
-                max_id=g.conn.execute("SELECT COALESCE(MAX(id),0) m FROM food_orders WHERE status IN ('paid','preparing','ready')").fetchone()["m"])
+        max_id=g.conn.execute(
+            "SELECT COALESCE(MAX(id),0) m FROM food_orders "
+            "WHERE status IN ('paid','preparing','ready')"
+            + (" AND branch_id=?" if branch_id is not None else ""),
+            (branch_id,) if branch_id is not None else ()
+        ).fetchone()["m"]
+    )
 
 @bp.get("/queue")
 @staff_page("queue.manage")
 def queue_page():
     """The live café queue page, with the menu for the sold-out switches and the counter-order form."""
+    branch_id = g.staff["branch_id"] if g.staff else None
+    menu_sql = (
+        "SELECT id,name,category,price,sold_out,branch_id FROM menu_items WHERE active=1"
+    )
+    menu_params = []
+    if branch_id is not None:
+        menu_sql += " AND (branch_id IS NULL OR branch_id=?)"
+        menu_params.append(branch_id)
     menu = g.conn.execute(
-        "SELECT id,name,category,price,sold_out FROM menu_items WHERE active=1 ORDER BY sort_order,category,id"
+        menu_sql + " ORDER BY sort_order,category,id", menu_params
     ).fetchall()
     return render_template("admin/queue.html", menu=menu, idem=util.public_id("c_"), **_view())
 
@@ -76,11 +93,12 @@ def queue_status(fid):
 def queue_cancel(fid):
     """Cancel an order (needs food.cancel); an in-person refund then appears in the refunds list."""
     try:
-        food.cancel(g.conn, wy().cfg, fid, g.staff, request.form.get("reason", ""))
+        refund = food.cancel(g.conn, wy().cfg, fid, g.staff, request.form.get("reason", ""))
     except food.FoodError as e:
         flash(str(e), "error")
     else:
-        flash("سفارش لغو شد. برگشت وجه حضوری در فهرست پایین صفحه ثبت شد.", "success")
+        flash("سفارش لغو شد. پولی گرفته نشده بود و برگشت وجه ندارد." if refund is None
+              else "سفارش لغو شد. برگشت وجه حضوری در فهرست پایین صفحه ثبت شد.", "success")
     return _back()
 
 @bp.post("/queue/refunds/<int:rid>/done")
@@ -107,8 +125,12 @@ def queue_soldout(mid):
 @staff_page("queue.manage")
 def queue_label(fid):
     """Printable label (number and name) of a numbered order; with print=1 it prints automatically."""
-    fo = g.conn.execute("SELECT * FROM food_orders WHERE id=? AND number IS NOT NULL", (fid,)).fetchone()
-    if not fo:
+    fo = g.conn.execute(
+        f"SELECT *,{food.UNPAID} FROM food_orders WHERE id=? AND number IS NOT NULL", (fid,)
+    ).fetchone()
+    if not fo or (
+        g.staff["branch_id"] is not None and fo["branch_id"] != g.staff["branch_id"]
+    ):
         abort(404)
     resp = make_response(
         render_template(

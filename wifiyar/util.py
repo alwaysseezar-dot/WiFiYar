@@ -62,10 +62,13 @@ def norm_mac(m):
     h = re.sub(r"[^0-9A-Fa-f]", "", m).upper()
     return ":".join(h[i:i + 2] for i in range(0, 12, 2))
 
+def ascii_digits(s):
+    """Turn Persian and Arabic digits into ASCII digits."""
+    return (s or "").translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789"))
 def norm_phone(p):
     """Strip spaces, brackets and dashes and turn Persian and Arabic digits into ASCII digits."""
     p = re.sub(r"[\s()\-]", "", (p or "").strip())
-    p = p.translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789"))
+    p = ascii_digits(p)
     return p
 def valid_phone(p):
     """True for 7 to 15 digits with an optional leading '+'."""
@@ -84,7 +87,7 @@ def token_hash(secret_key, code):
     """HMAC-SHA256 of a normalised token code (case, '-' and spaces ignored); only this hash is stored,
     never the code."""
     # normalised code; ambiguous chars are excluded from the alphabet so O/I/L mapping never collides
-    c = (code or "").upper().replace("-", "").replace(" ", "")
+    c = ascii_digits(code).upper().replace("-", "").replace(" ", "")
     return hmac.new(secret_key.encode(), ("token:" + c).encode(), hashlib.sha256).hexdigest()
 def safe_csv(v):
     """Block spreadsheet formula injection: prefix a quote when a value starts with = + - @ tab or CR."""

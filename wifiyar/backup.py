@@ -1,7 +1,19 @@
 """Online SQLite backups (consistent while the app runs), integrity-verified restore with safety copy, retention."""
-import glob, hashlib, json, os, shlex, shutil, sqlite3, subprocess
+import glob, hashlib, json, logging, os, shlex, shutil, sqlite3, subprocess
 from datetime import datetime, timezone
 from . import util, db
+
+log = logging.getLogger("wifiyar.backup")
+
+
+def _progress(progress):
+    """Run a non-fatal backup progress callback."""
+    if progress:
+        try:
+            progress()
+        except Exception:
+            log.exception("backup progress callback failed")
+
 
 class BackupError(Exception):
     pass
@@ -14,7 +26,28 @@ def _sha(path):
             h.update(ch)
     return h.hexdigest()
 
-def create(cfg, kind="manual", conn=None):
+def _audit_snapshot(path):
+    """Read audit chain boundaries from the exact SQLite backup snapshot, not the live DB."""
+    c = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    c.row_factory = sqlite3.Row
+    try:
+        n = c.execute("SELECT COUNT(*) n FROM audit_log").fetchone()["n"]
+        first = c.execute("SELECT id,prev_hash,row_hash FROM audit_log ORDER BY id LIMIT 1").fetchone()
+        last = c.execute("SELECT id,prev_hash,row_hash FROM audit_log ORDER BY id DESC LIMIT 1").fetchone()
+        return {
+            "row_count": int(n),
+            "first_id": first["id"] if first else None,
+            "last_id": last["id"] if last else None,
+            "first_prev_hash": first["prev_hash"] if first else "0" * 64,
+            "first_hash": first["row_hash"] if first else None,
+            "last_prev_hash": last["prev_hash"] if last else None,
+            "head_hash": last["row_hash"] if last else "0" * 64
+        }
+    finally:
+        c.close()
+
+
+def create(cfg, kind="manual", conn=None, progress=None):
     """Make a backup of the database in BACKUP_DIR, named with the UTC time and the kind; an existing file
     is never overwritten."""
     os.makedirs(cfg.BACKUP_DIR, mode=0o700, exist_ok=True)
@@ -28,13 +61,21 @@ def create(cfg, kind="manual", conn=None):
     tmp = final + ".part"
     src = sqlite3.connect(cfg.DB_PATH)
     dst = sqlite3.connect(tmp)
-    # SQLite online backup API: consistent snapshot, no downtime
+    # SQLite online backup API: consistent snapshot, no downtime. Page batches
+    # keep the worker watchdog fresh without weakening the snapshot guarantees.
+    _progress(progress)
     try:
-        src.backup(dst)
+        src.backup(
+            dst,
+            pages=128,
+            progress=lambda status, remaining, total: _progress(progress),
+            sleep=0.1,
+        )
     finally:
         dst.close()
         src.close()
-    ok, msg = verify(tmp)
+    ok, msg = verify(tmp, progress=progress)
+    _progress(progress)
     if not ok:
         os.remove(tmp)
         raise BackupError("backup failed verification: " + msg)
@@ -42,11 +83,13 @@ def create(cfg, kind="manual", conn=None):
     os.replace(tmp, final)
     info = {
         "filename": os.path.basename(final),
+        "backup_id": os.path.basename(final),
         "size": os.path.getsize(final),
         "sha256": _sha(final),
         "kind": kind,
         "created_at": util.iso(),
-        "schema_version": _version(final)
+        "schema_version": _version(final),
+        "audit_snapshot": _audit_snapshot(final)
     }
     with open(final + ".json", "w") as f:
         f.write(json.dumps(info))
@@ -70,13 +113,18 @@ def offsite(cfg, path, conn=None):
             for f in (path, path + ".json"):
                 shutil.copy2(f, cfg.BACKUP_COPY_DIR)
         if cfg.BACKUP_COPY_CMD:
-            r = subprocess.run(
-                [a.replace("{file}", path) for a in shlex.split(cfg.BACKUP_COPY_CMD)],
-                capture_output=True,
-                timeout=600
-            )
-            if r.returncode != 0:
-                raise RuntimeError(f"command exit {r.returncode}: {r.stderr.decode(errors='replace')[:150]}")
+            args = shlex.split(cfg.BACKUP_COPY_CMD)
+            if not any("{file}" in arg for arg in args):
+                raise RuntimeError(
+                    "BACKUP_COPY_CMD must contain {file} so the database and JSON anchor are both copied"
+                )
+            for source in (path, path + ".json"):
+                command = [arg.replace("{file}", source) for arg in args]
+                r = subprocess.run(command, capture_output=True, timeout=600)
+                if r.returncode != 0:
+                    raise RuntimeError(
+                        f"command exit {r.returncode}: {r.stderr.decode(errors='replace')[:150]}"
+                    )
     except Exception as e:
         res = f"failed: {str(e)[:200]}"
     if conn is not None:
@@ -96,10 +144,12 @@ def _version(path):
     finally:
         c.close()
 
-def verify(path):
-    """Open a backup read-only and run the integrity and foreign-key checks; returns (ok, reason)."""
+def verify(path, progress=None):
+    """Open a backup read-only and run integrity/foreign-key checks; optionally report SQLite VM progress."""
     try:
         c = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        if progress:
+            c.set_progress_handler(lambda: (_progress(progress), 0)[1], 100000)
         try:
             r = c.execute("PRAGMA integrity_check").fetchone()[0]
             if r != "ok":

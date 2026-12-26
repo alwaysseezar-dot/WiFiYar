@@ -1,4 +1,4 @@
 <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>برچسب {{ fo.number }}</title><link rel="stylesheet" href="/static/app.css"></head>{# Printable label of a café order (number, name, items). Standalone page without the panel menu; label.js can print it at once. #}
-<body class="labelpage" data-auto="{{ 1 if auto else 0 }}"><div class="label"><div class="lnum">{{ fo.number }}</div><div class="lname">{{ fo.name }}</div>
+<body class="labelpage" data-auto="{{ 1 if auto else 0 }}"><div class="label"><div class="lnum">{{ fo.number }}</div><div class="lname">{{ fo.name }}</div>{% if fo.unpaid %}<div class="lnote"><b>پرداخت‌نشده · هنگام خروج</b></div>{% endif %}
 <ul class="litems">{% for i in items %}<li>{{ i.name }} × {{ i.qty }}</li>{% endfor %}</ul>{% if fo.note %}<div class="lnote">{{ fo.note }}</div>{% endif %}<div class="ltime">{{ fo.paid_at|jdt }}</div></div>
 <p class="noprint"><button type="button" id="printbtn">چاپ</button></p><script src="/static/label.js"></script></body></html>

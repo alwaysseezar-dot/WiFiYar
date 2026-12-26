@@ -1,0 +1,15 @@
+WiFiYar Alpha 4.0.1
+
+این پوشه ریشهٔ کامل مخزن است.
+
+شروع کار:
+- راهنمای فارسی: README_FA.md
+- وضعیت نسخه و محدودیت‌ها: STATUS.md
+- گزارش تغییرات: CHANGELOG_ALPHA_4_0_1_FA.md و CHANGELOG.md
+- فهرست تاریخچه/اسناد: docs/RELEASES_INDEX_FA.md
+- پیش‌نمایش‌های مستقل Cafe Pi: site/pi-cafe-reservation/local-preview/
+  - index.html: صفحهٔ اصلی
+  - about.html: درباره ما
+  - menu-preview.html: منو و سفارش
+
+برای اجرای عملیاتی، راهنمای نصب را دنبال کنید و تنظیمات محیط و درگاه را جداگانه انجام دهید. فایل‌های local-preview صرفاً پیش‌نمایش هستند و رزرو یا پرداخت واقعی انجام نمی‌دهند.

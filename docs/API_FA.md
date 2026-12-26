@@ -26,6 +26,7 @@
 | `GET /health`, `GET /audit`, `GET /audit/verify` | `health.view`, `audit.view` |
 | `POST/GET/DELETE /api-keys`, `GET/POST /staff`, `POST/GET /backups` | فقط owner |
 | `GET /customer/credit`, `POST /customer/redeem`, `POST /customer/orders` | توکن مشتری |
+| `POST /customer/logout` | توکن مشتری (همان نشست را در سرور باطل می‌کند؛ دستگاه‌های دیگر می‌مانند) |
 
 ## اتصال به نرم‌افزار حسابداری
 * **Pull (بدون از دست رفتن رویداد):** `GET /accounting/journal?after_id=<آخرین next_after_id>` — دفتر روزنامهٔ دوطرفه، غیرقابل ویرایش (تریگر دیتابیس)، هر تراکنش متوازن. نمودار حساب‌ها: `/accounting/chart` (۱۱۰۰ نقد، ۱۱۱۰ کارتخوان، ۱۱۲۰ کارت‌به‌کارت، ۱۲۰۰ درگاه، ۴۰۰۰ فروش، ۴۰۹۰ تخفیف، ۴۱۰۰ بازگشت فروش).

@@ -21,10 +21,14 @@ class TestLoadTool(unittest.TestCase):
         lines, code = load_test.judge(out)
         self.assertEqual(len(out["register"]), 12)
         self.assertTrue(all(s == 200 for s, _ in out["home"]), lines)
-        self.assertFalse(
-            [s for s, _ in sum((out[k] for k in load_test.STEPS), []) if s >= 500 or s == 0], lines
-        )
-        self.assertEqual(code, 0, lines)
+        failures = [
+            (step, status)
+            for step in load_test.STEPS
+            for status, _ in out[step]
+            if status >= 500 or status == 0
+        ]
+        self.assertEqual(failures, [], lines)
+        self.assertEqual(code, 0, lines)   # the latency / 429 verdict of the tool must stay part of the check
 
     def test_it_refuses_to_run_without_the_test_server_flag(self):
         self.assertEqual(load_test.main([self.url]), 2)
@@ -36,3 +40,7 @@ class TestLoadTool(unittest.TestCase):
         self.assertEqual(load_test.judge(out)[1], 1)
         out["home"] = [(200, 3.0)] * 20
         self.assertEqual(load_test.judge(out)[1], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

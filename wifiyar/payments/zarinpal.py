@@ -75,6 +75,32 @@ class Zarinpal(PaymentGateway):
             message=(err.get("message") if isinstance(err, dict) else str(err)) or "verify failed"
         )
 
+    def unverified(self):
+        """Paid-but-not-verified payments of this merchant (Zarinpal unVerified.json). Used to find a payment
+        whose start answer was lost; raises GatewayUnavailable when the list cannot be read."""
+        j = self._post("/pg/v4/payment/unVerified.json", {"merchant_id": self.mid})
+        d, err = j.get("data"), j.get("errors")
+        # The official docs sample shows "code": "100" (a string) here, the other endpoints an integer.
+        if not (isinstance(d, dict) and str(d.get("code")).strip() == "100"):
+            if not err and not d:
+                return []                      # nothing unverified: an empty data block without an error
+            raise GatewayUnavailable(f"unVerified answered {err or d}")
+        out = []
+        for a in d.get("authorities") or []:
+            if isinstance(a, dict) and a.get("authority"):
+                try:
+                    amount = int(a.get("amount"))
+                except (TypeError, ValueError):
+                    amount = None
+                out.append(
+                    {
+                        "authority": str(a["authority"]),
+                        "amount": amount,
+                        "callback_url": a.get("callback_url")
+                    }
+                )
+        return out
+
     def redirect_url(self, authority):
         """The StartPay page the customer is sent to for `authority`."""
         return f"{self.start}/pg/StartPay/{authority}"

@@ -1,15 +1,50 @@
 """Router registry + adapter factory. Credentials are resolved server-side at connection time and never leave this process."""
+import re
 import threading
 from . import util, secrets_store, audit
 from .routeros.adapter import RouterOSAdapter
+from .routeros.api import RouterOSConnectionError
+
+
+def _validate_production_transport(cfg, use_tls, tls_verify, tls_fingerprint):
+    """Require encrypted, authenticated RouterOS transport in production."""
+    if not getattr(cfg, "PRODUCTION", False):
+        return
+    if not use_tls:
+        raise ValueError("RouterOS TLS is required for production connections")
+    fingerprint = (tls_fingerprint or "").replace(":", "").strip()
+    if fingerprint and not re.fullmatch(r"[0-9a-fA-F]{64}", fingerprint):
+        raise ValueError("RouterOS TLS fingerprint must be a SHA-256 hexadecimal value")
+    if not tls_verify and not fingerprint:
+        raise ValueError(
+            "RouterOS TLS must verify the certificate or use a SHA-256 certificate fingerprint"
+        )
+
 
 def build_adapter(cfg, router):
-    """Build a RouterOS adapter for a router row, resolving its stored secret."""
+    """Build a RouterOS adapter, refusing insecure persisted production settings."""
+    try:
+        _validate_production_transport(
+            cfg,
+            bool(router["use_tls"]),
+            bool(router["tls_verify"]),
+            router["tls_fingerprint"]
+        )
+    except ValueError as e:
+        raise RouterOSConnectionError(str(e)) from e
     pw = secrets_store.resolve(cfg.MASTER_KEY, router["secret_ref"])
-    return RouterOSAdapter(router["host"], router["port"], router["username"], pw,
-        use_tls=bool(router["use_tls"]), timeout=cfg.ROUTER_TIMEOUT,
-                           tls_fingerprint=router["tls_fingerprint"], tls_verify=bool(router["tls_verify"]),
-                           hotspot_server=router["hotspot_server"])
+    return RouterOSAdapter(
+        router["host"],
+        router["port"],
+        router["username"],
+        pw,
+        use_tls=bool(router["use_tls"]),
+        timeout=cfg.ROUTER_TIMEOUT,
+        tls_fingerprint=router["tls_fingerprint"],
+        tls_verify=bool(router["tls_verify"]),
+        hotspot_server=router["hotspot_server"]
+    )
+
 
 class AdapterPool:
     """One lazily-opened adapter per router, reused within a worker tick / request."""
@@ -17,18 +52,21 @@ class AdapterPool:
     def __init__(self, cfg, factory=None):
         """Keep the config and the adapter factory (default: build_adapter)."""
         self.cfg, self.factory, self._a, self._lock = cfg, factory or build_adapter, {}, threading.Lock()
+
     def get(self, router):
         """The cached adapter of a router, created on first use (thread-safe)."""
         with self._lock:
             if router["id"] not in self._a:
                 self._a[router["id"]] = self.factory(self.cfg, router)
             return self._a[router["id"]]
+
     def drop(self, router):
-        """Forget and close the cached adapter of one router, for example after its settings changed."""
+        """Forget the cached adapter of one router, for example after its settings changed."""
         with self._lock:
             a = self._a.pop(router["id"], None)
         if a and hasattr(a, "close"):
             a.close()
+
     def close(self):
         """Close and forget every cached adapter."""
         with self._lock:
@@ -38,6 +76,7 @@ class AdapterPool:
             if hasattr(a, "close"):
                 a.close()
 
+
 def public_view(r):
     """Router row safe for UI/API: no secret_ref contents, no credentials."""
     d = {k: r[k] for k in r.keys() if k not in ("secret_ref",)}
@@ -45,19 +84,24 @@ def public_view(r):
     d["secret_kind"] = r["secret_ref"].split(":", 1)[0]
     return d
 
+
 def update_router_connection(
-    conn, cfg, code, *, host, username, password, port=8729, use_tls=True, tls_fingerprint=None
+    conn, cfg, code, *, host, username, password, port=8729, use_tls=True, tls_verify=True,
+    tls_fingerprint=None
 ):
-    """Replace address / user / encrypted password / pinned certificate of an EXISTING router (same id, history kept).
-    Used when the router wizard is run again: the router script re-creates the API user with a NEW password and a new certificate."""
+    """Replace address, user, encrypted password and certificate settings in place."""
     r = conn.execute("SELECT id FROM routers WHERE code=?", (code,)).fetchone()
     if not r:
         raise ValueError("unknown router code")
     if not password:
         raise ValueError("password required")
+    _validate_production_transport(cfg, use_tls, tls_verify, tls_fingerprint)
     ref = secrets_store.encrypt(cfg.MASTER_KEY, password)
-    conn.execute("UPDATE routers SET host=?,port=?,use_tls=?,tls_fingerprint=?,username=?,secret_ref=? WHERE id=?",
-                 (host, port, int(use_tls), tls_fingerprint, username, ref, r["id"]))
+    conn.execute(
+        "UPDATE routers SET host=?,port=?,use_tls=?,tls_verify=?,tls_fingerprint=?,username=?,secret_ref=? "
+        "WHERE id=?",
+        (host, port, int(use_tls), int(tls_verify), tls_fingerprint, username, ref, r["id"])
+    )
     audit.log(
         conn,
         "router.connection_updated",
@@ -67,18 +111,24 @@ def update_router_connection(
     )
     return r["id"]
 
+
 def create_router(conn, cfg, *, branch_id, code, name, host, username, password=None, secret_ref=None,
-        port=8729, use_tls=True, tls_verify=True,
-                  tls_fingerprint=None, hotspot_server="hotspot1", login_mode="api", user_prefix="wy"):
-    """Register a router: needs a password (stored encrypted) or a secret_ref, and a code of 2 to 32
-    lowercase letters, digits or '-'."""
+        port=8729, use_tls=True, tls_verify=True, tls_fingerprint=None, hotspot_server="hotspot1",
+        login_mode="api", user_prefix="wy"):
+    """Register a router with encrypted credentials and a validated production transport."""
     if not (password or secret_ref):
         raise ValueError("password or secret_ref required")
+    _validate_production_transport(cfg, use_tls, tls_verify, tls_fingerprint)
     ref = secret_ref or secrets_store.encrypt(cfg.MASTER_KEY, password)
-    if not __import__("re").fullmatch(r"[a-z0-9\-]{2,32}", code):
+    if not re.fullmatch(r"[a-z0-9-]{2,32}", code):
         raise ValueError("router code must be lowercase letters/digits/-")
-    cur = conn.execute("""INSERT INTO routers(branch_id,code,name,host,port,use_tls,tls_verify,tls_fingerprint,username,secret_ref,hotspot_server,login_mode,user_prefix,created_at)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (branch_id, code, name, host, port, int(use_tls), int(tls_verify), tls_fingerprint, username, ref, hotspot_server, login_mode, user_prefix, util.iso()))
+    cur = conn.execute(
+        """INSERT INTO routers(branch_id,code,name,host,port,use_tls,tls_verify,tls_fingerprint,username,
+        secret_ref,hotspot_server,login_mode,user_prefix,created_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (branch_id, code, name, host, port, int(use_tls), int(tls_verify), tls_fingerprint, username, ref,
+         hotspot_server, login_mode, user_prefix, util.iso())
+    )
     audit.log(
         conn,
         "router.created",

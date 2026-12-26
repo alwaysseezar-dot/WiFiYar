@@ -101,6 +101,45 @@ def _clean(v, n):
     """Squash whitespace and cut to `n` characters."""
     return " ".join(str(v or "").split())[:n]
 
+
+def _check_branch(conn, session, staff):
+    """A branch-scoped staff member may act only on a session and account owned by that branch."""
+    branch_id = staff["branch_id"] if staff else None
+    if branch_id is None:
+        return
+    account = (
+        conn.execute("SELECT branch_id FROM accounts WHERE id=?", (session["account_id"],)).fetchone()
+        if session["account_id"] else None
+    )
+    if session["branch_id"] != branch_id or (
+        account and account["branch_id"] not in (None, branch_id)
+    ):
+        raise SeatError("نشست پیدا نشد.")
+
+
+MIDDLE = ("s7", "mid-seat", "mid-table")
+
+
+def _claim_chairs(conn, chairs, minutes):
+    """Refuse chairs that someone is sitting on or has booked. Call inside the write transaction,
+    so that two cash desks cannot both get the same chair."""
+    wanted = set(chairs)
+    if not wanted or not wanted <= set(range(1, 14)):
+        raise SeatError("شمارهٔ صندلی باید از ۱ تا ۱۳ باشد.")
+    # a person who is physically there holds the chair, whatever `seat_block_minutes` says
+    for s in conn.execute(
+        "SELECT s.chairs FROM seat_sessions s JOIN resources x ON x.id=s.resource_id "
+        "WHERE s.status='active' AND x.code IN ('s7','mid-seat','mid-table')"
+    ).fetchall():
+        if wanted & reservations._walkin_chairs(s["chairs"]):
+            raise SeatError("صندلی انتخاب‌شده اشغال است.")
+    table = conn.execute("SELECT * FROM resources WHERE code='s7'").fetchone()
+    now = util.now()
+    if table and not reservations._seat_selection_free(
+            conn, table, now, now + timedelta(minutes=minutes), sorted(wanted)):
+        raise SeatError("صندلی انتخاب‌شده در این مدت رزرو دارد.")
+
+
 def warnings(conn, cfg, r, people, now):
     """Reasons to hesitate before seating this table now: it is full, or a reservation starts within the next half hour."""
     msgs = []
@@ -122,16 +161,32 @@ def warnings(conn, cfg, r, people, now):
         msgs.append(f"«{r['name']}» الان رزرو دارد.")
     elif soon and used + need + max(p for s, e, p in rows) > cap:
         msgs.append(f"«{r['name']}» از ساعت {local_hm(cfg, util.iso(min(soon)))} رزرو دارد.")
+    if r["code"] in ("mid-seat", "mid-table"):      # online chair bookings live on s7, not on these
+        booked = conn.execute(
+            '''SELECT b.starts_at,s.seat_no FROM reservations b JOIN resources x ON x.id=b.resource_id
+               LEFT JOIN reservation_seats s ON s.reservation_id=b.id
+               WHERE x.code='s7' AND b.status IN ('pending','confirmed','checked_in')
+                 AND b.starts_at<? AND b.ends_at>? ORDER BY b.starts_at,s.seat_no''',
+            (util.iso(now + timedelta(minutes=60)), util.iso(now))
+        ).fetchall()
+        if booked:
+            chairs = "، ".join(str(x["seat_no"]) for x in booked if x["seat_no"] is not None) or "همه"
+            msgs.append(f"میز وسط رزرو آنلاین دارد؛ صندلی‌ها: {chairs} "
+                        f"(از ساعت {local_hm(cfg, booked[0]['starts_at'])}).")
     return msgs
 
 def start(
-    conn, cfg, *, resource_id, people, name, phone, note, staff, started_hm=None, idem_key=None, force=False
+    conn, cfg, *, resource_id, people, name, phone, note, staff, started_hm=None, idem_key=None, force=False,
+    chairs=None, minutes=60
 ):
     """Register someone sitting down: checks the space, capacity and time (at most 12 hours back), warns
     about conflicts unless `force`, and is safe against double taps through `idem_key`; returns
     (session, created)."""
     r = conn.execute("SELECT * FROM resources WHERE id=? AND active=1", (resource_id,)).fetchone()
-    if not r or (staff["branch_id"] is not None and r["branch_id"] not in (None, staff["branch_id"])):
+    if not r or (
+        staff["branch_id"] is not None
+        and r["branch_id"] not in (None, staff["branch_id"])
+    ):
         raise SeatError("جای نشستن پیدا نشد.")
     try:
         people = int(people or 1)
@@ -147,20 +202,62 @@ def start(
     if phone and not util.valid_phone(phone):
         raise SeatError("شمارهٔ موبایل درست نیست.")
     idem_key = (idem_key or "")[:64] or None
-    acc = conn.execute("SELECT id FROM accounts WHERE phone=?", (phone,)).fetchone() if phone else None
     with tx(conn):                                                            # one write transaction: the check and the row cannot be separated by another cash desk
+        acc = conn.execute(
+            "SELECT id,branch_id FROM accounts WHERE phone=?", (phone,)
+        ).fetchone() if phone else None
+        if (
+            acc and r["branch_id"] is not None and acc["branch_id"] is not None
+            and acc["branch_id"] != r["branch_id"]
+        ):
+            raise SeatError("مشتری و فضای نشستن متعلق به شعبه‌های متفاوت هستند.")
+        if (
+            acc and staff["branch_id"] is not None
+            and acc["branch_id"] not in (None, staff["branch_id"])
+        ):
+            raise SeatError("این مشتری متعلق به شعبهٔ دیگری است.")
+        effective_branch = (
+            r["branch_id"] if r["branch_id"] is not None
+            else acc["branch_id"] if acc else staff["branch_id"]
+        )
         if idem_key:
             ex = conn.execute("SELECT * FROM seat_sessions WHERE idem_key=?", (idem_key,)).fetchone()
             # double tap: the same session
             if ex:
-                return ex, False
+                _check_branch(conn, ex, staff)        # a key from another branch reveals nothing
+                return ex, False                      # and a replay changes nothing
+        if r["code"] == "mid-table":
+            chairs = range(1, 14)
+        chairs = sorted(set(chairs or ())) if r["code"] in MIDDLE else []
+        if chairs:
+            _claim_chairs(conn, chairs, minutes)
+            force = True                              # the exact chairs were just checked
+        # Physical capacity is a hard invariant, not a warning. The force flag may waive a
+        # future-booking warning, but it must never put a second group into an occupied room
+        # or allocate more people than a shared space can hold.
+        busy = conn.execute(
+            "SELECT COALESCE(SUM(people),0) p, COUNT(*) n FROM seat_sessions "
+            "WHERE resource_id=? AND status='active'",
+            (r["id"],)
+        ).fetchone()
+        if r["whole_only"] and busy["n"]:
+            raise SeatError(f"«{r['name']}» اشغال است؛ پس از ثبت خروج می‌توانید گروه بعدی را ثبت کنید.")
+        if not r["whole_only"] and busy["p"] + people > r["capacity"]:
+            raise SeatError(
+                f"ظرفیت «{r['name']}» پر است؛ {busy['p']} از {r['capacity']} نفر در حال استفاده هستند."
+            )
         w = warnings(conn, cfg, r, people, now)
         if w and not force:
-            raise SeatError(" ".join(w) + " اگر مطمئن هستید، گزینهٔ «با وجود هشدار ثبت کن» را بزنید.")
-        cur = conn.execute("INSERT INTO seat_sessions(public_id,resource_id,people,name,phone,account_id,note,status,started_at,started_by,branch_id,idem_key,created_at) VALUES(?,?,?,?,?,?,?,'active',?,?,?,?,?)",
+            raise SeatError(
+                " ".join(w)
+                + " اگر این فقط هشدار رزرو آینده است و ظرفیت فیزیکی آزاد است، گزینهٔ "
+                + "«با وجود هشدار رزرو آینده ثبت کن» را بزنید."
+            )
+        cur = conn.execute("INSERT INTO seat_sessions(public_id,resource_id,people,name,phone,account_id,note,status,started_at,started_by,branch_id,idem_key,created_at,chairs) VALUES(?,?,?,?,?,?,?,'active',?,?,?,?,?,?)",
                            (util.public_id("seat_"), r["id"], people, _clean(name, 40), phone,
                             acc["id"] if acc else None, _clean(note, 120), util.iso(started), staff["id"],
-                            staff["branch_id"], idem_key, util.iso()))
+                            effective_branch, idem_key, util.iso(),
+                            ",".join(map(str, chairs)) or None))
         audit.log(
             conn,
             "seat.started",
@@ -183,6 +280,7 @@ def stop(conn, cfg, sid, staff, ended_hm=None):
         s = conn.execute("SELECT * FROM seat_sessions WHERE id=?", (sid,)).fetchone()
         if not s:
             raise SeatError("نشست پیدا نشد.")
+        _check_branch(conn, s, staff)
         # already closed by a colleague / double tap
         if s["status"] != "active":
             return s, False
@@ -217,11 +315,18 @@ def pay(conn, cfg, sid, staff, method, phone=None):
         s = conn.execute("SELECT * FROM seat_sessions WHERE id=?", (sid,)).fetchone()
         if not s:
             raise SeatError("نشست پیدا نشد.")
+        _check_branch(conn, s, staff)
         # replay: never charge twice
-        if s["status"] == "paid":
-            return s, False
-        if s["status"] != "ended":
+        if s["status"] not in ("ended", "paid"):
             raise SeatError("اول باید خروج مشتری را ثبت کنید.")
+        from . import food
+        owed = food.open_orders(conn, sid)
+        try:
+            food.settle_open(conn, cfg, sid, method, staff)
+        except food.FoodError as e:
+            raise SeatError(str(e))
+        if s["status"] == "paid":
+            return s, bool(owed)
         shifts.require_open(conn, cfg, staff, method, SeatError)               # (after the replay check: a paid session never needs a shift again)
         if method == "tab":
             acc_id = s["account_id"]
@@ -274,9 +379,13 @@ def cancel(conn, sid, staff, reason, override=False):
     if not reason:
         raise SeatError("علت لغو را بنویسید.")
     with tx(conn):
+        from . import food
+        if food.open_orders(conn, sid):
+            raise SeatError("اول سفارش باز این نشست را لغو کنید.")
         s = conn.execute("SELECT * FROM seat_sessions WHERE id=?", (sid,)).fetchone()
         if not s or s["status"] not in ("active", "ended"):
             raise SeatError("فقط نشست‌های هنوز پرداخت‌نشده قابل لغو هستند.")
+        _check_branch(conn, s, staff)
         free = settings.get(conn, "seat_free_minutes")
         elapsed = (util.now() - util.parse(s["started_at"])).total_seconds() / 60
         if not override and (s["status"] != "active" or elapsed > free):
@@ -311,6 +420,7 @@ def reprice(conn, cfg, sid, staff, ended_hm, reason, override=False):
         s = conn.execute("SELECT * FROM seat_sessions WHERE id=?", (sid,)).fetchone()
         if not s or s["status"] != "ended":
             raise SeatError("فقط نشستی که خروجش ثبت شده و هنوز پرداخت نشده قابل اصلاح است.")
+        _check_branch(conn, s, staff)
         if not _may_fix(s, override):
             raise SeatError("اصلاح ساعت خروج بعد از چند دقیقه فقط با مدیر است.")
         end = parse_hm(cfg, ended_hm, now)
@@ -345,8 +455,11 @@ def reopen(conn, sid, staff, reason, override=False):
         s = conn.execute("SELECT * FROM seat_sessions WHERE id=?", (sid,)).fetchone()
         if not s or s["status"] != "ended":
             raise SeatError("فقط نشستی که خروجش ثبت شده و هنوز پرداخت نشده قابل برگشت است.")
+        _check_branch(conn, s, staff)
         if not _may_fix(s, override):
             raise SeatError("برگرداندن نشست بعد از چند دقیقه فقط با مدیر است.")
+        if s["chairs"]:
+            _claim_chairs(conn, [int(n) for n in s["chairs"].split(",")], 1)
         conn.execute(
             "UPDATE seat_sessions SET status='active',ended_at=NULL,billed_minutes=NULL,amount=NULL,breakdown=NULL,ended_by=NULL,closed_at=NULL,paid_at=NULL WHERE id=?",
             (sid,)
@@ -372,6 +485,7 @@ def fix_method(conn, cfg, sid, staff, new_method, reason):
         s = conn.execute("SELECT * FROM seat_sessions WHERE id=?", (sid,)).fetchone()
         if not s or s["status"] != "paid" or s["paid_with"] not in COUNTER_METHODS:
             raise SeatError("فقط پرداخت‌شدهٔ نقد/کارتخوان/کارت‌به‌کارت قابل اصلاح روش است.")
+        _check_branch(conn, s, staff)
         if s["paid_with"] == new_method:
             raise SeatError("روش پرداخت همین است.")
         if s["shift_id"]:

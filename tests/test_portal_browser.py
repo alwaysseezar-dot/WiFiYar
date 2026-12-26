@@ -1,6 +1,6 @@
 """The café-order, queue, label and guest-internet pages in a REAL browser (Chromium) against the live server: the JavaScript works, nothing the pages need is blocked by the
 Content-Security-Policy (including the redirect to the bank after a form post), and the live status / queue updates arrive by themselves. Skipped without Playwright/Chromium."""
-import re, socket, threading, unittest
+import re, socket, sqlite3, threading, unittest
 from datetime import datetime, timezone
 from werkzeug.serving import make_server
 try:
@@ -10,6 +10,7 @@ try:
     HAVE = True
 except Exception:
     HAVE = False
+from tests.support.browser_helpers import BrowserHelpers
 from tests.support.web import WebEnv
 from wifiyar import util
 from wifiyar.services import food, accounts, wallet, withdrawals
@@ -22,8 +23,11 @@ def free_port():
     s.close()
     return p
 
+# The panel shows Persian digits; compare amounts and clocks in Latin digits.
+LATIN_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")
+
 @unittest.skipUnless(HAVE, "Playwright/Chromium not available")
-class TestPortalPagesInBrowser(unittest.TestCase):
+class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.e = WebEnv(gateway=True)
@@ -134,6 +138,87 @@ class TestPortalPagesInBrowser(unittest.TestCase):
     def srow(self, u):
         return self.e.conn.execute("SELECT * FROM staff WHERE username=?", (u,)).fetchone()
 
+    def test_visual_acceptance_screenshots_for_portal_and_staff_login(self):
+        """Capture the customer portal and staff sign-in on small and desktop viewports without page overflow."""
+        for label, width in (("mobile-360", 360), ("desktop-1440", 1440)):
+            self.page.set_viewport_size({"width": width, "height": 900})
+            for page_name, route in (("customer-portal", "/portal/"), ("staff-login", "/admin/login")):
+                self.page.goto(f"{self.base}{route}")
+                self.page.wait_for_selector("body")
+                metrics = self.capture_visual(
+                    self.page,
+                    f"{page_name}-{label}.png"
+                )
+                self.assertLessEqual(
+                    metrics["scroll_width"],
+                    metrics["client_width"] + 1,
+                    f"{page_name} {label} document must not overflow horizontally: {metrics}"
+                )
+
+    def test_codes_the_clerk_reads_keep_latin_digits_and_redeem(self):
+        """The Persian-digit pass must not touch codes: sale, correction message, two-step key."""
+        from wifiyar.services import shifts
+        before = sqlite3.connect(":memory:", check_same_thread=False)
+        self.e.conn.backup(before)
+        self.addCleanup(before.backup, self.e.conn)  # the sale must not leak into the next test
+        shifts.open_shift(self.e.conn, self.e.cfg, self.srow("mgr"), 0)
+        self.staff("mgr")
+        p = self.page
+        latin = re.compile(r"[A-Z0-9 -]+")
+        p.goto(f"{self.base}/admin/pos")
+        p.locator("button[value=token]").click()
+        shown = p.inner_text("span.code")
+        self.assertRegex(shown, latin)
+        self.assertTrue(latin.fullmatch(shown), shown)
+        p.goto(f"{self.base}/admin/orders")
+        p.locator('input[name="reason"]').first.fill("test")
+        p.locator('form[action$="/correct"] button').first.click()
+        codes = p.locator(".flash code").all_inner_texts()
+        self.assertTrue(codes and all(latin.fullmatch(c) for c in codes), p.inner_text("body")[:600])
+        p.goto(f"{self.base}/admin/2fa")
+        p.locator("form button.ghost, form button:not(.small)").last.click()
+        key = p.inner_text("span.code")
+        self.assertTrue(latin.fullmatch(key), key)
+        guest = self.browser.new_context()
+        try:
+            g = guest.new_page()
+            g.goto(f"{self.base}/portal/")
+            g.fill('input[name="code"]', codes[0])
+            g.click('form[action="/portal/token-login"] button')
+            g.wait_for_load_state()
+            self.assertNotIn("توکن نامعتبر است", g.inner_text("body"))
+        finally:
+            guest.close()
+
+    def test_shamsi_picker_never_sends_a_date_it_does_not_show(self):
+        self.staff("mgr")
+        p = self.page
+        p.goto(f"{self.base}/admin/reservations")
+        p.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
+        field = p.locator('input[name="date"]').first
+        day, month, year = [field.locator("xpath=following-sibling::span[1]/select").nth(i) for i in range(3)]
+        year.select_option("1405")
+        month.select_option("6")
+        day.select_option("31")
+        self.assertEqual(field.input_value(), "2026-09-22")
+        month.select_option("7")
+        self.assertEqual(day.input_value(), "30")
+        self.assertEqual(field.input_value(), "2026-10-22")
+        day.select_option("")
+        self.assertEqual(field.input_value(), "")
+
+    def test_persian_digits_leave_paths_alone_and_reach_dropdowns(self):
+        self.staff("mgr")
+        p = self.page
+        p.goto(f"{self.base}/admin/pos")
+        p.evaluate("""() => {
+            document.body.insertAdjacentHTML('beforeend',
+              '<p id="t1">هر 24 ساعت در «/var/lib/wy9/bk/» و BACKUP_COPY_DIR=/mnt/disk2</p>' +
+              '<select id="t2"><option value="a">40,000 تومان</option><option>12</option></select>');
+        }""")
+        self.assertEqual(p.inner_text("#t1"), "هر ۲۴ ساعت در «/var/lib/wy9/bk/» و BACKUP_COPY_DIR=/mnt/disk2")
+        self.assertEqual(p.locator("#t2 option").all_text_contents(), ["۴۰,۰۰۰ تومان", "12"])  # no value: the text is sent
+
     def test_order_page_cart_bank_redirect_and_live_status(self):
         p = self.page
         p.goto(f"{self.base}/order")
@@ -162,7 +247,7 @@ class TestPortalPagesInBrowser(unittest.TestCase):
         p = self.page
         p.goto(f"{self.base}/payment/callback/zarinpal?Authority={a}&Status=OK")
         p.wait_for_selector("#ticket")
-        self.assertEqual(p.inner_text("#tnum"), "1")
+        self.assertEqual(p.inner_text("#tnum"), "۱")
         self.assertIn("علی", p.inner_text("#tname"))
         self.assertIn("ثبت شد", p.inner_text("#tstatus"))
         food.advance(self.e.conn, fo["id"], "preparing", self.srow("cash"))
@@ -254,17 +339,19 @@ class TestPortalPagesInBrowser(unittest.TestCase):
         p = self.page
         p.goto(f"{self.base}/admin/seats")
         p.wait_for_selector("#seats-wrap")
-        self.assertIn("الان کسی ثبت نشده", p.inner_text("#seat-cards"))
+        self.assertIn("الان کسی ثبت نشده", p.inner_text("#seat-cards").translate(LATIN_DIGITS))
         p.select_option('select[name="resource"]', str(self.seat))
         p.fill('input[name="people"]', "2")
         p.fill('form[action="/admin/seats/start"] input[name="name"]', "مریم")
         p.click("text=ثبت ورود")
         p.wait_for_selector(".seatcard:has-text('مریم')")
-        first = p.inner_text(".seatcard .elapsed")
+        first = p.inner_text(".seatcard .elapsed").translate(LATIN_DIGITS)
         p.wait_for_timeout(2300)
-        self.assertNotEqual(first, p.inner_text(".seatcard .elapsed"), "the clock ticks every second")
-        self.assertIn("هنوز رایگان", p.inner_text(".seatcard"))
-        self.assertIn("2 نفر", p.inner_text(".seatcard").replace("۲", "2"))
+        self.assertNotEqual(
+            first, p.inner_text(".seatcard .elapsed").translate(LATIN_DIGITS), "the clock ticks every second"
+        )
+        self.assertIn("هنوز رایگان", p.inner_text(".seatcard").translate(LATIN_DIGITS))
+        self.assertIn("2 نفر", p.inner_text(".seatcard").translate(LATIN_DIGITS).replace("۲", "2"))
         from datetime import timedelta
         self.e.conn.execute(
             "UPDATE seat_sessions SET started_at=?", (util.iso(util.now() - timedelta(minutes=50)),)
@@ -273,7 +360,7 @@ class TestPortalPagesInBrowser(unittest.TestCase):
         p.wait_for_selector(".seatcard:has-text('مریم')")
         p.click("text=خروج و محاسبهٔ هزینه")
         p.wait_for_selector(".seatcard.due")
-        due = p.inner_text(".seatcard.due")
+        due = p.inner_text(".seatcard.due").translate(LATIN_DIGITS)
         self.assertIn("80,000", due)
         self.assertIn("60 دقیقه", due.replace("۶۰", "60"))
         s = self.e.conn.execute("SELECT * FROM seat_sessions").fetchone()
@@ -282,7 +369,7 @@ class TestPortalPagesInBrowser(unittest.TestCase):
             p.click(".seatcard.due >> text=رسید")
         rec = pg.value
         rec.wait_for_load_state()
-        self.assertIn("80,000", rec.inner_text("body"))
+        self.assertIn("80,000", rec.inner_text("body").translate(LATIN_DIGITS))
         rec.close()
         p.click(".seatcard.due >> text=ثبت پرداخت")
         self.until(
@@ -299,12 +386,12 @@ class TestPortalPagesInBrowser(unittest.TestCase):
             f"{self.base}/portal/r/r1?mac={MAC}&ip={IP}&link-login-only=http://10.5.0.1/login&link-orig=http://example.com/"
         )
         p.goto(f"{self.base}/portal/")
-        self.assertIn("خرید اینترنت", p.inner_text("body"))
+        self.assertIn("اینترنت می‌خوای؟", p.inner_text("body"))
         p.click('a[href="/portal/internet"]')
         p.wait_for_selector("#gform")
         p.fill('input[name="phone"]', "09121234567")
         # POST -> 303 -> bank is allowed by form-action
-        p.locator("button", has_text="20").first.click()
+        p.locator("button", has_text="۲۰").first.click()
         a = self.bank()
         self.assertEqual(self.e.conn.execute("SELECT kind,status FROM orders").fetchone()["kind"], "token")
         self.e.gw.pay(a)

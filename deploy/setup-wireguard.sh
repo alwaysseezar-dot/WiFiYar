@@ -90,7 +90,7 @@ EOF
 start_tunnel() {
   systemctl enable "wg-quick@$WG_IF" >/dev/null 2>&1 || true
   if systemctl is-active --quiet "wg-quick@$WG_IF"; then systemctl restart "wg-quick@$WG_IF"; else systemctl start "wg-quick@$WG_IF"; fi
-  if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q '^Status: active'; then ufw allow "$PORT/udp" >/dev/null; fi
+  if command -v ufw >/dev/null 2>&1 && [[ "$(ufw status 2>/dev/null)" == *"Status: active"* ]]; then ufw allow "$PORT/udp" >/dev/null; fi
 }
 
 ensure_api_password() {
@@ -191,8 +191,8 @@ EOF
     wg syncconf "$WG_IF" <(wg-quick strip "$WG_IF")
   fi
   say "Waiting for the router (up to 30 s)"
-  local i
-  for i in $(seq 1 10); do
+  local _
+  for _ in $(seq 1 10); do
     if ping -c 1 -W 2 "$ROUTER_TUN_IP" >/dev/null 2>&1; then note "The router answers on $ROUTER_TUN_IP through the tunnel."; return 0; fi
     sleep 1
   done

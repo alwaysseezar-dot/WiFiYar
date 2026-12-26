@@ -37,11 +37,14 @@ def _text(n):
 # key: (default, validator, public?, group, label)
 SPEC = {
  "reservation_enabled":     (1, _bool, True, "reservation", "رزرو آنلاین فعال باشد"),
- "open_time":               ("08:00", _time, True, "reservation", "ساعت شروع کار"),
- "close_time":              ("23:00", _time_close, True, "reservation", "ساعت پایان کار"),
+ "open_time":               ("10:00", _time, True, "reservation", "ساعت شروع کار"),
+ "close_time":              ("22:30", _time_close, True, "reservation", "ساعت پایان کار"),
  "slot_minutes":            (30, _int(10, 240), True, "reservation", "طول هر بازهٔ رزرو (دقیقه)"),
  "min_slots":               (2, _int(1, 48), True, "reservation", "حداقل تعداد بازه در هر رزرو"),
  "max_hours":               (8, _int(1, 24), True, "reservation", "حداکثر ساعت هر رزرو"),
+ "reservation_warn_minutes": (15, _int(0, 120), True, "reservation", "هشدار به صندوقدار چند دقیقه پیش از رزروِ جای اشغال‌شده (۰ = خاموش)"),
+ "chair_booking_enabled":   (0, _bool, True, "reservation", "رزرو تک‌صندلی میز وسط (خاموش = فقط کل میز)"),
+ "min_notice_minutes":      (60, _int(0, 1440), True, "reservation", "رزرو آنلاین دست‌کم چند دقیقه پیش از شروع"),
  "max_days_ahead":          (30, _int(0, 365), True, "reservation", "تا چند روز آینده قابل رزرو باشد"),
  "auto_confirm":            (0, _bool, True, "reservation", "رزرو بدون تأیید صندوقدار قطعی شود"),
  "hold_minutes":            (60, _int(5, 1440), True, "reservation", "مهلت تأیید رزرو (دقیقه)؛ بعد از آن خودکار لغو می‌شود"),
@@ -52,7 +55,7 @@ SPEC = {
  "pay_hold_minutes":        (15, _int(5, 120), True, "payment", "تا چند دقیقه جای رزرو برای پرداخت نگه داشته شود"),
  "cancel_free_minutes":     (120, _int(0, 10080), True, "cancel", "لغو رایگان تا چند دقیقه قبل از شروع"),
  "cancel_late_fee_percent": (0, _int(0, 100), True, "cancel", "جریمهٔ لغو دیرهنگام (درصد مبلغ رزرو)"),
- "noshow_grace_minutes":    (30, _int(0, 240), True, "cancel", "مهلت تأخیر مشتری قبل از «عدم حضور» (دقیقه)"),
+ "noshow_grace_minutes":    (20, _int(0, 240), True, "cancel", "مهلت تأخیر مشتری قبل از «عدم حضور» (دقیقه)"),
  "refund_text":             ("برگشت وجه به‌صورت حضوری و با هماهنگی مدیر کافه انجام می‌شود.", _text(200), True, "cancel", "توضیح روش برگشت وجه (نمایش در بلیت و فرم رزرو)"),
  "noshow_fee_percent":      (0, _int(0, 100), True, "cancel", "جریمهٔ عدم حضور (درصد مبلغ رزرو)"),
  "food_orders_enabled":     (1, _bool, False, "food", "سفارش آنلاین کافه (فود کورت) فعال باشد؛ فقط وقتی درگاه پرداخت تنظیم باشد"),
@@ -80,6 +83,9 @@ SPEC = {
  "seat_round_amount":       (1000, _int(1, 1000000), False, "seat", "مبلغ نهایی به بالا تا مضرب این عدد رُند می‌شود (۱ = بدون رُند)"),
  "tab_limit":               (0, _int(0, 10 ** 10), False, "tab", "سقف بدهی هر مشتری (۰ = بدون سقف؛ مدیر می‌تواند عبور دهد)"),
  "support_phone":           ("", _text(30), True, "info", "تلفن پشتیبانی (نمایش در سایت)"),
+ "site_address":            ("", _text(200), True, "info", "نشانی کافه (نمایش در سایت)"),
+ "site_instagram":          ("", _text(40), True, "info", "شناسهٔ اینستاگرام (بدون آدرس کامل)"),
+ "site_map_url":            ("", _text(300), True, "info", "لینک مسیریابی (با https)"),
  "welcome_text":            ("", _text(300), True, "info", "پیام خوش‌آمدگویی (نمایش در سایت)"),
 }
 GROUPS = [

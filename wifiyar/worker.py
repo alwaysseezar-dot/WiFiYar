@@ -1,8 +1,8 @@
 """Background worker: usage polling/enforcement, command queue, expiry, payment reconciliation, webhooks, health, backups.
 Run exactly one instance:  python -m wifiyar.worker"""
-import errno, logging, os, signal, sys, time
+import errno, json, logging, os, signal, sys, time
 from datetime import timedelta
-from . import util, db, health, backup, audit, security
+from . import util, db, health, backup, audit, security, systemd_notify
 from .routeros.api import RouterOSError
 from .services import credits, orders, reservations, rsv_internet, guest
 from . import telegram
@@ -19,6 +19,7 @@ class Worker:
         clocks."""
         self.cfg, self.conn, self.pool, self.gateway = cfg, conn, pool or AdapterPool(cfg), gateway
         self._last = {"backup": self._backup_clock(), "cleanup": util.now()}
+        self._progress_marker_last_mono = 0.0
     def _backup_clock(self):
         """When the last scheduled-backup interval started. NOT "now" at every start: a worker that is restarted more often than the interval (a deploy, an OOM kill)
         would otherwise never reach its first backup. The newest backup file wins; with none yet, the time of the very first start of the worker counts."""
@@ -44,7 +45,9 @@ class Worker:
     def _scheduled_backup(self):
         """Make a scheduled backup and reset the backup clock; when it fails the clock stays, so it is
         retried soon."""
-        result = backup.create(self.cfg, "scheduled", self.conn)      # an exception leaves the clock alone (the step guard logs it) -> retried soon
+        result = backup.create(
+            self.cfg, "scheduled", self.conn, progress=lambda: self._progress("backup", persist=False)
+        )  # An exception leaves the clock unchanged; the guard logs it for retry.
         self._last["backup"] = util.now()
         self._backup_tried = None
         return result
@@ -56,6 +59,43 @@ class Worker:
             self._last[key] = now
             return True
         return False
+    def _write_progress_marker(self, step, force=False):
+        """Atomically persist a secret-free marker, throttled during long SQLite operations."""
+        if self.cfg.DB_PATH == ":memory:":
+            return
+        now_mono = time.monotonic()
+        if not force and now_mono - self._progress_marker_last_mono < 10:
+            return
+        directory = os.path.dirname(os.path.realpath(self.cfg.DB_PATH))
+        path = os.path.join(directory, ".wifiyar-worker-progress.json")
+        temporary = path + ".%s.tmp" % os.getpid()
+        try:
+            os.makedirs(directory, exist_ok=True)
+            with open(temporary, "w", encoding="utf-8") as stream:
+                json.dump({"at": util.iso(), "step": step, "pid": os.getpid()}, stream)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.chmod(temporary, 0o600)
+            os.replace(temporary, path)
+            self._progress_marker_last_mono = now_mono
+        except OSError:
+            log.exception("worker progress marker could not be written")
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+
+    def _progress(self, step, persist=True):
+        """Feed systemd after progress; optionally persist the DB heartbeat outside long SQLite operations."""
+        if persist:
+            try:
+                health.heartbeat(self.conn, {"interval": self.cfg.POLL_INTERVAL, "step": step})
+            except Exception:
+                log.exception("worker heartbeat write failed during %s", step)
+                return
+        self._write_progress_marker(step, force=persist)
+        systemd_notify.notify("WATCHDOG=1")
+
     def _guard(self, name, fn, out):
         """Run one worker step and store its result in `out`; a failure is logged and stored as {error} so
         the other steps still run."""
@@ -64,6 +104,8 @@ class Worker:
         except Exception as e:
             log.exception("worker step %s failed", name)
             out[name] = {"error": str(e)[:200]}
+        finally:
+            self._progress(name)
 
     def tick(self, force=False):
         """One worker cycle: run each step (expiry, router command queue, router polling and the other
@@ -82,8 +124,10 @@ class Worker:
             self._guard("payments", lambda: pay.reconcile(c, cfg, self.gateway), out)
         if self._due("alerts", 15, force):
             self._guard("alerts", lambda: alerts.process(c, cfg) + alerts.remind_offsite(c, cfg), out)
-        if self._due("webhooks", 10, force):
-            self._guard("webhooks", lambda: webhooks.deliver_due(c, cfg), out)
+        if self._due("audit_incremental", 30, force):
+            self._guard("audit_incremental", self._verify_audit_incremental, out)
+        if self._due("token_brake", 30, force):
+            self._guard("token_brake", lambda: orders.refresh_token_brake(c, cfg), out)
         if self._due("health", 30, force):
             self._guard("health", lambda: health.run_checks(c, cfg), out)
         if self._backup_due():
@@ -98,6 +142,12 @@ class Worker:
             self._guard("rsv_internet", lambda: rsv_internet.sync(c, cfg), out)
         self._guard("telegram", self.fast_tick, out)
         self._guard("config", self.config_watch, out)
+        # Deliver webhooks last, with one short request per cycle, so an unavailable endpoint
+        # cannot delay expiry, router polling, payment reconciliation, reservations or health checks.
+        if self._due("webhooks", 10, force):
+            self._guard("webhooks", lambda: webhooks.deliver_due(
+                c, cfg, timeout=3, limit=1, on_progress=lambda: self._progress("webhooks")
+            ), out)
         health.heartbeat(c, {"interval": cfg.POLL_INTERVAL})
         return out
 
@@ -136,6 +186,8 @@ class Worker:
                 # was not wrapped) must not stop the polling of the others
                 log.exception("polling router %s failed", r["code"])
                 res[r["code"]] = self._router_failed(r, "internal error: %s: %s" % (type(e).__name__, e))
+            finally:
+                self._progress("router:" + r["code"])
         return res
 
     def _router_failed(self, r, text):
@@ -150,9 +202,24 @@ class Worker:
             audit.log(self.conn, "router.down", "router", r["id"], {"error": text[:200]})
         return {"error": text[:120]}
 
+    def _verify_audit_incremental(self):
+        """Verify new audit rows since the last checkpoint and update integrity health."""
+        good, info = audit.verify_incremental(
+            self.conn, on_progress=lambda: self._progress("audit_incremental", persist=False)
+        )
+        health.set_state(self.conn, "audit_integrity", "ok" if good else "degraded",
+                         {"mode": "incremental", "verified_through": info if good else None,
+                          "first_bad_id": None if good else info})
+        return {"ok": good, "verified_through": info if good else None}
+
     def cleanup(self):
-        """Housekeeping: purge rate-limit counters, expired and long-revoked web sessions, finished router
-        commands older than 3 days and other old rows."""
+        """Housekeeping plus periodic FULL audit-chain verification; audit rows are never pruned."""
+        good, info = audit.full_verify_and_checkpoint(
+            self.conn, on_progress=lambda: self._progress("audit_full_verify", persist=False)
+        )
+        health.set_state(self.conn, "audit_integrity", "ok" if good else "degraded",
+                         {"mode": "full", "rows": info if good else None,
+                          "first_bad_id": None if good else info})
         security.purge_rate_limits(self.conn)
         self.conn.execute(
             "DELETE FROM web_sessions WHERE expires_at<? OR revoked_at<?",
@@ -169,7 +236,7 @@ class Worker:
         self.conn.execute(      # a notification nobody ever opened does not live for ever either
             "DELETE FROM notifications WHERE seen_at IS NULL AND created_at<?", (util.iso(util.now() - timedelta(days=90)),)
         )
-        return {"ok": True}
+        return {"ok": good, "audit_rows": info if good else None, "first_bad_id": None if good else info}
 
 # the systemd unit lists the exit codes below in RestartPreventExitStatus so a refused copy does not restart
 # in a loop
@@ -262,10 +329,14 @@ def run_forever(cfg, gateway=None):
         {"lock": lock.state, "reason": lock.reason}
     )
     w = Worker(cfg, conn, gateway=gateway)
+    # Do not refresh the durable heartbeat merely because the process started.
+    # A process that repeatedly hangs after startup must remain stale for the
+    # independent watchdog until it completes a real Worker step.
     stop = []
     signal.signal(signal.SIGTERM, lambda *a: stop.append(1))
     signal.signal(signal.SIGINT, lambda *a: stop.append(1))
     log.info("worker started (poll every %ss)", cfg.POLL_INTERVAL)
+    systemd_notify.notify("READY=1\nWATCHDOG=1\nSTATUS=WifiYar worker ready")
     next_full = 0
     while not stop:
         if time.time() >= next_full:
@@ -282,7 +353,10 @@ def run_forever(cfg, gateway=None):
                 w.fast_tick()
             except Exception:
                 log.exception("fast tick failed")
+            finally:
+                w._progress("fast_tick")
         time.sleep(2)
+    systemd_notify.notify("STOPPING=1")
     w.pool.close()
     log.info("worker stopped")
     lock.release()

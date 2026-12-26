@@ -40,7 +40,8 @@ class TestPanelMenu(unittest.TestCase):
              "/admin/routers": "routers.view", "/admin/health": "health.view",
              "/admin/payments/review": "payments.review", "/admin/audit": "audit.view",
              "/admin/backups": "backup.manage"}
-    FOUR = [
+    FOUR = [      # the daily links, the floor map first
+        ("/admin/floor", "نقشهٔ سالن", "seats.manage"),
         ("/admin/seats", "حاضرین", "seats.manage"),
         ("/admin/queue", "صف سفارش", "queue.manage"),
         ("/admin/pos", "صندوق", "sales.create"),
@@ -67,12 +68,13 @@ class TestPanelMenu(unittest.TestCase):
         self.assertEqual(
             out,
             [
+                ("/admin/floor", "نقشهٔ سالن"),
                 ("/admin/seats", "حاضرین"),
                 ("/admin/queue", "صف سفارش"),
                 ("/admin/pos", "صندوق"),
                 ("/admin/shift", "شیفت")
             ],
-            "the four links of the first day, in the order of the day"
+            "the daily links, in the order of the day"
         )
         hrefs = [x[0] for x in inside]
         for no in (
@@ -96,7 +98,7 @@ class TestPanelMenu(unittest.TestCase):
         _, h = self.home("mgr")
         out, inside = nav_of(h)
         hrefs = [x[0] for x in inside]
-        self.assertEqual(len(out), 4)
+        self.assertEqual(len(out), 5)
         for ok in (
             "/admin/settings",
             "/admin/reports",
@@ -139,6 +141,12 @@ class TestPanelMenu(unittest.TestCase):
             self.assertIn(w.get(path).status_code, (302, 401, 403), path)
 
 class TestSeparationRules(unittest.TestCase):
+    def test_force_option_only_overrides_future_reservation_warnings(self):
+        for filename in ("seats.html", "floor.html"):
+            page = read("wifiyar", "web", "templates", "admin", filename)
+            self.assertIn("با وجود هشدار رزرو آینده ثبت کن", page, filename)
+            self.assertIn("اشغال فعلی اتاق/میز", page, filename)
+            self.assertIn("تکمیل ظرفیت", page, filename)
     def test_no_inline_style_or_script_in_the_panel_and_portal_templates(self):
         for f in tree("wifiyar", "web", "templates"):
             t = open(f, encoding="utf-8").read()
@@ -207,7 +215,7 @@ class TestSeparationRules(unittest.TestCase):
             w.post("/portal/register", {"name": "س", "phone": "09121112233", "password": "customer-pass-1"})
             pages.append(w.get("/portal/account").get_data(as_text=True))
             for h in pages:
-                self.assertIn('<body class="portal">', h)
+                self.assertRegex(h, r'<body class="portal( cafe-order)?">')
                 self.assertNotRegex(h, r'href="/admin')
                 self.assertNotIn('class="top"', h)
                 self.assertNotIn('class="nav"', h)
@@ -228,7 +236,12 @@ class TestSeparationRules(unittest.TestCase):
         self.assertTrue(hero, "a photo slot")
         self.assertNotRegex(hero.group(0), r"[π☕]")
         self.assertNotIn("hero-art", site)
-        self.assertIn('url("img/cafe.jpg")', site)
+        self.assertIn('url("img/logo.webp")', site)
+        image_notes = read("site", "pi-cafe-reservation", "img", "README.txt")
+        self.assertIn("img/logo.webp", image_notes)
+        self.assertIn("cafe.jpg", image_notes)
+        self.assertIn("fallback", image_notes.lower())
+        self.assertTrue(os.path.exists(os.path.join(ROOT, "site", "pi-cafe-reservation", "img", "logo.webp")))
         self.assertNotRegex(
             site[site.index(".hero-photo{"):site.index("}", site.index(".hero-photo{"))],
             r"https?://",

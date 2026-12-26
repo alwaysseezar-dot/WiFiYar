@@ -1,7 +1,18 @@
 """Tamper-evident audit log: append-only triggers + hash chain (row_hash covers prev_hash)."""
-import hashlib, json
+import hashlib, json, logging
 from . import util
-SENSITIVE = ("password", "secret", "code", "token", "authorization", "pass", "key")
+log = logging.getLogger("wifiyar.audit")
+SENSITIVE = ("password", "secret", "code", "token", "authorization", "pass", "key", "url")
+
+
+def _progress(callback, count):
+    """Call a progress callback every 512 verified audit rows."""
+    if callback and count % 512 == 0:
+        try:
+            callback()
+        except Exception:
+            log.exception("audit progress callback failed")
+
 
 def _redact(d):
     """Copy of `d` with the values of sensitive keys (password, secret, token, key ...) replaced by '***',
@@ -71,7 +82,7 @@ def log(conn, action, target_type=None, target_id=None, detail=None, actor=None)
                      )],
                       prev, _hash(prev, row)))
 
-def verify_chain(conn):
+def verify_chain(conn, on_progress=None):
     """Recompute the whole chain; returns (True, row count) or (False, id of the first row that does not
     match)."""
     prev = "0" * 64
@@ -96,4 +107,73 @@ def verify_chain(conn):
             return False, r["id"]
         prev = r["row_hash"]
         n += 1
+        _progress(on_progress, n)
+    if on_progress and n % 512:
+        _progress(on_progress, 512)
     return True, n
+
+
+def verify_incremental(conn, on_progress=None):
+    """Verify rows appended after the last checkpoint and atomically advance the cursor.
+
+    The checkpoint is a performance cursor only; periodic full verification is the integrity
+    mechanism because this metadata shares the database. Returns (True, last_id) or
+    (False, first_bad_id).
+    """
+    from .db import tx
+    with tx(conn):
+        meta = {r["key"]: r["value"] for r in conn.execute(
+            "SELECT key,value FROM app_meta WHERE key IN ('audit_checkpoint_id','audit_checkpoint_hash')"
+        )}
+        try:
+            last_id = int(meta.get("audit_checkpoint_id", "0"))
+        except (TypeError, ValueError):
+            last_id = 0
+        prev = meta.get("audit_checkpoint_hash", "0" * 64) if last_id else "0" * 64
+        for r in conn.execute("SELECT * FROM audit_log WHERE id>? ORDER BY id", (last_id,)):
+            row = {k: r[k] for k in (
+                "ts", "actor_type", "actor_id", "actor_name", "action", "target_type", "target_id",
+                "detail", "ip", "ua", "request_id"
+            )}
+            if r["prev_hash"] != prev or r["row_hash"] != _hash(prev, row):
+                return False, r["id"]
+            prev = r["row_hash"]
+            last_id = r["id"]
+            _progress(on_progress, last_id)
+        if on_progress and last_id % 512:
+            _progress(on_progress, 512)
+        conn.execute(
+            "INSERT INTO app_meta(key,value) VALUES('audit_checkpoint_id',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (str(last_id),)
+        )
+        conn.execute(
+            "INSERT INTO app_meta(key,value) VALUES('audit_checkpoint_hash',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (prev,)
+        )
+        return True, last_id
+
+
+def full_verify_and_checkpoint(conn, on_progress=None):
+    """Verify the full chain and checkpoint that exact snapshot under one write lock.
+
+    The same-database checkpoint is only a performance cursor, never an external trust anchor.
+    """
+    from .db import tx
+    with tx(conn):
+        good, info = verify_chain(conn, on_progress=on_progress)
+        if not good:
+            return False, info
+        last = conn.execute("SELECT id,row_hash FROM audit_log ORDER BY id DESC LIMIT 1").fetchone()
+        last_id = last["id"] if last else 0
+        last_hash = last["row_hash"] if last else "0" * 64
+        values = {
+            "audit_checkpoint_id": str(last_id),
+            "audit_checkpoint_hash": last_hash,
+            "audit_last_full_verify_at": util.iso()
+        }
+        for key, value in values.items():
+            conn.execute(
+                "INSERT INTO app_meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (key, value)
+            )
+        return True, info

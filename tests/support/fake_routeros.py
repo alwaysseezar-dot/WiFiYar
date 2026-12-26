@@ -99,6 +99,12 @@ class _Handler(socketserver.BaseRequestHandler):
                     else:
                         with self.srv.lock:
                             rows = self.srv.exec(cmd, attrs, query)
+                    if self.srv.drop_after_execute == cmd:
+                        # Simulate the command taking effect, then the response disappearing.
+                        self.srv.drop_after_execute = None
+                        self.request.close()
+                        self.f.close()
+                        return
                     for r in rows:
                         self._send("!re", r)
                     self._send("!done")
@@ -128,6 +134,7 @@ class FakeRouterOS:
         self.lock = threading.RLock()
         self.log = []
         self.hang_after = 0
+        self.drop_after_execute = None
         self._conns = set()
         self.users = {}
         self.profiles = {}
@@ -142,6 +149,20 @@ class FakeRouterOS:
         self.login_by = "http-pap,http-chap"
         self.boot_uptime = 1000
         self.version = "7.14.1"
+        self.board_name = "hAP ac2"
+        self.package_update = {"channel": "stable", "mode": "https", "check-certificate": "yes"}
+        self.package_entries = []
+        self.scheduler_entries = []
+        self.script_entries = []
+        self.netwatch_entries = []
+        self.traffic_monitor_entries = []
+        self.cmr_client_entries = []
+        self.cmr_upgrade_entries = []
+        self.cmr_job_entries = []
+        self.cmr_server_entries = []
+        self.routerboard_settings = {"auto-upgrade": "no"}
+        self.routerboard_firmware = {"current-firmware": "7.14.1", "upgrade-firmware": "7.14.1"}
+        self.files = []
         self.tls = tls
         self.fingerprint = None
         self.disk_reject_login = False
@@ -246,10 +267,36 @@ class FakeRouterOS:
                 {
                     "uptime": ros_duration(self.boot_uptime),
                     "version": self.version,
-                    "board-name": "hAP ac2",
+                    "board-name": self.board_name,
                     "cpu-load": "3"
                 }
             ]
+        if cmd == "/system/package/update/print":
+            return [dict(self.package_update)]
+        if cmd == "/system/package/print":
+            return [dict(row) for row in self.package_entries if self._match(row, q)]
+        if cmd == "/system/scheduler/print":
+            return [dict(row) for row in self.scheduler_entries if self._match(row, q)]
+        if cmd == "/system/script/print":
+            return [dict(row) for row in self.script_entries if self._match(row, q)]
+        if cmd == "/tool/netwatch/print":
+            return [dict(row) for row in self.netwatch_entries if self._match(row, q)]
+        if cmd == "/tool/traffic-monitor/print":
+            return [dict(row) for row in self.traffic_monitor_entries if self._match(row, q)]
+        if cmd == "/cmr/client/print":
+            return [dict(row) for row in self.cmr_client_entries if self._match(row, q)]
+        if cmd == "/cmr/upgrade/print":
+            return [dict(row) for row in self.cmr_upgrade_entries if self._match(row, q)]
+        if cmd == "/cmr/upgrade/job/print":
+            return [dict(row) for row in self.cmr_job_entries if self._match(row, q)]
+        if cmd == "/cmr/print":
+            return [dict(row) for row in self.cmr_server_entries if self._match(row, q)]
+        if cmd == "/system/routerboard/settings/print":
+            return [dict(self.routerboard_settings)]
+        if cmd == "/system/routerboard/print":
+            return [dict(self.routerboard_firmware)]
+        if cmd == "/file/print":
+            return [dict(row) for row in self.files if self._match(row, q)]
         if cmd == "/ip/hotspot/print":
             return [{"name": "hotspot1", ".id": "*1", "profile": "wifiyar", "interface": "bridge-guest"}]
         if cmd == "/ip/hotspot/profile/print":

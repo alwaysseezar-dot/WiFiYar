@@ -1,6 +1,6 @@
 """Security review follow-up: staff JSON login limited like /admin, 2FA enforced on the JSON API, webhook SSRF, a failing Telegram/webhook must not stall the single
 worker, NAT-safe API throttles, durable commits, guest-isolation self-test check, no phone numbers in access logs."""
-import os, sqlite3, tempfile, unittest
+import json, os, socket, sqlite3, subprocess, tempfile, unittest
 from unittest import mock
 import requests
 from tests.support.web import WebEnv
@@ -24,9 +24,9 @@ class TestDeployFiles(unittest.TestCase):
         self.assertIn("REQUIRE_2FA_ROLES=owner,manager", read("deploy/install-server.sh"))
         self.assertIn("REQUIRE_2FA_ROLES=owner,manager", read("deploy/.env.example"))
     def test_access_logs_do_not_carry_the_query_string(self):
-        self.assertIn("%(U)s", read("deploy/wifiyar-web.service"))
-        self.assertNotIn("%(r)s", read("deploy/wifiyar-web.service"))
-        self.assertNotIn("%(q)s", read("deploy/wifiyar-web.service"))
+        self.assertIn("%(U)s", read("wifiyar/web_supervisor.py"))
+        self.assertNotIn("%(r)s", read("wifiyar/web_supervisor.py"))
+        self.assertNotIn("%(q)s", read("wifiyar/web_supervisor.py"))
         for rel in ("deploy/nginx.conf", "deploy/install-server.sh"):
             s = read(rel)
             self.assertIn("log_format wifiyar_noquery", s)
@@ -36,7 +36,9 @@ class TestDeployFiles(unittest.TestCase):
                 s.replace("\\$request", "$request").split("log_format", 1)[1].split(";", 1)[0] + " "
             )
     def test_systemd_units_are_hardened(self):
-        for rel in ("deploy/wifiyar-web.service", "deploy/wifiyar-worker.service"):
+        for rel in (
+            "deploy/wifiyar-web.service", "deploy/wifiyar-worker.service", "deploy/wifiyar-watchdog.service"
+        ):
             s = read(rel)
             for k in (
                 "NoNewPrivileges=true",
@@ -47,6 +49,19 @@ class TestDeployFiles(unittest.TestCase):
                 "PrivateDevices=true"
             ):
                 self.assertIn(k, s, rel)
+        worker = read("deploy/wifiyar-worker.service")
+        web = read("deploy/wifiyar-web.service")
+        self.assertIn("Type=notify", worker)
+        self.assertIn("WatchdogSec=660s", worker)
+        self.assertIn("RestartPreventExitStatus=3 4", worker)
+        self.assertIn("ExecStart=/opt/wifiyar/venv/bin/python -m wifiyar.web_supervisor", web)
+        self.assertIn("Type=notify", web)
+        self.assertIn("WatchdogSec=60s", web)
+        self.assertIn("RestartSec=5", web)
+        self.assertIn("StartLimitBurst=5", web)
+        self.assertIn("wifiyar-watchdog.timer", read("deploy/install-server.sh"))
+        self.assertIn("OnUnitActiveSec=1min", read("deploy/wifiyar-watchdog.timer"))
+
     def test_the_mikrotik_template_protects_the_guest_bridge(self):
         s = read("mikrotik/wifiyar-setup.rsc")
         self.assertNotIn("bridge-lan", s)
@@ -142,13 +157,81 @@ class TestWebhookSsrf(Base):
             self.assertEqual(self.post(url).status_code, 422, url)
     def test_a_public_address_is_accepted(self):
         self.assertEqual(self.post("https://8.8.8.8/hook").status_code, 201)
-    def test_the_owner_can_opt_in_to_private_addresses(self):
-        self.cfg.WEBHOOK_ALLOW_PRIVATE = True
+    def test_url_path_and_query_are_not_written_to_audit_or_owner_listing(self):
+        secret_path = "/hook/whsec-secret"
+        query = "?token=query-secret"
+        self.assertEqual(self.post("https://8.8.8.8" + secret_path + query).status_code, 201)
+        detail = self.e.conn.execute(
+            "SELECT detail FROM audit_log WHERE action='webhook.created' ORDER BY id DESC LIMIT 1"
+        ).fetchone()["detail"]
+        self.assertNotIn("whsec-secret", detail)
+        self.assertNotIn("query-secret", detail)
+        self.assertIn("endpoint_name", detail)
+        self.assertIn("hostname", detail)
+        listing = self._o.get("/api/v1/webhooks").get_json()["data"][-1]["url"]
+        self.assertNotIn("whsec-secret", listing)
+        self.assertNotIn("query-secret", listing)
+    def test_private_accounting_endpoint_requires_explicit_allowlist(self):
+        self.cfg.WEBHOOK_ALLOW_PRIVATE = True  # legacy flag is not a global bypass
+        self.assertEqual(self.post("http://127.0.0.1:9/hook").status_code, 422)
+        self.cfg.WEBHOOK_PRIVATE_ALLOWLIST = ["127.0.0.1"]
         self.assertEqual(self.post("http://127.0.0.1:9/hook").status_code, 201)
+        row = self.e.conn.execute("SELECT url FROM webhook_endpoints ORDER BY id DESC LIMIT 1").fetchone()
+        self.assertTrue(row["url"].startswith("enc:"), "full endpoint URL is encrypted at rest")
+    def test_dns_timeout_does_not_leave_a_resolver_thread_blocked(self):
+        row = [[socket.AF_INET, socket.SOCK_STREAM, 6, "", ["93.184.216.34", 443]]]
+        completed = subprocess.CompletedProcess(["python"], 0, json.dumps(row), "")
+        with mock.patch(
+            "wifiyar.webhooks.subprocess.run",
+            side_effect=[subprocess.TimeoutExpired("dns", 0.01), completed]
+        ) as run:
+            with self.assertRaises(webhooks.UnresolvableHost):
+                webhooks._resolve("slow.example", 443, wait=0.01)
+            result = webhooks._resolve("healthy.example", 443, wait=1)
+        self.assertEqual(run.call_count, 2, "each lookup gets a fresh process after a timeout")
+        self.assertEqual(result[0][4], ("93.184.216.34", 443))
+        self.assertEqual(run.call_args_list[0].kwargs["timeout"], 0.01)
+
+    def test_delivery_connects_to_the_same_addresses_that_were_validated(self):
+        from wifiyar import secrets_store
+        endpoint_id = self.e.conn.execute(
+            "INSERT INTO webhook_endpoints(name,url,secret_ref,created_at) VALUES(?,?,?,?)",
+            (
+                "pinned",
+                "https://hooks.example.test/hook",
+                secrets_store.encrypt(self.cfg.MASTER_KEY, "whsec_x"),
+                util.iso(),
+            )
+        ).lastrowid
+        self.e.conn.execute(
+            "INSERT INTO webhook_outbox(endpoint_id,event_id,event_type,payload,next_attempt_at,created_at) "
+            "VALUES(?,?,?,?,?,?)",
+            (endpoint_id, "pinned-event", "test", "{}", util.iso(), util.iso())
+        )
+        resolved = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
+        ok = mock.Mock(status_code=204)
+        with mock.patch("wifiyar.webhooks._resolve", return_value=resolved) as resolve:
+            with mock.patch("wifiyar.webhooks._post_validated", return_value=ok) as post:
+                result = webhooks.deliver_due(self.e.conn, self.cfg)
+        self.assertEqual(result["delivered"], 1)
+        self.assertEqual(resolve.call_count, 1, "delivery must not perform an unbound second DNS lookup")
+        self.assertEqual(post.call_args.args[0], "https://hooks.example.test/hook")
+        self.assertEqual(post.call_args.args[1], ("93.184.216.34",))
+
+    def test_https_pinned_socket_keeps_the_original_hostname(self):
+        adapter = webhooks._PinnedAdapter(("93.184.216.34",))
+        self.addCleanup(adapter.close)
+        pool = adapter.poolmanager.connection_from_url("https://hooks.example.test/hook")
+        connection = pool._new_conn()
+        self.assertEqual(connection.host, "hooks.example.test")
+        with mock.patch("wifiyar.webhooks.create_connection", return_value=object()) as connect:
+            connection._new_conn()
+        self.assertEqual(connect.call_args.args[0], ("93.184.216.34", 443))
+
     def test_delivery_rechecks_the_address(self):
-        self.cfg.WEBHOOK_ALLOW_PRIVATE = True
+        self.cfg.WEBHOOK_PRIVATE_ALLOWLIST = ["127.0.0.1"]
         self.assertEqual(self.post("http://127.0.0.1:9/hook").status_code, 201)
-        self.cfg.WEBHOOK_ALLOW_PRIVATE = False
+        self.cfg.WEBHOOK_PRIVATE_ALLOWLIST = []
         self.e.conn.execute(
             "INSERT INTO webhook_outbox(endpoint_id,event_id,event_type,payload,next_attempt_at,created_at) VALUES(1,'e1','t','{}',?,?)",
             (util.iso(), util.iso())
@@ -157,9 +240,28 @@ class TestWebhookSsrf(Base):
             st = webhooks.deliver_due(self.e.conn, self.cfg)
         post.assert_not_called()
         self.assertEqual(st["retry"], 1)
-        self.assertIn("private", self.e.conn.execute("SELECT last_error FROM webhook_outbox").fetchone()[0])
+        self.assertIn(
+            "ValueError", self.e.conn.execute("SELECT last_error FROM webhook_outbox").fetchone()[0]
+        )
 
 class TestStalledDestinationsDoNotStallTheWorker(Base):
+    def test_worker_defers_webhook_io_and_processes_one_event_per_cycle(self):
+        order = []
+        with mock.patch.object(
+            self.e.worker, "config_watch", side_effect=lambda: order.append("config")
+        ):
+            with mock.patch(
+                "wifiyar.worker.webhooks.deliver_due",
+                side_effect=lambda *args, **kwargs: order.append("webhooks") or {
+                    "delivered": 0, "retry": 0, "dead": 0
+                }
+            ) as deliver:
+                self.e.worker.tick(force=True)
+        self.assertEqual(order, ["config", "webhooks"])
+        self.assertEqual(deliver.call_count, 1)
+        self.assertEqual(deliver.call_args.kwargs["limit"], 1)
+        self.assertEqual(deliver.call_args.kwargs["timeout"], 3)
+
     def add_outbox(self, ep_url="https://8.8.8.8/hook", n=3):
         eid = self.e.conn.execute(
             "INSERT INTO webhook_endpoints(name,url,secret_ref,created_at) VALUES('a',?,'x',?)", (ep_url, util.iso())
@@ -177,11 +279,18 @@ class TestStalledDestinationsDoNotStallTheWorker(Base):
     def test_an_unreachable_webhook_is_tried_once_per_run(self):
         self.add_outbox(n=5)
         with mock.patch(
-            "wifiyar.webhooks.requests.post", side_effect=requests.ConnectionError("down")
+            "wifiyar.webhooks._post_validated",
+            side_effect=requests.ConnectionError("failed https://8.8.8.8/hook/whsec-path?token=query-secret")
         ) as post:
             st = webhooks.deliver_due(self.e.conn, self.cfg)
         self.assertEqual(post.call_count, 1)
         self.assertEqual(st["retry"], 1)
+        saved_error = self.e.conn.execute(
+            "SELECT last_error FROM webhook_outbox ORDER BY id LIMIT 1"
+        ).fetchone()[0]
+        self.assertEqual(saved_error, "ConnectionError: webhook delivery failed")
+        self.assertNotIn("whsec-path", saved_error)
+        self.assertNotIn("query-secret", saved_error)
         self.assertEqual(
             self.e.conn.execute("SELECT COUNT(*) FROM webhook_outbox WHERE status='pending' AND attempts=0").fetchone()[0], 4,
             "the rest of the queue is untouched, not burned"
@@ -190,14 +299,14 @@ class TestStalledDestinationsDoNotStallTheWorker(Base):
         self.add_outbox(n=2)
         self.add_outbox("https://1.1.1.1/hook", n=1)
         calls = []
-        def fake(url, **kw):
+        def fake(url, _pinned_ips, **kw):
             calls.append(url)
             if "8.8.8.8" in url:
                 raise requests.Timeout("slow")
             r = mock.Mock()
             r.status_code = 200
             return r
-        with mock.patch("wifiyar.webhooks.requests.post", side_effect=fake):
+        with mock.patch("wifiyar.webhooks._post_validated", side_effect=fake):
             st = webhooks.deliver_due(self.e.conn, self.cfg)
         self.assertEqual(sorted(calls), ["https://1.1.1.1/hook", "https://8.8.8.8/hook"])
         self.assertEqual((st["delivered"], st["retry"]), (1, 1))
@@ -205,9 +314,12 @@ class TestStalledDestinationsDoNotStallTheWorker(Base):
         self.add_outbox(n=4)
         ok = mock.Mock()
         ok.status_code = 204
-        with mock.patch("wifiyar.webhooks.requests.post", return_value=ok) as post:
+        with mock.patch("wifiyar.webhooks._post_validated", return_value=ok) as post:
             st = webhooks.deliver_due(self.e.conn, self.cfg)
         self.assertEqual((post.call_count, st["delivered"]), (4, 4))
+        stored = self.e.conn.execute("SELECT url FROM webhook_endpoints ORDER BY id").fetchall()
+        self.assertTrue(all(row["url"].startswith("enc:") for row in stored),
+                        "legacy plaintext endpoint URLs are encrypted before delivery")
 
 class TestTelegramCircuitBreaker(unittest.TestCase):
     def setUp(self):

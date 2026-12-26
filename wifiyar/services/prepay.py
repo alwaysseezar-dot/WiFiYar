@@ -4,7 +4,7 @@ check-in applies it to the visit's charge, a late cancellation / no-show keeps t
 import math
 from datetime import timedelta
 from .. import util, audit, settings
-from ..db import tx
+from ..db import tx, atomic
 from . import ledger, tab, events, shifts
 
 class PrepayError(ValueError):
@@ -43,10 +43,6 @@ def remaining_due(conn, cfg, gw, r):
     return max(0, p["due"] - r["paid_amount"]) if p["mode"] else 0
 
 PLACEHOLDER = "pending:"          # authority of a start that is still talking to the gateway (same convention as payments.service)
-def _claim_ttl(gw):
-    """Seconds a payment claim stays valid: twice the gateway timeout (default 12 s) plus 30."""
-    return int(2 * float(getattr(gw, "timeout", 12) or 12)) + 30
-
 def start(conn, cfg, gw, r, amount, return_url=None, mobile=None):
     """Same as start_ex, returning only the URL."""
     return start_ex(conn, cfg, gw, r, amount, return_url, mobile)[0]
@@ -66,20 +62,18 @@ def start_ex(conn, cfg, gw, r, amount, return_url=None, mobile=None):
             raise PrepayError("این رزرو دیگر فعال نیست.")
         if amount <= 0 or amount > r["amount"] - r["paid_amount"]:
             raise PrepayError("مبلغ پرداخت نامعتبر است.")
-        conn.execute(
-            "DELETE FROM payments WHERE reservation_id=? AND status='initiated' AND authority LIKE 'pending:%' AND created_at<?",
-            (r["id"], util.add_seconds(now, -_claim_ttl(gw)))
-        )
+        # An abandoned claim ('pending:' and older than the gateway timeout) is not taken over here:
+        # reconcile() turns it into a flagged failed record, exactly like for orders, and only then is the
+        # way free again.
         # One live transaction per reservation, independent of the amount. No age window: a gateway
         # transaction stays payable far longer than any fixed number of minutes (initiated: until the
-        # reconcile TTL closes it;
-        # verify_pending: until it is settled). Whatever is still live is reused, exactly like orders and café
-        # orders - a second Authority beside it
-        # would be payable too and turn into a manual refund.
+        # reconcile TTL closes it; verify_pending: until it is settled). Whatever is still live is reused,
+        # exactly like orders and café orders - a second Authority beside it would be payable too and turn
+        # into a manual refund.
         live = conn.execute("SELECT * FROM payments WHERE reservation_id=? AND status IN ('initiated','verify_pending','verifying') ORDER BY id DESC",
-                            # whatever its amount: fulfil() turns a smaller one into a partial payment and a
-                            # larger one into a refund, a second payable Authority would only add a manual
-                            # refund
+                            # whatever its amount: fulfil() turns a smaller one into a partial
+                            # payment and a larger one into a refund, a second payable Authority
+                            # would only add a manual refund
                             (r["id"],)).fetchone()
         if live:                                                      # double click / refresh: one live transaction per reservation
             if live["authority"].startswith(PLACEHOLDER):
@@ -115,10 +109,16 @@ def start_ex(conn, cfg, gw, r, amount, return_url=None, mobile=None):
             f"{cfg.PUBLIC_BASE_URL}/payment/callback/{gw.name}",
             mobile
         )
-    except BaseException:
-        # release the claim so the customer can retry
-        with tx(conn):
-            conn.execute("DELETE FROM payments WHERE authority=? AND status='initiated'", (claim,))
+    except BaseException as exc:
+        from ..payments import base as _gwbase, service as _pay
+        if isinstance(exc, _gwbase.GatewayRejected):
+            # a definitive refusal: the gateway created nothing, so the claim is simply released
+            with tx(conn):
+                conn.execute("DELETE FROM payments WHERE authority=? AND status='initiated'", (claim,))
+        else:
+            # timeout / dropped connection: the gateway may hold a transaction nobody was given the
+            # address of. Keep a flagged record (same rule as orders), let the customer try again.
+            _pay.mark_unknown_initiation(conn, claim, str(exc) or type(exc).__name__)
         raise
     with tx(conn):
         n = conn.execute(
@@ -152,6 +152,13 @@ def pay_with_wallet(conn, cfg, r, account_id):
             raise PrepayError("رزرو پیدا نشد.")
         if r["status"] not in ACTIVE:
             raise PrepayError("این رزرو دیگر فعال نیست.")
+        branch_owner = conn.execute(
+            "SELECT COALESCE(x.branch_id,a.branch_id) branch_id "
+            "FROM reservations b JOIN resources x ON x.id=b.resource_id "
+            "JOIN accounts a ON a.id=b.account_id WHERE b.id=?",
+            (r["id"],)
+        ).fetchone()
+        reservation_branch = branch_owner["branch_id"] if branch_owner else None
         amount = r["amount"] - r["paid_amount"]
         if amount <= 0:
             raise PrepayError("پرداختی باقی نمانده است.")
@@ -161,7 +168,8 @@ def pay_with_wallet(conn, cfg, r, account_id):
             )
         try:
             e = wallet.spend(
-                conn, account_id, amount, "spend_reservation", "reservation", r["id"], note=r["public_id"]
+                conn, account_id, amount, "spend_reservation", "reservation", r["id"],
+                note=r["public_id"], branch_id=reservation_branch
             )
         except wallet.WalletError as ex:
             raise PrepayError(str(ex))
@@ -185,7 +193,12 @@ def fulfil(conn, cfg, pay, via="gateway"):
     if r["status"] == "cancelled" and r["decision_note"] == "expired_payment":                            # paid a minute after the hold expired: keep the booking if the slot is still free
         res = conn.execute("SELECT * FROM resources WHERE id=?", (r["resource_id"],)).fetchone()
         s, e = util.parse(r["starts_at"]), util.parse(r["ends_at"])
-        if s > util.now() and resv.is_free(conn, res, s, e, r["people"], settings.get(conn, "slot_minutes")):
+        chairs = [x["seat_no"] for x in conn.execute(
+            "SELECT seat_no FROM reservation_seats WHERE reservation_id=?", (r["id"],))]
+        if (
+            s > util.now() and resv.is_free(conn, res, s, e, r["people"], settings.get(conn, "slot_minutes"))
+            and resv._seat_selection_free(conn, res, s, e, chairs, exclude=r["id"])
+        ):
             conn.execute(
                 "UPDATE reservations SET status='pending',decision_note=NULL,decided_at=NULL,decided_via=NULL WHERE id=?",
                 (r["id"],)
@@ -211,13 +224,12 @@ def fulfil(conn, cfg, pay, via="gateway"):
         and r["awaiting_payment"]
         and (r["required_amount"] <= 0 or r["paid_amount"] >= r["required_amount"])
     ):
-        res = conn.execute("SELECT needs_approval FROM resources WHERE id=?", (r["resource_id"],)).fetchone()
-        to = "pending" if res["needs_approval"] else "confirmed"
+        to = "confirmed"      # a paid booking does not wait for the manager
         conn.execute(
             "UPDATE reservations SET awaiting_payment=0,pay_by=NULL,status=?,decided_via=?,decided_at=? WHERE id=?",
-            (to, "payment" if to == "confirmed" else None, util.iso() if to == "confirmed" else None, r["id"])
+            (to, "payment", util.iso(), r["id"])
         )
-        confirmed = to == "confirmed"
+        confirmed = True
         r = conn.execute("SELECT * FROM reservations WHERE id=?", (r["id"],)).fetchone()
         resv._notify(
             conn,
@@ -351,6 +363,7 @@ def _refund(conn, cfg, r, amount, reason):
 
 REFUND_METHODS = ("cash", "pos", "transfer", "gateway", "wallet")        # in person (cash / card reader / transfer) or through the gateway panel
 
+@atomic
 def refund_done(conn, refund_id, staff, method="gateway", cfg=None):
     """Mark a queued refund as returned (reference and note) and post it in the ledger."""
     if method not in REFUND_METHODS:
@@ -362,6 +375,22 @@ def refund_done(conn, refund_id, staff, method="gateway", cfg=None):
         if not rf or rf["status"] != "due":
             raise PrepayError("این برگشت وجه قبلاً انجام شده یا وجود ندارد.")
         r = conn.execute("SELECT * FROM reservations WHERE id=?", (rf["reservation_id"],)).fetchone()
+        if not r:
+            raise PrepayError("رزرو بازپرداخت پیدا نشد.")
+        owner = conn.execute(
+            "SELECT x.branch_id AS resource_branch,a.branch_id AS account_branch "
+            "FROM reservations b JOIN resources x ON x.id=b.resource_id "
+            "JOIN accounts a ON a.id=b.account_id WHERE b.id=?",
+            (r["id"],)
+        ).fetchone()
+        if staff and staff["branch_id"] is not None:
+            branch_id = staff["branch_id"]
+            if (
+                owner is None
+                or owner["resource_branch"] not in (None, branch_id)
+                or owner["account_branch"] not in (None, branch_id)
+            ):
+                raise PrepayError("این بازپرداخت متعلق به شعبهٔ دیگری است.")
         if method == "wallet":                                                  # given back as credit on the customer's own account instead of money
             from . import wallet
             wallet.credit_refund(
@@ -370,7 +399,11 @@ def refund_done(conn, refund_id, staff, method="gateway", cfg=None):
                 rf["amount"],
                 "reservation_refund",
                 refund_id,
-                note=f"reservation {r['public_id']}"
+                note=f"reservation {r['public_id']}",
+                branch_id=(
+                    owner["resource_branch"] if owner and owner["resource_branch"] is not None
+                    else owner["account_branch"] if owner else None
+                )
             )
         conn.execute(
             "UPDATE reservation_refunds SET status='done',done_at=?,done_by=?,method=? WHERE id=?",

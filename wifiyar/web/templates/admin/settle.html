@@ -1,0 +1,14 @@
+{% extends "admin/base.html" %}{% block title %}حساب کردن{% endblock %}{% block body %}<h1>{{ room }}</h1>
+<p class="mut">{{ x.name or 'بدون نام' }} · از ساعت {{ since }}</p>
+<div class="card settle">{% if x.status != 'active' %}<div class="mut">{{ minutes }} دقیقه</div>
+<div class="total">{{ (time_due + menu)|money }} <small>{{ cfg.CURRENCY_LABEL }}</small></div>{% if menu %}<p class="mut">زمان {{ time_due|money }} + سفارش منو {{ menu|money }}</p>{% endif %}{% endif %}
+{% if x.status == 'active' %}<p>مبلغ بعد از ثبت خروج حساب می‌شود.</p>
+<form method="post" action="/admin/seats/{{ x.id }}/stop">{{ csrf_field() }}<input type="hidden" name="next" value="settle"><button class="big">الان رفت</button></form>
+<details class="fold"><summary>ساعت دیگری رفت</summary><form method="post" action="/admin/seats/{{ x.id }}/stop">{{ csrf_field() }}<input type="hidden" name="next" value="settle">
+<label for="ended">ساعت خروج</label><input id="ended" name="ended" class="ltr" maxlength="5" inputmode="numeric" required><button>ثبت این ساعت</button></form></details>
+{% elif x.status == 'ended' or (x.status == 'paid' and menu) %}<form method="post" action="/admin/seats/{{ x.id }}/pay">{{ csrf_field() }}<input type="hidden" name="next" value="settle">
+<label for="phone">موبایل مشتری (فقط برای «حساب»)</label><input id="phone" name="phone" class="ltr" inputmode="tel" value="{{ x.phone or '' }}">
+<p><b>پول چطور رسید؟</b></p><div class="paygrid">{% for k, v in methods.items() %}<button name="method" value="{{ k }}">{{ v }}</button>{% endfor %}</div></form>
+{% elif x.status == 'paid' %}<p class="ok-text">پرداخت ثبت شده ✓</p><a class="btn" href="/admin/seats/{{ x.id }}/receipt" target="_blank" rel="noopener">رسید</a>
+{% else %}<p>این نشست لغو شده است.</p>{% endif %}</div>
+<p><a href="/admin/seats">همه‌ی حاضرین</a> · <a href="/admin/">برگشت به امروز</a></p>{% endblock %}
