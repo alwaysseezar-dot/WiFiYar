@@ -15,6 +15,7 @@ on:
       - "tests/test_code_style.py"
       - "docs/SELFTEST_FA.md"
       - "CHANGELOG_ALPHA_7_1_0_FA.md"
+      - "windows/Run-SelfTest.ps1"
   pull_request:
     branches:
       - alpha_7_1_0_unpacked
