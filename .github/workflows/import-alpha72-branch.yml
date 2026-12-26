@@ -21,20 +21,41 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Import only the bundled Alpha 7.2 ref
+      - name: Import Alpha 7.2 source without workflow-file changes
         shell: bash
         run: |
           set -euo pipefail
           BUNDLE="$GITHUB_WORKSPACE/wifiyar-alpha_7_2.bundle"
           git bundle verify "$BUNDLE"
           git fetch "$BUNDLE" refs/heads/alpha_7_2:refs/heads/alpha_7_2
+
           TIP=$(git rev-parse refs/heads/alpha_7_2)
           BASE=b4722a1c77a52dec1ce25ed133ac6095375adaa9
           test "$(git merge-base "$BASE" "$TIP")" = "$BASE"
-          git push origin refs/heads/alpha_7_2:refs/heads/alpha_7_2_fail_safe
+
+          # Construct one clean import commit from the Alpha 7.1 base, omitting only
+          # Claude's one-line GitHub Actions workflow edit. That edit is restored
+          # separately through the GitHub contents integration after branch creation.
+          git checkout --detach "$BASE"
+          git checkout "$TIP" -- .
+          git checkout "$BASE" -- .github/workflows/alpha6-routeros-policy.yml
+          git add -A
+          git -c user.name="WiFiYar Import Bot" -c user.email="wifiyar-import-bot@users.noreply.github.com" \
+            commit -m "Import Claude Alpha 7.2 source for fail-safe recovery work"
+
+          IMPORT_SHA=$(git rev-parse HEAD)
+          test "$(git rev-parse HEAD^)" = "$BASE"
+          if ! git diff --quiet "$BASE" HEAD -- .github/workflows; then
+            echo "Unexpected workflow change in import tree; refusing push." >&2
+            exit 1
+          fi
+          git push origin HEAD:refs/heads/alpha_7_2_fail_safe
+
           {
             echo "Created isolated branch alpha_7_2_fail_safe"
-            echo "Base: $BASE"
-            echo "Tip: $TIP"
+            echo "Bundle tip: $TIP"
+            echo "Imported tree commit: $IMPORT_SHA"
+            echo "Parent: $BASE"
+            echo "Only omitted file: .github/workflows/alpha6-routeros-policy.yml"
             echo "No existing branch was updated."
           } >> "$GITHUB_STEP_SUMMARY"
