@@ -102,29 +102,31 @@
 
 ### alpha-8 🔧 — قابلیت اطمینان عملیاتی و گردش کار صندوقدار (PR #19 باز)
 
-**وضعیت شاخه و مرز ادغام**
-- شاخهٔ `alpha_8_operational_reliability_release-2026-12-26`؛ PR [#19](https://github.com/alwaysseezar-dot/WiFiYar/pull/19) به `main` باز است و هنوز ادغام نشده است.
-- head مستنداتی شاخه: `e78ea4be8b87ac314fd513e133fd29e94bfe8568`؛ آخرین commit محصول/تست‌های Alpha 8: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`.
+**وضعیت PR و تفکیک SHAها**
+- PR [#19](https://github.com/alwaysseezar-dot/WiFiYar/pull/19) به `main` باز است و هنوز ادغام نشده؛ کار Android جداست.
+- آخرین commit محصول/تست: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`.
+- آخرین head مستنداتی که سه check مربوط به PR روی آن موفق شدند: `00abf40ba4ff15e3b87652e9a37b304f910d9fea`؛ commitهای بعدی فقط مستندات را تغییر داده‌اند و source/tests/workflowها را تغییر نداده‌اند.
+- head ثبت‌شدهٔ شاخه در این به‌روزرسانی: `5a314dcbd9bc51428492074da21fcb146961494d`.
 
-**تکمیل‌شده و آزموده‌شده روی commit محصول/تست**
+**تکمیل‌شده و آزموده‌شده**
 - helper مشترک CSP payment origin، timezone و branch-scope؛ helperهای با رفتار متفاوت عمداً ادغام نشدند.
 - هشدار Worker برای صندوقدار، میان‌برهای focus-only در POS و صدای ورود/خروج صندلی به‌صورت opt-in.
 - تمرین restore بین دو دیتابیس مستقل روی runner با safety backup و تشخیص backup دست‌کاری‌شده؛ این آزمون remote/offsite یا ماشین فیزیکی دوم نیست.
-- benchmark با ۷۰ مشتری مجازی از یک IP مبدأ؛ اجرای نخست p95=۲٫۲۹s و FAIL، retry روی همان SHA با p95=۰٫۶۷s و PASS؛ آستانهٔ ۲s تغییر نکرد.
 - تست‌های ۳۲۰/۳۶۰/۱۴۴۰ پیکسل برای بخش‌های Worker/POS/seating.
+- benchmark با ۷۰ مشتری مجازی از یک IP مبدأ؛ اجرای نخست p95=۲٫۲۹s و FAIL، retry روی همان SHA با p95=۰٫۶۷s و PASS؛ آستانهٔ ۲s تغییر نکرد.
 
-**شواهد CI**
-- run [52018510312](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52018510312)، attempt 2، روی commit `6d3ebd0...`: ۱۰۰ تست هدفمند Python، ۷ تست style/reference، browser tests و benchmark پاس شدند.
-- branch guard [52018510377](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52018510377) و focused recovery [52018510329](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52018510329) روی همان commit موفق شدند.
-- روی head مستنداتی بعدی `e78ea4b...`، runهای `52019432828` (branch guard: success)، `52019432894` (operational checks: cancelled) و `52019432831` (recovery: cancelled) ثبت شدند. بنابراین تست‌های موفق را به commit محصول/تست `6d3ebd0...` نسبت دهید، نه به‌عنوان full run موفق روی head مستنداتی.
+**شواهد CI و محدودیت تفسیر**
+- روی head مستنداتی `00abf40...`: Alpha 8 operational checks [run 52019653070](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52019653070)، branch guard [run 52019653079](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52019653079) و focused recovery [run 52019653137](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52019653137) همگی موفق شدند. اجرای Alpha 8 شامل ۱۰۰ تست هدفمند Python، ۷ تست style/reference، browser tests و benchmark است.
+- روی آخرین head مستنداتیِ ثبت‌شده در این به‌روزرسانی `5a314dc...`: branch guard [run 52021240892](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52021240892) موفق شد؛ operational checks [run 52021240890](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52021240890) و focused recovery [run 52021240926](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52021240926) هنگام ثبت این متن هنوز در حال اجرا بودند. وضعیت in-progress به معنی PASS نیست.
+- نتیجهٔ Alpha 7.2 full matrix، نتیجهٔ full-suite Alpha 8 نیست. تست‌های Alpha 8 به SHA و دامنهٔ خودشان محدودند.
 
 **موارد باقی‌مانده**
 - OTP: انتخاب provider و credential نیازمند تصمیم مالک است.
-- remote/offsite backup و restore واقعی از مقصد بیرونی.
+- remote/offsite backup و restore واقعی از مقصد بیرونی/ماشین دوم.
 - ممیزی دسترس‌پذیری/RTL کامل (screen reader، contrast، keyboard، تاریخ شمسی و بازبینی اندازه‌های بیشتر).
 - VPS واقعی، پایش بیرونی، روتر/Wi-Fi، پرداخت live، چاپگر/حسابداری و ISP.
 
-Alpha 8 هنوز release یا production-ready نیست. PR تا بازبینی و تأیید جداگانه merge نمی‌شود.
+Alpha 8 هنوز release یا production-ready نیست. ادغام PR #19، tag، GitHub Release و deployment جداگانه‌اند و هنوز انجام نشده‌اند.
 
 ### alpha-9 ⏳ ❓ — پایلوت واقعی
 - نصب روی روتر و درگاه واقعی کافه، چند روز استفادهٔ واقعی، جمع‌آوری مشکلات.
