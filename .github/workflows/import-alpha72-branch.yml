@@ -1,0 +1,40 @@
+name: Import Alpha 7.2 bundle as isolated recovery branch
+
+on:
+  push:
+    branches:
+      - inspect_alpha_7_2_bundle
+    paths:
+      - ".github/workflows/import-alpha72-branch.yml"
+      - "wifiyar-alpha_7_2.bundle"
+
+permissions:
+  contents: write
+
+jobs:
+  import-branch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out inspection branch with full history
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+
+      - name: Import only the bundled Alpha 7.2 ref
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUNDLE="$GITHUB_WORKSPACE/wifiyar-alpha_7_2.bundle"
+          git bundle verify "$BUNDLE"
+          git fetch "$BUNDLE" refs/heads/alpha_7_2:refs/heads/alpha_7_2
+          TIP=$(git rev-parse refs/heads/alpha_7_2)
+          BASE=b4722a1c77a52dec1ce25ed133ac6095375adaa9
+          test "$(git merge-base "$BASE" "$TIP")" = "$BASE"
+          git push origin refs/heads/alpha_7_2:refs/heads/alpha_7_2_fail_safe
+          {
+            echo "Created isolated branch alpha_7_2_fail_safe"
+            echo "Base: $BASE"
+            echo "Tip: $TIP"
+            echo "No existing branch was updated."
+          } >> "$GITHUB_STEP_SUMMARY"
