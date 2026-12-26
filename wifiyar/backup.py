@@ -7,6 +7,7 @@ log = logging.getLogger("wifiyar.backup")
 
 
 def _progress(progress):
+    """Run a non-fatal backup progress callback."""
     if progress:
         try:
             progress()
