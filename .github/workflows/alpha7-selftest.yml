@@ -30,6 +30,7 @@ on:
       - "tests/test_code_style.py"
       - "docs/SELFTEST_FA.md"
       - "CHANGELOG_ALPHA_7_1_0_FA.md"
+      - "windows/Run-SelfTest.ps1"
   workflow_dispatch:
 
 permissions:
