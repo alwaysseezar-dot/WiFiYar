@@ -79,7 +79,7 @@ def check_web(conn, cfg, probe=None):
             (_WEB_SINCE_KEY, util.iso())
         )
 
-    delay = max(60, int(cfg.ALERT_DELAY_S))
+    delay = max(120, int(cfg.ALERT_DELAY_S))
     if age < delay:
         return "confirming-down"
     if not alerts.configured(cfg):
