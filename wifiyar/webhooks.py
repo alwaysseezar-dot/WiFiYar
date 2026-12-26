@@ -148,14 +148,22 @@ def create_endpoint(conn, cfg, name, url, events="*"):
     return endpoint_id, secret
 
 def deliver_due(conn, cfg, timeout=8, limit=50, on_progress=None):
-    """Deliver the pending outbox events that are due (at most `limit`) with retries and dead-lettering;
-    returns counts {delivered, retry, dead}, and an unreachable endpoint is skipped for the rest of the
-    run."""
+    """Deliver pending outbox events with retries; skip further events for unreachable endpoints.
+
+    on_progress, when supplied, is called after each examined event so a long batch
+    keeps the independent worker heartbeat fresh.
+    """
     now = util.now()
     stats = {"delivered": 0, "retry": 0, "dead": 0}
-    # endpoints that could not be reached in this run: the rest of their queue would only wait for the same
-    # timeout
     down = set()
+
+    def progress():
+        if on_progress:
+            try:
+                on_progress()
+            except Exception:
+                log.exception("webhook progress callback failed")
+
     for o in conn.execute(
         "SELECT * FROM webhook_outbox WHERE status='pending' AND next_attempt_at<=? ORDER BY id LIMIT ?",
         (util.iso(now), limit)
@@ -164,51 +172,56 @@ def deliver_due(conn, cfg, timeout=8, limit=50, on_progress=None):
             if o["endpoint_id"] in down:
                 continue
             ep = conn.execute("SELECT * FROM webhook_endpoints WHERE id=?", (o["endpoint_id"],)).fetchone()
-
-            stored_url = ep["url"]
-            if stored_url.startswith("enc:"):
-                target_url = secrets_store.resolve(cfg.MASTER_KEY, stored_url)
-            elif stored_url.startswith(("https://", "http://")):
-                # Legacy plaintext row: encrypt and commit before delivery, so an error/crash cannot leave
-                # it plaintext while retrying the webhook.
-                target_url = stored_url
-                encrypted = secrets_store.encrypt(cfg.MASTER_KEY, target_url)
-                with tx(conn):
-                    conn.execute("UPDATE webhook_endpoints SET url=? WHERE id=? AND url=?",
-                                 (encrypted, ep["id"], stored_url))
-                audit.log(conn, "webhook.url_encrypted", "webhook", ep["id"],
-                          {"endpoint_name": ep["name"], "hostname": _url_parts(target_url)[1]})
-            else:
-                raise ValueError("unsupported stored webhook URL reference")
-            check_url(target_url, cfg)
-            secret = secrets_store.resolve(cfg.MASTER_KEY, ep["secret_ref"])
-            ts = str(int(now.timestamp()))
-            r = requests.post(target_url, data=o["payload"].encode(), timeout=(3, timeout), allow_redirects=False,
-                              headers={"Content-Type": "application/json",
-                                       "X-WifiYar-Event": o["event_type"], "X-WifiYar-Event-Id": o["event_id"],
-                                       "X-WifiYar-Signature": f"t={ts},v1={sign(secret, ts, o['payload'])}"})
-            if 200 <= r.status_code < 300:
-                conn.execute(
-                    "UPDATE webhook_outbox SET status='delivered',delivered_at=?,attempts=attempts+1,last_error=NULL WHERE id=?",
-                    (util.iso(), o["id"])
+            try:
+                stored_url = ep["url"]
+                if stored_url.startswith("enc:"):
+                    target_url = secrets_store.resolve(cfg.MASTER_KEY, stored_url)
+                elif stored_url.startswith(("https://", "http://")):
+                    # Encrypt legacy plaintext before delivery so a crash cannot leave it plaintext.
+                    target_url = stored_url
+                    encrypted = secrets_store.encrypt(cfg.MASTER_KEY, target_url)
+                    with tx(conn):
+                        conn.execute("UPDATE webhook_endpoints SET url=? WHERE id=? AND url=?",
+                                     (encrypted, ep["id"], stored_url))
+                    audit.log(conn, "webhook.url_encrypted", "webhook", ep["id"],
+                              {"endpoint_name": ep["name"], "hostname": _url_parts(target_url)[1]})
+                else:
+                    raise ValueError("unsupported stored webhook URL reference")
+                check_url(target_url, cfg)
+                secret = secrets_store.resolve(cfg.MASTER_KEY, ep["secret_ref"])
+                ts = str(int(now.timestamp()))
+                response = requests.post(
+                    target_url,
+                    data=o["payload"].encode(),
+                    timeout=(3, timeout),
+                    allow_redirects=False,
+                    headers={
+                        "Content-Type": "application/json",
+                        "X-WifiYar-Event": o["event_type"],
+                        "X-WifiYar-Event-Id": o["event_id"],
+                        "X-WifiYar-Signature": f"t={ts},v1={sign(secret, ts, o['payload'])}",
+                    },
                 )
-                stats["delivered"] += 1
-                continue
-            err = f"HTTP {r.status_code}"
-        except Exception as e:
-            err = type(e).__name__ + ": webhook delivery failed"
-            if isinstance(e, (requests.ConnectionError, requests.Timeout, UnresolvableHost)):
-                down.add(o["endpoint_id"])
-        att = o["attempts"] + 1
-        dead = att >= 10
-        conn.execute("UPDATE webhook_outbox SET status=?,attempts=?,last_error=?,next_attempt_at=? WHERE id=?",
-                     ("dead" if dead else "pending", att, err,
-                      util.iso(now + timedelta(seconds=min(3600, 30 * 2 ** att))), o["id"]))
-        stats["dead" if dead else "retry"] += 1
+                if 200 <= response.status_code < 300:
+                    conn.execute(
+                        "UPDATE webhook_outbox SET status='delivered',delivered_at=?,attempts=attempts+1,last_error=NULL WHERE id=?",
+                        (util.iso(), o["id"])
+                    )
+                    stats["delivered"] += 1
+                    continue
+                err = f"HTTP {response.status_code}"
+            except Exception as exc:
+                err = type(exc).__name__ + ": webhook delivery failed"
+                if isinstance(exc, (requests.ConnectionError, requests.Timeout, UnresolvableHost)):
+                    down.add(o["endpoint_id"])
+            att = o["attempts"] + 1
+            dead = att >= 10
+            conn.execute(
+                "UPDATE webhook_outbox SET status=?,attempts=?,last_error=?,next_attempt_at=? WHERE id=?",
+                ("dead" if dead else "pending", att, err,
+                 util.iso(now + timedelta(seconds=min(3600, 30 * 2 ** att))), o["id"])
+            )
+            stats["dead" if dead else "retry"] += 1
         finally:
-            if on_progress:
-                try:
-                    on_progress()
-                except Exception:
-                    log.exception("webhook progress callback failed")
+            progress()
     return stats
