@@ -37,9 +37,9 @@ class Watchdog(unittest.TestCase):
         progress = __import__("wifiyar.health", fromlist=["worker_progress_at"]).worker_progress_at(
             self.e.conn, self.e.cfg
         )
-        self.e.clock.t = progress + __import__("wifiyar.health", fromlist=["worker_stale_after"]).worker_stale_after(
+        self.e.clock.t = progress + timedelta(seconds=__import__("wifiyar.health", fromlist=["worker_stale_after"]).worker_stale_after(
             self.e.cfg
-        )
+        ))
         self.assertEqual(self.run_check(), "alerted")
 
     def test_a_failed_delivery_is_tried_again(self):

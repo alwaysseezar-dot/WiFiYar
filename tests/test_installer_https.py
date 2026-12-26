@@ -22,14 +22,13 @@ SITE=cafe.example.test
 APP_DIR=/srv/wifiyar
 NGINX_AVAIL="$TMP/available"
 NGINX_ENABLED="$TMP/enabled"
-LE_WEBROOT="$TMP/acme"
 SERVER_TUN_IP=10.99.0.1
 ADMIN_ALLOW=
 CERT_OK=$CERT_OK_VALUE
 write_nginx
 cat "$NGINX_AVAIL/wifiyar"
 """
-        env = dict(os.environ, INSTALLER=INSTALLER, TMP=temp, CERT_OK_VALUE=str(cert_ok))
+        env = dict(os.environ, INSTALLER=INSTALLER, TMP=temp, LE_WEBROOT=os.path.join(temp, "acme"), CERT_OK_VALUE=str(cert_ok))
         result = subprocess.run(
             ["bash", "-c", script], cwd=ROOT, env=env, text=True, capture_output=True, check=True
         )
