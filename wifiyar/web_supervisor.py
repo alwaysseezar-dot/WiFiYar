@@ -72,6 +72,7 @@ def run():
     stopping = False
 
     def request_stop(_signum, _frame):
+        """Mark that systemd requested the supervisor to stop."""
         nonlocal stopping
         stopping = True
 
