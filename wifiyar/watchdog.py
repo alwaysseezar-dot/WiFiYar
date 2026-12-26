@@ -30,6 +30,7 @@ def check(conn, cfg):
 
 
 _WEB_KEY = "watchdog_web_down"
+_WEB_SINCE_KEY = "watchdog_web_since"
 _WEB_LIVE_URL = "http://127.0.0.1:8000/live"
 
 
@@ -43,19 +44,50 @@ def _web_is_live():
 
 
 def check_web(conn, cfg, probe=None):
-    """Send one alert when the local web API stops responding and one when it recovers."""
+    """Alert on a persistent local web outage and announce recovery once."""
     live = (probe or _web_is_live)()
     down = not live
     reported = conn.execute("SELECT 1 FROM kv_state WHERE key=?", (_WEB_KEY,)).fetchone() is not None
-    if down == reported:
-        return "still-down" if down else "ok"
+    since_row = conn.execute("SELECT value FROM kv_state WHERE key=?", (_WEB_SINCE_KEY,)).fetchone()
+
+    if not down:
+        if reported:
+            if not alerts.configured(cfg):
+                return "no-channel"
+            if not alerts.send(cfg, f"🟢 {cfg.BRAND}: {alerts.LABELS['web']} دوباره سالم شد."):
+                return "send-failed"
+            conn.execute("DELETE FROM kv_state WHERE key IN (?,?)", (_WEB_KEY, _WEB_SINCE_KEY))
+            return "recovered"
+        if since_row:
+            conn.execute("DELETE FROM kv_state WHERE key=?", (_WEB_SINCE_KEY,))
+            return "recovered-before-alert"
+        return "ok"
+
+    if reported:
+        return "still-down"
+
+    if since_row:
+        try:
+            age = (util.now() - util.parse(since_row["value"])).total_seconds()
+        except (TypeError, ValueError):
+            age = 0
+    else:
+        age = 0
+        conn.execute(
+            "INSERT INTO kv_state(key,value) VALUES(?,?)",
+            (_WEB_SINCE_KEY, util.iso())
+        )
+
+    delay = max(60, int(cfg.ALERT_DELAY_S))
+    if age < delay:
+        return "confirming-down"
     if not alerts.configured(cfg):
         return "no-channel"
-    state = "از کار افتاده" if down else "دوباره سالم شد"
-    if not alerts.send(cfg, f"{'🔴' if down else '🟢'} {cfg.BRAND}: {alerts.LABELS['web']} {state}."):
+    if not alerts.send(cfg, f"🔴 {cfg.BRAND}: {alerts.LABELS['web']} از کار افتاده است."):
         return "send-failed"
-    if down:
-        conn.execute("INSERT INTO kv_state(key,value) VALUES(?,?)", (_WEB_KEY, util.iso()))
-        return "alerted"
-    conn.execute("DELETE FROM kv_state WHERE key=?", (_WEB_KEY,))
-    return "recovered"
+    conn.execute(
+        "INSERT INTO kv_state(key,value) VALUES(?,?)",
+        (_WEB_KEY, util.iso())
+    )
+    conn.execute("DELETE FROM kv_state WHERE key=?", (_WEB_SINCE_KEY,))
+    return "alerted"
