@@ -94,36 +94,35 @@
 
 ### alpha-8 🔧 — قابلیت اطمینان عملیاتی و گردش کار صندوقدار
 
-**وضعیت:** بخش نرم‌افزاری قابل‌آزمون این آلفا روی شاخهٔ کاری `alpha_8_operational_reliability_2026-12-26` پیاده‌سازی و CI هدفمند آن سبز شده است؛ این آلفا هنوز کامل یا منتشرشده نیست.
+**وضعیت:** بخش نرم‌افزاری این آلفا روی شاخهٔ جداگانه توسعه یافته و PR #19 اکنون به `main` محافظت‌شده مقصد می‌گیرد؛ PR هنوز باز و ادغام‌نشده است. head ثبت‌شده: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`.
 
 #### انجام‌شده و آزمون‌شده ✅
 
-- **CSP و درگاه پرداخت:** ادغام تابع‌های تکراری `_gateway_origin` در `wifiyar/web/helpers.py::gateway_origin` با اعتبارسنجی scheme، hostname، port، IDNA و رد credential در URL؛ مسیر پورتال و سفارش از یک helper مشترک استفاده می‌کنند.
-- **یکسان‌سازی helperها:** `util.cafe_timezone` برای رزرو، صندلی، غذا و نقشهٔ سالن؛ `branch_scope` برای محدودهٔ شعبه در پنل. نماد `_bs` فقط به‌صورت wrapper سازگاری برای مصرف‌کنندهٔ قدیمی حفظ شده است. `_clean` و `_int` عمداً یکی نشده‌اند، چون قرارداد پاک‌سازی/اعتبارسنجی و رفتار خطای آن‌ها یکسان نیست.
-- **هشدار Worker برای صندوقدار:** داشبورد همهٔ نقش‌ها هنگام stale یا نبود progress پیام دسترس‌پذیر نمایش می‌دهد؛ لینک جزئیات سلامت فقط برای نقش مجاز ظاهر می‌شود و با بازیابی Worker هشدار حذف می‌شود.
-- **تمرین restore در دیتابیس جدا:** پشتیبان از دیتابیس مبدأ روی مسیر دیتابیس مقصد مستقل بازیابی می‌شود؛ یک safety backup از مقصد قبلی نگه‌داری و صحت‌سنجی می‌شود؛ داده و زنجیرهٔ audit بعد از restore بررسی می‌شوند؛ backup دست‌کاری‌شده بدون تغییر مقصد رد می‌شود. کلیدهای `MASTER_KEY` و `SECRET_KEY` در این تمرین بین دو محیط برابرند.
-- **هم‌ترازی benchmark با تولید:** `tools/benchmark_portal.py` فرمان واقعی Gunicorn را از `web_supervisor` می‌گیرد و فقط bind/WSGI target را برای benchmark محلی تغییر می‌دهد؛ regression test حفظ worker/thread/timeout را بررسی می‌کند.
-- **میان‌بر امن POS:** کلید F2 فقط دکمهٔ فروش توکن و F3 فقط فیلد موبایل مشتری را focus می‌کند؛ هیچ میان‌بری فرم فروش یا پرداخت را submit نمی‌کند.
-- **اعلان صوتی ورود/خروج صندلی:** صدا به‌صورت پیش‌فرض خاموش است و فقط پس از کلیک صندوقدار فعال می‌شود؛ ورود و خروج صدای متفاوت دارند. خطای صوتی نباید گردش کار صندوقدار را مختل کند.
-- **شواهد مرورگر:** داشبورد Worker، صفحهٔ POS و صفحهٔ صندلی در عرض‌های موبایل ۳۶۰ و دسکتاپ ۱۴۴۰ پیکسل بررسی و PNGها در artifact ثبت شده‌اند.
-- **آزمون اشتراک IP/NAT:** benchmark روی Gunicorn با پیکربندی سرویس تولیدی و ۷۰ مشتری مجازی از یک IP مبدأ مشترک اجرا شد؛ همهٔ endpointهای آزموده‌شده پاسخ موفق داشتند، خطای 5xx/network صفر و 429 صفر بود؛ p95 تجمیعی ۱٫۰۱ ثانیه بود. این آزمون محلیِ نرم‌افزار است، نه اندازه‌گیری ISP یا سخت‌افزار واقعی.
+- **CSP و helperهای مشترک:** `gateway_origin` با اعتبارسنجی scheme، hostname، port، IDNA و رد credential در URL؛ `util.cafe_timezone` و `branch_scope` با حفظ wrapper سازگاری.
+- **هشدار Worker برای صندوقدار:** پیام accessible برای نقش‌های شعبه‌ای هنگام stale شدن Worker و حذف هشدار پس از بازیابی progress معتبر.
+- **تمرین restore در دیتابیس جدا:** safety backup، بررسی داده و audit chain، رد backup دست‌کاری‌شده؛ این تست local/runner است و offsite/remote restore نیست.
+- **میان‌بر امن POS:** F2 و F3 فقط focus را جابه‌جا می‌کنند و فرم فروش/پرداخت را submit نمی‌کنند.
+- **صدای ورود/خروج صندلی:** opt-in و خاموش به‌صورت پیش‌فرض؛ خطای AudioContext نباید عملیات صندوق را مختل کند.
+- **Benchmark:** ۷۰ مشتری مجازی با یک IP مبدأ از Gunicorn مبتنی بر تنظیم سرویس؛ در اجرای موفق، 5xx/network error=0، HTTP 429=0 و aggregate p95=۰٫۶۷s.
+- **Responsive browser coverage:** Worker warning و POS shortcuts در ۳۲۰/۳۶۰/۱۴۴۰ پیکسل؛ seating sounds نیز در همین اندازه‌ها بررسی می‌شود.
 
-#### اعتبارسنجی ثبت‌شده ✅
+#### اعتبارسنجی آخرین head ✅
 
-- workflow: [run 52001333628](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52001333628)
-- commit: `a2ad9cda6c2506a8f28c0128aeccb12b7e7a8a85`
-- ۱۰۰ تست هدفمند Python پاس؛ ۷ تست style/reference پاس؛ browser testهای Worker، POS و صدا پاس؛ benchmark ۷۰ دستگاه پاس.
-- artifact شواهد تصویری: [17932803325](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52001333628/artifacts/17932803325)
-- این نتایج مربوط به CI و محیط شبیه‌سازی‌شده‌اند؛ production یا پذیرش فیزیکی را ثابت نمی‌کنند.
+- PR: [#19](https://github.com/alwaysseezar-dot/WiFiYar/pull/19)، مقصد `main`، head `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`.
+- Alpha 8 operational checks: [run 52018510312](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52018510312)، attempt 2؛ ۱۰۰ تست هدفمند، ۷ تست style/reference، browser tests و benchmark پاس شدند.
+- branch guard: [run 52018510377](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52018510377) موفق؛ focused recovery: [run 52018510329](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52018510329) موفق.
+- benchmark در اجرای اول روی همان SHA به علت p95=۲٫۲۹s fail شد؛ اجرای مجدد همان job با p95=۰٫۶۷s موفق شد. آستانهٔ ۲s تغییر نکرد.
+- screenshot artifact: [17938898515](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52018510312/artifacts/17938898515).
 
 #### موارد باقی‌مانده ⏳ / ❓
 
-- **OTP پیامکی:** نیازمند انتخاب سرویس‌دهنده توسط مالک، قرارداد/اعتبارنامه و تصمیم دربارهٔ هزینه و مسیر ارسال است. تا آن زمان فعال‌سازی یا شبیه‌سازی جعلی ارائه نمی‌شود.
-- **نسخهٔ offsite واقعی:** restore نرم‌افزاری روی دیتابیس جدا آزموده شد؛ ارسال پشتیبان به مقصد بیرونی و restore از آن هنوز به endpoint/حساب remote و credential نیاز دارد. تست local/runner جای میزبانی بیرونی را نمی‌گیرد.
-- **دسترس‌پذیری و RTL گسترده:** آزمون‌های فعلی چند صفحه و اندازهٔ مشخص را پوشش می‌دهند؛ ممیزی کامل تباین، صفحه‌کلید، screen reader، تاریخ شمسی و گوشی‌های کوچک‌تر همچنان باقی است.
-- **پذیرش نهایی Alpha 8:** پس از تکمیل موارد بالا، مرور نهایی امنیت/دسترس‌پذیری و تأیید مالک لازم است.
+- **OTP پیامکی:** انتخاب سرویس‌دهنده، قرارداد، اعتبارنامه و تصمیم هزینه نیازمند مالک است.
+- **Offsite واقعی:** انتقال به مقصد بیرونی و restore از آن هنوز نیازمند endpoint/account/credential و آزمون مستقل است.
+- **دسترس‌پذیری و RTL گسترده:** screen reader، contrast، keyboard، تاریخ شمسی و ممیزی تکمیلی صفحات کوچک‌تر باقی است.
+- **پذیرش نهایی Alpha 8:** پس از تکمیل موارد بالا و بازبینی امنیت/دسترس‌پذیری و تأیید مالک.
+- VPS واقعی، پایش بیرونی، MikroTik hAP ax³/RouterOS/Wi-Fi، پرداخت live، چاپگر/حسابداری و ISP در مراحل پذیرش بیرونی/فیزیکی هستند.
 
-برای وضعیت commit، تست و محدودیت‌ها به `STATUS_ALPHA_8_FA.md` و `CHANGELOG_ALPHA_8_FA.md` مراجعه شود.
+این وضعیت فقط پذیرش نرم‌افزاری روی commit مشخص را نشان می‌دهد؛ production-ready یا پذیرش فیزیکی نیست. جزئیات: `STATUS_ALPHA_8_FA.md` و `CHANGELOG_ALPHA_8_FA.md`.
 
 ### alpha-9 ⏳ ❓ — پایلوت واقعی
 - نصب روی روتر و درگاه واقعی کافه، چند روز استفادهٔ واقعی، جمع‌آوری مشکلات.
