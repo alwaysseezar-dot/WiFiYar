@@ -147,7 +147,7 @@ def create_endpoint(conn, cfg, name, url, events="*"):
               {"endpoint_id": endpoint_id, "endpoint_name": name, "hostname": host, "events": events})
     return endpoint_id, secret
 
-def deliver_due(conn, cfg, timeout=8, limit=50):
+def deliver_due(conn, cfg, timeout=8, limit=50, on_progress=None):
     """Deliver the pending outbox events that are due (at most `limit`) with retries and dead-lettering;
     returns counts {delivered, retry, dead}, and an unreachable endpoint is skipped for the rest of the
     run."""
@@ -160,10 +160,11 @@ def deliver_due(conn, cfg, timeout=8, limit=50):
         "SELECT * FROM webhook_outbox WHERE status='pending' AND next_attempt_at<=? ORDER BY id LIMIT ?",
         (util.iso(now), limit)
     ).fetchall():
-        if o["endpoint_id"] in down:
-            continue
-        ep = conn.execute("SELECT * FROM webhook_endpoints WHERE id=?", (o["endpoint_id"],)).fetchone()
         try:
+            if o["endpoint_id"] in down:
+                continue
+            ep = conn.execute("SELECT * FROM webhook_endpoints WHERE id=?", (o["endpoint_id"],)).fetchone()
+
             stored_url = ep["url"]
             if stored_url.startswith("enc:"):
                 target_url = secrets_store.resolve(cfg.MASTER_KEY, stored_url)
@@ -204,4 +205,10 @@ def deliver_due(conn, cfg, timeout=8, limit=50):
                      ("dead" if dead else "pending", att, err,
                       util.iso(now + timedelta(seconds=min(3600, 30 * 2 ** att))), o["id"]))
         stats["dead" if dead else "retry"] += 1
+        finally:
+            if on_progress:
+                try:
+                    on_progress()
+                except Exception:
+                    log.exception("webhook progress callback failed")
     return stats
