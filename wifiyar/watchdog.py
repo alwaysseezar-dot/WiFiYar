@@ -11,9 +11,10 @@ _KEY = "watchdog_worker_down"
 def check(conn, cfg):
     """Send one alert when the worker heartbeat is stale and one when it returns; returns what happened.
     Nothing is recorded unless the message was delivered, so a failed delivery is tried again."""
-    row = conn.execute("SELECT checked_at FROM health_state WHERE component='worker'").fetchone()
+    progress_at = health.worker_progress_at(conn, cfg)
     limit = health.worker_stale_after(cfg)
-    down = row is None or (util.now() - util.parse(row["checked_at"])).total_seconds() > limit
+    age = (util.now() - progress_at).total_seconds() if progress_at else None
+    down = age is None or age < 0 or age > limit
     reported = conn.execute("SELECT 1 FROM kv_state WHERE key=?", (_KEY,)).fetchone() is not None
     if down == reported:
         return "still-down" if down else "ok"
