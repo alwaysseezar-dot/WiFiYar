@@ -7,10 +7,13 @@ on:
       - alpha_6_security_hardening
       - alpha_7
       - alpha_7_1
+      - alpha_7_2_fail_safe
   pull_request:
     branches:
       - alpha_7
       - alpha_7_1
+      - alpha_7_1_0_unpacked
+      - alpha_7_1_0_selftest_automation
   workflow_dispatch:
 
 concurrency:
