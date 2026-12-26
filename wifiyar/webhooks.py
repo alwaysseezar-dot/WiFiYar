@@ -158,6 +158,7 @@ def deliver_due(conn, cfg, timeout=8, limit=50, on_progress=None):
     down = set()
 
     def progress():
+        """Notify the Worker after one webhook event has been examined."""
         if on_progress:
             try:
                 on_progress()
