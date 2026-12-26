@@ -27,6 +27,7 @@ on:
       - "deploy/wifiyar-worker.service"
       - "deploy/wifiyar-web.service"
       - "deploy/install-server.sh"
+      - "tests/test_installer_https.py"
       - "tests/test_watchdog.py"
       - "tests/test_web_watchdog.py"
       - "tests/test_web_supervisor.py"
