@@ -261,7 +261,9 @@ class TestInstallerUnderStrictMode(unittest.TestCase):
             die() {{ echo "$*" >&2; exit 1; }}
             {env}
             fn=$(sed -n '/^write_nginx()/,/^enable_nginx()/p' deploy/install-server.sh | sed '$d'); eval "$fn"
-            T=$(mktemp -d); NGINX_AVAIL=$T/a; NGINX_ENABLED=$T/e; APP_DIR=/opt/x; PORTAL=p.example.ir; SITE=
+            T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+            NGINX_AVAIL=$T/a; NGINX_ENABLED=$T/e; ACME_ROOT=$T/acme
+            APP_DIR=/opt/x; PORTAL=p.example.ir; SITE=
             write_nginx; cat $T/a/wifiyar''')
         return subprocess.run(["bash", "-c", script], capture_output=True, text=True)
     def test_runs_with_nothing_configured(self):
