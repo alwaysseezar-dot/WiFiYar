@@ -10,6 +10,7 @@ try:
     HAVE = True
 except Exception:
     HAVE = False
+from tests.support.browser_helpers import BrowserHelpers
 from tests.support.web import WebEnv
 from wifiyar import util
 from wifiyar.services import food, accounts, wallet, withdrawals
@@ -26,7 +27,7 @@ def free_port():
 LATIN_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")
 
 @unittest.skipUnless(HAVE, "Playwright/Chromium not available")
-class TestPortalPagesInBrowser(unittest.TestCase):
+class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.e = WebEnv(gateway=True)
