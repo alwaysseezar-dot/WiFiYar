@@ -23,6 +23,15 @@ on:
       - "tests/test_portal_browser.py"
       - "tests/test_food_orders.py"
       - "tools/benchmark_portal.py"
+      - "docs/ALPHA_SIMULATION_ACCEPTANCE_FA.md"
+      - "ALPHA_ROADMAP_FA.md"
+      - "STATUS_ALPHA_8_FA.md"
+      - "CHANGELOG_ALPHA_8_FA.md"
+      - "docs/ALPHA_PLAN_FA.md"
+      - "docs/HARDWARE_ACCEPTANCE_FA.md"
+      - "docs/ACCEPTANCE_MATRIX_FA.md"
+      - "docs/ACCEPTANCE_CHECKLIST_FA.md"
+      - ".github/workflows/alpha8-simulated-hardware.yml"
       - ".github/workflows/alpha8-operational-checks.yml"
   pull_request:
     branches:
@@ -46,6 +55,15 @@ on:
       - "tests/test_portal_browser.py"
       - "tests/test_food_orders.py"
       - "tools/benchmark_portal.py"
+      - "docs/ALPHA_SIMULATION_ACCEPTANCE_FA.md"
+      - "ALPHA_ROADMAP_FA.md"
+      - "STATUS_ALPHA_8_FA.md"
+      - "CHANGELOG_ALPHA_8_FA.md"
+      - "docs/ALPHA_PLAN_FA.md"
+      - "docs/HARDWARE_ACCEPTANCE_FA.md"
+      - "docs/ACCEPTANCE_MATRIX_FA.md"
+      - "docs/ACCEPTANCE_CHECKLIST_FA.md"
+      - ".github/workflows/alpha8-simulated-hardware.yml"
       - ".github/workflows/alpha8-operational-checks.yml"
   workflow_dispatch:
 

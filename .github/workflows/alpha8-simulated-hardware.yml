@@ -28,6 +28,7 @@ on:
   push:
     branches:
       - main
+      - alpha_8_operational_reliability_release-2026-12-26
     paths:
       - "tests/**"
       - "wifiyar/routeros/**"
