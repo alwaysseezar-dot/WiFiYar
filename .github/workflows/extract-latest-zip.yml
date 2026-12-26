@@ -1,0 +1,195 @@
+name: Extract newest ZIP from zip-dump into an isolated branch
+
+on:
+  push:
+    branches:
+      - zip-dump
+    paths:
+      - "*.zip"
+      - "**/*.zip"
+      - ".github/workflows/extract-latest-zip.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wifiyar-zip-dump-extraction
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out zip-dump
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: zip-dump
+          fetch-depth: 0
+
+      - name: Identify the newest ZIP upload
+        id: select
+        shell: bash
+        run: |
+          python - <<'PY'
+          import re
+          import subprocess
+          from pathlib import Path
+
+          raw = subprocess.check_output([
+              "git", "log", "-1", "--diff-filter=AM",
+              "--format=", "--name-only", "--", "*.zip"
+          ], text=True)
+          archives = sorted({line.strip() for line in raw.splitlines()
+                             if line.strip().lower().endswith(".zip")})
+          if len(archives) != 1:
+              raise SystemExit(
+                  f"Expected exactly one ZIP in the latest ZIP-upload commit; found: {archives}"
+              )
+          archive = archives[0]
+          if not Path(archive).is_file():
+              raise SystemExit(f"Newest ZIP is missing from checkout: {archive}")
+
+          stem = Path(archive).stem
+          stem = re.sub(r"(?i)^wifiyar[-_ ]*", "", stem)
+          slug = re.sub(r"[^A-Za-z0-9]+", "_", stem).strip("_").lower()
+          if not slug:
+              raise SystemExit(f"Cannot derive a safe branch name from: {archive}")
+          branch = f"{slug}_unpacked"
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"archive={archive}\n")
+              out.write(f"branch={branch}\n")
+          print(f"Selected archive: {archive}")
+          print(f"Target branch: {branch}")
+          PY
+
+      - name: Safely extract the archive
+        env:
+          ARCHIVE: ${{ steps.select.outputs.archive }}
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+          import shutil
+          import stat
+          import unicodedata
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          archive = Path(os.environ["ARCHIVE"])
+          if not archive.is_file():
+              raise SystemExit(f"Archive not found: {archive}")
+
+          destination = Path(os.environ["RUNNER_TEMP"]) / "wifiyar-unpacked"
+          if destination.exists():
+              shutil.rmtree(destination)
+          destination.mkdir(parents=True)
+
+          files = []
+          seen = {}
+          total_size = 0
+          with zipfile.ZipFile(archive) as zf:
+              infos = zf.infolist()
+              if len(infos) > 50000:
+                  raise SystemExit("Archive contains too many entries (limit: 50,000).")
+
+              for info in infos:
+                  name = info.filename
+                  if not name or "\\\\" in name:
+                      raise SystemExit(f"Invalid archive path: {name!r}")
+                  clean_name = name[:-1] if name.endswith("/") else name
+                  raw_parts = clean_name.split("/")
+                  if (not clean_name or name.startswith("/") or
+                      any(part in ("", ".", "..") for part in raw_parts) or
+                      any(":" in part or part.lower() == ".git" for part in raw_parts)):
+                      raise SystemExit(f"Unsafe or disallowed archive path: {name!r}")
+
+                  path = PurePosixPath(*raw_parts)
+                  mode = info.external_attr >> 16
+                  kind = stat.S_IFMT(mode)
+                  is_dir = info.is_dir() or kind == stat.S_IFDIR
+                  if kind == stat.S_IFLNK or kind not in (0, stat.S_IFREG, stat.S_IFDIR):
+                      raise SystemExit(f"Links or special files are not allowed: {name!r}")
+
+                  key_parts = [unicodedata.normalize("NFC", p).casefold() for p in raw_parts]
+                  key = "/".join(key_parts)
+                  if key in seen:
+                      raise SystemExit(f"Duplicate/case-colliding archive path: {name!r}")
+                  for i in range(1, len(key_parts)):
+                      parent = "/".join(key_parts[:i])
+                      if seen.get(parent) == "file":
+                          raise SystemExit(f"File/directory path collision: {name!r}")
+                  if not is_dir and any(existing.startswith(key + "/") for existing in seen):
+                      raise SystemExit(f"File/directory path collision: {name!r}")
+                  seen[key] = "dir" if is_dir else "file"
+
+                  if is_dir:
+                      continue
+                  if info.file_size > 250_000_000:
+                      raise SystemExit(f"File exceeds 250 MB limit: {name!r}")
+                  total_size += info.file_size
+                  if total_size > 1_500_000_000:
+                      raise SystemExit("Uncompressed archive exceeds 1.5 GB.")
+                  files.append((info, path.parts))
+
+              if not files:
+                  raise SystemExit("Archive contains no files.")
+
+              first_parts = {parts[0] for _, parts in files}
+              strip_wrapper = len(first_parts) == 1 and all(
+                  len(parts) > 1 for _, parts in files
+              )
+              wrapper = next(iter(first_parts)) if strip_wrapper else None
+
+              for info, parts in files:
+                  relative = parts[1:] if strip_wrapper else parts
+                  target = destination.joinpath(*relative)
+                  if not target.resolve().is_relative_to(destination.resolve()):
+                      raise SystemExit(f"Path escaped extraction directory: {info.filename!r}")
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with zf.open(info) as source, target.open("wb") as output:
+                      shutil.copyfileobj(source, output)
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"file_count={len(files)}\n")
+              out.write(f"uncompressed_bytes={total_size}\n")
+              out.write(f"wrapper={wrapper or 'none'}\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("## ZIP extraction\n\n")
+              summary.write(f"- Archive: `{archive.name}`\n")
+              summary.write(f"- Files extracted: **{len(files):,}**\n")
+              summary.write(f"- Uncompressed size: **{total_size:,} bytes**\n")
+              summary.write(f"- Wrapper directory stripped: **{wrapper or 'none'}**\n")
+          print(f"Extracted {len(files):,} files ({total_size:,} bytes).")
+          if wrapper:
+              print(f"Removed wrapper directory: {wrapper}")
+          PY
+
+      - name: Commit extracted files to a new branch
+        env:
+          ARCHIVE: ${{ steps.select.outputs.archive }}
+          TARGET_BRANCH: ${{ steps.select.outputs.branch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --heads origin "refs/heads/$TARGET_BRANCH" >/dev/null 2>&1; then
+            echo "Target branch already exists; refusing to overwrite: $TARGET_BRANCH"
+            exit 1
+          fi
+
+          git switch --create "$TARGET_BRANCH"
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf -- {} +
+          cp -a "$RUNNER_TEMP/wifiyar-unpacked/." .
+
+          if [ -z "$(find . -mindepth 1 -maxdepth 1 ! -name .git -print -quit)" ]; then
+            echo "Extraction produced an empty repository tree."
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Import $ARCHIVE as extracted source"
+          git push origin "$TARGET_BRANCH"
+          echo "Published extracted source branch: $TARGET_BRANCH"
