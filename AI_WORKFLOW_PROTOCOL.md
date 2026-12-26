@@ -165,3 +165,17 @@ These rules are mandatory for future changes and test triage:
 7. **Final CI evidence is SHA-specific:** Run #110 has 11 completed successful jobs, including 69/69 full test files on Linux Python 3.11/3.12/3.13. macOS/Python 3.12 is still queued; do not mark complete until it concludes or record explicitly as unverified when a runner is unavailable.
 8. **Release artifact gate:** Create the ZIP only after all required CI jobs are successful or all outstanding exclusions are explicitly documented. Verify archive contents, ensure `selftest.py` is unchanged, and publish the archive SHA256 in both the execution log and changelog.
 
+
+
+## 13. Owner-specific collaboration defaults (current)
+
+This section records the owner's standing workflow preferences and clarifies how to apply the general safeguards above:
+
+1. **Isolated branch first:** All work takes place on a task-specific branch, never by direct commit/push to `main`. Verify the live repository state and exact base SHA before creating or changing a branch. Keep Android and server/web workstreams separate.
+2. **PR for every coherent workstream:** Open a draft or reviewable PR once the branch contains a coherent committed unit. Target the intended integration/alpha branch, not automatically `main`. Do not leave a meaningful completed branch without a PR. PR creation does not authorize merging; owner approval is required before merge.
+3. **Targeted tests are the default:** Test only the changed behavior and directly affected dependencies for each coherent patch. Do not run a full suite after every commit or small change. Broader regression coverage is appropriate when risk or cross-cutting impact justifies it. Reserve the full suite/matrix for a meaningful integration milestone, release candidate, final acceptance, or explicit owner request. A documentation-only patch normally needs documentation/link validation, not product tests.
+4. **Avoid redundant CI:** Inspect the workflow before using it. Prefer one focused workflow that tests the exact branch head. Do not start overlapping or duplicate workflows; do not repeat already-passed tests when the relevant code has not changed. Record the exact SHA and actual run/job state.
+5. **Archives are milestone deliverables:** Do not build a ZIP for every patch. Package only on request or at a meaningful delivery/release-candidate milestone. For importing a source ZIP into the repository, prefer a GitHub Actions workflow that explicitly targets the correct archive and validates its entries against path traversal, absolute paths, symlinks/special files, duplicate or case-colliding paths, and size/file-count limits.
+6. **No implied live acceptance:** Automated tests and simulations do not prove physical MikroTik/RouterOS, VPS, payment, printer, production, or real-network acceptance. State each external test as passed, blocked, or not run based on inspected evidence.
+7. **Current instructions beat historical notes:** When an older roadmap, README, test gate, or changelog conflicts with the owner's latest instructions or this current collaboration policy, do not silently follow the stale instruction. Preserve historical records, use the current policy, and update stale current-facing documentation in a scoped change.
+
