@@ -4,10 +4,11 @@
 
 ## شاخه، مبنا و وضعیت PR
 - شاخهٔ کاری: `alpha_8_operational_reliability_release-2026-12-26`.
-- مبنای یکپارچه‌سازی: شاخهٔ محافظت‌شدهٔ `main`، در زمان همگام‌سازی PR #19 با SHA `c81c82b4871e04d9a4f1f3933b08df3a94a66af7`.
-- آخرین head مستنداتی که سه check مربوط به PR روی آن موفق شدند: `00abf40ba4ff15e3b87652e9a37b304f910d9fea`؛ آخرین commit محصول/تست‌های Alpha 8: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`. head جاری PR #19 را از metadata خود GitHub بخوانید؛ ممکن است commitهای مستنداتی بعدی داشته باشد.
-- PR #19: https://github.com/alwaysseezar-dot/WiFiYar/pull/19 — باز، قابل ادغام، هنوز ادغام‌نشده؛ مقصد `main` است.
-- این شاخه هنوز release نیست؛ tag، GitHub Release، deployment یا تغییر live router/payment انجام نشده است.
+- شاخه با یک merge commit واقعی با `main` همگام شده است؛ SHA شاخهٔ main که در زمان همگام‌سازی به‌عنوان parent دوم ثبت شد: `329ed074908b1dd9d0e0bff111f0861d962e9749`. درخت ادغام، مستندات جدید main را حفظ می‌کند و تغییرات Alpha 8 را روی آن اعمال می‌کند.
+- PR #19: https://github.com/alwaysseezar-dot/WiFiYar/pull/19 — باز و ادغام‌نشده؛ مقصد `main` است.
+- head شاخه پیش از همگام‌سازی: `6c6ecb1d211fa3e51dbdb998c0564c4e1b9145d2`. آخرین commit محصول/تست Alpha 8: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`.
+- آخرین CI سبز پیش از همگام‌سازی روی head قبلی ثبت شده است؛ اجرای مجدد checkها روی head جدید باید قبل از ادغام تأیید شود.
+- این شاخه release نیست؛ tag، GitHub Release، deployment یا تغییر live router/payment ایجاد نشده است.
 
 ## موارد تکمیل‌شده در این batch
 - CSP payment origin مشترک با اعتبارسنجی strict.
@@ -20,8 +21,8 @@
 - workflow عملیاتی Alpha 8 به PRهای مقصد `main` متصل شده؛ اجرای تکراری push روی feature branch حذف شده و تغییرات صرفاً browser-test نیز workflow را فعال می‌کنند.
 - پوشش responsive در ۳۲۰، ۳۶۰ و ۱۴۴۰ پیکسل برای Worker warning و POS shortcuts؛ seating sounds نیز در همین سه اندازه آزموده می‌شود.
 
-## آخرین اعتبارسنجی کامل موفق
-- head فعلی PR: `00abf40ba4ff15e3b87652e9a37b304f910d9fea`; آخرین commit محصول/تست: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`؛ تغییرات میان این دو فقط مستنداتی‌اند.
+## آخرین اعتبارسنجی کامل موفق پیش از همگام‌سازی
+- head تأییدشدهٔ قبلی PR: `6c6ecb1d211fa3e51dbdb998c0564c4e1b9145d2`; آخرین commit محصول/تست: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`؛ تغییرات بعدی روی آن head مستنداتی بودند. این شواهد به head جدید پس از همگام‌سازی تعمیم داده نمی‌شوند.
 - Alpha 8 operational checks، run `52019653070` روی head مستنداتی `00abf40...`: موفق.
 - focused self-test/recovery، run `52019653137`: موفق؛ branch guard، run `52019653079`: موفق.
 - ۱۰۰ تست هدفمند Python: موفق.

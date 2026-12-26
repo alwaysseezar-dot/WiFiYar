@@ -2,19 +2,17 @@
 
 **شاخهٔ کاری:** `alpha_8_operational_reliability_release-2026-12-26`
 **تاریخ شروع:** ۲۰۲۶-۱۲-۲۶
-**وضعیت فعلی (۲۰۲۶-۱۲-۲۷):** PR #19 به شاخهٔ محافظت‌شدهٔ `main` باز است و هنوز ادغام نشده است. آخرین head مستنداتی که سه check مربوط به PR روی آن موفق شدند `00abf40ba4ff15e3b87652e9a37b304f910d9fea` و آخرین commit محصول/تست `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf` است؛ head جاری را از metadata خود PR بخوانید. Tag، GitHub Release یا deployment ایجاد نشده است.
+**وضعیت فعلی (۲۰۲۶-۱۲-۲۷):** PR #19 به شاخهٔ محافظت‌شدهٔ `main` باز است و هنوز ادغام نشده است. شاخه با merge commit واقعی، بر مبنای main در SHA `329ed074908b1dd9d0e0bff111f0861d962e9749` همگام شده است. این کار مستندات جدید main را حفظ می‌کند و تاریخچهٔ قبلی Alpha 8 را نیز نگه می‌دارد. Tag، GitHub Release یا deployment ایجاد نشده است.
 
-## به‌روزرسانی وضعیت و پذیرش — ۲۰۲۶-۱۲-۲۷
+## به‌روزرسانی وضعیت و پذیرش — پس از همگام‌سازی main
 
-- شاخهٔ کاری: `alpha_8_operational_reliability_release-2026-12-26`؛ مقصد PR #19 اکنون `main` محافظت‌شده است. PR هنوز باز و ادغام‌نشده است.
-- آخرین head مستنداتی با CI سبز: `00abf40ba4ff15e3b87652e9a37b304f910d9fea`؛ آخرین commit محصول/تست: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`؛ head جاری PR را از metadata GitHub بخوانید. مبنای main هنگام همگام‌سازی: `c81c82b4871e04d9a4f1f3933b08df3a94a66af7`.
-- تست‌های Worker warning و POS shortcuts صریحاً عرض ۳۲۰ پیکسل را نیز بررسی می‌کنند؛ به‌همراه ۳۶۰ و ۱۴۴۰ پیکسل. seating sounds از قبل هر سه اندازه را پوشش می‌داد.
-- workflow Alpha 8 برای PR به `main` و push به `main` تنظیم شده؛ push روی feature branch دیگر اجرای تکراری جدا از PR ایجاد نمی‌کند و تغییرات browser-test در path filter پوشش داده شده‌اند.
-- CI روی آخرین head مستنداتیِ تأییدشده، run `52019653070`: ۱۰۰ تست هدفمند، ۷ تست style/reference، تست‌های مرورگر و benchmark موفق شدند.
-- benchmark ۷۰ دستگاه و یک IP مبدأ: ۰ خطای 5xx/network، ۰ پاسخ 429 و aggregate p95=۰٫۶۷s در اجرای مجدد موفق. اجرای اول روی همان SHA p95=۲٫۲۹s و fail بود؛ آستانهٔ ۲s تغییر نکرد و retry روی همان SHA موفق شد.
-- branch guard `52019653079` و focused recovery `52019653137` روی head فعلی PR موفق شدند؛ اجرای قبلی `52018510377` و `52018510329` نیز روی commit محصول/تست موفق بود.
-- artifact جدید: https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52018510312/artifacts/17938898515
-- این نتایج software/CI acceptance هستند؛ remote/offsite restore، SMS provider، VPS، hardware/router/Wi-Fi، live payment و printer/ISP همچنان خارج از این batch هستند. هیچ merge/release/deployment انجام نشده است.
+- PR #19 همچنان باز و ادغام‌نشده است؛ مقصد `main` باقی مانده است.
+- SHA شاخهٔ `main` در زمان همگام‌سازی: `329ed074908b1dd9d0e0bff111f0861d962e9749`؛ این commit به‌عنوان parent دوم merge commit ثبت شده است.
+- head قبلی Alpha 8 پیش از همگام‌سازی: `6c6ecb1d211fa3e51dbdb998c0564c4e1b9145d2`. آخرین commit محصول/تست: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`.
+- آخرین runهای سبز قبل از همگام‌سازی: Alpha 8 operational checks `52021518386`، branch guard `52021518365` و focused recovery `52021518318`. این اجراها روی head قبلی بودند؛ برای merge باید نتیجهٔ runهای تازه روی head همگام‌شده بررسی شود.
+- در همگام‌سازی، فایل‌های Alpha 8 روی درخت به‌روز main اعمال شدند و بخش Alpha 8 در roadmap با SHA مبنای جدید و تفکیک شواهد قبلی از checkهای تازه به‌روزرسانی شد.
+- شواهد benchmark پیشین بدون حذف ثبت می‌مانند: اجرای اول p95=۲٫۲۹s و fail؛ retry روی همان SHA با p95=۰٫۶۷s و pass، بدون تغییر آستانهٔ ۲s.
+- این همگام‌سازی نه release است، نه deployment و نه پذیرش live router/payment. موارد OTP، offsite backup، accessibility/RTL و پذیرش VPS/سخت‌افزار/پرداخت همچنان باز هستند.
 
 ## CSP و helperهای مشترک
 - helper مشترک `gateway_origin(cfg)` در `wifiyar/web/helpers.py` ساخته شد و `portal.py` و `order.py` از آن استفاده می‌کنند.
