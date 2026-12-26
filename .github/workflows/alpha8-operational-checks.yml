@@ -8,7 +8,16 @@ on:
       - "wifiyar/web/**"
       - "wifiyar/health.py"
       - "wifiyar/backup.py"
+      - "wifiyar/util.py"
+      - "wifiyar/services/food.py"
+      - "wifiyar/services/seats.py"
+      - "wifiyar/services/reservations.py"
+      - "wifiyar/web/admin_common.py"
+      - "wifiyar/web/seats.py"
       - "tests/test_web_helpers.py"
+      - "tests/test_timezone_helpers.py"
+      - "tests/test_seats.py"
+      - "tests/test_reservations.py"
       - "tests/test_backup_restore.py"
       - "tests/test_dashboard_worker_alert.py"
       - "tests/test_portal_browser.py"
@@ -62,12 +71,12 @@ jobs:
 
       - name: Compile changed modules
         run: |
-          python -m py_compile wifiyar/web/helpers.py wifiyar/web/portal.py wifiyar/web/order.py wifiyar/health.py wifiyar/web/admin_home.py
-          python -m py_compile tests/test_web_helpers.py tests/test_backup_restore.py tests/test_dashboard_worker_alert.py tests/test_benchmark_portal.py tests/test_portal_browser.py tools/benchmark_portal.py
+          python -m py_compile wifiyar/web/helpers.py wifiyar/web/portal.py wifiyar/web/order.py wifiyar/health.py wifiyar/web/admin_home.py wifiyar/web/admin_common.py wifiyar/web/seats.py wifiyar/util.py wifiyar/services/food.py wifiyar/services/seats.py wifiyar/services/reservations.py
+          python -m py_compile tests/test_web_helpers.py tests/test_timezone_helpers.py tests/test_backup_restore.py tests/test_dashboard_worker_alert.py tests/test_benchmark_portal.py tests/test_portal_browser.py tools/benchmark_portal.py
 
       - name: Run focused Alpha 8 regressions
         run: |
-          python -m unittest -v             tests.test_web_helpers             tests.test_backup_restore             tests.test_dashboard_worker_alert tests.test_benchmark_portal tests.test_food_orders             tests.test_web_watchdog             tests.test_web_liveness
+          python -m unittest -v             tests.test_web_helpers tests.test_timezone_helpers tests.test_seats tests.test_reservations             tests.test_backup_restore             tests.test_dashboard_worker_alert tests.test_benchmark_portal tests.test_food_orders             tests.test_web_watchdog             tests.test_web_liveness
 
       - name: Check project style and module references
         run: |
