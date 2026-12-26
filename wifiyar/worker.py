@@ -202,7 +202,9 @@ class Worker:
 
     def _verify_audit_incremental(self):
         """Verify new audit rows since the last checkpoint and update integrity health."""
-        good, info = audit.verify_incremental(self.conn, on_progress=lambda: self._progress("audit_incremental", persist=False))
+        good, info = audit.verify_incremental(
+            self.conn, on_progress=lambda: self._progress("audit_incremental", persist=False)
+        )
         health.set_state(self.conn, "audit_integrity", "ok" if good else "degraded",
                          {"mode": "incremental", "verified_through": info if good else None,
                           "first_bad_id": None if good else info})
@@ -210,7 +212,9 @@ class Worker:
 
     def cleanup(self):
         """Housekeeping plus periodic FULL audit-chain verification; audit rows are never pruned."""
-        good, info = audit.full_verify_and_checkpoint(self.conn, on_progress=lambda: self._progress("audit_full_verify", persist=False))
+        good, info = audit.full_verify_and_checkpoint(
+            self.conn, on_progress=lambda: self._progress("audit_full_verify", persist=False)
+        )
         health.set_state(self.conn, "audit_integrity", "ok" if good else "degraded",
                          {"mode": "full", "rows": info if good else None,
                           "first_bad_id": None if good else info})
