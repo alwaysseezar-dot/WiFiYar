@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-from . import audit, backup, util
+from . import audit, backup, health, util
 
 SITE_DIR = Path(__file__).resolve().parents[1] / "site" / "pi-cafe-reservation"
 SECTION = "5. Alpha 7 website, public API and operations"
@@ -271,7 +271,7 @@ def _operations_checks(ctx):
     else:
         try:
             age = (util.now() - util.parse(row["checked_at"])).total_seconds()
-            stale_after = max(120, int(cfg.POLL_INTERVAL) * 5)
+            stale_after = health.worker_stale_after(cfg)
             healthy = row["status"] == "ok" and 0 <= age <= stale_after
             worker_status = "ok" if healthy else "warn"
             worker_detail = f"state={row['status']}; heartbeat age={age:.0f}s"
