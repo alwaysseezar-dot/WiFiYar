@@ -44,7 +44,9 @@ class Worker:
     def _scheduled_backup(self):
         """Make a scheduled backup and reset the backup clock; when it fails the clock stays, so it is
         retried soon."""
-        result = backup.create(self.cfg, "scheduled", self.conn, progress=lambda: self._progress("backup"))      # an exception leaves the clock alone (the step guard logs it) -> retried soon
+        result = backup.create(
+            self.cfg, "scheduled", self.conn, progress=lambda: self._progress("backup")
+        )  # An exception leaves the clock unchanged; the guard logs it for retry.
         self._last["backup"] = util.now()
         self._backup_tried = None
         return result
