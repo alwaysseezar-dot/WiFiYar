@@ -22,7 +22,7 @@ If documentation conflicts, do not erase history or guess. Follow the newest own
 - **Never commit or push directly to `main`.** Work on a separate, task-specific branch.
 - Before editing, verify the repository, current branch, exact branch head SHA, intended base branch, and relevant open PRs.
 - Create a new branch from the exact intended base SHA. Do not automatically use `main`; continue from the active alpha/integration branch when that is the correct base.
-- Keep independent workstreams isolated. In particular, do not mix the Android app branch with the server/web application branch.
+- Keep implementation boundaries and workflows isolated. When the owner explicitly asks for one consolidated repository branch, the Android client may be imported only under `android/` with its own CI workflow; do not carry older backend/config/installer snapshots from an Android source branch into the current server tree. Validate Android against the current server contract.
 - Follow the repository's existing naming style: underscore-based names for alpha branches (for example, `alpha_7_2_...`), `android_alpha_...` for Android, and descriptive prefixes such as `fix/`, `docs/`, or `review/` for focused work.
 - Do not overwrite, reset, force-push, or repurpose another workstream's branch. Use the latest remote SHA and a non-forced update. If the branch moves during work, stop and rebuild the patch against the new head.
 - Open a PR for each coherent workstream once it has a reviewable commit. A meaningful work branch must not be left without a PR when the task is reported complete. This prevents completed work from becoming an untracked branch that nobody can review or merge.
