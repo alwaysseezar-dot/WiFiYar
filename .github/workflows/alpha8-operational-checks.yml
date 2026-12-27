@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "wifiyar/web/**"
+      - "wifiyar/config.py"
       - "wifiyar/health.py"
       - "wifiyar/backup.py"
       - "wifiyar/util.py"
@@ -44,6 +45,7 @@ on:
       - main
     paths:
       - "wifiyar/web/**"
+      - "wifiyar/config.py"
       - "wifiyar/health.py"
       - "wifiyar/backup.py"
       - "wifiyar/util.py"
@@ -142,6 +144,13 @@ jobs:
       - name: Verify POS focus shortcuts and opt-in seating sounds
         run: python -m unittest -v tests.test_portal_browser.TestPortalPagesInBrowser.test_pos_shortcuts_only_move_focus_and_never_submit tests.test_portal_browser.TestPortalPagesInBrowser.test_seat_entry_and_exit_sounds_are_opt_in
 
+      - name: Verify RTL accessibility, keyboard dialogs and responsive layouts
+        run: |
+          python -m unittest -v \
+            tests.test_site_browser.TestSiteInBrowser.test_skip_link_jalali_group_and_booking_dialog_keyboard_focus \
+            tests.test_site_browser.TestSiteInBrowser.test_public_layout_stays_within_phone_tablet_and_desktop_widths \
+            tests.test_portal_browser.TestPortalPagesInBrowser.test_portal_and_staff_shells_have_accessible_landmarks_and_labels
+
       - name: Upload cashier Worker warning screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -161,6 +170,7 @@ jobs:
             echo "### Alpha 8 operational acceptance"
             echo "- Focused tests: gateway CSP origin, two-database backup/restore, cashier Worker warning, order CSP, watchdog and web liveness."
             echo "- Browser evidence: Worker warning and POS shortcuts at 320px, 360px and 1440px; seating sounds at 320px, 360px and 1440px, including Worker recovery."
+            echo "- Accessibility browser checks: skip link, focus trap/restore, Jalali date labels and public/portal overflow at 320px, 375px, 768px, 1024px and 1440px."
             echo "- Shared-NAT scenario: 70 virtual clients through the local Gunicorn benchmark; all clients share the runner source IP."
             echo "- Not covered: SMS provider OTP, live VPS/offsite object storage, live payment, printer or physical RouterOS acceptance."
           } >> "$GITHUB_STEP_SUMMARY"
