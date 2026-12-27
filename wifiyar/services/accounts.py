@@ -1,6 +1,6 @@
 """Staff and customer account management + authentication primitives (lockout, timing-safe checks)."""
 from datetime import timedelta
-import sqlite3, unicodedata
+import re, sqlite3, unicodedata
 from .. import util, security, audit, rbac
 from ..db import tx
 
@@ -9,24 +9,22 @@ class AccountError(ValueError):
 
 
 def normalize_customer_username(value):
-    """Return a canonical Unicode username or raise AccountError.
+    """Return a canonical ASCII/Latin username or raise AccountError.
 
-    NFKC + casefold makes equivalent spellings collide; letters and numbers from
-    any script are supported, with dot, underscore and hyphen as separators.
+    New credentials accept ASCII letters, digits, dot, underscore and hyphen only.
+    Existing legacy usernames are deliberately still readable at login until the
+    credential audit and an owner-approved migration are completed.
     """
     if not isinstance(value, str):
         raise AccountError("نام کاربری معتبر نیست.")
-    username = unicodedata.normalize("NFKC", value).strip().casefold()
+    username = value.strip()
+    if not username.isascii():
+        raise AccountError("نام کاربری باید فقط با حروف و اعداد انگلیسی نوشته شود.")
+    username = username.lower()
     if not 3 <= len(username) <= 32:
         raise AccountError("نام کاربری باید بین ۳ تا ۳۲ نویسه باشد.")
-    if not any(ch.isalpha() for ch in username):
-        raise AccountError("نام کاربری باید دست‌کم یک حرف داشته باشد.")
-    if not (username[0].isalnum() and username[-1].isalnum()):
-        raise AccountError("نام کاربری باید با حرف یا عدد شروع و تمام شود.")
-    for ch in username:
-        category = unicodedata.category(ch)
-        if not (ch.isalpha() or ch.isdigit() or category.startswith("M") or ch in "._-"):
-            raise AccountError("نام کاربری فقط می‌تواند شامل حروف، عدد، نقطه، خط تیره و زیرخط باشد.")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]*[a-z0-9]", username) or not re.search(r"[a-z]", username):
+        raise AccountError("نام کاربری باید با حرف یا عدد انگلیسی شروع و تمام شود و دست‌کم یک حرف انگلیسی داشته باشد.")
     return username
 
 
@@ -203,6 +201,73 @@ def reset_staff_password(conn, cfg, staff_id, new_password):
         audit.log(conn, "staff.password_reset", "staff", staff_id)
 
 # ---------- customers ----------
+def accounts_for_phone(conn, phone, kind=None):
+    """Find every account matching an Iranian mobile number in current or legacy formats."""
+    phone = util.norm_phone(phone)
+    if not util.valid_phone(phone):
+        return []
+    aliases = util.phone_aliases(phone)
+    sql = "SELECT * FROM accounts WHERE phone IN (%s)" % ",".join("?" for _ in aliases)
+    params = list(aliases)
+    if kind:
+        sql += " AND kind=?"
+        params.append(kind)
+    return conn.execute(sql + " ORDER BY id", params).fetchall()
+
+
+def account_by_phone(conn, phone, kind=None):
+    """Return the sole matching account; never guess when legacy formats identify multiple accounts."""
+    rows = accounts_for_phone(conn, phone, kind)
+    if len(rows) > 1:
+        raise AccountError("این شماره به چند حساب قدیمی متصل است؛ پیش از ادامه باید حساب‌ها بررسی شوند.")
+    return rows[0] if rows else None
+
+
+def credential_identity_audit(conn):
+    """Read-only audit of legacy usernames and Iranian-phone duplicates; never reads password hashes."""
+    rows = conn.execute(
+        "SELECT id,username,phone,created_at FROM accounts WHERE kind='registered' ORDER BY id"
+    ).fetchall()
+    non_ascii = [
+        {"account_id": r["id"], "username": r["username"], "created_at": r["created_at"]}
+        for r in rows if r["username"] and not (
+            r["username"].isascii()
+            and re.fullmatch(r"[a-z0-9][a-z0-9._-]*[a-z0-9]", r["username"].lower())
+            and 3 <= len(r["username"]) <= 32
+            and re.search(r"[a-z]", r["username"].lower())
+        )
+    ]
+    no_username = [r["id"] for r in rows if not r["username"]]
+    groups, invalid = {}, []
+    for r in rows:
+        if not r["phone"]:
+            continue
+        canonical = util.norm_phone(r["phone"])
+        if not util.valid_phone(canonical):
+            invalid.append(r["id"])
+            continue
+        groups.setdefault(canonical, []).append(r["id"])
+    duplicates = [
+        {"phone_suffix": phone[-4:], "account_ids": ids}
+        for phone, ids in sorted(groups.items()) if len(ids) > 1
+    ]
+    return {
+        "registered_accounts": len(rows),
+        "non_ascii_or_invalid_username_accounts": non_ascii,
+        "accounts_without_username": no_username,
+        "duplicate_iranian_mobile_groups": duplicates,
+        "invalid_or_non_iranian_phone_account_ids": invalid,
+        "password_charset_audit": {
+            "possible": False,
+            "accounts_with_password_hash": sum(1 for r in rows if conn.execute(
+                "SELECT 1 FROM accounts WHERE id=? AND password_hash IS NOT NULL AND password_hash<>''",
+                (r["id"],)
+            ).fetchone()),
+            "reason": "Password hashes are one-way and do not reveal whether the original password used non-ASCII characters."
+        }
+    }
+
+
 def register_customer(conn, cfg, name, phone, password, branch_id=None, username=None):
     """Create a registered customer; phone is optional contact data, username is the login identifier.
 
@@ -218,6 +283,8 @@ def register_customer(conn, cfg, name, phone, password, branch_id=None, username
     phone = util.norm_phone(raw_phone) if raw_phone else None
     if phone and not util.valid_phone(phone):
         raise AccountError("شماره تلفن معتبر نیست.")
+    if phone and account_by_phone(conn, phone):
+        raise AccountError("این شماره تلفن قبلاً ثبت شده است.")
     username = normalize_customer_username(username) if username not in (None, "") else None
     p = security.password_problem(
         password, cfg.CUSTOMER_MIN_PASSWORD, getattr(cfg, "CUSTOMER_MAX_PASSWORD", 128)
@@ -235,7 +302,7 @@ def register_customer(conn, cfg, name, phone, password, branch_id=None, username
             "SELECT 1 FROM accounts WHERE username=? COLLATE NOCASE", (username,)
         ).fetchone():
             raise AccountError("این نام کاربری قبلاً انتخاب شده است.")
-        if phone and conn.execute("SELECT 1 FROM accounts WHERE phone=?", (phone,)).fetchone():
+        if phone and account_by_phone(conn, phone):
             raise AccountError("این شماره تلفن قبلاً ثبت شده است.")
         raise
     return cur.lastrowid
@@ -245,7 +312,7 @@ def create_walkin(conn, name, phone, branch_id=None):
     phone = util.norm_phone(phone)
     if not util.valid_phone(phone):
         raise AccountError("شماره تلفن معتبر نیست.")
-    ex = conn.execute("SELECT id FROM accounts WHERE phone=?", (phone,)).fetchone()
+    ex = account_by_phone(conn, phone)
     if ex:
         return ex["id"], False
     cur = conn.execute(
@@ -265,10 +332,11 @@ def customer_login(conn, cfg, identifier, password):
         # Legacy accounts keep phone + password login until the customer chooses a username.
         phone = util.norm_phone(value)
         if util.valid_phone(phone):
-            row = conn.execute(
-                "SELECT * FROM accounts WHERE phone=? AND username IS NULL AND kind='registered'",
-                (phone,)
-            ).fetchone()
+            matches = [
+                account for account in accounts_for_phone(conn, phone, kind="registered")
+                if account["username"] is None
+            ]
+            row = matches[0] if len(matches) == 1 else None
     if row is not None and not row["password_hash"]:
         security.dummy_verify(password)
         return "bad", None
@@ -419,7 +487,7 @@ def upsert_external(conn, cfg, name, phone, password=None, source="site", branch
     phone = util.norm_phone(phone)
     if not util.valid_phone(phone):
         raise AccountError("شماره تلفن معتبر نیست.")
-    ex = conn.execute("SELECT id FROM accounts WHERE phone=?", (phone,)).fetchone()
+    ex = account_by_phone(conn, phone)
     if ex:
         return ex["id"], False
     ph = None
@@ -446,7 +514,7 @@ def upsert_external(conn, cfg, name, phone, password=None, source="site", branch
     except sqlite3.IntegrityError:
         # A concurrent request may have inserted the same normalized phone after our first SELECT.
         # Resolve the unique-key race as an ordinary "existing account" result.
-        existing = conn.execute("SELECT id FROM accounts WHERE phone=?", (phone,)).fetchone()
+        existing = account_by_phone(conn, phone)
         if existing:
             return existing["id"], False
         raise
