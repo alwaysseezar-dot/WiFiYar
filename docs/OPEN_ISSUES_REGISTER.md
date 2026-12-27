@@ -12,20 +12,20 @@
 | ID | Report severity | Register status | Summary |
 |---|---|---|---|
 | R-01 | High | Open — reproduced in review | Login throttling can be bypassed with equivalent identifier spellings. |
-| R-02 | High | Open — reproduced in review; owner decision needed | Signed-in reservation form phone is discarded/not stored. |
-| R-03 | High | Open — reproduced in review; owner decision needed | One mid-seat walk-in can block all 13 numbered chairs. |
+| R-02 | High | Open — owner policy decided; reservation-level phone persistence needed | Reservation phone must be saved without requiring phone confirmation. |
+| R-03 | High | Open — owner clarified existing spot-picker UX; flow verification needed | Mid-seat walk-in must reserve only the selected spot, not all 13 chairs. |
 | R-04 | Medium | Open — test/CI repair needed | Three stale test expectations and inadequate browser-suite CI coverage. |
-| R-05 | Medium | Open — reproduced in review; normalization policy needed | Persian/Arabic username equivalents and digit forms are treated as different names. |
+| R-05 | Medium | Open — owner policy decided; legacy-account audit needed | Credentials must use English/Latin characters; legacy non-Latin usernames need review before enforcement. |
 | R-06 | Medium | Open — reproduced in review | Empty contact settings erase static address and hours on the website. |
 | R-07 | Medium | Open — reproduced in review | Invalid public quote requests can raise an unhandled 500. |
-| R-08 | Medium | Open — reproduced in review; migration policy needed | Equivalent Iranian phone formats can create duplicate accounts. |
-| R-09 | Medium | Owner decision needed | Sample online and cashier prices for the middle table differ. |
-| R-10 | Low | Open — operational policy confirmation needed | Café, food-order, and hard-coded website opening hours differ. |
+| R-08 | Medium | Open — Iran-only scope decided; canonicalization and duplicate audit needed | Equivalent spellings of the same Iranian mobile number must map to one identity. |
+| R-09 | Medium | Open — pricing policy decided; shared configuration needed | Pricing stays flexible, but the same service/period must cost the same online and at the cashier. |
+| R-10 | Low | Open — ordering-window policy decided; configuration alignment needed | Online ordering runs from 30 minutes before café opening until 30 minutes before café closing. |
 | R-11 | Low | Open — code-path finding from review | Global manager's floor order may be saved without the session's branch. |
-| R-12 | Low | Open — identity/security triage needed | Guest-supplied phone can be attached to an existing account without ownership verification. |
+| R-12 | Low | Open — no-verification policy decided; reservation-scope verification needed | Guest reservations must not require phone ownership proof or expose unrelated account data. |
 | R-13 | Low | Open — documentation consistency | `STATUS.md` contains stale/conflicting statements about the current `main` SHA and historical CI evidence. |
 
-**No R-01–R-13 fix is recorded as completed in this register.** The active Alpha 9 PRs are separate workstreams and must not be assumed to resolve these findings. At creation time, PRs [#36](https://github.com/alwaysseezar-dot/WiFiYar/pull/36), [#37](https://github.com/alwaysseezar-dot/WiFiYar/pull/37), and [#38](https://github.com/alwaysseezar-dot/WiFiYar/pull/38) were open and unmerged. The reservation phone path and the two stale browser-test expectations were also checked on the heads of PRs #36 and #37 and were still present there. Other findings have not all been independently re-audited on every open PR head.
+**No R-01–R-13 implementation fix is recorded as completed in this register.** The owner decisions below settle policy for R-02, R-03, R-05, R-08, R-09, R-10 and R-12; implementation and focused verification remain separate. The active Alpha 9 PRs are separate workstreams and must not be assumed to resolve these findings. At creation time, PRs [#36](https://github.com/alwaysseezar-dot/WiFiYar/pull/36), [#37](https://github.com/alwaysseezar-dot/WiFiYar/pull/37), and [#38](https://github.com/alwaysseezar-dot/WiFiYar/pull/38) were open and unmerged. The reservation phone path and the two stale browser-test expectations were also checked on the heads of PRs #36 and #37 and were still present there. Other findings have not all been independently re-audited on every open PR head.
 
 ---
 
@@ -47,11 +47,9 @@
 
 **Cause described:** The authenticated customer reservation route passes the phone from `g.customer["phone"]` into reservation/payment creation instead of preserving the phone submitted in the reservation form. The account phone is optional, and the reservation does not separately persist the form phone.
 
-**Owner decision required before implementation:**
-- **Option A:** Store a contact phone on each reservation. This preserves optional account phone but requires a database migration and an explicit policy for existing reservations.
-- **Option B:** Require the customer to add/confirm an account phone before making a signed-in reservation. This is simpler but changes the practical meaning of optional phone registration.
+**Owner decision (2026-12-28):** Do not require phone confirmation or ownership verification. Save the phone entered in the reservation form on that reservation itself, even when the signed-in customer account has no phone. Keep account phone optional; do not force an account-phone update or OTP/SMS step. This implies reservation-level persistence and a migration for the new field; existing reservations can remain empty.
 
-Do not silently choose one. Record the owner's decision here before implementing the data/API change.
+**Implementation requirement:** preserve the submitted contact phone through reservation creation, follow-up/lookup and any reservation-code flow without treating it as proof of account ownership.
 
 **Relevant code:** `wifiyar/web/api_reservations.py`, reservation schema/migrations, reservation follow-up and reservation-code login paths.
 
@@ -61,11 +59,9 @@ Do not silently choose one. Record the owner's decision here before implementing
 
 **Cause described:** The generic `/admin/seats` flow has no numbered-chair selector. A `mid-seat` walk-in without chair numbers is interpreted by the reservation logic as all 13 chairs. The same generic resource list also exposes the online `s7` reservation resource as a walk-in choice, creating multiple choices for the same table.
 
-**Owner decision required before implementation:**
-- **Option A:** Add explicit numbered-chair selection to the generic “present guests” flow.
-- **Option B:** Remove the `mid-seat` resource from that generic page and require staff to use the floor map, which already has chair selection.
+**Owner clarification (2026-12-28):** The site already displays the table layout; when a table is selected, a popup lets the customer choose the desired spot. Keep and reuse this existing table/spot-selection experience; do not redesign it or replace it with an unnumbered middle-table choice.
 
-The chosen path must prevent a one-person walk-in from blocking unrelated chairs and must retain the intended full-table walk-in behavior.
+**Implementation requirement:** verify that the exact walk-in / present-guests path implicated by the report reaches this spot picker and stores only the selected chair(s). A single-person walk-in must not occupy all 13 chairs. A full-table booking may still reserve all 13. If the reported admin path does not currently use the existing selector, connect that path to it or route staff through the existing floor-map selector.
 
 **Relevant code:** `wifiyar/web/seats.py`, `wifiyar/services/seats.py`, `wifiyar/services/reservations.py`, `wifiyar/web/floor.py`, `admin/seats.html`.
 
@@ -96,7 +92,9 @@ The report says the two browser tests passed in a separate copy after the stale 
 
 **Cause described:** Username normalization uses NFKC/casefold but does not unify Arabic/Persian kaf and yeh or Persian/ASCII digit forms, and does not support the tested half-space form.
 
-**Required policy and safeguards:** Decide which character mappings are canonical and whether ZWNJ/half-space is allowed. Before any migration or uniqueness change, audit existing usernames for canonical collisions and define a safe resolution process; do not silently merge or rename accounts.
+**Owner decision (2026-12-28):** Usernames and passwords must use English/Latin characters, not Persian or Arabic letters. Do not transliterate Persian/Arabic credential input or silently map it to another username.
+
+**Implementation safeguards:** restrict new credential input to the agreed English/Latin character set (ASCII letters, digits and permitted password symbols). Before enforcing this on existing accounts, audit usernames already stored with non-Latin characters and define a compatibility/migration path so existing customers are not unexpectedly locked out. No automatic account merging or renaming.
 
 **Relevant code:** `wifiyar/services/accounts.py`, username validation and migration tests.
 
@@ -130,7 +128,9 @@ Both returned HTTP 500 in the report.
 
 **Cause described:** `util.norm_phone` removes selected punctuation/spacing and normalizes digits, but does not canonicalize Iran's domestic and international prefix forms into one identity.
 
-**Required policy and safeguards:** Define the canonical Iranian phone representation and behavior for non-Iranian numbers. Audit existing accounts for duplicates before enforcing new uniqueness or running a migration. Avoid attaching an unverified submitted number to another person's account.
+**Owner decision (2026-12-28):** WiFiYar serves customers in Iran; support for foreign phone numbers/customers is not required.
+
+**Implementation recommendation:** normalize equivalent representations of the same Iranian mobile number (for example, 0912… and +98912…) to one canonical domestic value so they cannot create duplicate accounts. This is a formatting equivalence for an Iranian number, not international-customer support. Reject non-Iranian country codes. Audit existing accounts for duplicates before enforcing uniqueness or running a migration. Never use a matching phone number alone as proof that a guest owns a registered account.
 
 **Relevant code:** `wifiyar/util.py`, customer account registration, phone uniqueness checks and migrations.
 
@@ -140,7 +140,9 @@ Both returned HTTP 500 in the report.
 
 **Important limitation:** The source code labels these as sample prices. The review did not establish the owner's approved real-world tariff.
 
-**Owner decision required:** Confirm the intended full-table price and whether online booking and cashier pricing must use the same tariff. Do not change sample/production price configuration until the owner supplies the approved amount and charging unit.
+**Owner decision (2026-12-28):** Pricing must remain flexible/configurable, and corresponding online and cashier prices must match. No fixed amount or tariff value was approved in this decision.
+
+**Implementation requirement:** use one authoritative configurable tariff for the same service/resource, duration and quantity in both online booking and cashier flows. Do not hard-code the sample seed amounts as the real café tariff; keep the amount editable through the existing authorized pricing configuration.
 
 **Relevant code:** `wifiyar/cli.py` seed data, online resource pricing, walk-in/cashier pricing.
 
@@ -148,7 +150,9 @@ Both returned HTTP 500 in the report.
 
 **Evidence from code/configuration review:** Café hours are configured as 10:00–22:30, while online food orders are configured for 08:00–23:00. The report notes that the food-order availability check uses its own window, so orders/payment may be accepted outside café opening hours. Website hours in `index.html` and `about.html` are hard-coded even though operating hours can be changed through settings.
 
-**Owner decision required:** Confirm whether food ordering may operate outside seating/café hours. Then use one authoritative source or clearly separate the service windows, and ensure the website reflects the configured values.
+**Owner decision (2026-12-28):** Online ordering opens 30 minutes before the café's configured opening time and closes 30 minutes before its configured closing time.
+
+**Implementation requirement:** calculate the window from the authoritative café-hours settings, rather than hard-coding a separate food-order schedule. Keep the public website hours consistent with those settings. For example, with café hours of 10:00–22:30, online ordering would be 09:30–22:00; if café hours change, the order window must move with them.
 
 **Relevant code:** `wifiyar/settings.py`, `wifiyar/services/food.py`, `site/pi-cafe-reservation/index.html`, `site/pi-cafe-reservation/about.html`.
 
@@ -168,9 +172,9 @@ Both returned HTTP 500 in the report.
 
 **Cause described:** Guest reservation processing calls `upsert_external` with the supplied phone. If the phone matches an existing account, that account ID is returned without OTP or other proof of phone ownership. The report says this can attach a guest reservation to another user's account and can prevent the guest from later registering with the same phone.
 
-**Security note:** Treat this as an identity-boundary/privacy risk requiring investigation, not as proof that the guest obtains full password-based account access. Verify exactly what the reservation-scoped “my reservations” flow exposes and what a booking code plus phone can authorize.
+**Owner decision (2026-12-28):** Do not require OTP, phone ownership confirmation or another proof-of-phone step for guest reservations. Customers should be able to say they have made a reservation and the café clerk checks it in person. Avoid a flow that makes ordinary guests feel distrusted or creates unnecessary friction.
 
-**Likely repair direction:** Keep unverified guest identity separate from registered customer identity until the phone is verified, or add an explicit ownership-verification flow. Preserve guest booking as a supported path.
+**Security boundary:** a guest reservation may remain associated with a matching phone for operational lookup, but that match must not grant access to the registered customer's broader account. Keep reservation-code access limited to the specific reservation; block unrelated reservations, wallet actions and customer-account APIs. The clerk's in-person reservation check is the intended confirmation step.
 
 **Relevant code:** `wifiyar/services/accounts.py` (`upsert_external`), `wifiyar/web/portal.py` reservation login, guest reservation API.
 
@@ -217,12 +221,7 @@ This register is a tracking record of the supplied review, not a complete securi
 
 ## Owner decisions still required
 
-- [ ] **R-02:** Store the phone on each reservation (with migration), or require/update the signed-in customer's account phone?
-- [ ] **R-03:** Add chair selection to the generic “present guests” page, or remove mid-seat walk-ins there and require the floor map?
-- [ ] **R-05:** Which Persian/Arabic letter and digit mappings are canonical? Is ZWNJ/half-space allowed in usernames?
-- [ ] **R-08:** Confirm the canonical format for Iranian numbers and how non-Iranian phone numbers are handled.
-- [ ] **R-09:** What is the approved one-hour price for a complete middle table, and should online and cashier prices match?
-- [ ] **R-10:** May online food orders be accepted outside café opening hours?
+The owner decisions for **R-02, R-03, R-05, R-08, R-09, R-10 and R-12** were recorded on 2026-12-28 in the relevant finding sections above. No further owner choice is currently needed for these items. They remain open until the required code, migration (where applicable), configuration and focused validation are complete.
 
 ## Resolution log
 
@@ -230,4 +229,5 @@ Add a dated entry below for every finding changed. Include the branch/PR, exact 
 
 | Date | Finding | Decision/change | Branch / PR / commit | Focused validation | State |
 |---|---|---|---|---|---|
-| 2026-12-28 | R-01–R-13 | Register created from the owner-provided review; no product fixes made. | `docs/open_issues_register_2026_12_28` (documentation branch) | Documentation content review only; product tests not run. | Tracking file added; findings remain open. |
+| 2026-12-28 | R-01–R-13 | Register created from the owner-provided review; no product fixes made. | `docs/open_issues_register_2026_12_28` / PR #39 | Documentation content review only; product tests not run. | Tracking file added; findings remain open. |
+| 2026-12-28 | R-02, R-03, R-05, R-08, R-09, R-10, R-12 | Owner policies recorded: no phone verification; reuse existing spot picker; English/Latin credentials; Iran-only numbers; flexible but equal pricing; online orders offset by 30 minutes; clerk checks guest reservations while guest access remains reservation-scoped. | `docs/open_issues_register_2026_12_28` / PR #39 (decision documentation commit recorded in following entry) | Documentation-only review; no product tests run and no product behavior changed. | Owner decisions recorded; implementation remains open. |
