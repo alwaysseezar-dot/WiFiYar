@@ -15,7 +15,7 @@
 - \`wifiyar/config.py\` حالا هر \`SECRET_KEY\` با پیشوند توسعه‌ای \`dev-\` را در \`APP_ENV=production\` رد می‌کند.
 - \`tools/audit_historical_archives.py\` همهٔ ZIPهای قابل‌دسترسی از refهای محلی Git را بدون extractکردن، با محدودیت حجم archive/member بررسی می‌کند. فایل‌های متنی و SQLite داخلی برای الگوهای رایج credential جست‌وجو می‌شوند.
 - خروجی فقط نام archive/member و نوع یافته را می‌دهد؛ هیچ مقدار credential چاپ یا در JSON ذخیره نمی‌شود.
-- اسکنر با \`--strict\` برای الگوهای credential ناشناخته exit non-zero می‌دهد. فایل development key شناخته‌شده به‌صورت finding مجزا گزارش می‌شود.
+- اسکنر، تطبیق‌های عمومی assignment را با برچسب `credential-assignment-review` به‌عنوان نامزد بررسی گزارش می‌کند؛ چون نام متغیرهایی مانند password در تست‌ها و کد عادی هم دیده می‌شود، این گروه به‌تنهایی CI را fail نمی‌کند. الگوهای با اطمینان بالاتر (private key، tokenهای شناخته‌شده، JWT و credential داخل URL) با `--strict` باعث exit non-zero می‌شوند. فایل development key شناخته‌شده به‌صورت finding مجزا گزارش می‌شود.
 - تست‌های \`tests/test_historical_secret_scan.py\` رفتار redact و تشخیص فایل کلید را کنترل می‌کنند.
 - Workflow باید با checkout کامل history اجرا شود؛ نتیجهٔ واقعی اسکن باید از GitHub Actions روی SHA دقیق همین شاخه ثبت شود.
 

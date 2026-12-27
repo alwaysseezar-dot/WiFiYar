@@ -40,7 +40,7 @@ def scan_text(text):
     for match in ASSIGNMENT.finditer(text):
         value = match.group("value").lower()
         if not any(marker in value for marker in PLACEHOLDER_MARKERS):
-            findings.add("credential-assignment")
+            findings.add("credential-assignment-review")
     return sorted(findings)
 
 
@@ -143,12 +143,16 @@ def audit_history():
         for path in sorted(paths):
             findings.extend(scan_archive_bytes(path, payload))
     high_risk = [item for item in findings if item["kind"] not in (
-        "known-development-key-file", "member-size-limit", "archive-size-limit"
+        "known-development-key-file", "member-size-limit", "archive-size-limit",
+        "credential-assignment-review"
     )]
     return {
         "archives_scanned": scanned,
         "findings": findings,
         "high_risk_count": len(high_risk),
+        "review_candidate_count": sum(
+            item["kind"] == "credential-assignment-review" for item in findings
+        ),
         "known_development_key_count": sum(
             item["kind"] == "known-development-key-file" for item in findings
         ),

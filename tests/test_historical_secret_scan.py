@@ -23,7 +23,7 @@ class HistoricalArchiveScanTests(unittest.TestCase):
         findings = scan_text("TELEGRAM_TOKEN=" + fake)
         report = json.dumps(findings)
         self.assertIn("telegram-bot-token", report)
-        self.assertIn("credential-assignment", report)
+        self.assertIn("credential-assignment-review", report)
         self.assertNotIn(fake, report)
 
     def test_placeholder_environment_values_are_not_reported_as_credentials(self):
