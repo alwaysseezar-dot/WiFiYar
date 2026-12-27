@@ -120,11 +120,14 @@ def floor_start():
         code = picked["code"] if picked else ""
         people = f.get("people")
         if code == "mid-seat":
-            if not chairs or not settings.get(g.conn, "chair_booking_enabled"):
-                raise seats.SeatError("شمارهٔ صندلی‌ها را انتخاب کنید.")
+            if f.get("chair_choice") != "chairs" or not chairs or not settings.get(g.conn, "chair_booking_enabled"):
+                raise seats.SeatError("صندلی‌ها را از پنجرهٔ انتخاب روی نقشه مشخص کنید.")
             people = len(chairs)
         elif code == "mid-table":
+            if f.get("chair_choice") != "whole":
+                raise seats.SeatError("برای شروع، انتخاب کل میز را در پنجرهٔ انتخاب تأیید کنید.")
             chairs = list(range(1, 14))
+            people = 13
         else:
             chairs = []
         minutes = min(max(int(f.get("planned") or 60), 1), 720)
