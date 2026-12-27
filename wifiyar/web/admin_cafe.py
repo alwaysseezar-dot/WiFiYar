@@ -49,7 +49,7 @@ def _assert_reservation_branch(rid):
 @bp.get("/tab")
 @staff_page("tab.manage")
 def tab_home():
-    """Tab (pay-later account) home: search customers by phone or name."""
+    """Tab (pay-later account) home: search customers by username, phone or name."""
     q = request.args.get("q", "").strip()
     rows = []
     if q:
