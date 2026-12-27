@@ -2,7 +2,7 @@
 
 **شاخهٔ کاری اصلی:** `alpha_8_operational_reliability_release-2026-12-26`
 **تاریخ شروع:** ۲۰۲۶-۱۲-۲۶
-**وضعیت فعلی (۲۰۲۶-۱۲-۲۷):** PR #33 قابلیت‌های اصلی Alpha 8 را با SHA `5f6d07f37aea41363d29b06b33c51a6771513da8` وارد `main` کرد. PR #34 فقط مستندات را همگام کرد و SHA فعلی `main` به `f5d3bc945c804d93503e3ec7d75714d0c68bf914` رسید؛ کد اجرایی تغییر نکرد. ادغام‌ها release، deployment، go-live یا پذیرش فیزیکی ایجاد نکردند.
+**وضعیت فعلی (۲۰۲۶-۱۲-۲۷):** PR #33 قابلیت‌های اصلی Alpha 8 را با SHA `5f6d07f37aea41363d29b06b33c51a6771513da8` وارد `main` کرد. PR #34 فقط مستندات را همگام کرد و در پایان PR #34 شاخهٔ `main` روی `f5d3bc945c804d93503e3ec7d75714d0c68bf914` قرار گرفت (SHA پایهٔ PR #35)؛ کد اجرایی تغییر نکرد. ادغام‌ها release، deployment، go-live یا پذیرش فیزیکی ایجاد نکردند.
 
 ## به‌روزرسانی وضعیت و پذیرش — پس از merge به main
 
@@ -61,7 +61,7 @@
 ## به‌روزرسانی مستندات و benchmark پس از PR #34
 
 - PR #34 فقط مستندات را به‌روزرسانی کرد و با SHA `f5d3bc945c804d93503e3ec7d75714d0c68bf914` به `main` ادغام شد؛ commit ادغام کد PR #33 همچنان `5f6d07f37aea41363d29b06b33c51a6771513da8` است.
-- روی SHA فعلی `main`، branch guard run `52107080800`، focused self-test/recovery run `52107080801` و تمام پنج job شبیه‌سازی سخت‌افزار در run `52107080792` موفق شدند.
+- روی SHA پایهٔ `main` پیش از PR #35، branch guard run `52107080800`، focused self-test/recovery run `52107080801` و تمام پنج job شبیه‌سازی سخت‌افزار در run `52107080792` موفق شدند.
 - Alpha 8 focused regressions run `52107080784` در attempt اول فقط در benchmark هفتاد دستگاه fail شد: p95 تجمیعی ۲٫۵۵ ثانیه (شرط: کمتر از ۲ ثانیه)، entry=۲٫۶۶s، home=۲٫۱۲s و register=۲٫۷۰s؛ 5xx/network error و 429 صفر. سایر stepهای پیش از benchmark موفق بودند.
 - retry همان job، attempt 2 با شناسهٔ `161125354428`، موفق شد: p95 تجمیعی ۱٫۴۰ ثانیه (کمتر از حد ۲ ثانیه)؛ entry=۰٫۶۸s، home=۰٫۹۱s، register=۱٫۶۶s، account=۰٫۷۳s، connect=۰٫۴۹s، net_state=۰٫۲۶s، site_config=۰٫۵۵s و site_day=۰٫۲۰s. 5xx/network error و 429 صفر ماندند. شکست attempt 1 با p95=۲٫۵۵s حفظ می‌شود؛ این benchmark runner/Gunicorn محلی است، نه VPS عملیاتی.
 
