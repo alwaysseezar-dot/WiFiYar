@@ -9,6 +9,51 @@
 - The five existing focused workflows passed on PR #37's exact source head; combined integration validation remains pending. Migration 0038 has not been applied to a live database or production router.
 - This is integration-branch work only; no merge to `main`, release or deployment is implied.
 
+### Login throttling canonicalization
+- Customer and reservation login throttle keys now use the same NFKC/casefold username normalization and Iranian phone normalization as account lookup, preventing equivalent Unicode or phone spellings from splitting the pair-scoped failed-login budget.
+- Added focused regression tests for full-width username variants and alternate Iranian phone spellings. No global or shared-IP hard lock was introduced.
+
+### Contact information fallback (R-06) — 2026-12-28
+- Fixed the reservation site's footer so blank optional contact settings no longer erase the static café address, published hours or visit link.
+- Configured address, phone, Instagram and HTTPS map settings update only their own contact elements. Clearing values removes only those optional links and restores the static address fallback.
+- Added a browser regression covering blank, configured and cleared settings. Run [52174209868](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174209868) passed the new test, both corrected ZIP browser tests, and mobile/desktop visual-acceptance screenshots on exact commit `fd251ef1f86cf4b98ee525653b7ceee8deacdbc1`. The same run passed 12 login-throttling and 17 input-hardening tests. A small test-harness file/socket cleanup is being separately validated.
+
+### Browser test expectation cleanup (2026-12-28)
+- Kept the portal browser test aligned with the actual sign-in form's `username` field.
+- Reworked the site browser source check to allow exactly one legitimate sign-up label (`نام نمایشی`) while still scanning the remaining source for accidental demo text; it no longer strips that phrase globally before testing.
+- Added both specifically corrected Chromium browser tests to the fixed-ZIP focused Actions workflow. Run [52173910772](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52173910772) passed both browser tests on commit `9a888e03a3f4ac386b9002e1e736235e49335300`; it also passed the 12 login-throttling tests and 17 imported input-hardening tests. A non-fatal existing `ResourceWarning` for an unclosed socket remains visible in the log. This is focused validation, not a full-suite result.
+
+### Floor order branch routing (R-11) — 2026-12-28
+- Floor orders now derive their branch from the validated seat session, not the current staff member. A global manager's order is therefore routed to the kitchen for the floor's branch.
+- Menu item validation uses that same session branch; a manager cannot add an item belonging to a different branch to the session's order.
+- Added a regression for the global-manager case. Focused run [52174464470](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174464470) passed on commit `fa9028706ff01fe1d96304e8deeb7e7cf83f765d`, including 21 floor tests and 7 project style tests; 12 login, 17 input-hardening and 4 browser tests also passed.
+
+### R-04 contract assertion and browser harness cleanup — 2026-12-28
+- Strengthened the third stale registration test so a wrong-typed public-registration payload must return exactly `422 invalid_input`; the previous conditional assertion could silently pass on any other status.
+- Browser test teardown now closes its underlying HTTP server sockets, and static source files are read with context managers to avoid ResourceWarnings.
+- Validation passed: run [52174839697](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174839697) on exact commit `6bd97af65cebd926e542114e4361997f2926e8e8` passed 12 login, 17 input-hardening, 17 legacy contract, 21 floor and 7 style tests plus 4 Chromium browser tests. No ResourceWarnings were present after cleanup. Screenshot artifact [18002775195](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174839697/artifacts/18002775195) uploaded successfully.
+
+### Main PR CI gate
+- Added `.github/workflows/main-pr-full-gate.yml`, triggered for every pull request targeting `main` and every push to `main`, with no branch-level or path-level skip filters.
+- It runs Python 3.12 compilation, Node syntax checks, complete unittest discovery with pinned Chromium, `pip-audit` for the lock file and Bandit at the repository's existing `-ll` threshold.
+- It keeps Android CI and optional CHR/virtual-hardware acceptance separate. It has not yet been exercised by a PR to `main`; no branch-protection required-check setting was changed.
+
+### R-12 reservation session isolation regression
+- Added `test_guest_phone_matching_an_account_stays_reservation_scoped` to verify that an unverified external booking may associate to an existing account but the issued reservation session can only view that booking; customer wallet/reservation APIs return `403 reservation_scope`. Run [52175378348](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52175378348) passed on exact commit `9d98c435745b07afe7a883925571053d575cdeda`; the reservation-internet suite passed 12 tests, including the new isolation regression.
+
+### Input hardening (2026-12-27)
+- `GET /public/quote` and `/price-preview`: the minimum-notice and single-chair refusals now answer 200 with `valid=false` and a reason (were 500).
+- `POST /customer/logout` with a cookie session now ends that session and removes the cookie.
+- Unparsable `Origin`/`Referer` are refused (403); unparsable hotspot `link-login-only`/`link-orig` are ignored.
+- JSON API: an object or list in a text field is `422 invalid_input`; null/unknown values in required sale, staff, router, discount and plan fields are 422 instead of 500.
+- API keys: name, scopes, `per_minute` (>= 1) and `expires_at` (ISO 8601 with a zone, stored as UTC) are validated; an old key with an unreadable expiry is refused (401). **Stricter than before.**
+- Settings: wrong types are refused instead of converted (objects, null, fractions, unknown switch words). **Stricter than before.**
+- Public registration: every non-text field, including a numeric phone, is `invalid_input`.
+- Staff forms: unreadable plan / menu-id values show a message; an unreadable tab quantity records nothing (before, that line was silently dropped).
+- Superscript digits no longer pass as ids (`isdecimal`).
+- Tests: `tests/test_input_hardening.py`. Application version unchanged.
+- Two outdated browser tests updated: the portal sign-in field is `username`; the sign-up label «نام نمایشی» is not leftover demo text.
+
 ### Alpha 9 follow-up hardening — work in progress 2026-12-27
 - Add skip links, main landmarks, labelled forms, polite/assertive live regions, accessible dialog titles, focus trapping/restoration, Jalali date grouping and responsive keyboard regressions for the reservation site, customer portal and staff login.
 - Add a WCAG AA contrast guard for the public site's primary text tokens and improve the error token used on the dark site surface.

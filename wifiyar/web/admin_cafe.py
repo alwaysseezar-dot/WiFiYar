@@ -99,15 +99,29 @@ def tab_customer(aid):
         idem=uuid.uuid4().hex,
                            menu=g.conn.execute("SELECT * FROM menu_items WHERE active=1 AND (branch_id IS NULL OR branch_id=? OR ? IS NULL) ORDER BY sort_order,category,id", (_bs(), _bs())).fetchall())
 
+def _qty_items(form):
+    """The ordered menu lines of the `qty_<menu id>` fields; ValueError when an id or a quantity is not a whole
+    number (an empty box or zero means "not ordered")."""
+    items = []
+    for k, v in form.items():
+        if k.startswith("qty_") and v.strip():
+            qty = int(v.replace(",", ""))
+            if qty > 0:
+                items.append({"menu_id": int(k[4:]), "qty": qty})
+    return items
+
 @bp.post("/tab/<int:aid>/charge")
 @staff_page("tab.manage")
 def tab_charge_form(aid):
     """Put a charge on a customer's tab (or an itemised café order) from the panel."""
     _assert_account_branch(aid, allow_shared=True)
     f = request.form
-    items = [
-        {"menu_id": int(k[4:]), "qty": _int(v)} for k, v in f.items() if k.startswith("qty_") and _int(v) > 0
-    ]
+    try:
+        items = _qty_items(f)
+    except ValueError:
+        # a quantity that cannot be read must stop the whole charge: dropping the line would bill too little
+        flash("تعداد اقلام باید عدد صحیح باشد؛ چیزی ثبت نشد.", "error")
+        return redirect(url_for("admin.tab_customer", aid=aid))
     try:
         ch, created = tab_svc.create_charge(
             g.conn, wy().cfg, account_id=aid, items=items,
@@ -210,12 +224,16 @@ def menu_page():
             _int(f.get("price")),
             1 if f.get("active") else 0
         )
+        try:
+            iid = int(f["id"]) if f.get("id") else None
+        except ValueError:
+            flash("شناسهٔ آیتم منو معتبر نیست.", "error")
+            return redirect(url_for("admin.menu_page"))
         if not vals[0] or vals[2] < 0:
             flash("نام و قیمت معتبر لازم است.", "error")
         else:
             with tx(g.conn):
-                if f.get("id"):
-                    iid = int(f["id"])
+                if iid is not None:
                     existing = g.conn.execute(
                         "SELECT branch_id FROM menu_items WHERE id=?", (iid,)
                     ).fetchone()

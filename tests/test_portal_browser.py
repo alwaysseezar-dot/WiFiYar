@@ -82,6 +82,7 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
         cls.browser.close()
         cls.pw.stop()
         cls.srv.shutdown()
+        cls.srv.server_close()
         cls.e.close()
     def setUp(self):
         for t in (
@@ -640,7 +641,7 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
         p.goto(f"{self.base}/portal/r/r1?mac={MAC}&ip={IP}&link-login-only=http://10.5.0.1/login")
         p.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
         form = p.locator('form[action="/portal/login"]')
-        form.locator("input[name=phone]").fill("09125550101")
+        form.locator("input[name=username]").fill("09125550101")
         form.locator("input[name=password]").fill("Browser2026-pass")
         form.locator("button").click()
         p.goto(f"{self.base}/portal/account")

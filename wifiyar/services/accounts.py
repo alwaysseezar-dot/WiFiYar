@@ -35,6 +35,8 @@ def create_staff(conn, cfg, username, name, role, password, branch_id=None, must
     """Create a staff account after validating the role, the username and the password policy."""
     if role not in rbac.ROLES:
         raise AccountError("invalid role")
+    if not isinstance(username, str) or not isinstance(name, str):
+        raise AccountError("username and name must be text")
     username = username.strip().lower()
     if not username or len(username) > 40 or not __import__("re").fullmatch(r"[a-z0-9_.\-]+", username):
         raise AccountError("invalid username")
@@ -210,7 +212,9 @@ def register_customer(conn, cfg, name, phone, password, branch_id=None, username
     name = (name or "").strip()
     if not name or len(name) > 100:
         raise AccountError("نام معتبر نیست.")
-    raw_phone = str(phone or "").strip()
+    if phone is not None and not isinstance(phone, str):
+        raise AccountError("شماره تلفن معتبر نیست.")
+    raw_phone = (phone or "").strip()
     phone = util.norm_phone(raw_phone) if raw_phone else None
     if phone and not util.valid_phone(phone):
         raise AccountError("شماره تلفن معتبر نیست.")

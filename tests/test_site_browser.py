@@ -75,7 +75,9 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         cls.browser.close()
         cls.pw.stop()
         cls.static.shutdown()
+        cls.static.server_close()
         cls.api.shutdown()
+        cls.api.server_close()
         cls.e.close()
         cls.tg.close()
     def setUp(self):
@@ -1183,6 +1185,60 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 "UPDATE resources SET name='اتاق ۳ · بالا راست', description='' WHERE code='s4'"
             )
 
+    def test_contact_defaults_survive_blank_and_configured_settings(self):
+        p = self.open(self.tomorrow())
+        fallback = p.inner_text("#contact")
+        self.assertIn("فودکورت برج بلور", fallback)
+        self.assertIn("۱۰:۰۰ تا ۲۲:۳۰", fallback)
+        self.assertEqual(p.locator("[data-contact-phone]").count(), 0)
+        self.assertEqual(p.locator("[data-contact-instagram]").count(), 0)
+        self.assertEqual(p.locator("[data-contact-map]").count(), 0)
+
+        from wifiyar import settings as settings_module
+        settings_module.set_many(
+            self.e.conn,
+            {
+                "site_address": "نشانی آزمایشی کافه",
+                "support_phone": "09125550123",
+                "site_instagram": "@cafe.pi",
+                "site_map_url": "https://maps.example/cafe"
+            },
+            who="browser-test"
+        )
+        p.reload()
+        p.wait_for_function(
+            "document.querySelector('[data-contact-address]').textContent.includes('نشانی آزمایشی کافه')"
+        )
+        configured = p.inner_text("#contact")
+        self.assertIn("نشانی آزمایشی کافه", configured)
+        self.assertNotIn("فودکورت برج بلور", configured)
+        self.assertIn("۱۰:۰۰ تا ۲۲:۳۰", configured)
+        self.assertEqual(
+            p.get_attribute("[data-contact-phone]", "href"), "tel:09125550123"
+        )
+        self.assertEqual(
+            p.get_attribute("[data-contact-instagram]", "href"), "https://instagram.com/cafe.pi"
+        )
+        self.assertEqual(
+            p.get_attribute("[data-contact-map]", "href"), "https://maps.example/cafe"
+        )
+
+        settings_module.set_many(
+            self.e.conn,
+            {"site_address": "", "support_phone": "", "site_instagram": "", "site_map_url": ""},
+            who="browser-test"
+        )
+        p.reload()
+        p.wait_for_function(
+            "document.querySelector('[data-contact-address]').textContent.includes('فودکورت برج بلور')"
+        )
+        restored = p.inner_text("#contact")
+        self.assertIn("فودکورت برج بلور", restored)
+        self.assertIn("۱۰:۰۰ تا ۲۲:۳۰", restored)
+        self.assertEqual(p.locator("[data-contact-phone]").count(), 0)
+        self.assertEqual(p.locator("[data-contact-instagram]").count(), 0)
+        self.assertEqual(p.locator("[data-contact-map]").count(), 0)
+
     def test_unreachable_café_server_shows_a_clear_message_and_no_inline_handlers(self):
         page = self.browser.new_page()
         page.route(
@@ -1196,11 +1252,18 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         page.wait_for_selector("#apiError:not([hidden])")
         self.assertIn("ارتباط با سرور", page.inner_text("#apiError"))
         page.close()
-        html = open(
-            os.path.join(SITE, "index.html"), encoding="utf-8"
-        ).read() + open(os.path.join(SITE, "app.js"), encoding="utf-8").read()
+        with open(os.path.join(SITE, "index.html"), encoding="utf-8") as index_file:
+            index_html = index_file.read()
+        with open(os.path.join(SITE, "app.js"), encoding="utf-8") as app_file:
+            app_js = app_file.read()
+        html = index_html + app_js
+        # The display-name label is legitimate; allow exactly that field and scan all other
+        # source text for accidental demo remnants.
+        display_name_label = '<label for="aName">نام نمایشی</label>'
+        self.assertEqual(html.count(display_name_label), 1, "the sign-up display-name label remains")
+        without_expected_label = html.replace(display_name_label, "", 1)
         for bad in ("piCafePrices", "نمایشی", "toggleAdmin", "onclick="):
-            self.assertNotIn(bad, html)
+            self.assertNotIn(bad, without_expected_label)
 
     def test_visual_acceptance_screenshots_for_mobile_and_desktop(self):
         """Capture the customer reservation site at 360px and desktop width; reject document-level horizontal overflow."""

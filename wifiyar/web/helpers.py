@@ -2,6 +2,14 @@
 from urllib.parse import urlsplit
 
 
+def url_netloc(value):
+    """The host[:port] part of a URL sent by a client; None when the URL cannot be parsed."""
+    try:
+        return urlsplit(value).netloc
+    except ValueError:
+        return None
+
+
 def gateway_origin(cfg):
     """Return the validated HTTP(S) origin for the payment form target, or an empty string."""
     value = getattr(cfg, "ZARINPAL_STARTPAY_BASE", "")

@@ -329,6 +329,29 @@ class TestCodeLogin(Base):
         self.to(self.rsv()["ends_at"], 60)
         w, _ = self.login(d["public_id"])
         self.assertEqual(w.get("/portal/account").status_code, 302, "ended booking cannot sign in")
+    def test_guest_phone_matching_an_account_stays_reservation_scoped(self):
+        # The guest supplied this existing account's phone, but has not proved account ownership.
+        account_id = self.e.customer(PHONE)
+        booking = self.book(phone=PHONE)
+        reservation = self.rsv()
+        self.assertEqual(reservation["account_id"], account_id)
+
+        w, response = self.login(booking["public_id"], PHONE)
+        self.assertEqual(response.status_code, 302)
+        page = w.get("/portal/account").get_data(as_text=True)
+        self.assertIn("دسترسی محدود رزرو", page)
+        self.assertNotIn("اعتبار من", page)
+
+        # Reservation-code sessions must not become full customer API credentials.
+        for method, path, body in (
+            ("get", "/api/v1/customer/wallet", None),
+            ("get", "/api/v1/customer/reservations", None),
+            ("post", f"/api/v1/customer/reservations/{booking['public_id']}/pay-wallet", {})
+        ):
+            result = w.get(path) if method == "get" else w.jpost(path, body)
+            self.assertEqual(result.status_code, 403, (path, result.get_data(as_text=True)))
+            self.assertEqual(result.get_json()["error"]["code"], "reservation_scope")
+
     def test_code_of_someone_else_does_not_open_my_account(self):
         a = self.book()
         b = self.book(hour=20, phone="09125550000")

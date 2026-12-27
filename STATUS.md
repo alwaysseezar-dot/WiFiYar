@@ -1,19 +1,21 @@
 # وضعیت WiFiYar — Alpha 7.2.0
 
-## پیگیری‌های Alpha 9 — شاخهٔ کاری مستقل (۲۰۲۶-۱۲-۲۷)
-
-- شاخهٔ کاری \`alpha_9_accessibility_rbac_edgecases_2026_12_27\` از \`main\` در SHA پایهٔ \`f40dc4191c7dcb0350deb3a8f1112583f0cc23fc\` ساخته شده است؛ این تغییرات هنوز در \`main\` نیستند.
-- دسترس‌پذیری سایت رزرو، پورتال و ورود مدیریت (skip link، landmark، label، live region، modal keyboard/focus و Jalali group)، محافظ contrast و آزمون‌های مرورگری/ایستا به شاخه افزوده شده‌اند؛ اجرای CI روی SHA جدید هنوز در انتظار است.
-- ماتریس دقیق مجوزهای roleها با آزمون مستقل قفل می‌شود؛ هیچ permission grant تغییر نکرده است. تأیید نهایی امتیازهای حساس cashier/support در \`docs/ALPHA_9_ROLE_PERMISSION_REVIEW_FA.md\` لازم است.
-- جداسازی هویت hotspot و اعتبار هر رزرو اکنون در شاخهٔ integration پیاده‌سازی شده است: migration `0038`، principal مستقل RouterOS، grant/session/usage با scope رزرو و جلوگیری از fallback به کیف پول حساب یا رزرو دیگر. کد از head شاخهٔ منبع PR #37 (`cbaa68dda9caa8786ddec7f896f38761f69ed0e9`) وارد شده؛ پنج workflow متمرکز روی همان head موفق بودند. اعتبارسنجی ترکیب‌شده روی شاخهٔ integration هنوز باید اجرا شود؛ migration روی دیتابیس زنده یا روتر production اجرا نشده است.
-- محافظ production برای رد \`SECRET_KEY\` با پیشوند توسعه‌ای \`dev-\` و اسکنر redacted برای ZIPهای تاریخچه افزوده شده‌اند؛ نتیجهٔ اسکن full history و rotation/revoke credentialهای فعال هنوز تأیید نشده است.
-- صفحهٔ عمومی قوانین خرید/لغو/بازپرداخت در `site/pi-cafe-reservation/terms.html` از سایت رزرو و صفحهٔ سفارش قابل دسترسی است و متن اصلی مالک نیز در `site/pi-cafe-reservation/cafe-pi-terms-final-FA.md` حفظ شده است. تکمیل placeholderهای هویت فروشنده، نشانی/کدپستی، تلفن ثابت، موبایل، ایمیل و تاریخ، تأیید متن و ورودی‌های اینماد/درگاه همچنان منتظر مالک است. پرداخت آنلاین تا تأیید پذیرندگی درگاه فعال نشود. چک‌لیست‌ها در `docs/ALPHA_9_WEBSITE_OWNER_INPUTS_FA.md` و `docs/ALPHA_9_ENAMAD_PAYMENT_SITE_READINESS_FA.md` هستند.
-- SMS OTP اجباری برای ورود مشتری در نسخهٔ فعلی لازم نیست؛ ورود username/password باقی می‌ماند. مالکیت شماره/بازیابی خودخدمت در آینده می‌تواند با تأیید تلفن جداگانه اضافه شود. TOTP کارکنان مستقل باقی می‌ماند.
-- هیچ تغییری روی production secret یا deployment انجام نشده است؛ PRهای #36، #38 و #37 فقط به شاخهٔ کاری `integration/alpha9-consolidation-2026-12-28` ادغام شده‌اند. `main` روی `f40dc4191c7dcb0350deb3a8f1112583f0cc23fc` بدون تغییر است؛ نسخهٔ برنامه `alpha-7.2.0` باقی است.
-
-گزارش ریزفایل‌ها، آزمون‌ها و وضعیت CI: \`docs/ALPHA_9_REMEDIATION_EXECUTION_LOG_2026-12-27.md\`.
-
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۸
+
+## وضعیت زنده یکپارچه‌سازی Alpha 9
+
+- **main canonical و محافظت‌شده:** `f40dc4191c7dcb0350deb3a8f1112583f0cc23fc`. در این فرایند هیچ commit یا تغییر تنظیماتی روی `main` انجام نشده است.
+- **شاخهٔ کاری تجمیع:** `integration/alpha9-consolidation-2026-12-28`، ساخته‌شده از SHA دقیق بالا. PRهای #36، #38 و #37 فقط به این شاخه ادغام شده‌اند؛ شاخه‌های اصلی منبع حفظ شده‌اند.
+- **PR #36:** accessibility، RBAC و security baseline، merge commit `5bfcb6f8e116bf93a84f8c6c20c0dd98736d0916`.
+- **PR #38:** صفحهٔ عمومی قوانین کافه پای و لینک‌های پرداخت، merge commit `c8a8fcef6f5beb1db0ddd376fee8095ceb06003d`. آزمون محتوای قوانین موفق شد؛ آزمون مرورگر ابتدا overflow در ۳۶۰ پیکسل را پیدا کرد. CSS اصلاح شد و run `52180819750` روی commit دقیق `60bf7bede0d63eaab3e6b571e24ddd402fa507d1` موفق شد.
+- **PR #37:** جداسازی هویت hotspot و اعتبار هر رزرو، migration `0038` و آزمون‌های scope، با merge دووالدی `e3c8d51865107180d4d95d9617075a770d57cbd3`. این merge تعارض‌های مشترک را در tree شاخهٔ integration حل کرده؛ شاخهٔ منبع تغییر نکرده است. پنج workflow متمرکز روی head دقیق منبع #37 موفق بودند؛ اعتبارسنجی ترکیب‌شدهٔ نهایی همچنان لازم است.
+- **PR #40:** fixed-ZIP remediation در حال تجمیع و هنوز draft است؛ head منبع `4f3f4d39c7f16984fa8564ad58da4eda15c6b040`. پس از ادغام، focused regression و full gate باید روی SHA نهایی integration اجرا شوند.
+- **PR #39:** issue register مستنداتی مستقل، هنوز در انتظار ادغام به شاخهٔ integration است.
+- **CI کامل:** run `52176272145` روی head منبع #40 به‌علت نحوهٔ unittest discovery شکست خورد: `test_watchdog` با relative import به‌صورت top-level بارگذاری شد (۱ import error از ۱۱۳۶ تست). دستور صحیح `python -m unittest discover -v -s tests -t . -p "test_*.py"` است؛ اسکن‌های pip-audit و Bandit در همان run به‌دلیل وابستگی به job شکست‌خورده اجرا نشدند. workflow باید به jobهای مستقل تقسیم و در milestone نهایی اجرا شود.
+- **تصمیم‌های مالک:** بدون تلفن‌سنجی برای رزرو؛ استفاده از نمایش میز و popup انتخاب صندلی؛ اعتبارنامهٔ انگلیسی/لاتین؛ مشتریان فقط ایران و نرمال‌سازی شمارهٔ داخلی؛ قیمت‌های آنلاین و صندوق یکسان و قابل تنظیم؛ پنجرهٔ سفارش ۳۰ دقیقه قبل و ۳۰ دقیقه قبل از بسته‌شدن؛ بررسی حضوری رزرو توسط متصدی، بدون احراز مالکیت تلفن. جزئیات در execution log و issue register نگهداری می‌شوند.
+- **مرز عملیاتی:** هیچ migration روی دیتابیس زنده اجرا نشده؛ هیچ روتر/سرویس production تغییر نکرده؛ نه release، نه deployment و نه merge به `main` انجام نشده است. پذیرش واقعی VPS، hAP ax³، گوشی/captive portal، پرداخت زنده، چاپگر و restore مستقل همچنان جداست.
+
+---
 
 ## ادغام یکپارچه‌سازی Alpha 8 و Android به `main`
 

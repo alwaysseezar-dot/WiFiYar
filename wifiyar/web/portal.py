@@ -60,13 +60,13 @@ def _hotspot_login_url(u, router):
     u = _http_url(u)
     if not u:
         return None
-    pu = urlparse(u)
-    host = (pu.hostname or "").lower()
-    if not host:
-        return None
     try:
+        pu = urlparse(u)
+        host = (pu.hostname or "").lower()
         port = pu.port
     except ValueError:
+        return None
+    if not host:
         return None
     allow = _login_allow(router)
     if port is not None and f"{host}:{port}" in allow:
@@ -77,7 +77,10 @@ def _hotspot_login_url(u, router):
 
 def _http_url(u):
     """Return `u` only when it is a plain http(s) URL without credentials, otherwise None."""
-    p = urlparse(u or "")
+    try:
+        p = urlparse(u or "")
+    except ValueError:
+        return None
     return u if p.scheme in ("http", "https") and p.netloc and "@" not in p.netloc else None
 
 GUEST_COOKIE = "wy_gk"

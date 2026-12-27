@@ -1,6 +1,7 @@
 """API routes: operations domain."""
 from .api import bp
 from .api_common import *
+import sqlite3
 
 # ------------------------------------------------------------------ routers / health / audit / ops
 @bp.get("/routers")
@@ -50,6 +51,8 @@ def routers_create():
     except Exception as e:
         if "UNIQUE" in str(e):
             return err(409, "duplicate", "router code already exists")
+        if isinstance(e, sqlite3.IntegrityError):
+            return err(422, "invalid_router", "a required router field is missing or not allowed")
         raise
     return ok({"id": rid}, 201)     # the password is never echoed
 

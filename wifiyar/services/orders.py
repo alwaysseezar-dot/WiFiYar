@@ -177,6 +177,8 @@ def sell_at_cashier(
     redeem_days=None
 ):
     """redeem_days: unused tokens stop being redeemable after N days (None = never)."""
+    if kind not in ("credit", "token"):
+        raise OrderError("kind must be credit or token")
     shifts.require_open(conn, cfg, staff, payment_method, OrderError)            # cash / card reader / transfer need the open cash shift
     if redeem_days is not None and not (1 <= int(redeem_days) <= 3650):
         raise OrderError("redeem_days must be between 1 and 3650")

@@ -41,3 +41,10 @@
 ## اتصال به نرم‌افزار حسابداری
 * **Pull (بدون از دست رفتن رویداد):** `GET /accounting/journal?after_id=<آخرین next_after_id>` — دفتر روزنامهٔ دوطرفه، غیرقابل ویرایش (تریگر دیتابیس)، هر تراکنش متوازن. نمودار حساب‌ها: `/accounting/chart` (۱۱۰۰ نقد، ۱۱۱۰ کارتخوان، ۱۱۲۰ کارت‌به‌کارت، ۱۲۰۰ درگاه، ۴۰۰۰ فروش، ۴۰۹۰ تخفیف، ۴۱۰۰ بازگشت فروش).
 * **Push:** `POST /webhooks` ⇒ رویدادهای `order.paid`، `order.refunded` (فیلد `status`: `due` یا `done`)، `order.refund_done`، `health.changed` با امضای `X-WifiYar-Signature: t=<ts>,v1=HMAC_SHA256(secret, "<ts>.<body>")`، تلاش مجدد با backoff نمایی، حداکثر ۱۰ بار.
+
+## بررسی ورودی‌ها
+- شیء یا فهرست در فیلد متنی: `422 invalid_input`.
+- `POST /api-keys`: `name` متن غیرخالی؛ `scopes` فهرستی از متن؛ `per_minute` عدد صحیح ۱ به بالا؛ `expires_at` اختیاری، ISO 8601 همراه منطقهٔ زمانی (مثلاً `2027-01-31T23:59:59Z`).
+- `PUT /settings`: کلید روشن/خاموش فقط `true/false/0/1/yes/no/on/off`؛ عدد بدون کسر؛ متن فقط متن.
+- `GET /public/quote`: رد به‌خاطر قانون رزرو، پاسخ ۲۰۰ با `valid=false` و `reason` است.
+- `POST /customer/logout`: هم توکن Bearer و هم نشست کوکی را روی سرور می‌بندد (نشست کوکی به `X-CSRF-Token` نیاز دارد).
