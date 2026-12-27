@@ -4,6 +4,9 @@
 
 ## شاخهٔ یکپارچه‌سازی فعال — کاندیدای Alpha 8 (هنوز به main نرفته)
 
+- umbrella PR #33 برای بازبینی نهایی به `main` باز و آمادهٔ review است: https://github.com/alwaysseezar-dot/WiFiYar/pull/33. head بررسی‌شده `7c8efd0f1fd8cee34cd33257679018ed0b72372b` بود؛ مقایسه با `main`: ۱۳۰ commit جلو، بدون عقب‌ماندگی، ۸۴ فایل تغییرکرده.
+- هر پنج workflow نهایی PR #33 روی همین SHA موفق شدند: Alpha 8 (`52101824874`)، شبیه‌سازی سخت‌افزار (`52101824825`)، self-test/recovery (`52101824857`)، Android (`52101824892`) و branch guard (`52101824843`). جزئیات و لینک‌ها در `docs/CONSOLIDATION_EXECUTION_LOG_2026-12-27.md` است.
+
 - شاخهٔ `alpha_8_consolidated_integration_2026-12-27` از `main` روی SHA `3ef137e95edc1b67caf0ce42cc65affacd469ead` ساخته شده است؛ `main` در این فرایند دست‌نخورده باقی مانده است.
 - PR #19 (Alpha 8 عملیاتی/صندوق) با merge commit `11b7d5bd435b1d7927f923c1b6ae5f36de1bea96`، PR #17 (آزمون مجازی MikroTik CHR/QEMU) با `b34ae5f07dcb2c5a22772c8a43b431c0645a17fc` و PR #32 (محدودسازی نشست کد رزرو) با `84ac6e6ec2b12c5695318e6d5b4629109d834db8` در این شاخه ادغام شده‌اند.
 - PR #32 روی head اصلاح‌شدهٔ `32246abf49c14e7e5bbb7eea16a4111686d05cfd` آزمون متمرکز و branch guard موفق داشتند. محدودیت مهم باقی است: identity و grant در RouterOS هنوز سطح حساب مشتری را دارند و برای هر رزرو هویت hotspot مجزا ساخته نمی‌شود.
