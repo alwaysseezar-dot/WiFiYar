@@ -4,15 +4,16 @@ from flask import Blueprint, g, render_template, request, redirect, url_for, fla
 from .. import util, rbac
 from ..services import seats
 from .auth import staff_page
+from .helpers import branch_scope
 from . import wy
 
 bp = Blueprint("seats", __name__, url_prefix="/admin")
 
-# a staff member of one branch sees only that branch's sessions, like the rest of the panel; owners/managers
-# of no branch see all
+
 def _bs():
-    """Branch id of the signed-in staff member; None means all branches."""
-    return g.staff["branch_id"]
+    """Compatibility alias for floor.py; branch-scope logic lives in web.helpers."""
+    return branch_scope(g.staff)
+
 
 def _mine(sid):
     """Load a seat session the staff member may touch; 404 when it is missing or belongs to another branch."""

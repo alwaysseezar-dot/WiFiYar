@@ -5,6 +5,7 @@ import collections
 import glob
 import io
 import os
+from pathlib import Path
 import subprocess
 import sys
 import tokenize
@@ -33,7 +34,7 @@ def python_files():
 
 def long_code_lines(path):
     """Lines over LIMIT whose length is NOT explained by one unbreakable string or comment."""
-    src = open(path, encoding="utf-8").read()
+    src = Path(path).read_text(encoding="utf-8")
     lines = src.splitlines()
     biggest = collections.defaultdict(int)
     inner = set()
@@ -79,7 +80,7 @@ class TestStyle(unittest.TestCase):
     def test_one_statement_per_line(self):
         bad = []
         for f in python_files():
-            src = open(f, encoding="utf-8").read()
+            src = Path(f).read_text(encoding="utf-8")
             for t in tokenize.generate_tokens(io.StringIO(src).readline):
                 if t.type == tokenize.OP and t.string == ";":
                     bad.append((os.path.relpath(f, ROOT), t.start[0]))
@@ -88,7 +89,7 @@ class TestStyle(unittest.TestCase):
     def test_long_functions_of_the_web_and_money_layers_have_a_docstring(self):
         missing = []
         for rel in DOC_REQUIRED:
-            tree = ast.parse(open(os.path.join(ROOT, rel), encoding="utf-8").read())
+            tree = ast.parse(Path(ROOT, rel).read_text(encoding="utf-8"))
             for f in ast.walk(tree):
                 if (
                     isinstance(f, ast.FunctionDef)
@@ -103,7 +104,7 @@ class TestStyle(unittest.TestCase):
         for pattern in FULLY_DOCUMENTED:
             for path in sorted(glob.glob(os.path.join(ROOT, pattern))):
                 rel = os.path.relpath(path, ROOT)
-                tree = ast.parse(open(path, encoding="utf-8").read())
+                tree = ast.parse(Path(path).read_text(encoding="utf-8"))
                 if not ast.get_docstring(tree):
                     missing.append(f"{rel}: module")
                 for f in ast.walk(tree):
@@ -114,7 +115,7 @@ class TestStyle(unittest.TestCase):
     def test_every_package_of_wifiyar_explains_itself(self):
         missing = []
         for path in sorted(glob.glob(os.path.join(ROOT, "wifiyar", "**", "__init__.py"), recursive=True)):
-            if not ast.get_docstring(ast.parse(open(path, encoding="utf-8").read())):
+            if not ast.get_docstring(ast.parse(Path(path).read_text(encoding="utf-8"))):
                 missing.append(os.path.relpath(path, ROOT))
         self.assertEqual(missing, [], "a package needs a module docstring")
 

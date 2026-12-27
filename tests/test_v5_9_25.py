@@ -1,5 +1,6 @@
 """v5.9.21-25: reservation payment hold, stuck verifying in review, MikroTik create race (also across two clients), installer under set -u and ADMIN_ALLOW validation, a NOK during a running check closes the dead Authority, compact phone bar."""
 import subprocess, textwrap, threading, time, unittest
+from pathlib import Path
 from datetime import timedelta
 from tests.test_food_orders import Base as FoodBase
 from tests.test_reservation_payment import Base as SiteBase
@@ -310,8 +311,8 @@ class TestInstallerUnderStrictMode(unittest.TestCase):
 
 class TestCompactMobileBar(unittest.TestCase):
     def test_user_name_moves_into_the_menu_and_the_bar_is_one_row_on_phones(self):
-        t = open("wifiyar/web/templates/admin/base.html", encoding="utf-8").read()
-        c = open("wifiyar/web/static/app.css", encoding="utf-8").read()
+        t = Path("wifiyar/web/templates/admin/base.html").read_text(encoding="utf-8")
+        c = Path("wifiyar/web/static/app.css").read_text(encoding="utf-8")
         self.assertIn('class="menu-who', t)
         self.assertRegex(c, r"@media\(max-width:640px\)\{[^@]*\.top \.wrap\{flex-wrap:nowrap")
         self.assertIn(".who>.mut{display:none}", c)
@@ -466,7 +467,7 @@ class TestInstallerFindsTheRealTunnelAddress(unittest.TestCase):
         d = tempfile.mkdtemp()
         f = os.path.join(d, "wg0.conf")
         if conf is not None:
-            open(f, "w").write(conf)
+            Path(f).write_text(conf, encoding="utf-8")
         script = 'set -Eeuo pipefail; fn=$(sed -n "/^detect_tun_ip()/,/^}/p" deploy/install-server.sh); eval "$fn"; WG_CONF=%s; detect_tun_ip' % f
         r = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
         return r.returncode, r.stdout.strip()

@@ -1,6 +1,7 @@
 """The guided self-test, run end to end against the fake router with a SIMULATED PERSON (answers, cable pulls, router power cycle).
 What cannot be proven here: how a real RouterOS answers the extra read-only commands, and real phones. The logic and the report can."""
 import json, os, re, unittest
+from pathlib import Path
 from tests.support.env import Env
 from wifiyar import preflight, selftest
 
@@ -69,7 +70,10 @@ class TestSelfTest(unittest.TestCase):
         return sim, code, base
     @staticmethod
     def status(base):
-        return {s["id"]: s["status"] for s in json.load(open(base + ".json", encoding="utf-8"))["steps"]}
+        report = json.loads(
+            Path(base + ".json").read_text(encoding="utf-8")
+        )
+        return {s["id"]: s["status"] for s in report["steps"]}
 
     def test_full_guided_run_with_a_cooperative_person(self):
         sim, code, base = self.run_st()
@@ -93,15 +97,16 @@ class TestSelfTest(unittest.TestCase):
                 continue
             self.assertEqual(st[sid], "ok", (sid, st.get(sid)))
         self.assertEqual(st["t3_speed"], "skip")
-        self.assertEqual(st["pf_walled"], "ok")                    # IP portal -> dst-address entry is recognised (was a false FAIL)
+        # IP portal -> dst-address entry is recognised (was a false FAIL).
+        self.assertEqual(st["pf_walled"], "ok")
         self.assertEqual(st["t4_app_stopped"], "ok")
         self.assertEqual(self.e.router.users, {}, "test users must be removed from the router")
         self.assertEqual(self.e.router.profiles.get("zz_selftest"), None)
 
     def test_report_has_no_secrets_and_is_saved(self):
         sim, code, base = self.run_st(sections="0,1")
-        md = open(base + ".md", encoding="utf-8").read()
-        js = open(base + ".json", encoding="utf-8").read()
+        md = Path(base + ".md").read_text(encoding="utf-8")
+        js = Path(base + ".json").read_text(encoding="utf-8")
         for blob in (md, js):
             self.assertNotIn("s3cret", blob)
             self.assertNotIn(self.e.cfg.SECRET_KEY, blob)
@@ -158,9 +163,9 @@ class TestSelfTest(unittest.TestCase):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.assertIn(
             "-File \"%~dp0windows\\Run-SelfTest.ps1\"",
-            open(os.path.join(root, "Run-SelfTest.bat"), encoding="ascii").read()
+            Path(root, "Run-SelfTest.bat").read_text(encoding="ascii")
         )
-        self.assertIn('"selftest"', open(os.path.join(root, "wifiyar", "cli.py"), encoding="utf-8").read())
+        self.assertIn('"selftest"', Path(root, "wifiyar", "cli.py").read_text(encoding="utf-8"))
 
     def fake_fasttrack(self, sim, **rule):
         rows = [{".id": "*F1", "action": "fasttrack-connection", "disabled": "false", **rule}]
@@ -184,7 +189,7 @@ class TestSelfTest(unittest.TestCase):
             interactive=False,
             **{k: v for k, v in sim.hooks().items() if k not in ("ask", "text", "pause")}
         )
-        steps = {s["id"]: s for s in json.load(open(base + ".json", encoding="utf-8"))["steps"]}
+        steps = {s["id"]: s for s in json.loads(Path(base + ".json").read_text(encoding="utf-8"))["steps"]}
         self.assertEqual(steps["fasttrack"]["status"], "warn")
         self.assertIn("router-fasttrack", steps["fasttrack"]["hint"])
         self.assertNotIn("in-interface", rows[0])
@@ -195,7 +200,7 @@ class TestSelfTest(unittest.TestCase):
         rows = self.fake_fasttrack(sim)
         code, base = selftest.run(self.e.cfg, self.e.conn, outdir=self.out, sections="1",
             **sim.hooks())            # the simulated person answers y
-        steps = {s["id"]: s for s in json.load(open(base + ".json", encoding="utf-8"))["steps"]}
+        steps = {s["id"]: s for s in json.loads(Path(base + ".json").read_text(encoding="utf-8"))["steps"]}
         self.assertEqual(steps["fasttrack"]["status"], "ok")
         self.assertEqual(
             (rows[0]["in-interface"], rows[0]["out-interface"]), ("!bridge-guest", "!bridge-guest")
@@ -491,18 +496,17 @@ class TestSelfTest(unittest.TestCase):
         self.assertEqual(st["ros_auto_updates"], "ok")
 
     def test_requirements_install_tzdata_on_windows_only(self):
-        req = open(
-            os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "requirements.txt"),
-            encoding="utf-8"
-        ).read()
+        req = Path(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "requirements.txt"
+        ).read_text(encoding="utf-8")
         self.assertIn('tzdata>=2024.1; sys_platform == "win32"', req)
         self.assertIn('gunicorn>=25.1; sys_platform != "win32"', req)
 
     def test_the_service_unit_option_needs_the_gunicorn_that_has_it(self):
         """R-305: `--no-control-socket` exists only from gunicorn 25.1; an older gunicorn refuses to start."""
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        unit = open(os.path.join(root, "deploy", "wifiyar-web.service"), encoding="utf-8").read()
-        req = open(os.path.join(root, "requirements.txt"), encoding="utf-8").read()
+        unit = Path(root, "deploy", "wifiyar-web.service").read_text(encoding="utf-8")
+        req = Path(root, "requirements.txt").read_text(encoding="utf-8")
         if "--no-control-socket" in unit:
             m = re.search(r"gunicorn>=(\d+)\.(\d+)", req)
             self.assertIsNotNone(m, "requirements.txt must name a minimum gunicorn")

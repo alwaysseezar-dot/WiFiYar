@@ -1,13 +1,13 @@
-# WiFiYar — مجموعهٔ مستقل شبیه‌سازی زیرساخت بتا
+# WiFiYar — مدل‌های مکمل شبیه‌سازی خطاهای زیرساخت
 
-این مجموعه عمداً از تست‌های رگرسیون اصلی، تست مرورگر و تست VPS شبیه‌سازی‌شده جداست.
+این پوشه به‌دلیل نام تاریخی `beta_simulation` حفظ شده، اما سناریوهای deterministic آن اکنون به‌عنوان مدل‌های مکمل خطای زیرساخت در gate شبیه‌سازی Alpha اجرا می‌شوند. این تست‌ها جای تست‌های پرجزئیات RouterOS و Zarinpal را نمی‌گیرند؛ آن‌ها در ماژول‌های جداگانه اجرا می‌شوند.
 
 ## اجرا
 ```bash
 python3 -m unittest -v tests.beta_simulation.test_infrastructure_simulations
 ```
 
-یا از GitHub Actions، گردش‌کار **Beta Infrastructure Simulations (isolated)** را اجرا کنید.
+در CI این مجموعه در job `infrastructure-and-recovery-simulation` از workflow `.github/workflows/alpha8-simulated-hardware.yml` اجرا می‌شود.
 
 ## سناریوها
 1. ازکارافتادن DNS و بازیابی آن.
@@ -24,4 +24,4 @@ python3 -m unittest -v tests.beta_simulation.test_infrastructure_simulations
 12. ۷۰ اتصال هم‌زمان به سرویس HTTP محلی.
 
 ## محدودیت مهم
-موارد فوق **شبیه‌سازی کنترل‌شده** هستند. تست DNS با resolver عمومی، گواهی واقعی Let's Encrypt و تمدید خودکار، خاموش/روشن‌کردن VPS واقعی، فایروال و IP عمومی، API واقعی RouterOS، پرداخت واقعی، و بکاپ روی فضای ابری/ماشین دیگر را اثبات نمی‌کنند. این موارد برای بتا/پایلوت واقعی باقی می‌مانند. تست ۷۰ اتصال نیز معادل ۷۰ گوشی متصل به یک MikroTik واقعی نیست.
+موارد فوق **شبیه‌سازی کنترل‌شده** هستند. تست DNS با resolver عمومی، گواهی واقعی Let's Encrypt و تمدید خودکار، خاموش/روشن‌کردن VPS واقعی، فایروال و IP عمومی، API واقعی RouterOS، پرداخت واقعی، و بکاپ روی فضای ابری/ماشین دیگر را اثبات نمی‌کنند. این موارد برای برنامهٔ Beta و پایلوت واقعی باقی می‌مانند. تست ۷۰ اتصال نیز معادل ۷۰ گوشی متصل به یک MikroTik واقعی نیست.

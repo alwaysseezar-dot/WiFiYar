@@ -2,6 +2,7 @@
 users, profiles, shared-users, limit-uptime/limit-bytes-total enforcement, counters, active sessions, hosts,
 reboot and outage simulation. Used by the end-to-end tests (and usable as a local dev router)."""
 import datetime, os, socket, socketserver, ssl, threading, hashlib, binascii, tempfile
+from pathlib import Path
 from wifiyar.util import ros_duration, parse_ros_duration
 
 def _len(n):
@@ -32,8 +33,8 @@ def make_self_signed(dirpath):
         .sign(key, hashes.SHA256())
     )
     cp, kp = os.path.join(dirpath, "c.pem"), os.path.join(dirpath, "k.pem")
-    open(cp, "wb").write(cert.public_bytes(serialization.Encoding.PEM))
-    open(kp, "wb").write(
+    Path(cp).write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    Path(kp).write_bytes(
         key.private_bytes(
             serialization.Encoding.PEM,
             serialization.PrivateFormat.TraditionalOpenSSL,

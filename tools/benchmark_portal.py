@@ -21,7 +21,7 @@ from tools import load_test
 
 
 def build_server_command(port):
-    """Reuse the actual systemd Gunicorn arguments, changing only bind and WSGI target."""
+    """Reuse the supervised production Gunicorn arguments, changing only bind and WSGI target."""
     service_path = PROJECT_ROOT / "deploy" / "wifiyar-web.service"
     service = service_path.read_text(encoding="utf-8")
     exec_line = next(
@@ -31,29 +31,31 @@ def build_server_command(port):
     if exec_line is None:
         raise RuntimeError(f"No ExecStart found in {service_path}")
 
-    production = shlex.split(exec_line.partition("=")[2])
-    if not production or not production[0].endswith("/gunicorn"):
-        raise RuntimeError("Production ExecStart does not use Gunicorn")
+    service_command = shlex.split(exec_line.partition("=")[2])
+    if len(service_command) < 3 or service_command[1:3] != ["-m", "wifiyar.web_supervisor"]:
+        raise RuntimeError("Production ExecStart does not use the WiFiYar web supervisor")
 
-    args = []
+    from wifiyar import web_supervisor
+    command = list(web_supervisor.gunicorn_command())
+    if command[1:3] != ["-m", "gunicorn"]:
+        raise RuntimeError("Web supervisor does not expose a Python Gunicorn command")
+
     replaced_bind = False
     replaced_wsgi = False
-    for arg in production[1:]:
-        if arg == "127.0.0.1:8000":
-            args.append(f"127.0.0.1:{port}")
+    for index, arg in enumerate(command):
+        if arg == "-b" and index + 1 < len(command):
+            command[index + 1] = f"127.0.0.1:{port}"
             replaced_bind = True
         elif arg == "wsgi:app":
-            args.append("portal_benchmark_server:app")
+            command[index] = "portal_benchmark_server:app"
             replaced_wsgi = True
-        else:
-            args.append(arg)
 
     if not replaced_bind or not replaced_wsgi:
-        raise RuntimeError("Could not locate production bind address and WSGI target")
+        raise RuntimeError("Could not locate production Gunicorn bind or WSGI target")
 
-    # Use the current interpreter's Gunicorn installation while keeping every
-    # production worker/thread/timeout/logging option intact.
-    return [sys.executable, "-m", "gunicorn", *args]
+    # The supervisor already uses the current interpreter and defines production
+    # worker/thread/timeout/access-log options. Keep those arguments unchanged.
+    return command
 
 
 def _free_port():
