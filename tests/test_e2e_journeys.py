@@ -297,7 +297,11 @@ class TestOnlinePayment(Base):
         self.pid = self.e.plan(price=30000, time_seconds=1800, down_kbps=2048, up_kbps=512)
         self.w.portal_entry()
         self.w.post(
-            "/portal/register", {"username": "e2e-sara", "name": "Sara", "phone": "09121112233", "password": "customer-pass-1"}
+            "/portal/register",
+            {
+                "username": "e2e-sara", "name": "Sara",
+                "phone": "09121112233", "password": "customer-pass-1"
+            }
         )
     def buy(self, key="k1"):
         r = self.w.post(f"/portal/buy/{self.pid}", {"idem": key}, page="/portal/account")
@@ -424,7 +428,13 @@ class TestOnlinePayment(Base):
         try:
             w = e2.client()
             w.portal_entry()
-            w.post("/portal/register", {"username": "e2e-a", "name": "A", "phone": "09120000009", "password": "customer-pass-1"})
+            w.post(
+                "/portal/register",
+                {
+                    "username": "e2e-a", "name": "A",
+                    "phone": "09120000009", "password": "customer-pass-1"
+                }
+            )
             pid = e2.plan()
             r = w.post(f"/portal/buy/{pid}", {"idem": "x"}, page="/portal/account")
             self.assertEqual(r.status_code, 302)
