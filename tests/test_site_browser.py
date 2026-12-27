@@ -1245,15 +1245,16 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertEqual(top, "button", "nothing may sit on top of the submit button")
 
     def test_skip_link_jalali_group_and_booking_dialog_keyboard_focus(self):
-        p = self.open(self.tomorrow())
+        p = self.page
+        p.goto(self.origin + "/index.html")
+        p.wait_for_selector("#grid .slot")
         self.assertEqual(p.locator(".skip-link").get_attribute("href"), "#main-content")
-        p.evaluate("document.activeElement.blur()")
-        self.assertEqual(p.evaluate("document.activeElement.tagName"), "BODY")
         p.keyboard.press("Tab")
         self.assertEqual(p.evaluate("document.activeElement.className"), "skip-link")
         p.keyboard.press("Enter")
         self.assertEqual(p.evaluate("document.activeElement.id"), "main-content")
 
+        p = self.open(self.tomorrow())
         picker = p.locator("#otherDate + span.jd")
         self.assertEqual(picker.get_attribute("role"), "group")
         self.assertEqual(picker.get_attribute("aria-label"), "انتخاب تاریخ شمسی")
