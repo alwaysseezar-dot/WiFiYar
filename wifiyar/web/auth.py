@@ -117,7 +117,25 @@ def api(perm=None, scope=None, customer=False, public=False):
                 )
                 return current_app.json_err(403, "forbidden", "API key scope does not allow this action")
             if g.customer and customer:
-                return fn(*a, **kw)
+                # A password-authenticated portal session or customer Bearer token is a full
+                # customer credential. Reservation-code and unclassified legacy sessions are not.
+                if (
+                    getattr(g, "bearer_customer", False)
+                    or (g.portal or {}).get("via") in ("password", "register")
+                ):
+                    return fn(*a, **kw)
+                audit.log(
+                    g.conn,
+                    "access.denied",
+                    "route",
+                    request.endpoint,
+                    {"path": request.path, "reason": "limited_customer_session"}
+                )
+                return current_app.json_err(
+                    403,
+                    "reservation_scope",
+                    "This sign-in is limited to its reservation; sign in with your password for customer account access"
+                )
             if g.customer:
                 return current_app.json_err(
                     403, "forbidden", "Customer credentials cannot access this resource"

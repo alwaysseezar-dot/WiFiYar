@@ -1,6 +1,7 @@
 """Guards for the Windows/Linux setup scripts. They cannot be run here (no Windows, no router), so at least their STRUCTURE is checked:
 no duplicated blocks, no swallowed errors, balanced brackets, passwords cleaned up, generated RouterOS script well formed."""
 import glob, os, re, shutil, subprocess, unittest, collections
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PS = sorted(glob.glob(os.path.join(ROOT, "windows", "*.ps1")) + glob.glob(os.path.join(ROOT, "*.ps1")))
@@ -8,7 +9,7 @@ SH = sorted(glob.glob(os.path.join(ROOT, "deploy", "*.sh")))
 BAT = sorted(glob.glob(os.path.join(ROOT, "*.bat")))
 
 def read(p):
-    return open(p, encoding="utf-8").read()
+    return Path(p).read_text(encoding="utf-8")
 
 def strip_ps(t):
     """Remove strings, here-strings and comments so brackets can be counted."""
@@ -79,7 +80,7 @@ class TestScriptStructure(unittest.TestCase):
 
     def test_powershell_is_ascii_and_balanced(self):
         for f in PS:
-            raw = open(f, "rb").read()
+            raw = Path(f).read_bytes()
             raw.decode("ascii")                                    # Windows PowerShell 5.1 reads BOM-less files as ANSI
             body = strip_ps(raw.decode("ascii"))
             for a, b in ("{}", "()", "[]"):
@@ -109,7 +110,7 @@ class TestScriptStructure(unittest.TestCase):
     def test_shell_scripts_parse(self):
         bash = shutil.which("bash")
         for f in SH:
-            self.assertNotIn(b"\r", open(f, "rb").read(), f"{os.path.basename(f)} has CRLF line endings")
+            self.assertNotIn(b"\r", Path(f).read_bytes(), f"{os.path.basename(f)} has CRLF line endings")
             if bash:
                 self.assertEqual(subprocess.run([bash, "-n", f]).returncode, 0, f)
 

@@ -165,3 +165,37 @@ These rules are mandatory for future changes and test triage:
 7. **Final CI evidence is SHA-specific:** Run #110 has 11 completed successful jobs, including 69/69 full test files on Linux Python 3.11/3.12/3.13. macOS/Python 3.12 is still queued; do not mark complete until it concludes or record explicitly as unverified when a runner is unavailable.
 8. **Release artifact gate:** Create the ZIP only after all required CI jobs are successful or all outstanding exclusions are explicitly documented. Verify archive contents, ensure `selftest.py` is unchanged, and publish the archive SHA256 in both the execution log and changelog.
 
+
+
+## 13. Owner-specific collaboration defaults (current)
+
+This section records the owner's standing workflow preferences and clarifies how to apply the general safeguards above:
+
+1. **Isolated branch first:** All work takes place on a task-specific branch, never by direct commit/push to `main`. Verify the live repository state and exact base SHA before creating or changing a branch. Keep Android and server/web code, tests, and workflows in their own directories; when one integration branch is explicitly requested, selectively import only the Android subtree and its own CI, not older backend/config/installer changes from Android history.
+2. **PR for every coherent workstream:** Open a draft or reviewable PR once the branch contains a coherent committed unit. Target the intended integration/alpha branch, not automatically `main`. Do not leave a meaningful completed branch without a PR. PR creation does not authorize merging; owner approval is required before merge.
+3. **Targeted tests are the default:** Test only the changed behavior and directly affected dependencies for each coherent patch. Do not run a full suite after every commit or small change. Broader regression coverage is appropriate when risk or cross-cutting impact justifies it. Reserve the full suite/matrix for a meaningful integration milestone, release candidate, final acceptance, or explicit owner request. A documentation-only patch normally needs documentation/link validation, not product tests.
+4. **Avoid redundant CI:** Inspect the workflow before using it. Prefer one focused workflow that tests the exact branch head. Do not start overlapping or duplicate workflows; do not repeat already-passed tests when the relevant code has not changed. Record the exact SHA and actual run/job state.
+5. **Archives are milestone deliverables:** Do not build a ZIP for every patch. Package only on request or at a meaningful delivery/release-candidate milestone. For importing a source ZIP into the repository, prefer a GitHub Actions workflow that explicitly targets the correct archive and validates its entries against path traversal, absolute paths, symlinks/special files, duplicate or case-colliding paths, and size/file-count limits.
+6. **No implied live acceptance:** Automated tests and simulations do not prove physical MikroTik/RouterOS, VPS, payment, printer, production, or real-network acceptance. State each external test as passed, blocked, or not run based on inspected evidence.
+7. **Current instructions beat historical notes:** When an older roadmap, README, test gate, or changelog conflicts with the owner's latest instructions or this current collaboration policy, do not silently follow the stale instruction. Preserve historical records, use the current policy, and update stale current-facing documentation in a scoped change.
+
+
+
+## Addendum — layered virtual and physical acceptance
+
+Apply this acceptance model to all future WiFiYar work:
+
+1. **Level 1 — software acceptance (default):** use GitHub-hosted CI for focused tests, regression tests, browser coverage, static analysis, dependency checks, installation/service checks, fault simulations, and backup/restore. This is the normal gate for changes that do not require a router-specific integration.
+2. **Level 2 — virtual hardware acceptance:** use a dedicated MikroTik CHR running the pinned RouterOS Stable baseline to test the real RouterOS API and supported RouterOS control-plane behavior. Keep the existing FakeRouterOS server for fast deterministic protocol, failure, and domain tests. The fake server and CHR prove different things; neither replaces the other.
+3. **Level 3 — physical acceptance:** only reserve actual hAP ax³ and peripheral tests for Wi-Fi/radio behavior, device-specific switch/driver/offload behavior, power/cabling, real phone captive-portal behavior, printer mechanics, and final live-network acceptance.
+4. **Do not block software progress on physical hardware** when Level 1 and applicable Level 2 checks can provide meaningful evidence. Mark physical-only checks blocked/not run until the equipment or environment is available.
+5. **Runner constraint:** GitHub-hosted runners are suitable for ordinary CI but nested virtualization is not an officially supported foundation. Do not rely on KVM being exposed or make mandatory CI depend on a CHR VM booted inside a hosted runner. Use a protected dedicated self-hosted runner or approved isolated virtualization host for CHR.
+6. **CHR limitations:** the free CHR license is perpetual but limits sent traffic to 1 Mbit/s per interface. It is valid for API/configuration/control-plane testing, not throughput benchmarks. CHR is x86_64 virtual RouterOS, not a physical hAP ax³ and does not validate its radio or hardware-specific behavior.
+7. **Security:** CHR integration is manual/opt-in and restricted to a dedicated disposable test instance. Verify the target identifies as CHR before any mutation; use API-SSL with a trusted certificate or pinned fingerprint; keep API reachability private; use unique test object names and guaranteed cleanup. Never use production router credentials or expose API-SSL to the public internet for CI. Do not provide secrets to untrusted pull-request workflows.
+8. **Version baseline:** at the time this addendum was written (2026-12-26), MikroTik's Stable release listing showed RouterOS 7.25.3. Pin the version used by each CI run; review the official Stable channel and changelog before changing the baseline. Do not silently follow Testing/Development.
+9. **Reporting:** report Level 1, Level 2, and Level 3 results separately. An automated or virtual pass is not physical acceptance, a benchmark, or production readiness.
+
+Official references:
+- CHR installation and image formats: https://manual.mikrotik.com/docs/getting-started/installation-and-upgrade/install/chr-installation/
+- CHR licensing and limits: https://manual.mikrotik.com/docs/getting-started/routeros-licensing/chr/chr-licensing/
+- GitHub-hosted runner virtualization constraints: https://docs.github.com/en/actions/concepts/runners/github-hosted-runners

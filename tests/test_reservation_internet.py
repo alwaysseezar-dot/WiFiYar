@@ -135,20 +135,32 @@ class TestUsageInsideTheWindow(Base):
             credits.summary(self.e.conn, aid)["usable"], "before the window the customer has no credit"
         )
         page = w.get("/portal/account").get_data(as_text=True)
-        self.assertIn("اینترنت همراه رزرو", page)
+        self.assertIn("دسترسی محدود رزرو", page)
         self.assertIn("اتاق ۱", page)
-        w.post("/portal/connect", page="/portal/account")
+        denied = w.post("/portal/connect", page="/portal/account")
+        self.assertEqual(
+            denied.status_code, 403, "reservation code cannot use the full-account connect route"
+        )
         self.assertEqual(len(self.e.router.active), 0, "not connected before the window")
+        not_ready = w.post("/portal/reservation-connect", page="/portal/account")
+        self.assertEqual(not_ready.status_code, 302)
+        self.assertEqual(len(self.e.router.active), 0, "matching reservation grant is not valid yet")
         self.to(g["valid_from"], 60)
         self.assertTrue(credits.summary(self.e.conn, aid)["usable"])
-        w.post("/portal/connect", page="/portal/account")
-        self.assertEqual(len(self.e.router.active_for(f"wy{aid}")), 1, "connected inside the window")
+        w.post("/portal/reservation-connect", page="/portal/account")
+        self.assertEqual(
+            len(self.e.router.active_for(f"wy{aid}")), 1, "connected inside the matching reservation window"
+        )
         self.to(r["ends_at"], 5)
         self.tick()
         self.tick()
         self.assertEqual(self.e.router.active_for(f"wy{aid}"), [], "session is cut when the reservation ends")
         self.assertEqual(self.grants()[0]["status"], "expired")
         self.assertFalse(credits.summary(self.e.conn, aid)["usable"])
+        self.assertEqual(
+            w.get("/portal/account").status_code, 302,
+            "reservation-code session expires with the booking"
+        )
     def test_cancelling_during_the_window_cuts_the_session(self):
         d = self.book()
         self.tick()

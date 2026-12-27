@@ -1,0 +1,74 @@
+name: Android Alpha
+
+on:
+  push:
+    branches:
+      - "android_alpha_*"
+      - "alpha_8_consolidated_integration_2026-12-27"
+    paths:
+      - "android/**"
+      - ".github/workflows/android-alpha.yml"
+  pull_request:
+    paths:
+      - "android/**"
+      - ".github/workflows/android-alpha.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: android-alpha-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0
+
+      - name: Set up Gradle 9.6.0
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Run unit tests
+        run: gradle -p android test
+
+      - name: Run Android lint
+        id: android-lint
+        run: gradle -p android lint
+
+      - name: Show lint findings on failure
+        if: always()
+        run: |
+          report="android/app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt"
+          if [ -f "$report" ]; then
+            cat "$report"
+          else
+            find android/app/build -type f -name 'lint-results*.txt' -print -exec cat {} \\;
+          fi
+
+      - name: Assemble debug APK
+        run: gradle -p android assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wifiyar-android-alpha-0.3.0-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

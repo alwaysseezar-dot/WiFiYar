@@ -2,6 +2,7 @@
 normalising, ids, CSV safety and Jalali dates."""
 import re, secrets, hashlib, hmac
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 _clock = None
 def set_clock(fn):  # tests: freeze/advance time
@@ -19,6 +20,11 @@ def parse(s):
     if not s:
         return None
     return datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+def cafe_timezone(cfg):
+    """Return the configured IANA timezone shared by café services."""
+    return ZoneInfo(cfg.TIMEZONE)
+
+
 def add_seconds(s, n):
     """Shift an ISO timestamp by `n` seconds."""
     return iso(parse(s) + timedelta(seconds=n))

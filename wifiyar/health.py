@@ -182,6 +182,13 @@ def run_checks(conn, cfg, internet=True):
         {"waiting_for_manager": review, "older_than_24h": old_review}
     )
 
+def worker_status(conn, cfg):
+    """Return 'down' when the newest durable Worker progress is absent, stale or in the future."""
+    progress_at = worker_progress_at(conn, cfg)
+    age = (util.now() - progress_at).total_seconds() if progress_at else None
+    return "down" if age is None or age < 0 or age >= worker_stale_after(cfg) else "ok"
+
+
 def overall(conn, cfg):
     """Combine all stored components into (overall status, components); a worker heartbeat older than four
     poll intervals plus 30 s counts as down."""
@@ -189,10 +196,7 @@ def overall(conn, cfg):
     for r in conn.execute("SELECT * FROM health_state ORDER BY component"):
         st = r["status"]
         if r["component"] == "worker":
-            progress_at = worker_progress_at(conn, cfg)
-            age = (util.now() - progress_at).total_seconds() if progress_at else None
-            if age is None or age >= worker_stale_after(cfg) or age < 0:
-                st = "down"
+            st = worker_status(conn, cfg)
         comps[r["component"]] = {
             "status": st,
             "since": r["since"],
@@ -200,10 +204,10 @@ def overall(conn, cfg):
             "detail": json.loads(r["detail"])
         }
     if "worker" not in comps:
-        progress_at = worker_progress_at(conn, cfg)
-        age = (util.now() - progress_at).total_seconds() if progress_at else None
-        status = "ok" if age is not None and 0 <= age < worker_stale_after(cfg) else "down"
-        comps["worker"] = {"status": status, "detail": {"note": "worker progress marker or DB heartbeat"}}
+        comps["worker"] = {
+            "status": worker_status(conn, cfg),
+            "detail": {"note": "worker progress marker or DB heartbeat"}
+        }
     comps["api"] = {"status": "ok", "detail": {}}
     worst = max((c["status"] for c in comps.values()), key=lambda s: ORDER[s], default="ok")
     return worst, comps

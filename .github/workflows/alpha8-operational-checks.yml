@@ -1,0 +1,150 @@
+name: WiFiYar Alpha 8 operational checks
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "wifiyar/web/**"
+      - "wifiyar/health.py"
+      - "wifiyar/backup.py"
+      - "wifiyar/util.py"
+      - "wifiyar/services/food.py"
+      - "wifiyar/services/seats.py"
+      - "wifiyar/services/reservations.py"
+      - "wifiyar/web/admin_common.py"
+      - "wifiyar/web/seats.py"
+      - "tests/test_web_helpers.py"
+      - "tests/test_timezone_helpers.py"
+      - "tests/test_seats.py"
+      - "tests/test_reservations.py"
+      - "tests/test_backup_restore.py"
+      - "tests/test_dashboard_worker_alert.py"
+      - "tests/test_portal_browser.py"
+      - "tests/test_food_orders.py"
+      - "tools/benchmark_portal.py"
+      - "docs/ALPHA_SIMULATION_ACCEPTANCE_FA.md"
+      - "ALPHA_ROADMAP_FA.md"
+      - "STATUS_ALPHA_8_FA.md"
+      - "CHANGELOG_ALPHA_8_FA.md"
+      - "docs/ALPHA_PLAN_FA.md"
+      - "docs/HARDWARE_ACCEPTANCE_FA.md"
+      - "docs/ACCEPTANCE_MATRIX_FA.md"
+      - "docs/ACCEPTANCE_CHECKLIST_FA.md"
+      - ".github/workflows/alpha8-simulated-hardware.yml"
+      - ".github/workflows/alpha8-operational-checks.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "wifiyar/web/**"
+      - "wifiyar/health.py"
+      - "wifiyar/backup.py"
+      - "wifiyar/util.py"
+      - "wifiyar/services/food.py"
+      - "wifiyar/services/seats.py"
+      - "wifiyar/services/reservations.py"
+      - "wifiyar/web/admin_common.py"
+      - "wifiyar/web/seats.py"
+      - "tests/test_web_helpers.py"
+      - "tests/test_timezone_helpers.py"
+      - "tests/test_seats.py"
+      - "tests/test_reservations.py"
+      - "tests/test_backup_restore.py"
+      - "tests/test_dashboard_worker_alert.py"
+      - "tests/test_portal_browser.py"
+      - "tests/test_food_orders.py"
+      - "tools/benchmark_portal.py"
+      - "docs/ALPHA_SIMULATION_ACCEPTANCE_FA.md"
+      - "ALPHA_ROADMAP_FA.md"
+      - "STATUS_ALPHA_8_FA.md"
+      - "CHANGELOG_ALPHA_8_FA.md"
+      - "docs/ALPHA_PLAN_FA.md"
+      - "docs/HARDWARE_ACCEPTANCE_FA.md"
+      - "docs/ACCEPTANCE_MATRIX_FA.md"
+      - "docs/ACCEPTANCE_CHECKLIST_FA.md"
+      - ".github/workflows/alpha8-simulated-hardware.yml"
+      - ".github/workflows/alpha8-operational-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wifiyar-alpha8-ops-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  targeted-regressions:
+    name: Alpha 8 focused regressions / Python 3.12
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+
+      - name: Install locked runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+
+      - name: Compile changed modules
+        run: |
+          python -m py_compile wifiyar/web/helpers.py wifiyar/web/portal.py wifiyar/web/order.py wifiyar/health.py wifiyar/web/admin_home.py wifiyar/web/admin_common.py wifiyar/web/seats.py wifiyar/util.py wifiyar/services/food.py wifiyar/services/seats.py wifiyar/services/reservations.py
+          python -m py_compile tests/test_web_helpers.py tests/test_timezone_helpers.py tests/test_backup_restore.py tests/test_dashboard_worker_alert.py tests/test_benchmark_portal.py tests/test_portal_browser.py tools/benchmark_portal.py
+
+      - name: Run focused Alpha 8 regressions
+        run: |
+          python -m unittest -v             tests.test_web_helpers tests.test_timezone_helpers tests.test_seats tests.test_reservations             tests.test_backup_restore             tests.test_dashboard_worker_alert tests.test_benchmark_portal tests.test_food_orders             tests.test_web_watchdog             tests.test_web_liveness
+
+      - name: Check project style and module references
+        run: |
+          python tools/reflow.py --check
+          python tools/check_code.py
+          python -m unittest -v tests.test_code_style
+
+      - name: Prepare browser evidence directory
+        run: echo "WIFIYAR_BROWSER_ARTIFACTS=$RUNNER_TEMP/alpha8-browser-evidence" >> "$GITHUB_ENV"
+
+      - name: Install pinned Playwright and Chromium
+        run: |
+          python -m pip install playwright==1.66.1
+          python -m playwright install --with-deps chromium
+
+      - name: Verify cashier Worker warning at 320px, 360px and desktop widths
+        run: python -m unittest -v tests.test_portal_browser.TestPortalPagesInBrowser.test_worker_failure_banner_is_visible_and_responsive
+
+      - name: Verify POS focus shortcuts and opt-in seating sounds
+        run: python -m unittest -v tests.test_portal_browser.TestPortalPagesInBrowser.test_pos_shortcuts_only_move_focus_and_never_submit tests.test_portal_browser.TestPortalPagesInBrowser.test_seat_entry_and_exit_sounds_are_opt_in
+
+      - name: Upload cashier Worker warning screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wifiyar-alpha8-worker-warning-browser-evidence
+          path: ${{ runner.temp }}/alpha8-browser-evidence
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Exercise 70 devices sharing one source IP
+        run: python tools/benchmark_portal.py --devices 70 --rounds 1
+
+      - name: Record acceptance scope
+        if: always()
+        run: |
+          {
+            echo "### Alpha 8 operational acceptance"
+            echo "- Focused tests: gateway CSP origin, two-database backup/restore, cashier Worker warning, order CSP, watchdog and web liveness."
+            echo "- Browser evidence: Worker warning and POS shortcuts at 320px, 360px and 1440px; seating sounds at 320px, 360px and 1440px, including Worker recovery."
+            echo "- Shared-NAT scenario: 70 virtual clients through the local Gunicorn benchmark; all clients share the runner source IP."
+            echo "- Not covered: SMS provider OTP, live VPS/offsite object storage, live payment, printer or physical RouterOS acceptance."
+          } >> "$GITHUB_STEP_SUMMARY"

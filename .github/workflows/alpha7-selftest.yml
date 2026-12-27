@@ -34,12 +34,16 @@ on:
       - "wifiyar/web/templates/admin/customers.html"
       - "wifiyar/web/templates/admin/tab.html"
       - "wifiyar/web/portal.py"
+      - "wifiyar/web/auth.py"
       - "wifiyar/web/templates/portal/home.html"
+      - "wifiyar/web/templates/portal/reservation_access.html"
       - "wifiyar/web/templates/portal/account.html"
       - "wifiyar/migrations/0037_customer_usernames.sql"
       - "site/pi-cafe-reservation/app.js"
       - "site/pi-cafe-reservation/index.html"
       - "tests/test_customer_username_auth.py"
+      - "tests/test_reservation_internet.py"
+      - "tests/test_security_review.py"
       - "tests/test_password_recovery.py"
       - "tests/test_login_lock.py"
       - "tests/test_site_browser.py"
@@ -109,12 +113,16 @@ on:
       - "wifiyar/web/templates/admin/customers.html"
       - "wifiyar/web/templates/admin/tab.html"
       - "wifiyar/web/portal.py"
+      - "wifiyar/web/auth.py"
       - "wifiyar/web/templates/portal/home.html"
+      - "wifiyar/web/templates/portal/reservation_access.html"
       - "wifiyar/web/templates/portal/account.html"
       - "wifiyar/migrations/0037_customer_usernames.sql"
       - "site/pi-cafe-reservation/app.js"
       - "site/pi-cafe-reservation/index.html"
       - "tests/test_customer_username_auth.py"
+      - "tests/test_reservation_internet.py"
+      - "tests/test_security_review.py"
       - "tests/test_password_recovery.py"
       - "tests/test_login_lock.py"
       - "tests/test_site_browser.py"
@@ -166,11 +174,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out exact commit
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: pip
@@ -191,13 +199,8 @@ jobs:
       - name: Run targeted self-test and recovery regression
         run: |
           python -m unittest -v \
-            tests.test_systemd_notify tests.test_worker_systemd_progress tests.test_audit_backup_anchor \
-            tests.test_watchdog tests.test_web_watchdog tests.test_web_supervisor tests.test_web_liveness \
-            tests.test_selftest_alpha7 tests.test_selftest tests.test_selftest_vps tests.test_version \
-            tests.test_review_hardening tests.test_installer_https tests.test_v5_9_25 tests.test_v5_9_35 \
-            tests.test_windows_scripts tests.test_units \
-            tests.test_customer_username_auth tests.test_password_recovery tests.test_login_lock \
-            tests.test_site_public_api tests.test_site_browser tests.test_ui_levels tests.test_wallet \
-            tests.test_security_review tests.test_security_rbac tests.test_time_modes
+            tests.test_security_review tests.test_reservation_internet \
+            tests.test_customer_username_auth tests.test_security_rbac \
+            tests.test_site_public_api tests.test_wallet
       - name: Check project style
         run: python -m unittest -v tests.test_code_style

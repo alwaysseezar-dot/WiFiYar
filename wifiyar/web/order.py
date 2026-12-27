@@ -1,5 +1,4 @@
 """Public café ordering for the food court: no login, no Wi-Fi needed (QR code / hotspot page). Orders are PAID FIRST; only paid orders reach the queue."""
-from urllib.parse import urlparse
 from flask import Blueprint, g, render_template, request, redirect, abort, jsonify
 from .. import util, security
 from ..services import food
@@ -7,6 +6,7 @@ from ..payments import service as pay
 from ..payments.base import GatewayRejected, GatewayUnavailable
 from .auth import client_ip, spend_ok
 from . import wy
+from .helpers import gateway_origin
 
 bp = Blueprint("order", __name__)
 
@@ -16,18 +16,12 @@ def _limited(key, n, w):
         g.conn, [(f"{key}:d:{g.anon}", n, w), (f"{key}:ip:{client_ip()}", n * 40, w)]
     )
 
-def _gateway_origin(cfg):
-    """Origin (scheme://host) of the bank's StartPay page for the CSP form-action; empty when not
-    configured."""
-    p = urlparse(cfg.ZARINPAL_STARTPAY_BASE)
-    return f"{p.scheme}://{p.netloc}" if p.scheme in ("http", "https") and p.netloc else ""
-
 def _page(msg=None, form=None, code=200):
     """Render the order page: the menu, whether ordering is open (and why not), the form values and the
     customer's credit when it can be spent."""
     cfg = wy().cfg
     ok, why = food.availability(g.conn, cfg, wy().gateway)
-    g.csp_form = _gateway_origin(cfg)            # the form's own page must allow the redirect to the bank (form-action covers redirects)
+    g.csp_form = gateway_origin(cfg)            # the form's own page must allow the redirect to the bank (form-action covers redirects)
     from .. import settings
     from ..services import wallet
     wal = wallet.balance(g.conn, g.customer["id"]) if spend_ok() and wallet.enabled(g.conn) else None
