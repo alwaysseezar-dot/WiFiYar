@@ -157,6 +157,10 @@ class TestUsageInsideTheWindow(Base):
         self.assertEqual(self.e.router.active_for(f"wy{aid}"), [], "session is cut when the reservation ends")
         self.assertEqual(self.grants()[0]["status"], "expired")
         self.assertFalse(credits.summary(self.e.conn, aid)["usable"])
+        self.assertEqual(
+            w.get("/portal/account").status_code, 302,
+            "reservation-code session expires with the booking"
+        )
     def test_cancelling_during_the_window_cuts_the_session(self):
         d = self.book()
         self.tick()
