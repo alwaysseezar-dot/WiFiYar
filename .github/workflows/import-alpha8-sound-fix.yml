@@ -3,7 +3,7 @@ name: Import Claude Alpha 8 sound fix bundle
 on:
   push:
     branches:
-      - ops/import-alpha8-sound-bundle-2026-12-27
+      - ops/import-alpha8-sound-fix-bundle-2026-12-27
 
 permissions:
   contents: write
