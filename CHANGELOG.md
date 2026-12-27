@@ -32,7 +32,7 @@
 - It keeps Android CI and optional CHR/virtual-hardware acceptance separate. It has not yet been exercised by a PR to `main`; no branch-protection required-check setting was changed.
 
 ### R-12 reservation session isolation regression
-- Added `test_guest_phone_matching_an_account_stays_reservation_scoped` to verify that an unverified external booking may associate to an existing account but the issued reservation session can only view that booking; customer wallet/reservation APIs return `403 reservation_scope`. Focused CI run [52175378348](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52175378348) on commit `9d98c435745b07afe7a883925571053d575cdeda` is in progress; result pending.
+- Added `test_guest_phone_matching_an_account_stays_reservation_scoped` to verify that an unverified external booking may associate to an existing account but the issued reservation session can only view that booking; customer wallet/reservation APIs return `403 reservation_scope`. Run [52175378348](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52175378348) passed on exact commit `9d98c435745b07afe7a883925571053d575cdeda`; the reservation-internet suite passed 12 tests, including the new isolation regression.
 
 ### Input hardening (2026-12-27)
 - `GET /public/quote` and `/price-preview`: the minimum-notice and single-chair refusals now answer 200 with `valid=false` and a reason (were 500).
