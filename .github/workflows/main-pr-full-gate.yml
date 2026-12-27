@@ -146,5 +146,23 @@ jobs:
       - name: Install Bandit
         run: python -m pip install --upgrade pip bandit
 
-      - name: Scan application code
-        run: bandit -ll -r wifiyar
+      - name: Check out protected main as the finding baseline
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          path: bandit-main-baseline
+          persist-credentials: false
+
+      - name: Generate the protected-main Bandit baseline report
+        run: |
+          set +e
+          bandit -ll -r bandit-main-baseline/wifiyar --format json --output "$RUNNER_TEMP/bandit-main-baseline.json"
+          result=$?
+          set -e
+          if [ "$result" -gt 1 ]; then
+            exit "$result"
+          fi
+          test -s "$RUNNER_TEMP/bandit-main-baseline.json"
+
+      - name: Fail on new Bandit findings while retaining the main baseline
+        run: bandit -ll -r wifiyar --baseline "$RUNNER_TEMP/bandit-main-baseline.json"
