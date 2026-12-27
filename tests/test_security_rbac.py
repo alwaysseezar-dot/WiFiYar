@@ -246,7 +246,9 @@ class RBAC(unittest.TestCase):
         self.assertTrue(
             {"customers.reset_password", "sessions.kick", "devices.manage"} <= rbac.ROLES["support"]
         )
-        support_financial = {"sales.create", "sales.refund", "wallet.payout", "credit.adjust", "wallet.adjust"}
+        support_financial = {
+            "sales.create", "sales.refund", "wallet.payout", "credit.adjust", "wallet.adjust"
+        }
         self.assertFalse(support_financial & rbac.ROLES["support"])
         self.assertTrue(rbac.SCOPES)
         self.assertNotIn("*", rbac.SCOPES)

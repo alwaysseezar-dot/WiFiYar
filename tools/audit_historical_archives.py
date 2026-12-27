@@ -158,7 +158,9 @@ def audit_history():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--strict", action="store_true", help="fail when a non-baseline credential pattern is found")
+    parser.add_argument(
+        "--strict", action="store_true", help="fail when a non-baseline credential pattern is found"
+    )
     parser.add_argument("--output", help="write the redacted JSON report to this path")
     args = parser.parse_args()
     report = audit_history()
