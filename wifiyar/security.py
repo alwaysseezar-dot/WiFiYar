@@ -53,6 +53,8 @@ def password_problem(pw, minlen, maxlen=256):
         return f"رمز عبور باید حداقل {minlen} کاراکتر باشد."
     if len(pw) > maxlen:
         return f"رمز عبور نباید بیش از {maxlen} کاراکتر باشد."
+    if not pw.isascii() or any(ord(ch) < 32 or ord(ch) > 126 for ch in pw):
+        return "رمز عبور باید فقط از نویسه‌های انگلیسی و نمادهای استاندارد استفاده کند."
     common = {
         "password", "password123456", "12345678", "123456789012",
         "1234567890123", "qwertyuiopas", "qwerty123456",
