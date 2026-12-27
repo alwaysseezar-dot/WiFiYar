@@ -82,6 +82,7 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
         cls.browser.close()
         cls.pw.stop()
         cls.srv.shutdown()
+        cls.srv.server_close()
         cls.e.close()
     def setUp(self):
         for t in (
