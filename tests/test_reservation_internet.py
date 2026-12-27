@@ -29,14 +29,14 @@ class Base(unittest.TestCase):
     def at(self, h, days=1):
         d = util.now().astimezone(ZoneInfo(self.e.cfg.TIMEZONE)).date() + timedelta(days=days)
         return f"{d.isoformat()}T{h:02d}:00"
-    def book(self, hour=18, hours=2, people=3, phone=PHONE, pay=True):
+    def book(self, hour=18, hours=2, people=3, phone=PHONE, pay=True, resource="r1", days=1):
         r = self.site.jpost(
             "/api/v1/public/reservations",
             {
                 "name": "سارا",
                 "phone": phone,
-                "resource": "r1",
-                "start": self.at(hour),
+                "resource": resource,
+                "start": self.at(hour, days=days),
                 "hours": hours,
                 "people": people
             },
@@ -59,9 +59,13 @@ class Base(unittest.TestCase):
         return self.e.worker.tick(force=True)
     def to(self, iso, plus=0):
         self.e.clock.t = util.parse(iso) + timedelta(seconds=plus)
-    def login(self, code, phone=PHONE):
+    def principal(self, reservation_id):
+        return self.e.conn.execute(
+            "SELECT * FROM reservation_router_accounts WHERE reservation_id=?", (reservation_id,)
+        ).fetchone()
+    def login(self, code, phone=PHONE, mac=MAC, ip=IP):
         w = self.e.client()
-        w.portal_entry(mac=MAC, ip=IP)
+        w.portal_entry(mac=mac, ip=ip)
         return w, w.post("/portal/reservation-login", {"phone": phone, "code": code}, page="/portal/")
 
 class TestWindowGrant(Base):
@@ -132,7 +136,12 @@ class TestUsageInsideTheWindow(Base):
         w, resp = self.login(d["public_id"])
         self.assertEqual(resp.status_code, 302)
         self.assertFalse(
-            credits.summary(self.e.conn, aid)["usable"], "before the window the customer has no credit"
+            credits.summary_for_reservation(self.e.conn, aid, r["id"])["usable"],
+            "before the matching reservation window the booking grant is not usable"
+        )
+        self.assertFalse(
+            credits.summary(self.e.conn, aid)["usable"],
+            "reservation grants never enter the ordinary account wallet"
         )
         page = w.get("/portal/account").get_data(as_text=True)
         self.assertIn("دسترسی محدود رزرو", page)
@@ -146,15 +155,18 @@ class TestUsageInsideTheWindow(Base):
         self.assertEqual(not_ready.status_code, 302)
         self.assertEqual(len(self.e.router.active), 0, "matching reservation grant is not valid yet")
         self.to(g["valid_from"], 60)
-        self.assertTrue(credits.summary(self.e.conn, aid)["usable"])
+        self.assertTrue(credits.summary_for_reservation(self.e.conn, aid, r["id"])["usable"])
+        self.assertFalse(credits.summary(self.e.conn, aid)["usable"])
         w.post("/portal/reservation-connect", page="/portal/account")
+        hs_user = self.principal(r["id"])["hs_user"]
+        self.assertNotEqual(hs_user, f"wy{aid}")
         self.assertEqual(
-            len(self.e.router.active_for(f"wy{aid}")), 1, "connected inside the matching reservation window"
+            len(self.e.router.active_for(hs_user)), 1, "connected through the matching reservation identity"
         )
         self.to(r["ends_at"], 5)
         self.tick()
         self.tick()
-        self.assertEqual(self.e.router.active_for(f"wy{aid}"), [], "session is cut when the reservation ends")
+        self.assertEqual(self.e.router.active_for(hs_user), [], "session is cut when the reservation ends")
         self.assertEqual(self.grants()[0]["status"], "expired")
         self.assertFalse(credits.summary(self.e.conn, aid)["usable"])
         self.assertEqual(
@@ -168,15 +180,16 @@ class TestUsageInsideTheWindow(Base):
         aid = r["account_id"]
         self.to(self.grants()[0]["valid_from"], 60)
         w, _ = self.login(d["public_id"])
+        hs_user = self.principal(r["id"])["hs_user"]
         self.assertEqual(
-            len(self.e.router.active_for(f"wy{aid}")),
+            len(self.e.router.active_for(hs_user)),
             1,
             "signing in with the code inside the window connects at once"
         )
         self.e.conn.execute("UPDATE reservations SET status='cancelled' WHERE id=?", (r["id"],))
         self.tick()
         self.tick()
-        self.assertEqual(self.e.router.active_for(f"wy{aid}"), [])
+        self.assertEqual(self.e.router.active_for(hs_user), [])
 
     def test_resume_clock_does_not_extend_a_reservation_window(self):
         self.book()
@@ -193,6 +206,105 @@ class TestUsageInsideTheWindow(Base):
             "SELECT expires_at FROM credit_grants WHERE id=?", (grant["id"],)
         ).fetchone()["expires_at"]
         self.assertEqual(after, before, "a booking remains bounded by its scheduled end")
+
+    def test_two_reservations_for_one_account_have_separate_users_and_usage(self):
+        from wifiyar import settings as S
+        S.set_many(self.e.conn, {"rsv_internet_data_gb": 1}, "test")
+        self.e.conn.execute(
+            "INSERT INTO resources(code,name,capacity,price_per_hour,whole_only,created_at,updated_at) "
+            "VALUES('r2','اتاق ۲',4,100000,1,'t','t')"
+        )
+        first = self.book(resource="r1")
+        second = self.book(resource="r2")
+        self.tick()
+        self.tick()
+        bookings = self.e.conn.execute("SELECT * FROM reservations ORDER BY id").fetchall()
+        r1, r2 = bookings[-2], bookings[-1]
+        self.assertEqual(r1["account_id"], r2["account_id"])
+        self.to(self.grants()[0]["valid_from"], 60)
+        mac1, ip1 = "AA:BB:CC:00:00:11", "10.5.0.81"
+        mac2, ip2 = "AA:BB:CC:00:00:12", "10.5.0.82"
+        self.e.router.add_host(mac1, ip1)
+        self.e.router.add_host(mac2, ip2)
+        self.login(first["public_id"], mac=mac1, ip=ip1)
+        self.login(second["public_id"], mac=mac2, ip=ip2)
+        p1, p2 = self.principal(r1["id"]), self.principal(r2["id"])
+        self.assertIsNotNone(p1)
+        self.assertIsNotNone(p2)
+        self.assertNotEqual(p1["hs_user"], p2["hs_user"])
+        self.assertEqual(len(self.e.router.active_for(p1["hs_user"])), 1)
+        self.assertEqual(len(self.e.router.active_for(p2["hs_user"])), 1)
+        self.assertEqual(
+            {row["reservation_id"] for row in self.e.conn.execute(
+                "SELECT reservation_id FROM sessions WHERE account_id=? AND ended_at IS NULL",
+                (r1["account_id"],)
+            ).fetchall()},
+            {r1["id"], r2["id"]}
+        )
+        self.assertEqual(credits.summary(self.e.conn, r1["account_id"])["count"], 0)
+        g1 = self.e.conn.execute(
+            "SELECT * FROM credit_grants WHERE reservation_id=?", (r1["id"],)
+        ).fetchone()
+        g2 = self.e.conn.execute(
+            "SELECT * FROM credit_grants WHERE reservation_id=?", (r2["id"],)
+        ).fetchone()
+        self.assertEqual(credits.usable_grants(self.e.conn, r1["account_id"]), [])
+        self.assertEqual(
+            len(credits.usable_grants_for_reservation(self.e.conn, r1["account_id"], r1["id"])), 1
+        )
+        before2 = g2["data_left_b"]
+        credits.allocate_usage(
+            self.e.conn, r1["account_id"], self.e.router_id, 0, 1000, 2000,
+            branch_id=1, reservation_id=r1["id"]
+        )
+        after1 = self.e.conn.execute(
+            "SELECT data_left_b FROM credit_grants WHERE id=?", (g1["id"],)
+        ).fetchone()["data_left_b"]
+        after2 = self.e.conn.execute(
+            "SELECT data_left_b FROM credit_grants WHERE id=?", (g2["id"],)
+        ).fetchone()["data_left_b"]
+        self.assertEqual(after1, g1["data_left_b"] - 3000)
+        self.assertEqual(after2, before2)
+        usage = self.e.conn.execute(
+            "SELECT reservation_id,grant_id,bytes_in,bytes_out FROM usage_records "
+            "WHERE reservation_id=? ORDER BY id DESC LIMIT 1", (r1["id"],)
+        ).fetchone()
+        self.assertEqual((usage["reservation_id"], usage["grant_id"]), (r1["id"], g1["id"]))
+
+    def test_cancelling_one_of_two_reservations_does_not_disconnect_the_other(self):
+        self.e.conn.execute(
+            "INSERT INTO resources(code,name,capacity,price_per_hour,whole_only,created_at,updated_at) "
+            "VALUES('r2','اتاق ۲',4,100000,1,'t','t')"
+        )
+        first = self.book(resource="r1")
+        second = self.book(resource="r2")
+        self.tick()
+        self.tick()
+        bookings = self.e.conn.execute("SELECT * FROM reservations ORDER BY id").fetchall()
+        r1, r2 = bookings[-2], bookings[-1]
+        self.to(self.grants()[0]["valid_from"], 60)
+        mac1, ip1 = "AA:BB:CC:00:00:21", "10.5.0.91"
+        mac2, ip2 = "AA:BB:CC:00:00:22", "10.5.0.92"
+        self.e.router.add_host(mac1, ip1)
+        self.e.router.add_host(mac2, ip2)
+        self.login(first["public_id"], mac=mac1, ip=ip1)
+        self.login(second["public_id"], mac=mac2, ip=ip2)
+        hs1, hs2 = self.principal(r1["id"])["hs_user"], self.principal(r2["id"])["hs_user"]
+        self.assertEqual(len(self.e.router.active_for(hs1)), 1)
+        self.assertEqual(len(self.e.router.active_for(hs2)), 1)
+        self.e.conn.execute("UPDATE reservations SET status='cancelled' WHERE id=?", (r1["id"],))
+        self.tick()
+        self.tick()
+        self.assertEqual(self.e.router.active_for(hs1), [])
+        self.assertEqual(len(self.e.router.active_for(hs2)), 1)
+        states = {
+            row["reservation_id"]: row["ended_at"] for row in self.e.conn.execute(
+                "SELECT reservation_id,ended_at FROM sessions WHERE reservation_id IN (?,?)",
+                (r1["id"], r2["id"])
+            )
+        }
+        self.assertIsNotNone(states[r1["id"]])
+        self.assertIsNone(states[r2["id"]])
 
 class TestCodeLogin(Base):
     def test_wrong_phone_wrong_code_unconfirmed_and_ended_are_refused(self):
