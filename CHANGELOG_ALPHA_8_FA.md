@@ -9,7 +9,7 @@
 - PR #19 در شاخهٔ یکپارچه‌سازی تجمیع شده است؛ این ادغام به `main` انجام نشده و انتشار محسوب نمی‌شود.
 - SHA شاخهٔ `main` در زمان همگام‌سازی: `329ed074908b1dd9d0e0bff111f0861d962e9749`؛ این commit به‌عنوان parent دوم merge commit ثبت شده است.
 - head قبلی Alpha 8 پیش از همگام‌سازی: `6c6ecb1d211fa3e51dbdb998c0564c4e1b9145d2`. آخرین commit محصول/تست: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`.
-- آخرین runهای سبز قبل از همگام‌سازی: Alpha 8 operational checks `52021518386`، branch guard `52021518365` و focused recovery `52021518318`. این اجراها روی head قبلی بودند؛ برای merge باید نتیجهٔ runهای تازه روی head همگام‌شده بررسی شود.
+- runهای Alpha 8 operational checks `52021518386`، branch guard `52021518365` و focused recovery `52021518318` روی head پیشین PR #19 سبز بودند. برای candidate تجمیع‌شده، workflow مجازی CHR روی SHA `e61bf0d7eb7840f09b688a0fac755a43b13c8e06` با run `52100697023` موفق شد؛ workflowهای نهایی PR تجمیع باید روی SHA نهایی همان PR بررسی شوند.
 - در همگام‌سازی، فایل‌های Alpha 8 روی درخت به‌روز main اعمال شدند و بخش Alpha 8 در roadmap با SHA مبنای جدید و تفکیک شواهد قبلی از checkهای تازه به‌روزرسانی شد.
 - شواهد benchmark پیشین بدون حذف ثبت می‌مانند: اجرای اول p95=۲٫۲۹s و fail؛ retry روی همان SHA با p95=۰٫۶۷s و pass، بدون تغییر آستانهٔ ۲s.
 - این همگام‌سازی نه release است، نه deployment و نه پذیرش live router/payment. موارد OTP، offsite backup، accessibility/RTL و پذیرش VPS/سخت‌افزار/پرداخت همچنان باز هستند.
