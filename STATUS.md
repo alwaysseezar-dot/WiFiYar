@@ -5,15 +5,15 @@
 - شاخهٔ کاری \`alpha_9_accessibility_rbac_edgecases_2026_12_27\` از \`main\` در SHA پایهٔ \`f40dc4191c7dcb0350deb3a8f1112583f0cc23fc\` ساخته شده است؛ این تغییرات هنوز در \`main\` نیستند.
 - دسترس‌پذیری سایت رزرو، پورتال و ورود مدیریت (skip link، landmark، label، live region، modal keyboard/focus و Jalali group)، محافظ contrast و آزمون‌های مرورگری/ایستا به شاخه افزوده شده‌اند؛ اجرای CI روی SHA جدید هنوز در انتظار است.
 - ماتریس دقیق مجوزهای roleها با آزمون مستقل قفل می‌شود؛ هیچ permission grant تغییر نکرده است. تأیید نهایی امتیازهای حساس cashier/support در \`docs/ALPHA_9_ROLE_PERMISSION_REVIEW_FA.md\` لازم است.
-- برای جداسازی کامل هویت hotspot در هر رزرو، طراحی schema/principal/grant/session/reconciliation تهیه شده است؛ پیاده‌سازی data-plane هنوز باز است.
+- جداسازی هویت hotspot و اعتبار هر رزرو اکنون در شاخهٔ integration پیاده‌سازی شده است: migration `0038`، principal مستقل RouterOS، grant/session/usage با scope رزرو و جلوگیری از fallback به کیف پول حساب یا رزرو دیگر. کد از head شاخهٔ منبع PR #37 (`cbaa68dda9caa8786ddec7f896f38761f69ed0e9`) وارد شده؛ پنج workflow متمرکز روی همان head موفق بودند. اعتبارسنجی ترکیب‌شده روی شاخهٔ integration هنوز باید اجرا شود؛ migration روی دیتابیس زنده یا روتر production اجرا نشده است.
 - محافظ production برای رد \`SECRET_KEY\` با پیشوند توسعه‌ای \`dev-\` و اسکنر redacted برای ZIPهای تاریخچه افزوده شده‌اند؛ نتیجهٔ اسکن full history و rotation/revoke credentialهای فعال هنوز تأیید نشده است.
 - صفحهٔ عمومی قوانین خرید/لغو/بازپرداخت در `site/pi-cafe-reservation/terms.html` از سایت رزرو و صفحهٔ سفارش قابل دسترسی است و متن اصلی مالک نیز در `site/pi-cafe-reservation/cafe-pi-terms-final-FA.md` حفظ شده است. تکمیل placeholderهای هویت فروشنده، نشانی/کدپستی، تلفن ثابت، موبایل، ایمیل و تاریخ، تأیید متن و ورودی‌های اینماد/درگاه همچنان منتظر مالک است. پرداخت آنلاین تا تأیید پذیرندگی درگاه فعال نشود. چک‌لیست‌ها در `docs/ALPHA_9_WEBSITE_OWNER_INPUTS_FA.md` و `docs/ALPHA_9_ENAMAD_PAYMENT_SITE_READINESS_FA.md` هستند.
 - SMS OTP اجباری برای ورود مشتری در نسخهٔ فعلی لازم نیست؛ ورود username/password باقی می‌ماند. مالکیت شماره/بازیابی خودخدمت در آینده می‌تواند با تأیید تلفن جداگانه اضافه شود. TOTP کارکنان مستقل باقی می‌ماند.
-- هیچ تغییری روی production secret، merge، release یا deployment انجام نشده است؛ نسخهٔ برنامه \`alpha-7.2.0\` باقی است.
+- هیچ تغییری روی production secret یا deployment انجام نشده است؛ PRهای #36، #38 و #37 فقط به شاخهٔ کاری `integration/alpha9-consolidation-2026-12-28` ادغام شده‌اند. `main` روی `f40dc4191c7dcb0350deb3a8f1112583f0cc23fc` بدون تغییر است؛ نسخهٔ برنامه `alpha-7.2.0` باقی است.
 
 گزارش ریزفایل‌ها، آزمون‌ها و وضعیت CI: \`docs/ALPHA_9_REMEDIATION_EXECUTION_LOG_2026-12-27.md\`.
 
-آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۷
+آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۸
 
 ## ادغام یکپارچه‌سازی Alpha 8 و Android به `main`
 

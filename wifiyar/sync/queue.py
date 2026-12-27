@@ -31,7 +31,7 @@ def wake_waiting(conn, account_id, router_id=None):
         enqueue(conn, w["router_id"], "connect_waiting", account_id)
 
 def enqueue_account_sync(conn, account_id):
-    """After any credit/status change: re-sync this account on every router where it has a hotspot user."""
+    """Sync the account-wallet principal and each separate reservation principal."""
     n = 0
     for ra in conn.execute(
         "SELECT ra.router_id FROM router_accounts ra JOIN routers r ON r.id=ra.router_id WHERE ra.account_id=? AND r.enabled=1",
@@ -39,7 +39,14 @@ def enqueue_account_sync(conn, account_id):
     ):
         enqueue(conn, ra["router_id"], "sync_account", account_id)
         n += 1
-    wake_waiting(conn, account_id)                                                          # a device may be waiting at the portal for exactly this credit
+    for ra in conn.execute(
+        "SELECT DISTINCT rr.router_id FROM reservation_router_accounts rr "
+        "JOIN routers r ON r.id=rr.router_id WHERE rr.account_id=? AND r.enabled=1",
+        (account_id,)
+    ):
+        enqueue(conn, ra["router_id"], "full_sync")
+        n += 1
+    wake_waiting(conn, account_id)                                                          # account-wallet waiting devices only
     return n
 
 def _backoff(attempts):

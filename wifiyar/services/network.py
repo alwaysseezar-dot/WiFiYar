@@ -18,7 +18,8 @@ MESSAGES = {"login_url_invalid": "آدرس ورود هات‌اسپات معتب
     "device_limit": "تعداد دستگاه‌های مجاز شما پر شده است. اگر تازه تنظیم وای‌فای گوشی را عوض کرده‌اید، چند دقیقه صبر کنید یا یکی از دستگاه‌های قبلی را قطع کنید.",
     "blocked": "این دستگاه مسدود شده است.",
             "host_mismatch": "اتصال شما به شبکه وای‌فای تأیید نشد؛ دوباره به شبکه وصل شوید.", "router_down": "شبکه موقتاً در دسترس نیست؛ چند لحظه بعد تلاش کنید.",
-            "suspended": "حساب شما مسدود است.", "router_error": "خطا در فعال‌سازی اینترنت؛ با پشتیبانی تماس بگیرید."}
+            "suspended": "حساب شما مسدود است.", "router_error": "خطا در فعال‌سازی اینترنت؛ با پشتیبانی تماس بگیرید.",
+            "reservation_router": "این رزرو قبلاً به روتر دیگری متصل شده است؛ برای جابه‌جایی با پشتیبانی تماس بگیرید."}
 
 def note_waiting(conn, adapter, router, account_id, mac, ip, reason="no_credit"):
     """The signed-in customer's device could not be connected yet (no credit, or the device limit is full). Remember it: when credit arrives it is connected
@@ -178,7 +179,8 @@ def connect_device(conn, cfg, adapter, router, account, mac, ip, remember=True):
         allowed = gs[0]["devices"]
         other = {
             r["mac"] for r in conn.execute(
-                "SELECT mac FROM sessions WHERE account_id=? AND router_id<>? AND ended_at IS NULL",
+                "SELECT mac FROM sessions WHERE account_id=? AND router_id<>? "
+                "AND reservation_id IS NULL AND ended_at IS NULL",
                 (account["id"], router["id"])
             )
         }
@@ -232,6 +234,101 @@ def connect_device(conn, cfg, adapter, router, account, mac, ip, remember=True):
         "already": False
     }
 
+def connect_reservation_device(conn, cfg, adapter, router, account, reservation, mac, ip):
+    """Connect with only this reservation's independent RouterOS identity and grant."""
+    mac = util.norm_mac(mac)
+    if not mac or not ip:
+        raise ConnectError("host_mismatch", MESSAGES["host_mismatch"])
+    if account["status"] != "active":
+        raise ConnectError("suspended", MESSAGES["suspended"])
+    booking = conn.execute(
+        """SELECT r.id,r.account_id,r.status,r.ends_at,a.status account_status,
+                  a.branch_id account_branch,s.branch_id resource_branch
+           FROM reservations r
+           JOIN accounts a ON a.id=r.account_id
+           JOIN resources s ON s.id=r.resource_id
+           WHERE r.id=? AND r.account_id=?""",
+        (reservation["id"], account["id"])
+    ).fetchone()
+    if (
+        not booking
+        or booking["status"] not in ("confirmed", "checked_in")
+        or util.parse(booking["ends_at"]) <= util.now()
+    ):
+        raise ConnectError("no_credit", MESSAGES["no_credit"])
+    if booking["account_status"] != "active":
+        raise ConnectError("suspended", MESSAGES["suspended"])
+    if (
+        (booking["account_branch"] is not None and booking["account_branch"] != router["branch_id"])
+        or (booking["resource_branch"] is not None and booking["resource_branch"] != router["branch_id"])
+    ):
+        raise ConnectError("host_mismatch", MESSAGES["host_mismatch"])
+    grants = credits.usable_grants_for_reservation(
+        conn, account["id"], booking["id"], router["branch_id"]
+    )
+    if not grants:
+        raise ConnectError("no_credit", MESSAGES["no_credit"])
+    dev = conn.execute(
+        "SELECT blocked FROM devices WHERE account_id=? AND mac=?", (account["id"], mac)
+    ).fetchone()
+    if dev and dev["blocked"]:
+        raise ConnectError("blocked", MESSAGES["blocked"])
+    try:
+        with tx(conn):
+            host = adapter.find_host(mac=mac)
+            if not host or host["ip"] != ip:
+                raise ConnectError("host_mismatch", MESSAGES["host_mismatch"])
+            try:
+                rra = reconcile.ensure_rra(conn, router, booking["id"], account["id"])
+            except ValueError as e:
+                if "another router" in str(e) or "account mismatch" in str(e):
+                    raise ConnectError("reservation_router", MESSAGES["reservation_router"]) from e
+                raise
+            hs = rra["hs_user"]
+            live = [a for a in adapter.list_active(router["user_prefix"]) if a["user"] == hs]
+            if any(a["mac"] == mac for a in live):
+                return {"mode": router["login_mode"], "hs_user": hs, "password": None, "already": True}
+            if host["authorized"]:
+                raise ConnectError("host_mismatch", MESSAGES["host_mismatch"])
+            allowed = grants[0]["devices"]
+            if len({a["mac"] for a in live}) >= allowed:
+                raise ConnectError("device_limit", MESSAGES["device_limit"])
+            password = secrets.token_urlsafe(12)
+            state = reconcile.reconcile_reservation(
+                conn, cfg, adapter, router, booking["id"], password=password, create=True
+            )
+            if state["state"] != "enabled":
+                raise ConnectError("no_credit", MESSAGES["no_credit"])
+            if router["login_mode"] == "api":
+                adapter.login(hs, password, ip, mac)
+                reconcile.sync_sessions(conn, router, adapter.list_active(router["user_prefix"]))
+            reconcile.touch_device(conn, account["id"], mac, ip)
+            conn.execute(
+                "DELETE FROM waiting_devices WHERE account_id=? AND router_id=? AND mac=?",
+                (account["id"], router["id"], mac)
+            )
+            audit.log(
+                conn, "reservation.device_connected", "reservation", booking["id"],
+                {"router": router["code"], "mac": mac}
+            )
+            return {
+                "mode": router["login_mode"],
+                "hs_user": hs,
+                "password": password if router["login_mode"] == "form" else None,
+                "already": False
+            }
+    except ConnectError:
+        raise
+    except RouterOSConnectionError as e:
+        raise ConnectError("router_down", MESSAGES["router_down"]) from e
+    except RouterOSTrap as e:
+        audit.log(
+            conn, "reservation.connect_router_trap", "reservation", booking["id"],
+            {"router": router["code"], "message": e.message}
+        )
+        raise ConnectError("router_error", MESSAGES["router_error"], {"detail": e.message}) from e
+
+
 def kick(conn, cfg, pool, account_id, mac=None, reason="kicked", router_id=None, branch_id=None):
     """Disconnect within an optional router/branch scope and leave durable commands for unavailable routers."""
     sql = (
@@ -254,7 +351,7 @@ def kick(conn, cfg, pool, account_id, mac=None, reason="kicked", router_id=None,
                 done = True
         except RouterOSError:
             pool.drop(router)
-        conn.execute("UPDATE sessions SET ended_at=?,end_reason=? WHERE router_id=? AND account_id=? AND ended_at IS NULL" + (" AND mac=?" if mac else ""),
+        conn.execute("UPDATE sessions SET ended_at=?,end_reason=? WHERE router_id=? AND account_id=? AND reservation_id IS NULL AND ended_at IS NULL" + (" AND mac=?" if mac else ""),
                      (util.iso(), reason, router["id"], account_id, *([mac] if mac else [])))
         if not done:
             queue.enqueue(conn, router["id"], "kick", account_id, {"mac": mac})
@@ -262,12 +359,12 @@ def kick(conn, cfg, pool, account_id, mac=None, reason="kicked", router_id=None,
     audit.log(conn, "session.kicked", "account", account_id, {"mac": mac, "reason": reason})
 
 DEVICE_RECENT_DAYS = 30
-_ONLINE = "(SELECT COUNT(*) FROM sessions s WHERE s.device_id=d.id AND s.ended_at IS NULL)"
+_ONLINE = "(SELECT COUNT(*) FROM sessions s WHERE s.device_id=d.id AND s.reservation_id IS NULL AND s.ended_at IS NULL)"
 DEVICES_SQL = f"""SELECT d.*, {_ONLINE} online FROM devices d
-    WHERE d.account_id=:acc AND (:all=1 OR d.last_seen_at>=:cut OR d.blocked=1 OR EXISTS(SELECT 1 FROM sessions s WHERE s.device_id=d.id AND s.ended_at IS NULL))
+    WHERE d.account_id=:acc AND (:all=1 OR d.last_seen_at>=:cut OR d.blocked=1 OR EXISTS(SELECT 1 FROM sessions s WHERE s.device_id=d.id AND s.reservation_id IS NULL AND s.ended_at IS NULL))
     ORDER BY d.last_seen_at DESC"""
 HIDDEN_SQL = """SELECT COUNT(*) n FROM devices d WHERE d.account_id=:acc AND d.last_seen_at<:cut AND d.blocked=0
-    AND NOT EXISTS(SELECT 1 FROM sessions s WHERE s.device_id=d.id AND s.ended_at IS NULL)"""
+    AND NOT EXISTS(SELECT 1 FROM sessions s WHERE s.device_id=d.id AND s.reservation_id IS NULL AND s.ended_at IS NULL)"""
 def _cut():
     """ISO cutoff for 'recently seen' devices: DEVICE_RECENT_DAYS days ago."""
     return util.iso(util.now() - timedelta(days=DEVICE_RECENT_DAYS))
@@ -278,19 +375,19 @@ def account_devices(conn, account_id, all_=False, branch_id=None):
     if branch_id is not None:
         online_sql = (
             "(SELECT COUNT(*) FROM sessions s JOIN routers r ON r.id=s.router_id "
-            "WHERE s.device_id=d.id AND s.ended_at IS NULL AND r.branch_id=:branch)"
+            "WHERE s.device_id=d.id AND s.reservation_id IS NULL AND s.ended_at IS NULL AND r.branch_id=:branch)"
         )
     sql = f"SELECT d.*, {online_sql} online FROM devices d WHERE d.account_id=:acc"
     params = {"acc": account_id}
     if branch_id is not None:
         sql += (
             " AND EXISTS (SELECT 1 FROM sessions s JOIN routers r ON r.id=s.router_id "
-            "WHERE s.device_id=d.id AND r.branch_id=:branch)"
+            "WHERE s.device_id=d.id AND s.reservation_id IS NULL AND r.branch_id=:branch)"
         )
         params["branch"] = branch_id
     sql += (
         " AND (:all=1 OR d.last_seen_at>=:cut OR d.blocked=1 "
-        "OR EXISTS(SELECT 1 FROM sessions s WHERE s.device_id=d.id AND s.ended_at IS NULL)) "
+        "OR EXISTS(SELECT 1 FROM sessions s WHERE s.device_id=d.id AND s.reservation_id IS NULL AND s.ended_at IS NULL)) "
         "ORDER BY d.last_seen_at DESC"
     )
     params.update({"all": 1 if all_ else 0, "cut": _cut()})
@@ -302,13 +399,13 @@ def hidden_device_count(conn, account_id, branch_id=None):
     sql = (
         "SELECT COUNT(*) n FROM devices d WHERE d.account_id=:acc AND d.last_seen_at<:cut "
         "AND d.blocked=0 AND NOT EXISTS (SELECT 1 FROM sessions s "
-        "WHERE s.device_id=d.id AND s.ended_at IS NULL)"
+        "WHERE s.device_id=d.id AND s.reservation_id IS NULL AND s.ended_at IS NULL)"
     )
     params = {"acc": account_id, "cut": _cut()}
     if branch_id is not None:
         sql += (
             " AND EXISTS (SELECT 1 FROM sessions s JOIN routers r ON r.id=s.router_id "
-            "WHERE s.device_id=d.id AND r.branch_id=:branch)"
+            "WHERE s.device_id=d.id AND s.reservation_id IS NULL AND r.branch_id=:branch)"
         )
         params["branch"] = branch_id
     return conn.execute(sql, params).fetchone()["n"]

@@ -145,15 +145,21 @@ def _reservation_internet_ready(reservation, router=None):
 
 
 def _reservation_connect_or(reservation, fallback="portal.account"):
-    """Connect only while the reservation bound to this session has its own live internet grant."""
+    """Connect only through the independent RouterOS user and grant belonging to this booking."""
     router = _ctx_router()
     if not (router and g.portal.get("mac") and _reservation_internet_ready(reservation, router)):
         return redirect(url_for(fallback))
-    st, result = _do_connect(g.customer)
-    if st == "ok":
-        return _connected_response(*result)
-    flash(result.message, "error")
-    return redirect(url_for(fallback))
+    try:
+        result = network.connect_reservation_device(
+            g.conn, wy().cfg, wy().pool.get(router), router, g.customer, reservation,
+            g.portal.get("mac"), g.portal.get("ip")
+        )
+        return _connected_response(result, router)
+    except network.ConnectError as e:
+        if e.code == "router_down":
+            wy().pool.drop(router)
+        flash(e.message, "error")
+        return redirect(url_for(fallback))
 
 
 @bp.get("/portal/r/<code>")

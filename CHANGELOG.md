@@ -2,13 +2,20 @@
 
 ## [Unreleased]
 
+### Reservation hotspot identity isolation — integrated into Alpha 9 work branch 2026-12-28
+- Integrate PR #37's reservation-scoped RouterOS principal, migration 0038, reservation-only credit grant selection, session/usage attribution, reconciliation and device-limit behavior into `integration/alpha9-consolidation-2026-12-28`.
+- Preserve the original PR #37 source branch and its exact head `cbaa68dda9caa8786ddec7f896f38761f69ed0e9`; shared-file conflicts were resolved in the integration tree without overwriting the accessibility/site work from PRs #36 and #38.
+- Retain the existing Alpha 9 simulated-hardware workflow's additional PR #36 regression while keeping PR #37's guest-internet and reservation-internet regression coverage.
+- The five existing focused workflows passed on PR #37's exact source head; combined integration validation remains pending. Migration 0038 has not been applied to a live database or production router.
+- This is integration-branch work only; no merge to `main`, release or deployment is implied.
+
 ### Alpha 9 follow-up hardening — work in progress 2026-12-27
 - Add skip links, main landmarks, labelled forms, polite/assertive live regions, accessible dialog titles, focus trapping/restoration, Jalali date grouping and responsive keyboard regressions for the reservation site, customer portal and staff login.
 - Add a WCAG AA contrast guard for the public site's primary text tokens and improve the error token used on the dark site surface.
 - Lock the current full staff role permission matrix with independent regression tests; no role grant is changed pending owner decisions on cashier financial actions and support account/session powers.
 - Reject development-prefixed \`SECRET_KEY\` values when \`APP_ENV=production\`; add a redacted scanner for ZIP archives reachable through Git history, including text and SQLite members. The scanner never prints matched secret values.
 - Expand simulated CI coverage for guest internet, RouterOS reconnect/waiting behavior, ambiguous payment initiation/reconciliation, infrastructure failures, backup/restore and browser-printer lifecycle.
-- Document the account-scoped reservation hotspot identity limitation and a coordinated reservation-principal/grant/session/reconciliation migration design. The data-plane migration itself remains open.
+- Document the reservation-specific hotspot identity data-plane, then integrate its per-reservation principal/grant/session/reconciliation implementation through PR #37 into the Alpha 9 integration branch. Live migration and RouterOS rollout remain pending.
 - Document production credential triage/rotation steps and the exact owner inputs needed for genuine gallery photographs, a public phone number and approved café rules. No production credential is rotated and no website content is invented.
 - Add an Enamad/payment-acceptance readiness checklist for the Cafe Pi site: identity/domain/address/bank/provider inputs, public legal-page requirements, official badge-only display, and an online-payment go-live gate. The supplied terms file is not publication-ready while seller/contact/date placeholders remain; no online-payment, badge, or production setting is changed.
 - Publish the owner-supplied Cafe Pi terms as a separate public RTL page at `site/pi-cafe-reservation/terms.html`, preserve the exact original Markdown at `site/pi-cafe-reservation/cafe-pi-terms-final-FA.md`, and link it from the reservation site, About page, local previews, live `/order` and order-status pages. The applicant/contact placeholders remain visible and require owner completion.
