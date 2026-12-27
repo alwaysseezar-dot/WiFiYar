@@ -24,7 +24,7 @@ jobs:
           fetch-depth: 0
           path: target
 
-      - name: Check out the ZIP dump containing Claude's bundle
+      - name: Check out ZIP dump containing Claude's bundle
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: zip-dump
@@ -32,8 +32,8 @@ jobs:
           persist-credentials: false
           path: bundle-source
 
-      - name: Verify the bundle base and inspect its commit
-        id: inspect
+      - name: Verify the bundle and build a sound-only commit
+        id: import
         shell: bash
         run: |
           set -euo pipefail
@@ -49,37 +49,50 @@ jobs:
           sound_parent="$(git -C target rev-parse "${sound_sha}^")"
           test "$sound_parent" = "$expected_base"
 
-          echo "sound_sha=$sound_sha" >> "$GITHUB_OUTPUT"
-          echo "### Imported sound-fix commit" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Base: `$expected_base`" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Commit: `$sound_sha`" >> "$GITHUB_STEP_SUMMARY"
-          git -C target show --format=fuller --stat --no-renames "$sound_sha" | tee -a "$GITHUB_STEP_SUMMARY"
-          git -C target diff --check "$expected_base" "$sound_sha"
+          git -C target checkout -B alpha_8_sound_fix "$expected_base"
+          git -C target diff --binary "$expected_base" "$sound_sha" -- tests/test_portal_browser.py wifiyar/web/static/seats.js | git -C target apply --index
+
+          changed="$(git -C target diff --cached --name-only)"
+          printf '%s\n' "$changed"
+          if git -C target diff --cached --name-only | grep -Ev '^(tests/test_portal_browser.py|wifiyar/web/static/seats.js)$'; then
+            echo "Unexpected path in the sound-only patch" >&2
+            exit 1
+          fi
+          test -n "$changed"
+          git -C target diff --cached --check
+          git -C target diff --cached --stat
+
+          git -C target -c user.name="WiFiYar Maintainers" -c user.email="maintainers@users.noreply.github.com" commit -m "fix(alpha-8): preserve seating sounds across form reloads"
+          filtered_sha="$(git -C target rev-parse HEAD)"
+          echo "filtered_sha=$filtered_sha" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Sound-only import"
+            echo "- Original Claude commit: $sound_sha"
+            echo "- Alpha 8 base: $expected_base"
+            echo "- Filtered commit: $filtered_sha"
+            echo "- Included: `wifiyar/web/static/seats.js`, `tests/test_portal_browser.py`"
+            echo "- Excluded unrelated backup-restore and CI workflow edits."
+            git -C target show --format=short --stat "$filtered_sha"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run focused compile and seating-sound browser regression
         shell: bash
         working-directory: target
-        env:
-          SOUND_SHA: ${{ steps.inspect.outputs.sound_sha }}
         run: |
           set -euo pipefail
-          git checkout "$SOUND_SHA"
-          mapfile -t pyfiles < <(git diff --name-only e92bc8abea45421b92336ebd3e83051244d49d05 "$SOUND_SHA" | grep '\.py$' || true)
-          if (("${#pyfiles[@]}" > 0)); then
-            python -m py_compile "${pyfiles[@]}"
-          fi
+          python -m py_compile tests/test_portal_browser.py
           python -m pip install --upgrade pip
           python -m pip install -r requirements-lock.txt
           python -m pip install playwright==1.66.1
           python -m playwright install --with-deps chromium
           python -m unittest -v tests.test_portal_browser.TestPortalPagesInBrowser.test_seat_entry_and_exit_sounds_are_opt_in
 
-      - name: Publish reviewed sound-fix branch
+      - name: Publish sound-only review branch
         shell: bash
         working-directory: target
         env:
-          SOUND_SHA: ${{ steps.inspect.outputs.sound_sha }}
+          FILTERED_SHA: ${{ steps.import.outputs.filtered_sha }}
         run: |
           set -euo pipefail
-          git push origin "$SOUND_SHA:refs/heads/alpha_8_sound_fix"
-          echo "Published `alpha_8_sound_fix` at `$SOUND_SHA` after the focused browser regression passed." >> "$GITHUB_STEP_SUMMARY"
+          git push origin "$FILTERED_SHA:refs/heads/alpha_8_sound_fix"
+          printf 'Published alpha_8_sound_fix at %s after the focused browser regression passed.\n' "$FILTERED_SHA" >> "$GITHUB_STEP_SUMMARY"
