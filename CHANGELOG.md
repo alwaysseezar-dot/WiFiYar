@@ -6,6 +6,11 @@
 - Customer and reservation login throttle keys now use the same NFKC/casefold username normalization and Iranian phone normalization as account lookup, preventing equivalent Unicode or phone spellings from splitting the pair-scoped failed-login budget.
 - Added focused regression tests for full-width username variants and alternate Iranian phone spellings. No global or shared-IP hard lock was introduced.
 
+### Contact information fallback (R-06) — 2026-12-28
+- Fixed the reservation site's footer so blank optional contact settings no longer erase the static café address, published hours or visit link.
+- Configured address, phone, Instagram and HTTPS map settings update only their own contact elements. Clearing values removes only those optional links and restores the static address fallback.
+- Added a browser regression covering blank, configured and cleared settings. The focused run is queued; result pending.
+
 ### Browser test expectation cleanup (2026-12-28)
 - Kept the portal browser test aligned with the actual sign-in form's `username` field.
 - Reworked the site browser source check to allow exactly one legitimate sign-up label (`نام نمایشی`) while still scanning the remaining source for accidental demo text; it no longer strips that phrase globally before testing.
