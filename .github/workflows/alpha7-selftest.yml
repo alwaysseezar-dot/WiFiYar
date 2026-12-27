@@ -27,6 +27,12 @@ on:
       - "wifiyar/security.py"
       - "wifiyar/services/accounts.py"
       - "wifiyar/web/api_auth.py"
+      - "wifiyar/web/admin_home.py"
+      - "wifiyar/web/admin_cafe.py"
+      - "wifiyar/web/api_customers.py"
+      - "wifiyar/telegram.py"
+      - "wifiyar/web/templates/admin/customers.html"
+      - "wifiyar/web/templates/admin/tab.html"
       - "wifiyar/web/portal.py"
       - "wifiyar/web/templates/portal/home.html"
       - "wifiyar/web/templates/portal/account.html"
@@ -96,6 +102,12 @@ on:
       - "wifiyar/security.py"
       - "wifiyar/services/accounts.py"
       - "wifiyar/web/api_auth.py"
+      - "wifiyar/web/admin_home.py"
+      - "wifiyar/web/admin_cafe.py"
+      - "wifiyar/web/api_customers.py"
+      - "wifiyar/telegram.py"
+      - "wifiyar/web/templates/admin/customers.html"
+      - "wifiyar/web/templates/admin/tab.html"
       - "wifiyar/web/portal.py"
       - "wifiyar/web/templates/portal/home.html"
       - "wifiyar/web/templates/portal/account.html"
@@ -172,7 +184,8 @@ jobs:
           python -m py_compile \
             wifiyar/config.py wifiyar/security.py wifiyar/services/accounts.py \
             wifiyar/web/api_common.py wifiyar/web/api_auth.py wifiyar/web/portal.py \
-            wifiyar/selftest.py wifiyar/selftest_alpha7.py \
+            wifiyar/web/admin_home.py wifiyar/web/admin_cafe.py wifiyar/web/api_customers.py \
+            wifiyar/telegram.py wifiyar/selftest.py wifiyar/selftest_alpha7.py \
             tests/test_customer_username_auth.py tests/test_password_recovery.py \
             tests/test_login_lock.py tests/test_site_public_api.py tests/test_site_browser.py
       - name: Run targeted self-test and recovery regression
