@@ -64,6 +64,7 @@ class AccessibilityAudit(unittest.TestCase):
             source = read(path)
             self.assertIn('class="skip-link" href="#main-content"', source)
             self.assertIn('<main id="main-content"', source)
+        self.assertLess(source.index("</header>"), source.index('<main id="main-content"'))
             self.assertIn('aria-live="{% if c == \'error\' %}assertive{% else %}polite{% endif %}"', source)
 
     def test_customer_and_staff_login_inputs_have_programmatic_labels(self):
