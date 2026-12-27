@@ -2,18 +2,19 @@
 
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۷
 
-## شاخهٔ یکپارچه‌سازی فعال — کاندیدای Alpha 8 (هنوز به main نرفته)
+## ادغام یکپارچه‌سازی Alpha 8 و Android به `main`
 
-- umbrella PR #33 برای بازبینی نهایی به `main` باز و آمادهٔ review است: https://github.com/alwaysseezar-dot/WiFiYar/pull/33. head بررسی‌شده `7c8efd0f1fd8cee34cd33257679018ed0b72372b` بود؛ مقایسه با `main`: ۱۳۰ commit جلو، بدون عقب‌ماندگی، ۸۴ فایل تغییرکرده.
-- هر پنج workflow نهایی PR #33 روی همین SHA موفق شدند: Alpha 8 (`52101824874`)، شبیه‌سازی سخت‌افزار (`52101824825`)، self-test/recovery (`52101824857`)، Android (`52101824892`) و branch guard (`52101824843`). جزئیات و لینک‌ها در `docs/CONSOLIDATION_EXECUTION_LOG_2026-12-27.md` است.
+- PR [#33](https://github.com/alwaysseezar-dot/WiFiYar/pull/33) در ۲۰۲۶-۱۲-۲۷ با روش **squash merge** ادغام شد؛ SHA فعلی و canonical شاخهٔ `main`: `5f6d07f37aea41363d29b06b33c51a6771513da8`. head دقیق PR پیش از merge برابر `2ab488f084bf27230952a88f360d0bc568161141` بود.
+- PR #33 شامل ۸۴ فایل تغییرکرده، ۳۸۱۹ خط افزوده و ۲۷۷ خط حذف‌شده بود. شاخهٔ یکپارچه‌سازی و شاخه‌های منبع تاریخی حذف، reset یا force-push نشده‌اند.
+- هر ۹ check run مربوط به head دقیق PR #33 موفق شدند: Alpha 8 operational، چهار job شبیه‌سازی سخت‌افزار به‌علاوهٔ ثبت مرز پذیرش، focused self-test/recovery، Android Alpha و Alpha 7.2 branch guard. شناسه‌ها و لینک‌ها در `docs/CONSOLIDATION_EXECUTION_LOG_2026-12-27.md` ثبت شده‌اند.
+- CI پس از merge روی SHA دقیق `5f6d07f...` نیز اجرا شد: Alpha 8 focused regressions، focused self-test/recovery، Chromium label printing، Zarinpal simulator، infrastructure/backup recovery و branch guard موفق شدند. در آخرین بررسی، job شبیه‌ساز RouterOS API هنوز `in_progress` بود؛ آن را تا تأیید نهایی PASS تلقی نکنید.
+- PR #33 قابلیت‌های Alpha 8 عملیاتی/صندوق (PR #19)، محدودسازی نشست کد رزرو (PR #32)، زیرساخت مجازی MikroTik CHR/QEMU (PR #17)، راهنمای کار مخزن (PR #16) و کلاینت Android Alpha 0.3 (انتقال انتخابی PR #14) را یکپارچه کرد.
+- آزمون CHR/QEMU در run `52100697023` موفق بود: RouterOS CHR 7.25.3 روی QEMU TCG و تست adapter اجرا شدند و VM آزمایشی پاک‌سازی شد. این Level 2 software/control-plane evidence است، نه پذیرش فیزیکی hAP ax³ یا Wi-Fi.
+- نشست کد رزرو اکنون به رزرو مشخص محدود است و API/عملیات کامل حساب از آن رد می‌شود؛ بااین‌حال identity هات‌اسپات RouterOS و تجمیع grantها همچنان account-scoped هستند و برای هر رزرو identity مستقل ساخته نمی‌شود.
+- Android Alpha 0.3 فقط در مسیر `android/` با workflow مستقل اضافه شده است؛ backend/auth/installer قدیمی شاخهٔ Android وارد نشده است.
+- شناسهٔ برنامه عمداً `alpha-7.2.0` باقی مانده است. این ادغام Git tag، GitHub Release، deployment یا تأیید production-ready ایجاد نکرد؛ پذیرش فیزیکی hAP ax³، گوشی، VPS، پرداخت زنده، چاپگر و restore از مقصد remote همچنان به برنامهٔ Beta منتقل است.
+- جزئیات تاریخچه، تست‌ها، branchهای حفظ‌شده و مرزهای پذیرش در `docs/CONSOLIDATION_EXECUTION_LOG_2026-12-27.md` آمده است.
 
-- شاخهٔ `alpha_8_consolidated_integration_2026-12-27` از `main` روی SHA `3ef137e95edc1b67caf0ce42cc65affacd469ead` ساخته شده است؛ `main` در این فرایند دست‌نخورده باقی مانده است.
-- PR #19 (Alpha 8 عملیاتی/صندوق) با merge commit `11b7d5bd435b1d7927f923c1b6ae5f36de1bea96`، PR #17 (آزمون مجازی MikroTik CHR/QEMU) با `b34ae5f07dcb2c5a22772c8a43b431c0645a17fc` و PR #32 (محدودسازی نشست کد رزرو) با `84ac6e6ec2b12c5695318e6d5b4629109d834db8` در این شاخه ادغام شده‌اند.
-- PR #32 روی head اصلاح‌شدهٔ `32246abf49c14e7e5bbb7eea16a4111686d05cfd` آزمون متمرکز و branch guard موفق داشتند. محدودیت مهم باقی است: identity و grant در RouterOS هنوز سطح حساب مشتری را دارند و برای هر رزرو هویت hotspot مجزا ساخته نمی‌شود.
-- workflow مجازی CHR روی commit `e61bf0d7eb7840f09b688a0fac755a43b13c8e06` در Actions run `52100697023` موفق شد؛ job واقعی RouterOS CHR/QEMU TCG و اجرای `tests.chr_integration.test_chr_adapter` PASS شدند و VM در مرحلهٔ cleanup متوقف و حذف شد. این آزمون جایگزین پذیرش فیزیکی hAP ax³ نیست.
-- گزارش جزئی ادغام، CI، شاخه‌های حفظ‌شده و موارد خارج از scope: `docs/CONSOLIDATION_EXECUTION_LOG_2026-12-27.md`.
-- هیچ‌یک از این ادغام‌ها به `main` نرفته‌اند و نسخه، tag، GitHub Release یا deployment ایجاد نکرده‌اند. سخت‌افزار فیزیکی در برنامهٔ Beta باقی می‌ماند.
-- Android Alpha 0.3 به‌صورت انتخابی از شاخهٔ `android_alpha_0_3_hardening` فقط در مسیر `android/` و workflow مستقل کپی شده است؛ تغییرات قدیمی backend/auth/installer در آن شاخه وارد نشده‌اند. build، lint و unit test اندروید باید روی SHA نهایی candidate بررسی شوند.
 
 
 ## نسخه و شاخه
@@ -23,7 +24,7 @@
 - bundle اصلی Claude با commit `244a09777a59d6427ddb6b2d17b54c1d6cef0fb5` وارد شد؛ اصلاح‌های بعدی در همین شاخه ثبت شده‌اند.
 - PR #20 در ۲۰۲۶-۱۲-۲۶ با روش merge commit baseline Alpha 7.2.0 را به `main` منتقل کرد؛ SHA: `e3b34b6e24958d031b81fdd592a31cf58e485b97`.
 - PR #30 در ۲۰۲۶-۱۲-۲۷ با روش squash، username-first customer accounts و سیاست رمز قوی‌تر را از شاخهٔ `customer_username_auth-2026-12-27` به `main` ادغام کرد؛ SHA فعلی `main`: `b0f36d8f8b293de170318b8863014cebd9cda6bb`. PR #30 بسته و merged است.
-- PR #31 در ۲۰۲۶-۱۲-۲۷ با روش squash، همگام‌سازی مستندات و دستور اجباری به‌روزرسانی مستندات را ادغام کرد؛ SHA فعلی `main`: `3ef137e95edc1b67caf0ce42cc65affacd469ead`. PR #31 بسته و merged است.
+- PR #31 در ۲۰۲۶-۱۲-۲۷ با روش squash، همگام‌سازی مستندات و دستور اجباری به‌روزرسانی مستندات را ادغام کرد؛ SHA پس از آن `3ef137e95edc1b67caf0ce42cc65affacd469ead` بود. سپس PR #33 در ۲۰۲۶-۱۲-۲۷ با روش squash یکپارچه‌سازی Alpha 8، امنیت نشست رزرو، CHR/QEMU و Android Alpha 0.3 را وارد `main` کرد؛ SHA فعلی `main`: `5f6d07f37aea41363d29b06b33c51a6771513da8`.
 - شاخهٔ منبع `alpha_7_2_fail_safe` در SHA `b398ab7ad58b37a6af04e93ca292875557e7ed82` حفظ شده است. وضعیت هر PR مستقل باید از GitHub دوباره بررسی شود.
 - Git tag، GitHub Release یا deployment ایجاد نشده‌اند. ادغام PR #20 baseline نرم‌افزاری را منتقل کرد و PR #30 قابلیت حساب مشتری را روی همان baseline افزود؛ هیچ‌کدام به معنی production-ready یا پذیرش سخت‌افزاری نیست.
 
@@ -60,15 +61,18 @@
 - migration `0037_customer_usernames.sql` ستون nullable و ایندکس یکتای username را اضافه می‌کند؛ حساب‌های موجود و مانده‌ها/رزروها/تاریخچه حفظ می‌شوند. حساب قدیمی تا زمان انتخاب username با شماره + رمز فعلی وارد می‌شود؛ claim کردن نام کاربری نیازمند رمز فعلی است.
 - ثبت‌نام حساب اجباری نیست؛ مسیرهای guest، خرید و رزرو بدون حساب حفظ شده‌اند. SMS یا احراز هویت هویتی اضافه نشده است.
 - **CI پس از merge روی SHA دقیق main:** اجرای focused regression/style با شناسهٔ `52088796823` موفق شد؛ compile ماژول‌های تغییرکرده، تست‌های هدفمند، و style check همگی PASS شدند. branch guard با شناسهٔ `52088796885` نیز PASS شد.
-- **وضعیت main:** ورود قدیمی «شماره + کد رزرو» همچنان در `main` محدود نشده و تا وقتی کاندیدای یکپارچه‌سازی جداگانه بررسی و به `main` منتقل نشود، مشکل در شاخهٔ canonical باز محسوب می‌شود. اصلاح PR #32 در شاخهٔ `alpha_8_consolidated_integration_2026-12-27` ادغام شده است؛ محدودیت هویت شبکه در سطح حساب باقی است.
+- **وضعیت main پس از PR #33:** نشست ورود با کد رزرو به همان booking محدود شده، جزئیات حساب مشتری از آن مسیر پنهان است و API/عملیات کامل حساب از آن نشست رد می‌شود. محدودیت data-plane باقی است: RouterOS identity و تجمیع grantها در سطح حساب مشتری هستند و برای هر رزرو hotspot identity مستقل ایجاد نمی‌شود.
 - این ادغام deployment یا release جدید ایجاد نکرد؛ `main` روی commit بالا است، ولی شناسهٔ برنامه همچنان `alpha-7.2.0` است.
 
-## اصلاح امنیتی ورود با کد رزرو — ادغام‌شده فقط در شاخهٔ یکپارچه‌سازی
+## اصلاح امنیتی ورود با کد رزرو — واردشده به main از طریق PR #33
 
-- مبنای `main` در این شاخه `3ef137e95edc1b67caf0ce42cc65affacd469ead` است و همچنان رفتار قدیمی ورود شماره + کد رزرو را دارد؛ این مشکل تا ادغام اصلاح مستقل حل‌شده محسوب نمی‌شود.
-- PR #32 از شاخهٔ `security/reservation-code-scope-2026-12-27` با merge SHA `84ac6e6ec2b12c5695318e6d5b4629109d834db8` در شاخهٔ یکپارچه‌سازی ادغام شده است. نشست کد رزرو به شناسهٔ همان رزرو محدود شده، صفحه فقط اطلاعات همان رزرو را نشان می‌دهد، API مشتری و عملیات حساب کامل با ۴۰۳ رد می‌شوند و اتصال اینترنت به grant همان رزرو و بازهٔ معتبرش مشروط است. عمر نشست نیز حداکثر تا پایان رزرو است. **محدودیت باقیماندهٔ data-plane:** RouterOS و `credits.usable_grants(account_id)` هنوز entitlementها را در سطح حساب مشتری تجمیع می‌کنند؛ این تغییر یک hotspot identity مستقل برای هر رزرو ایجاد نمی‌کند.
-- آزمون‌های هدفمند در `tests/test_security_review.py` و `tests/test_reservation_internet.py` توسعه یافته‌اند. پس از اصلاح سه فرض قدیمی در تست‌ها (دو query با `rowid` به‌جای ستون ناموجود `id` و عنوان واقعی صفحه)، focused self-test run `52100347020` و branch guard run `52100347065` روی head دقیق `32246abf49c14e7e5bbb7eea16a4111686d05cfd` هر دو PASS شدند.
-- این تغییر روی `main` نیست، deployment نشده و نسخهٔ برنامه را تغییر نمی‌دهد.
+- تغییرات پیاده‌سازی‌شده در PR #32 ابتدا در شاخهٔ یکپارچه‌سازی جمع شدند و سپس همراه PR #33 با squash به `main` رسیدند؛ PR #32 به‌تنهایی یک merge مستقل به `main` نیست.
+- پس از merge، نشست کد رزرو به شناسهٔ همان رزرو محدود است؛ صفحه فقط اطلاعات همان رزرو را نشان می‌دهد، API مشتری و عملیات کامل حساب با ۴۰۳ رد می‌شوند و اتصال اینترنت به grant همان رزرو و بازهٔ معتبرش مشروط است. عمر نشست حداکثر تا پایان رزرو است.
+- **محدودیت باقیماندهٔ data-plane:** RouterOS و `credits.usable_grants(account_id)` هنوز entitlementها را در سطح حساب مشتری تجمیع می‌کنند؛ این تغییر یک hotspot identity مستقل برای هر رزرو ایجاد نمی‌کند.
+- آزمون‌های هدفمند در `tests/test_security_review.py` و `tests/test_reservation_internet.py` توسعه یافتند. focused self-test run `52100347020` و branch guard run `52100347065` روی head تاریخی `32246abf49c14e7e5bbb7eea16a4111686d05cfd` PASS شدند؛ سپس PR #33 نیز تمام checkهای exact-head خود را PASS کرد.
+- وضعیت فعلی: کد به `main` ادغام شده است؛ این موضوع deployment یا تغییر نسخه ایجاد نکرده است.
+
+
 
 ## پیگیری‌های امنیتی و عملیاتی منتقل‌شده از نسخه‌های قبلی
 
@@ -94,4 +98,4 @@
 - پایش بیرونی برای خاموشی کامل VPS؛ timer محلی هنگام خاموشی قادر به ارسال هشدار نیست.
 - تکمیل محتوای سایت فقط پس از دریافت عکس واقعی، تلفن عمومی و متن نهایی قوانین از مالک.
 
-**وضعیت کلی در ۲۰۲۶-۱۲-۲۷:** `main` شاخهٔ canonical و محافظت‌شده است و اکنون روی `3ef137e95edc1b67caf0ce42cc65affacd469ead` قرار دارد؛ PR #30 قابلیت حساب مشتری و PR #31 به‌روزرسانی مستندات را ادغام کردند. CI پس از merge مربوط به PR #30 روی SHA خودش موفق بود؛ PR #31 نیز با وضعیت و شواهدش در تاریخچهٔ GitHub ثبت شده است. شناسهٔ برنامه همچنان `alpha-7.2.0` است؛ Git tag، GitHub Release یا deployment ایجاد نشده است. VPS، restore مستقل offsite، MikroTik/Wi-Fi واقعی، پرداخت زنده، چاپگر و دیگر پذیرش‌های عملیاتی همچنان باز هستند. اصلاح ورود کد رزرو در شاخهٔ `security/reservation-code-scope-2026-12-27` در دست انجام است و تا ادغام PR مستقل، مشکل روی `main` حل‌نشده محسوب می‌شود.
+**وضعیت کلی در ۲۰۲۶-۱۲-۲۷:** `main` شاخهٔ canonical و محافظت‌شده است و اکنون روی `5f6d07f37aea41363d29b06b33c51a6771513da8` قرار دارد. PR #33 یکپارچه‌سازی Alpha 8، اصلاح امنیت نشست رزرو، CHR/QEMU و Android Alpha 0.3 را با روش squash وارد `main` کرد. شناسهٔ برنامه همچنان `alpha-7.2.0` است؛ Git tag، GitHub Release یا deployment ایجاد نشده است. پس‌آزمون‌های post-merge روی SHA دقیق `main` در حال تکمیل‌اند و job شبیه‌ساز RouterOS API در آخرین بررسی هنوز در جریان بود. پذیرش واقعی VPS، restore مستقل offsite، hAP ax³/Wi-Fi، پرداخت زنده، چاپگر و پایلوت محل همچنان به Beta منتقل شده‌اند؛ محدودیت هویت hotspot در سطح حساب برای رزرو نیز باقی است.
