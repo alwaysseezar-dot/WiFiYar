@@ -75,7 +75,9 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         cls.browser.close()
         cls.pw.stop()
         cls.static.shutdown()
+        cls.static.server_close()
         cls.api.shutdown()
+        cls.api.server_close()
         cls.e.close()
         cls.tg.close()
     def setUp(self):
@@ -1250,9 +1252,11 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         page.wait_for_selector("#apiError:not([hidden])")
         self.assertIn("ارتباط با سرور", page.inner_text("#apiError"))
         page.close()
-        html = open(
-            os.path.join(SITE, "index.html"), encoding="utf-8"
-        ).read() + open(os.path.join(SITE, "app.js"), encoding="utf-8").read()
+        with open(os.path.join(SITE, "index.html"), encoding="utf-8") as index_file:
+            index_html = index_file.read()
+        with open(os.path.join(SITE, "app.js"), encoding="utf-8") as app_file:
+            app_js = app_file.read()
+        html = index_html + app_js
         # The display-name label is legitimate; allow exactly that field and scan all other
         # source text for accidental demo remnants.
         display_name_label = '<label for="aName">نام نمایشی</label>'
