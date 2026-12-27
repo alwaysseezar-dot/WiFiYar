@@ -148,7 +148,9 @@ class TestUsageInsideTheWindow(Base):
         self.to(g["valid_from"], 60)
         self.assertTrue(credits.summary(self.e.conn, aid)["usable"])
         w.post("/portal/reservation-connect", page="/portal/account")
-        self.assertEqual(len(self.e.router.active_for(f"wy{aid}")), 1, "connected inside the matching reservation window")
+        self.assertEqual(
+            len(self.e.router.active_for(f"wy{aid}")), 1, "connected inside the matching reservation window"
+        )
         self.to(r["ends_at"], 5)
         self.tick()
         self.tick()
