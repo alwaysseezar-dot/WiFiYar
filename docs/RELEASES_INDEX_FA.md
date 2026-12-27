@@ -3,6 +3,7 @@
 ## baseline جاری در main
 - **Alpha 7.2.0** — شناسهٔ برنامه: `alpha-7.2.0`؛ baseline نرم‌افزاری از طریق PR #20 در ۲۰۲۶-۱۲-۲۶ به شاخهٔ canonical و محافظت‌شدهٔ `main` ادغام شد.
 - شاخهٔ منبع `alpha_7_2_fail_safe` حفظ شده است؛ این شاخه، محل استقرار جاری نیست.
+- **به‌روزرسانی حساب مشتری پس از baseline:** PR #30 در ۲۰۲۶-۱۲-۲۷ با روش squash به `main` ادغام شد؛ قابلیت username-first، رمز ۱۲ تا ۱۲۸ نویسه، گذار سازگار حساب‌های قدیمی و جست‌وجوی مشتریان را اضافه کرد. SHA فعلی `main`: `b0f36d8f8b293de170318b8863014cebd9cda6bb`. این تغییر شناسهٔ برنامه را از `alpha-7.2.0` تغییر نداد و نسخهٔ انتشار مستقلی ایجاد نکرد.
 - خلاصهٔ تغییرات: [CHANGELOG_ALPHA_7_2_0_FA.md](../CHANGELOG_ALPHA_7_2_0_FA.md).
 - مبنای محتوای سایت: [ALPHA_7_CONTENT_BASELINE_FA.md](ALPHA_7_CONTENT_BASELINE_FA.md).
 - وضعیت و موارد باز: [STATUS.md](../STATUS.md).
@@ -10,7 +11,7 @@
 - نقشهٔ راه: [ALPHA_ROADMAP_FA.md](../ALPHA_ROADMAP_FA.md).
 - پذیرش سخت‌افزاری آلفای آینده: [HARDWARE_ACCEPTANCE_FA.md](HARDWARE_ACCEPTANCE_FA.md).
 
-**مرز انتشار:** ادغام به `main` انجام شده، اما Git tag، GitHub Release و deployment ایجاد نشده‌اند. این baseline production-ready یا پذیرش سخت‌افزاری محسوب نمی‌شود. ماتریس ۸ job Alpha 7.2 شامل macOS نبود؛ سازگاری macOS برای این baseline تأیید نشده است.
+**مرز انتشار:** PR #20 و به‌روزرسانی PR #30 به `main` ادغام شده‌اند، اما Git tag، GitHub Release یا deployment ایجاد نشده است. این وضعیت production-ready یا پذیرش سخت‌افزاری محسوب نمی‌شود. ماتریس ۸ job Alpha 7.2 شامل macOS نبود؛ سازگاری macOS برای این baseline تأیید نشده است.
 
 ## کار در جریان
 - **Alpha 8** در PR #19 به `main` باز است و هنوز ادغام نشده؛ شواهد و gateهای آن باید از خود PR و `STATUS_ALPHA_8_FA.md` خوانده شوند. PR مستقل Android نیز جداگانه باقی می‌ماند.
