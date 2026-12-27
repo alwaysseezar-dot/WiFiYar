@@ -88,7 +88,7 @@ class TestBearerSecretsCannotSpendCredit(ResvBase):
         self.assertEqual((self.bal(), tab.balance(self.e.conn, self.aid)), (200000, 50000))
         self.assertEqual(self.e.conn.execute("SELECT COUNT(*) c FROM orders").fetchone()["c"], 0)
         self.assertEqual(self.e.conn.execute("SELECT COUNT(*) c FROM wallet_topups").fetchone()["c"], 0)
-        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) c FROM withdrawals").fetchone()["c"], 0)
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) c FROM wallet_withdrawals").fetchone()["c"], 0)
 
         # Unrelated public café orders still cannot spend the customer's wallet.
         o = c.get("/order").get_data(as_text=True)
