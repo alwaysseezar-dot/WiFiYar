@@ -5,7 +5,7 @@ WiFiYar is a Python/Flask application for managing MikroTik hotspot access, cust
 ## Version and project status
 
 - **Application version identifier:** `alpha-7.2.0`.
-- **Canonical integration branch:** `main` is the protected, canonical branch and currently contains the reviewed Alpha 7.2.0 baseline (PR #20, merge SHA `e3b34b6e24958d031b81fdd592a31cf58e485b97`). New Alpha and Android work remains isolated on its own branches until separately reviewed and approved.
+- **Canonical integration branch:** `main` is protected and canonical. It contains the reviewed Alpha 7.2.0 baseline (PR #20, merge SHA `e3b34b6e24958d031b81fdd592a31cf58e485b97`) plus the username-first customer-account integration from PR #30, squash-merged on 2026-12-27 (current merge SHA `b0f36d8f8b293de170318b8863014cebd9cda6bb`). The application version identifier remains `alpha-7.2.0`; PR #30 did not create a new version tag or release. New Alpha and Android work remains isolated on its own branches until separately reviewed and approved.
 - **Current Alpha 7.2 scope and external acceptance status:** see [STATUS.md](STATUS.md), [Alpha 7.2.0 changelog](CHANGELOG_ALPHA_7_2_0_FA.md), and [Alpha roadmap](ALPHA_ROADMAP_FA.md).
 - **Release history and packaging index:** see [docs/RELEASES_INDEX_FA.md](docs/RELEASES_INDEX_FA.md).
 
