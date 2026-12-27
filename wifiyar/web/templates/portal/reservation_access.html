@@ -1,0 +1,26 @@
+{% extends "portal/base.html" %}
+{% block body %}
+<div class="card">
+  <h2>دسترسی محدود رزرو</h2>
+  <p class="hint">این ورود فقط به اطلاعات همین رزرو و اینترنت همراه آن دسترسی دارد؛ برای مشاهده حساب کامل باید با نام کاربری و رمز عبور وارد شوید.</p>
+  <div class="plan">
+    <div>
+      <b>{{ reservation.resource_name }}</b>
+      <div class="mut">{{ reservation.starts_at|jdt }} تا {{ reservation.ends_at|jtime }}</div>
+      <div class="mut">{{ reservation.people }} نفر · وضعیت: {{ status_label }}</div>
+    </div>
+  </div>
+  {% if internet_ready %}
+    {% if has_context %}
+      <form method="post" action="/portal/reservation-connect">{{ csrf_field() }}<button>اتصال به اینترنت رزرو</button></form>
+    {% else %}
+      <p class="hint">برای اتصال، دوباره به وای‌فای مهمان کافه وصل شوید تا صفحه ورود روتر باز شود.</p>
+    {% endif %}
+  {% elif grant and grant.status == 'active' and grant.valid_from and grant.valid_from > now_iso %}
+    <p class="hint">اینترنت رزرو از {{ grant.valid_from|jdt }} فعال می‌شود و در {{ reservation.ends_at|jtime }} پایان می‌یابد.</p>
+  {% else %}
+    <p class="hint">در حال حاضر اینترنت فعالی برای این رزرو وجود ندارد. ممکن است بازه شروع نشده باشد یا رزرو/اینترنت آن لغو یا تمام شده باشد.</p>
+  {% endif %}
+  <form method="post" action="/portal/logout">{{ csrf_field() }}<button class="ghost small">خروج</button></form>
+</div>
+{% endblock %}
