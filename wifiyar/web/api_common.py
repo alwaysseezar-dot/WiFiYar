@@ -347,7 +347,8 @@ def _return_url(u):
     ) else None
 
 def _create_with_payment(
-    account_id, b, source, scope, key, staff=None, force_pending=False, mobile=None, skip_gateway=False
+    account_id, b, source, scope, key, staff=None, force_pending=False, mobile=None,
+    contact_phone=None, skip_gateway=False
 ):
     """Create a reservation and, when online payment applies, the gateway transaction. Returns (row, created, payment_dict|None)."""
     cfg, gw = wy().cfg, wy().gateway
@@ -371,7 +372,7 @@ def _create_with_payment(
                                note=str(b.get("note", ""))[:300], idem_scope=scope, idem_key=key,
                                force_pending=force_pending, awaiting_payment=plan["required"],
                                required_amount=plan["due"] if plan["required"] else 0,
-                               seat_numbers=b.get("seat_numbers"))
+                               seat_numbers=b.get("seat_numbers"), contact_phone=contact_phone)
     pay = None
     ret = _return_url(b.get("return_url"))
     if plan["mode"] and (created or row["awaiting_payment"]) and row["status"] in prepay.ACTIVE:
@@ -421,10 +422,16 @@ def _guest_row(public_id, phone):
     wrong. Public reservation codes accept Persian, Arabic or ASCII digits."""
     public_id = util.ascii_digits(str(public_id or ""))
     phone = util.norm_phone(str(phone or ""))
+    aliases = util.phone_aliases(phone)
+    if not util.valid_phone(phone):
+        return None
     return g.conn.execute(
-        "SELECT r.*,a.phone FROM reservations r JOIN accounts a ON a.id=r.account_id WHERE r.public_id=? AND a.phone=?",
-        (public_id, phone)
-    ).fetchone() if phone else None
+        "SELECT r.*,COALESCE(NULLIF(r.contact_phone,''),a.phone) AS phone "
+        "FROM reservations r JOIN accounts a ON a.id=r.account_id "
+        "WHERE r.public_id=? AND COALESCE(NULLIF(r.contact_phone,''),a.phone) IN (%s)" %
+        ",".join("?" for _ in aliases),
+        (public_id, *aliases)
+    ).fetchone()
 
 _INT_MIN = {"price": 0, "price_per_hour": 0, "capacity": 1, "sort_order": None}     # smallest allowed value
 _FLAG_FIELDS = ("active", "per_person", "whole_only", "needs_approval", "walkin_only")
