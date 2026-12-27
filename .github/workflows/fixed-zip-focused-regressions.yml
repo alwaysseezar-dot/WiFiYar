@@ -8,6 +8,10 @@ on:
       - wifiyar/security.py
       - tests/test_login_lock.py
       - tests/test_input_hardening.py
+      - tests/test_site_browser.py
+      - tests/test_portal_browser.py
+      - site/pi-cafe-reservation/index.html
+      - site/pi-cafe-reservation/app.js
       - .github/workflows/fixed-zip-focused-regressions.yml
 
 permissions:
@@ -41,7 +45,7 @@ jobs:
 
       - name: Compile changed security and test modules
         run: |
-          python -m py_compile wifiyar/security.py tests/test_login_lock.py tests/test_input_hardening.py
+          python -m py_compile wifiyar/security.py tests/test_login_lock.py tests/test_input_hardening.py tests/test_site_browser.py tests/test_portal_browser.py
 
       - name: Run login throttling regressions
         run: python -m unittest -v tests.test_login_lock
@@ -49,12 +53,23 @@ jobs:
       - name: Run imported input-hardening regressions
         run: python -m unittest -v tests.test_input_hardening
 
+      - name: Install Chromium browser test dependency
+        run: |
+          python -m pip install "playwright==1.66.1"
+          python -m playwright install --with-deps chromium
+
+      - name: Run both imported browser-test corrections
+        run: |
+          python -m unittest -v \
+            tests.test_site_browser.TestSiteInBrowser.test_unreachable_café_server_shows_a_clear_message_and_no_inline_handlers \
+            tests.test_portal_browser.TestPortalPagesInBrowser.test_a_customer_asks_for_money_and_the_clerk_pays_it_in_the_browser
+
       - name: Record exact tested commit
         if: always()
         run: |
           {
             echo "### Fixed ZIP focused regression evidence"
             echo "- Tested commit: ${GITHUB_SHA}"
-            echo "- Commands: py_compile security/login/input tests; tests.test_login_lock; tests.test_input_hardening."
+            echo "- Commands: compile security and relevant test modules; tests.test_login_lock; tests.test_input_hardening; the two specifically corrected Chromium browser tests."
             echo "- Scope is focused; this is not a full-suite or browser-suite result."
           } >> "$GITHUB_STEP_SUMMARY"
