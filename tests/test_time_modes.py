@@ -197,7 +197,13 @@ class TestRegressions(Base):
     def test_connect_in_the_gap_after_expiry_is_refused(self):
         """Previously a pack past expires_at stayed usable until the next worker tick."""
         self.w.portal_entry()
-        self.w.post("/portal/register", {"username": "time-mode-guest", "name": "G", "phone": "09127776655", "password": "customer-pass-1"})
+        self.w.post(
+            "/portal/register",
+            {
+                "username": "time-mode-guest", "name": "G",
+                "phone": "09127776655", "password": "customer-pass-1"
+            }
+        )
         pid = self.e.plan(time_seconds=3600, validity_seconds=300)
         orders.sell_at_cashier(
             self.e.conn, self.e.cfg, self.e.staff(), plan_id=pid, payment_method="cash", account_id=1
@@ -214,7 +220,10 @@ class TestRegressions(Base):
             c.portal_entry(mac=mac, ip=f"10.5.1.{i}")
             r = c.post(
                 "/portal/register",
-                {"username": f"time-mode-{i}", "name": f"N{i}", "phone": f"0912000{i:04d}", "password": "customer-pass-1"}
+                {
+                    "username": f"time-mode-{i}", "name": f"N{i}",
+                    "phone": f"0912000{i:04d}", "password": "customer-pass-1"
+                }
             )
             self.assertEqual(r.status_code, 302, f"customer {i} blocked")
         c = self.e.client()
