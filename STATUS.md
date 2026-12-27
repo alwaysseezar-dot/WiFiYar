@@ -7,7 +7,7 @@
 - ماتریس دقیق مجوزهای roleها با آزمون مستقل قفل می‌شود؛ هیچ permission grant تغییر نکرده است. تأیید نهایی امتیازهای حساس cashier/support در \`docs/ALPHA_9_ROLE_PERMISSION_REVIEW_FA.md\` لازم است.
 - برای جداسازی کامل هویت hotspot در هر رزرو، طراحی schema/principal/grant/session/reconciliation تهیه شده است؛ پیاده‌سازی data-plane هنوز باز است.
 - محافظ production برای رد \`SECRET_KEY\` با پیشوند توسعه‌ای \`dev-\` و اسکنر redacted برای ZIPهای تاریخچه افزوده شده‌اند؛ نتیجهٔ اسکن full history و rotation/revoke credentialهای فعال هنوز تأیید نشده است.
-- محتوای وب‌سایت (عکس واقعی، تلفن عمومی، قوانین نهایی) منتظر ورودی مالک است؛ فهرست دقیق در \`docs/ALPHA_9_WEBSITE_OWNER_INPUTS_FA.md\`.
+- محتوای وب‌سایت و آمادگی درگاه اینترنتی (عکس واقعی، تلفن عمومی، قوانین نهایی، هویت متقاضی، مالکیت دامنه، نشانی/کدپستی، حساب تسویه، مدارک اینماد و کد رسمی پس از صدور) منتظر ورودی مالک است؛ پرداخت آنلاین تا تأیید پذیرندگی درگاه فعال نشود. چک‌لیست‌ها در \`docs/ALPHA_9_WEBSITE_OWNER_INPUTS_FA.md\` و \`docs/ALPHA_9_ENAMAD_PAYMENT_SITE_READINESS_FA.md\` هستند.
 - SMS OTP اجباری برای ورود مشتری در نسخهٔ فعلی لازم نیست؛ ورود username/password باقی می‌ماند. مالکیت شماره/بازیابی خودخدمت در آینده می‌تواند با تأیید تلفن جداگانه اضافه شود. TOTP کارکنان مستقل باقی می‌ماند.
 - هیچ تغییری روی production secret، merge، release یا deployment انجام نشده است؛ نسخهٔ برنامه \`alpha-7.2.0\` باقی است.
 
