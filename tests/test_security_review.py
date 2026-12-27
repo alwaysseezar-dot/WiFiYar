@@ -148,6 +148,27 @@ class TestBearerSecretsCannotSpendCredit(ResvBase):
         home = self.w.get("/portal/")
         self.assertEqual(home.status_code, 200)
         self.assertIn('action="/portal/login"', home.get_data(as_text=True), "legacy session is rotated to a safe sign-in page")
+    def test_reservation_code_callback_does_not_expose_an_unrelated_account_order(self):
+        started = self.w.post(
+            f"/portal/buy/{self.pid}", {"idem": "payment-before-reservation-login"}, page="/portal/account"
+        )
+        self.assertEqual(started.status_code, 303)
+        order = self.e.conn.execute(
+            "SELECT public_id FROM orders WHERE account_id=? ORDER BY id DESC LIMIT 1", (self.aid,)
+        ).fetchone()
+        authority = self.e.gw.last_authority()
+        self.e.gw.pay(authority)
+
+        c = self.by_code()
+        response = c.get(
+            "/payment/callback/zarinpal", query_string={"Authority": authority, "Status": "OK"}
+        )
+        self.assertEqual(response.status_code, 200)
+        page = response.get_data(as_text=True)
+        self.assertNotIn(order["public_id"], page)
+        self.assertNotIn("شماره سفارش", page)
+        self.assertNotIn("اعتبار شما فعال شد", page)
+
     def test_reservation_code_cannot_top_up_a_customer_wallet(self):
         c = self.by_code()
         r = c.post("/portal/wallet/topup", {"amount": "100000"}, page="/portal/account")
