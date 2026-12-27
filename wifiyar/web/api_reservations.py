@@ -107,8 +107,8 @@ def public_reserve():
     previous = None
     if key:
         previous = g.conn.execute(
-            "SELECT r.account_id,a.phone FROM reservations r "
-            "JOIN accounts a ON a.id=r.account_id "
+            "SELECT r.account_id,COALESCE(NULLIF(r.contact_phone,''),a.phone) AS phone "
+            "FROM reservations r JOIN accounts a ON a.id=r.account_id "
             "WHERE r.idem_scope=? AND r.idem_key=? AND r.source='site'",
             (scope, key)
         ).fetchone()
@@ -135,18 +135,21 @@ def public_reserve():
         name = str(b.get("name", "")).strip()
         if not util.valid_phone(phone) or not name or len(name) > 100:
             return err(422, "invalid_customer", "نام و شمارهٔ تماس معتبر لازم است.")
+        aliases = util.phone_aliases(phone)
         recent = g.conn.execute(
             "SELECT COUNT(*) n FROM reservations r JOIN accounts a ON a.id=r.account_id "
-            "WHERE a.phone=? AND r.source='site' AND r.created_at>?",
-            (phone, util.iso(util.now() - __import__("datetime").timedelta(hours=1)))
+            "WHERE COALESCE(NULLIF(r.contact_phone,''),a.phone) IN (%s) "
+            "AND r.source='site' AND r.created_at>?" % ",".join("?" for _ in aliases),
+            (*aliases, util.iso(util.now() - __import__("datetime").timedelta(hours=1)))
         ).fetchone()["n"]
         # Only successful requests count; honest typos never lock anyone out.
         if recent >= 4:
             return err(429, "rate_limited", "برای این شماره در یک ساعت گذشته درخواست‌های زیادی ثبت شده است.")
         open_n = g.conn.execute(
             "SELECT COUNT(*) n FROM reservations r JOIN accounts a ON a.id=r.account_id "
-            "WHERE a.phone=? AND r.status='pending'",
-            (phone,)
+            "WHERE COALESCE(NULLIF(r.contact_phone,''),a.phone) IN (%s) AND r.status='pending'" %
+            ",".join("?" for _ in aliases),
+            aliases
         ).fetchone()["n"]
         if open_n >= 3:
             return err(429, "too_many_open", "شما چند درخواست در انتظار تأیید دارید؛ منتظر تأیید کافه باشید.")
@@ -161,6 +164,7 @@ def public_reserve():
             key,
             force_pending=True,
             mobile=phone,
+            contact_phone=phone,
             skip_gateway=bool(previous)
         )
     except prepay.PrepayBusy as e:
@@ -387,7 +391,8 @@ def c_res_create():
             "site",
             scope,
             key,
-            mobile=g.customer["phone"],
+            mobile=util.norm_phone(b.get("contact_phone") or b.get("phone") or g.customer["phone"]),
+            contact_phone=util.norm_phone(b.get("contact_phone") or b.get("phone") or g.customer["phone"]),
             skip_gateway=bool(previous) or (
                 b.get("pay_with") == "wallet" and wallet_svc.enabled(g.conn)
             )
