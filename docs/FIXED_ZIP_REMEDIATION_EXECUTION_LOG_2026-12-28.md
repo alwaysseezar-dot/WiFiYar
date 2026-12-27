@@ -135,3 +135,20 @@ Related tracking: PR [#39](https://github.com/alwaysseezar-dot/WiFiYar/pull/39) 
 - The privilege impact is more limited than an ordinary account takeover: a reservation-code login creates a customer session with `via="reservation"` and binds it to one reservation id/public id; `/portal/account` renders only `reservation_access.html`, which shows that one booking and its associated internet state.
 - The API decorator `@api(customer=True)` explicitly allows full customer access only for a customer bearer token or a portal session whose `via` is `password` or `register`. A reservation-code session is refused with HTTP 403 `reservation_scope`; it cannot use customer wallet/reservation APIs through that session. `spend_ok()` also limits credit spending to strong logins.
 - **Conclusion:** the supplied concern is valid as an identity-linking/data-integrity issue, but the inspected code does not support describing it as unrestricted account takeover. Keep the phone-ownership/account-linking policy unresolved; add a regression locking the reservation-scope protections. Do not introduce duplicate account records or a schema migration without a deliberate owner-approved design.
+
+### Permanent main PR gate added — execution awaits a main-targeting PR
+- Added `.github/workflows/main-pr-full-gate.yml`. It triggers on all `pull_request` events targeting `main` and pushes to `main`; there are deliberately no branch- or path-level skip filters on this workflow.
+- It runs the complete Python unittest discovery (including Chromium browser tests), Python compileall, Node syntax checks for the public site JavaScript, dependency audit (`pip-audit -r requirements-lock.txt`) and Bandit (`bandit -ll -r wifiyar`).
+- Existing Android and optional RouterOS CHR/simulated-hardware validation remain separate. CHR is not made a mandatory hosted-runner job.
+- **Validation state:** workflow added at commit `e7dab9e9f100c5fc9c3adb8836021e9a6bbc9c89`; it has not yet run because no PR from this branch to `main` has been opened. Repository branch-protection settings are not changed, and I could not verify which status checks administrators have marked required.
+
+### R-12 — reservation identity-boundary review
+- Inspection confirms `accounts.upsert_external()` associates a guest reservation with an existing account solely by phone; it does not verify control of that phone. That residual account-linking policy remains unresolved.
+- The downstream exposure is intentionally narrowed: reservation-code login carries `via="reservation"` and binds the portal session to one reservation id/public id. `/portal/account` renders only `reservation_access.html`, not the registered-account page. In `wifiyar/web/auth.py`, every `@api(customer=True)` route rejects a reservation-scoped session with HTTP 403 `reservation_scope`; `spend_ok()` does not permit wallet spending for a reservation-code login.
+- Added regression `tests/test_reservation_internet.py::test_guest_phone_matching_an_account_stays_reservation_scoped` (commit `f9ff2b00b6a2dbd6d18861dc8f462471f1049652`) to lock the observed limitation. It demonstrates the reservation is attached to the existing account but the portal/API session remains limited. This test has not yet been run in CI or added to the focused workflow.
+
+### Parallel PR overlap — integration coordination required
+- Open PR #36 overlaps this branch in public-site JavaScript/HTML and browser tests.
+- Open PR #37 overlaps reservation portal code and reservation-internet tests.
+- Open stacked PR #38 (based on PR #36) overlaps the public-site index and browser tests.
+- These PRs have not been modified. This remediation branch remains based on the supplied ZIP branch, which in turn was based on the existing main baseline. Before merging, reconcile those overlapping changes against the intended integration order; do not reset or silently rebase another workstream. PR #39 is the independent issue-register documentation PR and remains untouched.
