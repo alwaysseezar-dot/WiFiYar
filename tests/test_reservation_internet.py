@@ -138,7 +138,9 @@ class TestUsageInsideTheWindow(Base):
         self.assertIn("اینترنت همراه رزرو", page)
         self.assertIn("اتاق ۱", page)
         denied = w.post("/portal/connect", page="/portal/account")
-        self.assertEqual(denied.status_code, 403, "reservation code cannot use the full-account connect route")
+        self.assertEqual(
+            denied.status_code, 403, "reservation code cannot use the full-account connect route"
+        )
         self.assertEqual(len(self.e.router.active), 0, "not connected before the window")
         not_ready = w.post("/portal/reservation-connect", page="/portal/account")
         self.assertEqual(not_ready.status_code, 302)
