@@ -9,12 +9,22 @@
 ### Contact information fallback (R-06) — 2026-12-28
 - Fixed the reservation site's footer so blank optional contact settings no longer erase the static café address, published hours or visit link.
 - Configured address, phone, Instagram and HTTPS map settings update only their own contact elements. Clearing values removes only those optional links and restores the static address fallback.
-- Added a browser regression covering blank, configured and cleared settings. The focused run is queued; result pending.
+- Added a browser regression covering blank, configured and cleared settings. Run [52174209868](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174209868) passed the new test, both corrected ZIP browser tests, and mobile/desktop visual-acceptance screenshots on exact commit `fd251ef1f86cf4b98ee525653b7ceee8deacdbc1`. The same run passed 12 login-throttling and 17 input-hardening tests. A small test-harness file/socket cleanup is being separately validated.
 
 ### Browser test expectation cleanup (2026-12-28)
 - Kept the portal browser test aligned with the actual sign-in form's `username` field.
 - Reworked the site browser source check to allow exactly one legitimate sign-up label (`نام نمایشی`) while still scanning the remaining source for accidental demo text; it no longer strips that phrase globally before testing.
 - Added both specifically corrected Chromium browser tests to the fixed-ZIP focused Actions workflow. Run [52173910772](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52173910772) passed both browser tests on commit `9a888e03a3f4ac386b9002e1e736235e49335300`; it also passed the 12 login-throttling tests and 17 imported input-hardening tests. A non-fatal existing `ResourceWarning` for an unclosed socket remains visible in the log. This is focused validation, not a full-suite result.
+
+### Floor order branch routing (R-11) — 2026-12-28
+- Floor orders now derive their branch from the validated seat session, not the current staff member. A global manager's order is therefore routed to the kitchen for the floor's branch.
+- Menu item validation uses that same session branch; a manager cannot add an item belonging to a different branch to the session's order.
+- Added a regression for the global-manager case. Focused run [52174464470](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174464470) passed on commit `fa9028706ff01fe1d96304e8deeb7e7cf83f765d`, including 21 floor tests and 7 project style tests; 12 login, 17 input-hardening and 4 browser tests also passed.
+
+### R-04 contract assertion and browser harness cleanup — 2026-12-28
+- Strengthened the third stale registration test so a wrong-typed public-registration payload must return exactly `422 invalid_input`; the previous conditional assertion could silently pass on any other status.
+- Browser test teardown now closes its underlying HTTP server sockets, and static source files are read with context managers to avoid ResourceWarnings.
+- Validation run [52174839697](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174839697) on exact commit `6bd97af65cebd926e542114e4361997f2926e8e8` is currently in progress; result not yet recorded.
 
 ### Input hardening (2026-12-27)
 - `GET /public/quote` and `/price-preview`: the minimum-notice and single-chair refusals now answer 200 with `valid=false` and a reason (were 500).
