@@ -487,7 +487,8 @@ def create(
     force_pending=False,
     awaiting_payment=False,
     required_amount=0,
-    seat_numbers=None
+    seat_numbers=None,
+    contact_phone=None
 ):
     """Returns (row, created). Raises ResError with a customer-readable Persian message. `resource_id` may be the numeric id or the code.
     force_pending: unauthenticated guest requests always wait for a human, whatever the auto-confirm policy says."""
@@ -501,8 +502,16 @@ def create(
     selected_seats = _normalize_seat_numbers(
         r0, seat_numbers, people, required=(source == "site" and r0["code"] == "s7")
     )
+    contact_phone = util.norm_phone(contact_phone or "")
+    if source == "site":
+        if not util.valid_phone(contact_phone):
+            raise ResError("شمارهٔ تماس رزرو معتبر نیست.")
+    elif contact_phone and not util.valid_phone(contact_phone):
+        raise ResError("شمارهٔ تماس رزرو معتبر نیست.")
+    contact_phone = contact_phone or None
     h = json.dumps(
-        [account_id, r0["id"], util.iso(s), minutes, people, source, selected_seats], sort_keys=True
+        [account_id, r0["id"], util.iso(s), minutes, people, source, selected_seats, contact_phone],
+        sort_keys=True
     )
     with tx(conn):
         # Policies are read again under the write lock. A request may have waited while
@@ -567,15 +576,15 @@ def create(
         pay_by = util.iso(
             util.now() + timedelta(minutes=pol["pay_hold_minutes"])
         ) if awaiting_payment else None
-        cur = conn.execute("""INSERT INTO reservations(public_id,resource_id,account_id,starts_at,ends_at,people,status,source,amount,note,decided_via,decided_by,decided_at,idem_scope,idem_key,idem_hash,created_at,awaiting_payment,pay_by,required_amount)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        cur = conn.execute("""INSERT INTO reservations(public_id,resource_id,account_id,starts_at,ends_at,people,status,source,amount,note,decided_via,decided_by,decided_at,idem_scope,idem_key,idem_hash,created_at,awaiting_payment,pay_by,required_amount,contact_phone)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (util.public_id("rsv_"), r["id"], account_id, util.iso(s), util.iso(e), people, status, source,
              amount, (note or "")[:300],
              "auto" if status == "confirmed" and source != "cashier" else ("panel" if status == "confirmed" else None),
              staff["id"] if staff and status == "confirmed" else None,
              util.iso() if status == "confirmed" else None, idem_scope, idem_key, h if idem_key else None,
              util.iso(), 1 if awaiting_payment else 0, pay_by,
-             int(required_amount) if awaiting_payment else 0))
+             int(required_amount) if awaiting_payment else 0, contact_phone))
         if selected_seats:
             conn.executemany(
                 "INSERT INTO reservation_seats(reservation_id,seat_no,created_at) VALUES(?,?,?)",
@@ -606,12 +615,15 @@ def _payload(conn, cfg, r):
     """A reservation as a plain dict with the space, customer and assigned chair numbers."""
     res = conn.execute("SELECT name FROM resources WHERE id=?", (r["resource_id"],)).fetchone()
     a = conn.execute("SELECT name,phone FROM accounts WHERE id=?", (r["account_id"],)).fetchone()
+    contact_phone = util.norm_phone(
+        (r["contact_phone"] if "contact_phone" in r.keys() else None) or (a["phone"] if a else "")
+    ) or None
     chairs = [x["seat_no"] for x in conn.execute(
         "SELECT seat_no FROM reservation_seats WHERE reservation_id=? ORDER BY seat_no", (r["id"],)
     ).fetchall()]
     return {"reservation_id": r["id"], "public_id": r["public_id"], "status": r["status"],
         "resource": res["name"] if res else None, "account_id": r["account_id"],
-        "customer": a["name"] if a else None, "phone": a["phone"] if a else None,
+        "customer": a["name"] if a else None, "phone": contact_phone, "contact_phone": contact_phone,
             "starts_at": r["starts_at"], "ends_at": r["ends_at"], "people": r["people"],
             "seat_numbers": chairs, "amount": r["amount"], "source": r["source"]}
 
