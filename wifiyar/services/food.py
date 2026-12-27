@@ -30,6 +30,34 @@ COUNTER_METHODS = ("cash", "pos", "transfer")
 def _local(cfg, dt=None):
     """A datetime (default: now) in the café's timezone."""
     return (dt or util.now()).astimezone(util.cafe_timezone(cfg))
+def _clock_minutes(value):
+    """HH:MM or café close 24:00 as minutes since midnight."""
+    h, m = (int(part) for part in value.split(":"))
+    return h * 60 + m
+
+
+def _hm(value):
+    """Minute-of-day as HH:MM for the online-order availability message."""
+    value %= 24 * 60
+    return f"{value // 60:02d}:{value % 60:02d}"
+
+
+def ordering_window(conn, cfg, dt=None):
+    """(allowed, opens, closes): online ordering runs 30 minutes before/after café hours."""
+    policy = settings.get_all(conn)
+    opens = (_clock_minutes(policy["open_time"]) - 30) % (24 * 60)
+    closes = (_clock_minutes(policy["close_time"]) - 30) % (24 * 60)
+    current = _local(cfg, dt)
+    minute = current.hour * 60 + current.minute
+    # Equal endpoints mean the full day (e.g. café open 00:00–24:00).
+    allowed = (
+        True if opens == closes else
+        opens <= minute < closes if opens < closes else
+        minute >= opens or minute < closes
+    )
+    return allowed, opens, closes
+
+
 def _clean(v, n):
     """Squash whitespace, drop control characters and < >, and cut to `n` characters."""
     return re.sub(r"[\x00-\x1f\x7f<>]", "", re.sub(r"\s+", " ", str(v or ""))).strip()[:n]
@@ -42,13 +70,13 @@ def items_text(fo):
     return "، ".join(f"{i['name']}×{i['qty']}" if i["qty"] > 1 else i["name"] for i in items_of(fo))
 
 def availability(conn, cfg, gw):
-    """(ok, message): can a customer place an online order right now? Never true without a configured gateway (orders are always prepaid)."""
+    """Can an online order be placed now? The window is always derived from café hours."""
     pol = settings.get_all(conn)
     if gw is None or not pol["food_orders_enabled"]:
         return False, "سفارش آنلاین فعلاً فعال نیست؛ لطفاً سفارش را در پیشخان ثبت کنید."
-    t = _local(cfg).strftime("%H:%M")
-    if not (pol["food_open_time"] <= t < pol["food_close_time"]):
-        return False, f"سفارش آنلاین از ساعت {pol['food_open_time']} تا {pol['food_close_time']} فعال است."
+    allowed, opens, closes = ordering_window(conn, cfg)
+    if not allowed:
+        return False, f"سفارش آنلاین از ساعت {_hm(opens)} تا {_hm(closes)} فعال است."
     unpaid = conn.execute(
         "SELECT COUNT(*) c FROM food_orders WHERE status='awaiting_payment' AND created_at>?",
         (util.iso(util.now() - timedelta(minutes=15)),)
