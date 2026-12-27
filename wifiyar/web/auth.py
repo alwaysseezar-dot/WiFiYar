@@ -119,7 +119,10 @@ def api(perm=None, scope=None, customer=False, public=False):
             if g.customer and customer:
                 # A password-authenticated portal session or customer Bearer token is a full
                 # customer credential. Reservation-code and unclassified legacy sessions are not.
-                if getattr(g, "bearer_customer", False) or (g.portal or {}).get("via") in ("password", "register"):
+                if (
+                    getattr(g, "bearer_customer", False)
+                    or (g.portal or {}).get("via") in ("password", "register")
+                ):
                     return fn(*a, **kw)
                 audit.log(
                     g.conn,
