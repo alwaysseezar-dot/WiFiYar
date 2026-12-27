@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - alpha_7_2_fail_safe
+      - alpha_8_consolidated_integration_2026-12-27
     paths:
       - ".github/workflows/routeros-chr-integration.yml"
       - "wifiyar/routeros/**"
@@ -25,23 +26,23 @@ env:
 
 jobs:
   # Push events can be created while this workflow is introduced on a feature
-  # branch. Keep those runs explicitly green and never boot CHR outside Alpha 7.2.
+  # branch. Keep unsupported branch runs explicitly green and never boot CHR outside an approved target.
   skip-non-target-branch:
-    name: Skip CHR integration outside Alpha 7.2
-    if: github.ref != 'refs/heads/alpha_7_2_fail_safe'
+    name: Skip CHR integration outside approved branches
+    if: github.ref != 'refs/heads/alpha_7_2_fail_safe' && github.ref != 'refs/heads/alpha_8_consolidated_integration_2026-12-27'
     runs-on: ubuntu-24.04
     steps:
       - name: Explain the scope
-        run: echo "CHR integration is restricted to alpha_7_2_fail_safe; no virtual router was started."
+        run: echo "CHR integration is restricted to the Alpha 7.2 or consolidated integration branches; no virtual router was started."
 
   chr-integration:
     name: RouterOS CHR / QEMU TCG / API integration
-    if: github.ref == 'refs/heads/alpha_7_2_fail_safe'
+    if: github.ref == 'refs/heads/alpha_7_2_fail_safe' || github.ref == 'refs/heads/alpha_8_consolidated_integration_2026-12-27'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - name: Check out exact commit
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -64,7 +65,7 @@ jobs:
           quickchr doctor x86
 
       - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: pip
