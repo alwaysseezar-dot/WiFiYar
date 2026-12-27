@@ -58,7 +58,6 @@
 - workflow اختصاصی `.github/workflows/alpha8-simulated-hardware.yml` این تست‌ها را به gateهای مستقل و قابل‌ردیابی تبدیل می‌کند. workflow عملیاتی Alpha 8 نیز browser/POS و benchmark هفتاد کلاینت را پوشش می‌دهد.
 - این شبیه‌سازها برای اثبات رفتار نرم‌افزار هستند و ادعای سازگاری با firmware واقعی، RF/Wi-Fi، درگاه بیرونی، driver چاپگر یا VPS واقعی ندارند.
 
-## موارد باقی‌مانده در Alpha
 ## به‌روزرسانی مستندات و benchmark پس از PR #34
 
 - PR #34 فقط مستندات را به‌روزرسانی کرد و با SHA `f5d3bc945c804d93503e3ec7d75714d0c68bf914` به `main` ادغام شد؛ commit ادغام کد PR #33 همچنان `5f6d07f37aea41363d29b06b33c51a6771513da8` است.
