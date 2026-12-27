@@ -10,6 +10,7 @@
 - شاخهٔ canonical `main` در مبنای `3ef137e95edc1b67caf0ce42cc65affacd469ead` باقی مانده است. شاخه‌های اصلی منبع هر PR حفظ شده‌اند؛ PRها در شاخهٔ یکپارچه‌سازی ادغام شده‌اند، نه به‌معنی انتشار یا deployment.
 - شواهد روی candidate تجمیع‌شده: workflow مجازی CHR روی commit `e61bf0d7eb7840f09b688a0fac755a43b13c8e06` در run `52100697023` موفق شد. focused self-test و branch guard برای PR #32 روی SHA `32246abf49c14e7e5bbb7eea16a4111686d05cfd` نیز PASS شدند. workflowهای Alpha 8 روی head اصلی PR #19 شواهد تاریخی معتبر برای همان head هستند، نه جایگزین CI نهایی candidate تجمیع‌شده.
 - این شاخه release نیست؛ tag، GitHub Release، deployment یا تغییر live router/payment ایجاد نشده است.
+- PR یکپارچهٔ #33 در https://github.com/alwaysseezar-dot/WiFiYar/pull/33 باز و آمادهٔ review است؛ روی head `7c8efd0f1fd8cee34cd33257679018ed0b72372b` پنج workflow نهایی (Alpha 8 operational، simulated hardware، focused self-test/recovery، Android و branch guard) همگی PASS شدند. این نتیجه برای همین SHA معتبر است و merge به `main` محسوب نمی‌شود.
 
 ## موارد تکمیل‌شده در این batch
 - CSP payment origin مشترک با اعتبارسنجی strict.
