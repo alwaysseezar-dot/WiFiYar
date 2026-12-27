@@ -93,23 +93,23 @@ class LoginLock(unittest.TestCase):
         )
         self.assertTrue(blocked)
 
-    def test_customer_phone_throttle_uses_the_same_phone_normalization_as_lookup(self):
+    def test_customer_phone_throttle_uses_phone_lookup_normalization(self):
         for _ in range(self.e.cfg.LOGIN_RATE[0]):
             security.login_failed(
                 self.e.conn, self.e.cfg, "198.51.100.51", "09120000007", "customer"
             )
         blocked, _ = security.login_throttle(
-            self.e.conn, self.e.cfg, "198.51.100.51", "+98 912 000 0007", "customer"
+            self.e.conn, self.e.cfg, "198.51.100.51", "۰۹۱۲ ۰۰۰ ۰۰۰۷", "customer"
         )
         self.assertTrue(blocked)
 
-    def test_reservation_phone_throttle_uses_phone_normalization(self):
+    def test_reservation_phone_throttle_uses_phone_lookup_normalization(self):
         for _ in range(self.e.cfg.LOGIN_RATE[0]):
             security.login_failed(
                 self.e.conn, self.e.cfg, "198.51.100.52", "09120000007", "reservation"
             )
         blocked, _ = security.login_throttle(
-            self.e.conn, self.e.cfg, "198.51.100.52", "+98 912 000 0007", "reservation"
+            self.e.conn, self.e.cfg, "198.51.100.52", "۰۹۱۲ ۰۰۰ ۰۰۰۷", "reservation"
         )
         self.assertTrue(blocked)
 
