@@ -6,6 +6,11 @@
 - Customer and reservation login throttle keys now use the same NFKC/casefold username normalization and Iranian phone normalization as account lookup, preventing equivalent Unicode or phone spellings from splitting the pair-scoped failed-login budget.
 - Added focused regression tests for full-width username variants and alternate Iranian phone spellings. No global or shared-IP hard lock was introduced.
 
+### Browser test expectation cleanup (2026-12-28)
+- Kept the portal browser test aligned with the actual sign-in form's `username` field.
+- Reworked the site browser source check to allow exactly one legitimate sign-up label (`نام نمایشی`) while still scanning the remaining source for accidental demo text; it no longer strips that phrase globally before testing.
+- Added both specifically corrected Chromium browser tests to the fixed-ZIP focused Actions workflow. Browser-test result is pending; no browser pass is claimed yet.
+
 ### Input hardening (2026-12-27)
 - `GET /public/quote` and `/price-preview`: the minimum-notice and single-chair refusals now answer 200 with `valid=false` and a reason (were 500).
 - `POST /customer/logout` with a cookie session now ends that session and removes the cookie.
