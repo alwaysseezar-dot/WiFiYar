@@ -297,18 +297,22 @@ def reservation_login():
     so an unpaid request or an old code never opens an account. The internet itself still depends on the booking's reserved hours."""
     cfg = wy().cfg
     phone = util.norm_phone(request.form.get("phone", ""))
+    aliases = util.phone_aliases(phone) if util.valid_phone(phone) else ()
     if _limited("rl", cfg.LOGIN_RATE, include_ip=False, device_only=True):
         abort(429)
     blocked, delay = security.login_throttle(g.conn, cfg, client_ip(), phone, "reservation")
     if blocked:
         abort(429)
     code = util.ascii_digits(request.form.get("code", "")).strip()[:40]
-    row = g.conn.execute("""SELECT a.*,r.id AS reservation_id,r.public_id AS reservation_public_id,
-                                   r.ends_at AS reservation_ends_at
-                            FROM reservations r JOIN accounts a ON a.id=r.account_id
-                            WHERE r.public_id=? AND a.phone=? AND a.status='active'
-                            AND r.status IN ('confirmed','checked_in') AND r.ends_at>?""",
-                         (code, phone, util.iso())).fetchone() if phone and code else None
+    row = g.conn.execute(
+        """SELECT a.*,r.id AS reservation_id,r.public_id AS reservation_public_id,
+                  r.ends_at AS reservation_ends_at
+           FROM reservations r JOIN accounts a ON a.id=r.account_id
+           WHERE r.public_id=? AND COALESCE(NULLIF(r.contact_phone,''),a.phone) IN (%s)
+             AND a.status='active' AND r.status IN ('confirmed','checked_in') AND r.ends_at>?""" %
+        ",".join("?" for _ in aliases),
+        (code, *aliases, util.iso())
+    ).fetchone() if aliases and code else None
     if not row:
         security.login_failed(g.conn, cfg, client_ip(), phone, "reservation")
         security.login_delay(delay)
