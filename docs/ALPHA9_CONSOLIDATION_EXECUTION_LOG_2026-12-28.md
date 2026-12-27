@@ -1,6 +1,6 @@
 # Alpha 9 Consolidation Execution Log
 
-**Status:** In progress — PR #36 merged into integration; source branches preserved.
+**Status:** In progress — PRs #36, #38 and #37 integrated; PR #40 and #39 remain.
 **Last updated:** 2026-12-28
 
 ## Approved integration boundary
@@ -49,7 +49,7 @@ Previous full-gate run:
 ## Owner requirements to carry into implementation review
 
 - R-02: no phone confirmation; preserve the reservation contact phone independently of the optional account phone.
-- R-03: keep the current table layout and spot-selection popup; ensure walk-in staff paths use it and a single spot does not occupy all 13 chairs.
+- R-02: no phone verification; persist the phone supplied for the reservation independently from optional customer-account phone data.\n- R-03: keep the current table layout and spot-selection popup; ensure walk-in staff paths use it and a single spot does not occupy all 13 chairs.
 - R-05: usernames and passwords use English/Latin characters; audit existing non-Latin usernames before enforcing migration/compatibility behavior.
 - R-08: Iran-only customer numbers; normalize equivalent domestic and +98 representations of Iranian numbers; audit existing duplicates before uniqueness migration.
 - R-09: prices remain configurable; corresponding online and cashier tariffs must match.
@@ -69,6 +69,11 @@ Previous full-gate run:
 | Date | Step | Commit / PR | Validation | Status |
 |---|---|---|---|---|
 | 2026-12-28 | Created integration branch from verified protected main baseline | `integration/alpha9-consolidation-2026-12-28` at `f40dc4191c7dcb0350deb3a8f1112583f0cc23fc` | Branch ref verified | Passed |
-| 2026-12-28 | PR #36 integrated | Merge commit `5bfcb6f8e116bf93a84f8c6c20c0dd98736d0916` on the integration branch; PR #36 retargeted to integration and merged; original head `e4f61099571a81cb7b3837a423df8ae69a742044` preserved on source branch | Existing exact-head workflows for PR #36: Alpha 8 operational checks, simulated-hardware acceptance, Alpha 7.2 branch guard, and Alpha 7.x focused recovery checks all passed | Passed |\n| 2026-12-28 | Remaining PR consolidation | #38, #37, #40, #39 | Pending dependency-aware integration; source PR heads must be rechecked before each merge | Pending |
-| 2026-12-28 | Corrected full CI gate | Integration branch | Full suite not yet run on final integration head | Pending |
+| 2026-12-28 | PR #36 integrated | Merge commit `5bfcb6f8e116bf93a84f8c6c20c0dd98736d0916` on the integration branch; PR #36 retargeted to integration and merged; original head `e4f61099571a81cb7b3837a423df8ae69a742044` preserved on source branch | Existing exact-head workflows for PR #36: Alpha 8 operational checks, simulated-hardware acceptance, Alpha 7.2 branch guard, and Alpha 7.x focused recovery checks all passed | Passed |
+| 2026-12-28 | PR #38 integrated | Merge commit `c8a8fcef6f5beb1db0ddd376fee8095ceb06003d`; stacked PR #38 retargeted to integration after #36; source head `ff6f1162e09471365df75d20b5bb9615a1c87fba` preserved | Focused content test passed; initial Chromium test failed on 360px width (scroll 376px); follow-up CSS fix committed as `60bf7bede0d63eaab3e6b571e24ddd402fa507d1`; rerun pending | Integrated; validation pending |
+| 2026-12-28 | PR #37 integrated | Conflict-resolving two-parent merge `e3c8d51865107180d4d95d9617075a770d57cbd3`; parents `c8a8fcef6f5beb1db0ddd376fee8095ceb06003d` and source head `cbaa68dda9caa8786ddec7f896f38761f69ed0e9`; source branch preserved | Retained #36/#38 site/status/changelog and workflow changes; imported reservation code, migration 0038, tests and docs. Five existing focused workflows had passed on exact source head; combined integration tests pending | Integrated; validation pending |
+| 2026-12-28 | Remaining PR consolidation | #40, #39 | Pending; re-fetch exact source heads before retarget/merge | Pending |
+| 2026-12-28 | Existing full gate diagnosis | PR #40 source run `52176272145` at `4f3f4d39c7f16984fa8564ad58da4eda15c6b040` | 1,136 tests started; one import error in `test_watchdog` because discovery omitted `-t .`; security jobs skipped; not a full pass | Failed; correction pending |
+| 2026-12-28 | Cafe Pi terms browser check | Run `52180249585` at `c8a8fcef6f5beb1db0ddd376fee8095ceb06003d` | Content checks passed; Chromium found horizontal overflow at 360px (scroll width 376px). Terms CSS fix committed at `60bf7bede0d63eaab3e6b571e24ddd402fa507d1`; rerun pending | Failed; fix applied; rerun pending |
+| 2026-12-28 | Corrected full CI gate | Integration milestone | Correct discovery command is `python -m unittest discover -v -s tests -t . -p "test_*.py"`; separate test, dependency-audit and Bandit jobs planned | Pending |
 | 2026-12-28 | Consolidated PR to main | TBD | Not created | Pending |
