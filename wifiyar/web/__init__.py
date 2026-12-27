@@ -2,7 +2,6 @@
 template filters and error handlers, and registers the blueprints."""
 import json, logging, secrets, time, uuid
 from types import SimpleNamespace
-from urllib.parse import urlparse
 from flask import Flask, g, request, jsonify, render_template, session as _unused, abort, make_response
 from markupsafe import Markup
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -11,6 +10,7 @@ from .. import db, security, util, rbac, audit
 from ..config import Config
 from ..routers import AdapterPool
 from ..payments.zarinpal import Zarinpal
+from .helpers import url_netloc
 
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 
@@ -156,7 +156,7 @@ def create_app(overrides=None, adapter_factory=None, gateway=None, env=None):
                 request.method == "POST"
                 and o
                 and o not in cfg.SITE_ORIGINS
-                and urlparse(o).netloc != request.host
+                and url_netloc(o) != request.host
             ):
                 return _json_err(403, "origin_not_allowed", "Origin is not allowed")
         elif request.method in UNSAFE and not _csrf_ok(cfg):
@@ -170,7 +170,7 @@ def create_app(overrides=None, adapter_factory=None, gateway=None, env=None):
         host = request.host
         for h in ("Origin", "Referer"):
             v = request.headers.get(h)
-            if v and urlparse(v).netloc != host:
+            if v and url_netloc(v) != host:
                 return False
         tok = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token") or ""
         return security.csrf_ok(cfg.SECRET_KEY, g.anon, g.staff_token or g.cust_token, tok)

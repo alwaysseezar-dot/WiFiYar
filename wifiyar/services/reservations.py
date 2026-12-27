@@ -40,10 +40,10 @@ def _t(s):
 def resolve_resource(conn, ident, active=True):
     """Resource by numeric id or by its stable code (the website's map pins use codes like 'r1' / 'event')."""
     s = str(ident or "").strip()
-    q = "SELECT * FROM resources WHERE " + ("id=?" if s.isdigit() else "code=?") + (
+    q = "SELECT * FROM resources WHERE " + ("id=?" if s.isdecimal() else "code=?") + (
         " AND active=1 AND walkin_only=0" if active else ""
     )
-    r = conn.execute(q, (int(s) if s.isdigit() else s,)).fetchone()
+    r = conn.execute(q, (int(s) if s.isdecimal() else s,)).fetchone()
     if not r:
         raise ResError("منبع پیدا نشد.")
     return r
@@ -266,10 +266,10 @@ def quote(conn, cfg, ident, start, minutes=None, hours=None, people=1, seat_numb
         people = check_rules(conn, cfg, pol, r, s, minutes, people)
         selected = _normalize_seat_numbers(r, seat_numbers, people, required=(r["code"] == "s7"))
         amount, peak, breakdown = price(conn, cfg, r, s, minutes, people, pol["slot_minutes"])
+        _check_chair_mode(pol, selected)
+        _check_notice(pol, s)
     except (ResError, ValueError, TypeError) as e:
         return {"valid": False, "reason": str(e) if isinstance(e, ResError) else "ورودی نامعتبر است."}
-    _check_chair_mode(pol, selected)
-    _check_notice(pol, s)
     free = is_free(conn, r, s, s + timedelta(minutes=minutes), people, pol["slot_minutes"])
     chairs_free = _seat_selection_free(conn, r, s, s + timedelta(minutes=minutes), selected)
     available = free and chairs_free

@@ -1,5 +1,5 @@
 """Plans and pricing rules are DATA (DB rows) - new packages need no code change."""
-import json
+import json, sqlite3
 from .. import util
 from ..db import tx
 
@@ -98,7 +98,10 @@ def update(conn, pid, d):
         raise PlanError("continuous time mode needs a time limit")
     # Existing orders/grants/tokens carry a snapshot, so editing a plan never rewrites history.
     sets = ",".join(f"{k}=?" for k in v) + ",updated_at=?"
-    conn.execute(f"UPDATE plans SET {sets} WHERE id=?", (*v.values(), util.iso(), pid))
+    try:
+        conn.execute(f"UPDATE plans SET {sets} WHERE id=?", (*v.values(), util.iso(), pid))
+    except sqlite3.IntegrityError:
+        raise PlanError("a value refers to something that does not exist")
 
 def snapshot(plan):
     """The plan fields copied onto an order or credit grant so later plan edits do not change past sales."""
@@ -136,7 +139,10 @@ def create_discount(conn, d):
     """Create a discount (percent up to 100, or a fixed amount) with an optional upper-cased code, plan and
     channel."""
     kind = d.get("kind")
-    value = int(d.get("value", 0))
+    try:
+        value = int(d.get("value", 0))
+    except (TypeError, ValueError):
+        raise PlanError("value must be a whole number")
     if kind not in ("percent", "fixed") or value <= 0 or (kind == "percent" and value > 100):
         raise PlanError("invalid discount")
     code = (d.get("code") or None)

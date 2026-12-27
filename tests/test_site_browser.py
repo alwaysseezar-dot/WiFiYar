@@ -1199,6 +1199,8 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         html = open(
             os.path.join(SITE, "index.html"), encoding="utf-8"
         ).read() + open(os.path.join(SITE, "app.js"), encoding="utf-8").read()
+        # "نمایشی" marks leftover demo text; the "display name" field label of sign-up is the one real use
+        html = html.replace("نام نمایشی", "")
         for bad in ("piCafePrices", "نمایشی", "toggleAdmin", "onclick="):
             self.assertNotIn(bad, html)
 

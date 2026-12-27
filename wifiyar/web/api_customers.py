@@ -1,6 +1,8 @@
 """API routes: customers domain."""
 from .api import bp
 from .api_common import *
+from .api_common import _whole
+from datetime import datetime
 
 @bp.get("/customers")
 @api(perm="customers.view", scope="customers:read")
@@ -148,6 +150,19 @@ def device_block(did):
         )
     return ok({"id": did, "blocked": blocked})
 
+def _expiry(value):
+    """An optional ISO 8601 time with a time zone, in the stored UTC format; None / "" means no expiry."""
+    if value is None or value == "":
+        return None
+    wrong = "expires_at must be a time with a zone, such as 2027-01-31T23:59:59Z"
+    try:
+        d = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if d.tzinfo is None or not 2000 <= d.year <= 9998:
+            raise ValueError(wrong)
+        return util.iso(d)
+    except (AttributeError, ValueError):
+        raise ValueError(wrong)
+
 @bp.post("/api-keys")
 @api(perm="api_keys.manage")
 def keys_create():
@@ -159,18 +174,20 @@ def keys_create():
             "This operation is available only to an unscoped owner or global API key"
         )
     b = body()
-    sc = set(b.get("scopes", []))
+    raw = b.get("scopes", [])
+    sc = set(raw) if isinstance(raw, list) and all(isinstance(x, str) for x in raw) else set()
     if not sc or not sc <= rbac.SCOPES:
         return err(422, "invalid_scopes", f"scopes must be a non-empty subset of {sorted(rbac.SCOPES)}")
+    name = b.get("name", "key")
+    if not isinstance(name, str) or not name.strip():
+        return err(422, "invalid_input", "name must be non-empty text")
+    try:
+        per_minute = _whole("per_minute", b.get("per_minute", 120), 1)
+        expires_at = _expiry(b.get("expires_at"))
+    except ValueError as e:
+        return err(422, "invalid_input", str(e))
     with tx(g.conn):
-        k = security.create_api_key(
-            g.conn,
-            b.get("name", "key")[:60],
-            sc,
-            g.staff["id"],
-            int(b.get("per_minute", 120)),
-            b.get("expires_at")
-        )
+        k = security.create_api_key(g.conn, name.strip()[:60], sc, g.staff["id"], per_minute, expires_at)
         audit.log(
             g.conn,
             "api_key.created",

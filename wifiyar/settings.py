@@ -11,17 +11,27 @@ def _int(lo, hi):
     """Validator factory: an integer between `lo` and `hi`."""
     def f(v):
         """Parse and range-check the value; SettingsError otherwise."""
+        if isinstance(v, bool) or not isinstance(v, (int, float, str)) or (
+            isinstance(v, float) and not v.is_integer()
+        ):
+            raise SettingsError("باید عدد صحیح باشد")
         try:
             v = int(v)
-        except (TypeError, ValueError):
+        except (ValueError, OverflowError):
             raise SettingsError("باید عدد باشد")
         if not lo <= v <= hi:
             raise SettingsError(f"باید بین {lo} و {hi} باشد")
         return v
     return f
 def _bool(v):
-    """1 for true-like text (1, true, yes, on), otherwise 0."""
-    return 1 if str(v).lower() in ("1", "true", "yes", "on") else 0
+    """1 or 0 from a boolean, 0/1 or their usual spellings; anything else is refused, never read as "off"."""
+    if isinstance(v, (bool, int, str)):
+        t = str(v).strip().lower()
+        if t in ("1", "true", "yes", "on"):
+            return 1
+        if t in ("0", "false", "no", "off", ""):
+            return 0
+    raise SettingsError("باید روشن یا خاموش (true / false) باشد")
 def _time(v):
     """Validate an 'HH:MM' time."""
     if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(v)):
@@ -31,8 +41,13 @@ def _time_close(v):
     """The closing time may be 24:00 (the café is open until midnight; a booking may end exactly then)."""
     return "24:00" if str(v) == "24:00" else _time(v)
 def _text(n):
-    """Validator factory: stripped text cut to `n` characters."""
-    return lambda v: str(v).strip()[:n]
+    """Validator factory: stripped text cut to `n` characters; anything but text is refused."""
+    def f(v):
+        """Return the cleaned text; SettingsError for numbers, objects, lists and null."""
+        if not isinstance(v, str):
+            raise SettingsError("باید متن باشد")
+        return v.strip()[:n]
+    return f
 
 # key: (default, validator, public?, group, label)
 SPEC = {

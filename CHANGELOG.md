@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Input hardening (2026-12-27)
+- `GET /public/quote` and `/price-preview`: the minimum-notice and single-chair refusals now answer 200 with `valid=false` and a reason (were 500).
+- `POST /customer/logout` with a cookie session now ends that session and removes the cookie.
+- Unparsable `Origin`/`Referer` are refused (403); unparsable hotspot `link-login-only`/`link-orig` are ignored.
+- JSON API: an object or list in a text field is `422 invalid_input`; null/unknown values in required sale, staff, router, discount and plan fields are 422 instead of 500.
+- API keys: name, scopes, `per_minute` (>= 1) and `expires_at` (ISO 8601 with a zone, stored as UTC) are validated; an old key with an unreadable expiry is refused (401). **Stricter than before.**
+- Settings: wrong types are refused instead of converted (objects, null, fractions, unknown switch words). **Stricter than before.**
+- Public registration: every non-text field, including a numeric phone, is `invalid_input`.
+- Staff forms: unreadable plan / menu-id values show a message; an unreadable tab quantity records nothing (before, that line was silently dropped).
+- Superscript digits no longer pass as ids (`isdecimal`).
+- Tests: `tests/test_input_hardening.py`. Application version unchanged.
+- Two outdated browser tests updated: the portal sign-in field is `username`; the sign-up label «نام نمایشی» is not leftover demo text.
+
 ### Documentation synchronization after PR #33 — merged 2026-12-27
 - PR #34 was a documentation-only squash merge into protected `main`; resulting `main` commit and pre-merge base SHA for PR #35: `f5d3bc945c804d93503e3ec7d75714d0c68bf914`. The code integration itself remains PR #33 merge commit `5f6d07f37aea41363d29b06b33c51a6771513da8`.
 - Updated the current-facing status, readme, Alpha 8 changelog, release index and consolidation execution record to distinguish the PR #33 code merge from the later documentation merge.

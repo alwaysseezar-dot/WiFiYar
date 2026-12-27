@@ -348,8 +348,14 @@ def authenticate_api_key(conn, bearer):
     r = conn.execute("SELECT * FROM api_keys WHERE key_id=? AND revoked_at IS NULL", (key_id,)).fetchone()
     if not r or not hmac.compare_digest(r["secret_hash"], hashlib.sha256(secret.encode()).hexdigest()):
         return None
-    if r["expires_at"] and util.parse(r["expires_at"]) <= util.now():
-        return None
+    if r["expires_at"]:
+        # keys created before expiry was validated may hold unreadable text: such a key is refused, not a
+        # crash
+        try:
+            if util.parse(r["expires_at"]) <= util.now():
+                return None
+        except (ValueError, TypeError):
+            return None
     return r
 
 

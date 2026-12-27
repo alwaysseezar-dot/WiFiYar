@@ -102,6 +102,11 @@ def public_register():
         return err(422, "invalid", "درخواست نامعتبر است.")
     if nat_limited("rg", (10, 3600)):
         return err(429, "rate_limited", "Too many attempts")
+    # a wrongly typed field is refused before anything else: `phone: 0` or `false` must not become "no phone"
+    if any(
+        b.get(k) is not None and not isinstance(b[k], str) for k in ("username", "name", "phone", "password")
+    ):
+        return err(422, "invalid_input", "A field has the wrong type")
     if not b.get("username"):
         return err(422, "invalid_customer", "نام کاربری، نام و رمز عبور لازم است.")
     try:
@@ -156,7 +161,11 @@ def c_logout():
     """Sign this website session out on the server (the site's sign-out button). Other devices stay signed in."""
     if not g.customer:
         return err(403, "forbidden", "customer token required")
-    security.destroy_session(g.conn, request.headers.get("Authorization", "")[7:].strip())
+    if getattr(g, "bearer_customer", False):
+        security.destroy_session(g.conn, request.headers.get("Authorization", "")[7:].strip())
+    else:
+        security.destroy_session(g.conn, g.cust_token)
+        g.cookies.append(("customer", None, 0))
     return ok({"logged_out": True})
 
 @bp.post("/customer/redeem")
@@ -187,8 +196,12 @@ def c_order():
     if not key:
         return err(400, "idempotency_key_required", "Send an Idempotency-Key header")
     try:
+        plan_id = int(body().get("plan_id", 0))
+    except (TypeError, ValueError):
+        return err(422, "invalid_input", "plan_id must be a whole number")
+    try:
         o, _ = orders.create_order(g.conn, wy().cfg, channel="online",
-            plan_id=int(body().get("plan_id", 0)), account_id=g.customer["id"], payment_method="gateway",
+            plan_id=plan_id, account_id=g.customer["id"], payment_method="gateway",
                                    discount_code=body().get("discount_code"), idem_scope=f"acct:{g.customer['id']}", idem_key=key[:64])
         url = pay.start(g.conn, wy().cfg, gw, o, g.customer["phone"])
     except orders.IdempotencyConflict as e:
