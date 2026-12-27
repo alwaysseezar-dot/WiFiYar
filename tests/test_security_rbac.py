@@ -204,7 +204,13 @@ class RBAC(unittest.TestCase):
             self.assertEqual(a.get(p).status_code, 401, p)
         c = self.e.client()
         c.portal_entry()
-        c.post("/portal/register", {"username": "rbac-customer", "name": "N", "phone": "09125550000", "password": "customer-pass-1"})
+        c.post(
+            "/portal/register",
+            {
+                "username": "rbac-customer", "name": "N",
+                "phone": "09125550000", "password": "customer-pass-1"
+            }
+        )
         for p in list(PAGES)[:5]:
             self.assertEqual(c.get(p).status_code, 302, "customer cookie must not open admin")
         r = c.jpost("/api/v1/auth/login", {"username": "u_owner", "password": "bad"})
