@@ -101,14 +101,67 @@
     var p = policy(); if (p.welcome_text) $("welcome").textContent = p.welcome_text; renderContact(p); 
     renderDates();
   }
-  /* contact details come from the panel: settings, "site information" */
+  /* Contact details are optional settings; keep the useful static footer fallbacks when they are blank. */
   function renderContact(p) {
-    var h = [], ig = String(p.site_instagram || "").replace(/^@|[^\w.]/g, ""), map = String(p.site_map_url || "");
-    if (p.site_address) h.push("<span>" + esc(p.site_address) + "</span>");
-    if (p.support_phone) h.push('<a dir="ltr" href="tel:' + esc(String(p.support_phone).replace(/[^\d+]/g, "")) + '">' + esc(p.support_phone) + "</a>");
-    if (ig) h.push('<a href="https://instagram.com/' + ig + '" target="_blank" rel="noopener">اینستاگرام</a>');
-    if (/^https:\/\//.test(map)) h.push('<a href="' + esc(map).replace(/"/g, "&quot;") + '" target="_blank" rel="noopener">مسیریابی</a>');
-    $("contact").innerHTML = h.join("");
+    var contact = $("contact");
+    var address = contact.querySelector("[data-contact-address]");
+    if (address) {
+      var configuredAddress = typeof p.site_address === "string" ? p.site_address.trim() : "";
+      var fallbackAddress = address.getAttribute("data-fallback-address") || "";
+      var addressLabel = document.createElement("b");
+      addressLabel.textContent = "نشانی:";
+      while (address.firstChild) address.removeChild(address.firstChild);
+      address.appendChild(addressLabel);
+      address.appendChild(document.createTextNode(" " + (configuredAddress || fallbackAddress)));
+    }
+
+    function setContactLink(key, href, label, external, direction) {
+      var selector = "[data-contact-" + key + "]";
+      var link = contact.querySelector(selector);
+      if (!href || !label) {
+        if (link) link.parentNode.removeChild(link);
+        return;
+      }
+      if (!link) {
+        link = document.createElement("a");
+        link.setAttribute("data-contact-" + key, "");
+        contact.appendChild(link);
+      }
+      link.href = href;
+      link.textContent = label;
+      if (external) {
+        link.target = "_blank";
+        link.rel = "noopener";
+      } else {
+        link.removeAttribute("target");
+        link.removeAttribute("rel");
+      }
+      if (direction) link.dir = direction;
+      else link.removeAttribute("dir");
+    }
+
+    var phone = typeof p.support_phone === "string" ? p.support_phone.trim() : "";
+    var telephone = phone.replace(/[^\d+]/g, "");
+    setContactLink("phone", telephone ? "tel:" + telephone : "", phone, false, "ltr");
+
+    var instagram = String(p.site_instagram || "").replace(/^@/, "").replace(/[^\w.]/g, "");
+    setContactLink(
+      "instagram",
+      instagram ? "https://instagram.com/" + encodeURIComponent(instagram) : "",
+      instagram ? "اینستاگرام" : "",
+      true
+    );
+
+    var mapHref = "";
+    try {
+      var map = new URL(String(p.site_map_url || ""));
+      if (map.protocol === "https:" && map.hostname && !map.username && !map.password) {
+        mapHref = map.href;
+      }
+    } catch (e) {
+      mapHref = "";
+    }
+    setContactLink("map", mapHref, mapHref ? "مسیریابی" : "", true);
   }
   function renderCards() {
     $("cards").innerHTML = (S.config.resources || []).map(function (s) {
