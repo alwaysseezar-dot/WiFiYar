@@ -167,6 +167,7 @@ class TestBearerSecretsCannotSpendCredit(ResvBase):
         page = response.get_data(as_text=True)
         self.assertNotIn(order["public_id"], page)
         self.assertNotIn("شماره سفارش", page)
+        self.assertIn("نتیجهٔ پرداخت ثبت شد", page)
         self.assertNotIn("اعتبار شما فعال شد", page)
 
     def test_reservation_code_cannot_top_up_a_customer_wallet(self):
