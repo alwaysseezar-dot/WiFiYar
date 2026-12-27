@@ -99,3 +99,8 @@ Related tracking: PR [#39](https://github.com/alwaysseezar-dot/WiFiYar/pull/39) 
 - Changed `wifiyar/security.py` to canonicalize customer and reservation identifiers consistently before both counting and checking failed-login budgets. Staff identifier behavior remains unchanged; no global or shared-IP hard lock was added.
 - Added regression coverage for full-width username variants and alternate Iranian phone spellings for customer and reservation login.
 - **Validation:** pending focused test execution on the resulting commit SHA.
+
+### Current focused validation checkpoint
+- Added `.github/workflows/fixed-zip-focused-regressions.yml` to compile the changed security/test modules and run `tests.test_login_lock` plus the imported `tests.test_input_hardening` suite on pushes to this task branch.
+- Workflow run [52173446713](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52173446713) is currently `in_progress` on exact commit `e36a5d92fc40fda0ef45c7d78ec829709deac219`; setup/dependency installation has not yet finished. No test result is claimed yet.
+- First remediation is committed: `wifiyar/security.py` now canonicalizes customer/reservation throttle identifiers with NFKC + casefold and normalized Iranian phone aliases before both checking and incrementing the pair budget. Regression tests cover full-width username and alternate phone spellings.
