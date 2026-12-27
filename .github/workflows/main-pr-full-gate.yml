@@ -133,9 +133,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - name: Check out exact PR or branch commit
+      - name: Check out protected main as the finding baseline
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
+          persist-credentials: false
+
+      - name: Check out exact candidate commit in a sibling folder
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: candidate
           persist-credentials: false
 
       - name: Set up Python
@@ -146,23 +154,18 @@ jobs:
       - name: Install Bandit
         run: python -m pip install --upgrade pip bandit
 
-      - name: Check out protected main as the finding baseline
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: main
-          path: bandit-main-baseline
-          persist-credentials: false
-
       - name: Generate the protected-main Bandit baseline report
         run: |
           set +e
-          bandit -ll -r bandit-main-baseline/wifiyar --format json --output "$RUNNER_TEMP/bandit-main-baseline.json"
+          bandit -ll -r wifiyar --format json --output "$RUNNER_TEMP/bandit-main-baseline.json"
           result=$?
           set -e
           if [ "$result" -gt 1 ]; then
             exit "$result"
           fi
           test -s "$RUNNER_TEMP/bandit-main-baseline.json"
+          echo "Bandit baseline main SHA: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Fail on new Bandit findings while retaining the main baseline
+        working-directory: candidate
         run: bandit -ll -r wifiyar --baseline "$RUNNER_TEMP/bandit-main-baseline.json"
