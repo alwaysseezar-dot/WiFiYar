@@ -21,7 +21,13 @@ class Base(unittest.TestCase):
         )
         self.w = self.e.client()
         self.w.portal_entry()
-        self.w.post("/portal/register", {"username": "wallet-test-customer", "name": "سارا", "phone": PHONE, "password": "customer-pass-1"})
+        self.w.post(
+            "/portal/register",
+            {
+                "username": "wallet-test-customer", "name": "سارا",
+                "phone": PHONE, "password": "customer-pass-1"
+            }
+        )
         self.aid = self.e.conn.execute("SELECT id FROM accounts WHERE phone=?", (PHONE,)).fetchone()["id"]
         now = util.iso()
         self.latte = self.e.conn.execute(
