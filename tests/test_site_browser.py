@@ -1183,6 +1183,60 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 "UPDATE resources SET name='اتاق ۳ · بالا راست', description='' WHERE code='s4'"
             )
 
+    def test_contact_defaults_survive_blank_and_configured_settings(self):
+        p = self.open(self.tomorrow())
+        fallback = p.inner_text("#contact")
+        self.assertIn("فودکورت برج بلور", fallback)
+        self.assertIn("۱۰:۰۰ تا ۲۲:۳۰", fallback)
+        self.assertEqual(p.locator("[data-contact-phone]").count(), 0)
+        self.assertEqual(p.locator("[data-contact-instagram]").count(), 0)
+        self.assertEqual(p.locator("[data-contact-map]").count(), 0)
+
+        from wifiyar import settings as settings_module
+        settings_module.set_many(
+            self.e.conn,
+            {
+                "site_address": "نشانی آزمایشی کافه",
+                "support_phone": "09125550123",
+                "site_instagram": "@cafe.pi",
+                "site_map_url": "https://maps.example/cafe"
+            },
+            who="browser-test"
+        )
+        p.reload()
+        p.wait_for_function(
+            "document.querySelector('[data-contact-address]').textContent.includes('نشانی آزمایشی کافه')"
+        )
+        configured = p.inner_text("#contact")
+        self.assertIn("نشانی آزمایشی کافه", configured)
+        self.assertNotIn("فودکورت برج بلور", configured)
+        self.assertIn("۱۰:۰۰ تا ۲۲:۳۰", configured)
+        self.assertEqual(
+            p.get_attribute("[data-contact-phone]", "href"), "tel:09125550123"
+        )
+        self.assertEqual(
+            p.get_attribute("[data-contact-instagram]", "href"), "https://instagram.com/cafe.pi"
+        )
+        self.assertEqual(
+            p.get_attribute("[data-contact-map]", "href"), "https://maps.example/cafe"
+        )
+
+        settings_module.set_many(
+            self.e.conn,
+            {"site_address": "", "support_phone": "", "site_instagram": "", "site_map_url": ""},
+            who="browser-test"
+        )
+        p.reload()
+        p.wait_for_function(
+            "document.querySelector('[data-contact-address]').textContent.includes('فودکورت برج بلور')"
+        )
+        restored = p.inner_text("#contact")
+        self.assertIn("فودکورت برج بلور", restored)
+        self.assertIn("۱۰:۰۰ تا ۲۲:۳۰", restored)
+        self.assertEqual(p.locator("[data-contact-phone]").count(), 0)
+        self.assertEqual(p.locator("[data-contact-instagram]").count(), 0)
+        self.assertEqual(p.locator("[data-contact-map]").count(), 0)
+
     def test_unreachable_café_server_shows_a_clear_message_and_no_inline_handlers(self):
         page = self.browser.new_page()
         page.route(
