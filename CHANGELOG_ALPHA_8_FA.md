@@ -2,7 +2,7 @@
 
 **شاخهٔ کاری اصلی:** `alpha_8_operational_reliability_release-2026-12-26`
 **تاریخ شروع:** ۲۰۲۶-۱۲-۲۶
-**وضعیت فعلی (۲۰۲۶-۱۲-۲۷):** قابلیت‌های این batch از طریق PR [#33](https://github.com/alwaysseezar-dot/WiFiYar/pull/33) با روش squash به `main` ادغام شده‌اند؛ SHA فعلی `main` برابر `5f6d07f37aea41363d29b06b33c51a6771513da8` است. این PR شامل Alpha 8، اصلاح نشست رزرو از PR #32، CHR/QEMU از PR #17، راهنمای مخزن و Android Alpha 0.3 به‌صورت selective import بود. ادغام نرم‌افزاری به معنی release، deployment، go-live یا پذیرش فیزیکی نیست.
+**وضعیت فعلی (۲۰۲۶-۱۲-۲۷):** PR #33 قابلیت‌های اصلی Alpha 8 را با SHA `5f6d07f37aea41363d29b06b33c51a6771513da8` وارد `main` کرد. PR #34 فقط مستندات را همگام کرد و SHA فعلی `main` به `f5d3bc945c804d93503e3ec7d75714d0c68bf914` رسید؛ کد اجرایی تغییر نکرد. ادغام‌ها release، deployment، go-live یا پذیرش فیزیکی ایجاد نکردند.
 
 ## به‌روزرسانی وضعیت و پذیرش — پس از merge به main
 
@@ -57,6 +57,14 @@
 - تمرین restore روی دو دیتابیس مستقل در همان runner باقی می‌ماند؛ نه مقصد remote، نه ماشین فیزیکی دوم.
 - workflow اختصاصی `.github/workflows/alpha8-simulated-hardware.yml` این تست‌ها را به gateهای مستقل و قابل‌ردیابی تبدیل می‌کند. workflow عملیاتی Alpha 8 نیز browser/POS و benchmark هفتاد کلاینت را پوشش می‌دهد.
 - این شبیه‌سازها برای اثبات رفتار نرم‌افزار هستند و ادعای سازگاری با firmware واقعی، RF/Wi-Fi، درگاه بیرونی، driver چاپگر یا VPS واقعی ندارند.
+
+## موارد باقی‌مانده در Alpha
+## به‌روزرسانی مستندات و benchmark پس از PR #34
+
+- PR #34 فقط مستندات را به‌روزرسانی کرد و با SHA `f5d3bc945c804d93503e3ec7d75714d0c68bf914` به `main` ادغام شد؛ commit ادغام کد PR #33 همچنان `5f6d07f37aea41363d29b06b33c51a6771513da8` است.
+- روی SHA فعلی `main`، branch guard run `52107080800`، focused self-test/recovery run `52107080801` و تمام پنج job شبیه‌سازی سخت‌افزار در run `52107080792` موفق شدند.
+- Alpha 8 focused regressions run `52107080784` در attempt اول فقط در benchmark هفتاد دستگاه fail شد: p95 تجمیعی ۲٫۵۵ ثانیه (شرط: کمتر از ۲ ثانیه)، entry=۲٫۶۶s، home=۲٫۱۲s و register=۲٫۷۰s؛ 5xx/network error و 429 صفر. سایر stepهای پیش از benchmark موفق بودند.
+- retry همان job، attempt 2 با شناسهٔ `161125354428`، هنگام نگارش در جریان بود. نتیجهٔ آن باید پس از تکمیل به این changelog افزوده شود؛ فعلاً PASS یا fail تکرارپذیر فرض نمی‌شود.
 
 ## موارد باقی‌مانده در Alpha
 - ممیزی گستردهٔ accessibility/RTL شامل screen reader، تباین، تاریخ شمسی و اندازه‌های بیشتر.
