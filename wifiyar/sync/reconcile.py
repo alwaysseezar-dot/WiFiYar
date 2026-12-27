@@ -107,9 +107,21 @@ def book_reservation_usage(conn, router, rra, ru):
         ).fetchone()
         if current is None:
             raise RuntimeError("reservation router account disappeared while booking usage")
-        ds = ru["uptime_s"] - current["last_uptime_s"] if ru["uptime_s"] >= current["last_uptime_s"] else ru["uptime_s"]
-        di = ru["bytes_in"] - current["last_bytes_in"] if ru["bytes_in"] >= current["last_bytes_in"] else ru["bytes_in"]
-        do = ru["bytes_out"] - current["last_bytes_out"] if ru["bytes_out"] >= current["last_bytes_out"] else ru["bytes_out"]
+        ds = (
+            ru["uptime_s"] - current["last_uptime_s"]
+            if ru["uptime_s"] >= current["last_uptime_s"]
+            else ru["uptime_s"]
+        )
+        di = (
+            ru["bytes_in"] - current["last_bytes_in"]
+            if ru["bytes_in"] >= current["last_bytes_in"]
+            else ru["bytes_in"]
+        )
+        do = (
+            ru["bytes_out"] - current["last_bytes_out"]
+            if ru["bytes_out"] >= current["last_bytes_out"]
+            else ru["bytes_out"]
+        )
         res = credits.allocate_usage(
             conn, current["account_id"], router["id"], ds, di, do,
             router["branch_id"], reservation_id=current["reservation_id"]
