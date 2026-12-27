@@ -998,17 +998,28 @@ def callback(gateway):
             "error" if state == "failed" else "success"
         )
         return redirect(url_for("portal.internet_page"), 303)
+    full_customer_session = bool(
+        g.customer and (g.portal or {}).get("via") in PORTAL_ACCOUNT_LOGIN_METHODS
+    )
+    same_user = bool(
+        order is not None and full_customer_session and g.customer["id"] == order["account_id"]
+    )
     if state == "success" and order is not None:
         queue.enqueue_account_sync(g.conn, order["account_id"])
-        if g.customer and g.customer["id"] == order["account_id"] and g.portal.get("mac"):
+        if same_user and g.portal.get("mac"):
             st, res = _do_connect(g.customer)      # payment verified -> activate internet on this device right away
             if st == "ok":
                 return _connected_response(*res)
+    # A reservation or unclassified session must not receive an unrelated customer order reference
+    # or use a payment callback to reconnect through the full account.
+    limited_session = bool(
+        g.customer and (g.portal or {}).get("via") not in PORTAL_ACCOUNT_LOGIN_METHODS
+    )
     return render_template(
         "portal/payment_result.html",
         state=state,
-        order=order,
-        same_user=bool(order is not None and g.customer and g.customer["id"] == order["account_id"])
+        order=None if limited_session else order,
+        same_user=same_user
     )
 
 @bp.get("/portal/order/<public_id>")
