@@ -9,6 +9,7 @@
 - PR #32 روی head اصلاح‌شدهٔ `32246abf49c14e7e5bbb7eea16a4111686d05cfd` آزمون متمرکز و branch guard موفق داشتند. محدودیت مهم باقی است: identity و grant در RouterOS هنوز سطح حساب مشتری را دارند و برای هر رزرو هویت hotspot مجزا ساخته نمی‌شود.
 - workflow مجازی CHR روی commit `e61bf0d7eb7840f09b688a0fac755a43b13c8e06` در Actions run `52100697023` موفق شد؛ job واقعی RouterOS CHR/QEMU TCG و اجرای `tests.chr_integration.test_chr_adapter` PASS شدند و VM در مرحلهٔ cleanup متوقف و حذف شد. این آزمون جایگزین پذیرش فیزیکی hAP ax³ نیست.
 - هیچ‌یک از این ادغام‌ها به `main` نرفته‌اند و نسخه، tag، GitHub Release یا deployment ایجاد نکرده‌اند. سخت‌افزار فیزیکی در برنامهٔ Beta باقی می‌ماند.
+- Android Alpha 0.3 به‌صورت انتخابی از شاخهٔ `android_alpha_0_3_hardening` فقط در مسیر `android/` و workflow مستقل کپی شده است؛ تغییرات قدیمی backend/auth/installer در آن شاخه وارد نشده‌اند. build، lint و unit test اندروید باید روی SHA نهایی candidate بررسی شوند.
 
 
 ## نسخه و شاخه
