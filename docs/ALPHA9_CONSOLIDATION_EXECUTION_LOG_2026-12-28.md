@@ -1,6 +1,6 @@
 # Alpha 9 Consolidation Execution Log
 
-**Status:** In progress — integration branch created; source PRs not yet retargeted or merged.
+**Status:** In progress — PR #36 merged into integration; source branches preserved.
 **Last updated:** 2026-12-28
 
 ## Approved integration boundary
@@ -69,6 +69,6 @@ Previous full-gate run:
 | Date | Step | Commit / PR | Validation | Status |
 |---|---|---|---|---|
 | 2026-12-28 | Created integration branch from verified protected main baseline | `integration/alpha9-consolidation-2026-12-28` at `f40dc4191c7dcb0350deb3a8f1112583f0cc23fc` | Branch ref verified | Passed |
-| 2026-12-28 | PR consolidation | #36, #38, #37, #40, #39 | Not started | Pending |
+| 2026-12-28 | PR #36 integrated | Merge commit `5bfcb6f8e116bf93a84f8c6c20c0dd98736d0916` on the integration branch; PR #36 retargeted to integration and merged; original head `e4f61099571a81cb7b3837a423df8ae69a742044` preserved on source branch | Existing exact-head workflows for PR #36: Alpha 8 operational checks, simulated-hardware acceptance, Alpha 7.2 branch guard, and Alpha 7.x focused recovery checks all passed | Passed |\n| 2026-12-28 | Remaining PR consolidation | #38, #37, #40, #39 | Pending dependency-aware integration; source PR heads must be rechecked before each merge | Pending |
 | 2026-12-28 | Corrected full CI gate | Integration branch | Full suite not yet run on final integration head | Pending |
 | 2026-12-28 | Consolidated PR to main | TBD | Not created | Pending |
