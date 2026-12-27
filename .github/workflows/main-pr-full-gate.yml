@@ -1,4 +1,4 @@
-name: Main pull-request full gate
+name: WiFiYar Main PR full gate
 
 on:
   pull_request:
@@ -12,20 +12,14 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: wifiyar-main-pr-full-gate-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 jobs:
   full-pr-gate:
-    name: Full backend, browser and security gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
     env:
       WIFIYAR_BROWSER_ARTIFACTS: ${{ runner.temp }}/wifiyar-full-browser-evidence
       PYTHONUNBUFFERED: "1"
     steps:
-      - name: Check out exact PR or main commit
+      - name: Check out exact PR or branch commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -37,58 +31,54 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-lock.txt
 
-      - name: Install locked runtime and test dependencies
+      - name: Install locked runtime and browser test dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements-lock.txt
           python -m pip install "playwright==1.66.1"
 
-      - name: Install Chromium and system browser dependencies
+      - name: Install Chromium and browser system dependencies
         run: python -m playwright install --with-deps chromium
 
       - name: Compile the complete Python project
         run: python -m compileall -q wifiyar tests tools
 
-      - name: Check all public site JavaScript
+      - name: Check public website JavaScript syntax
         run: |
           for file in site/pi-cafe-reservation/*.js; do
             node --check "$file"
           done
 
-      - name: Run the complete Python, API, database and Chromium browser suite
+      - name: Run the complete Python and Chromium browser test suite
         run: python -m unittest discover -v -s tests -p "test_*.py"
+
+      - name: Install security scanners
+        run: python -m pip install pip-audit bandit
+
+      - name: Audit locked dependencies
+        run: pip-audit -r requirements-lock.txt
+
+      - name: Scan application code with Bandit
+        run: bandit -ll -r wifiyar
 
       - name: Upload full-suite browser screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: wifiyar-main-full-browser-evidence-${{ github.sha }}
+          name: wifiyar-full-browser-evidence-${{ github.sha }}
           path: ${{ runner.temp }}/wifiyar-full-browser-evidence/
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Install dependency and code security scanners
-        if: success()
-        run: python -m pip install pip-audit bandit
-
-      - name: Audit locked Python dependencies
-        if: success()
-        run: pip-audit -r requirements-lock.txt
-
-      - name: Scan application code for security issues
-        if: success()
-        run: bandit -ll -r wifiyar
-
-      - name: Record exact required-gate scope
+      - name: Record gate scope and exact commit
         if: always()
         run: |
           {
             echo "### Main full PR gate"
             echo "- Tested commit: ${GITHUB_SHA}"
-            echo "- Trigger: ${GITHUB_EVENT_NAME}"
-            echo "- No branch-level or path-level skip filters are configured."
-            echo "- Python 3.12: compileall and complete unittest discovery, including Chromium browser tests."
-            echo "- Static JavaScript syntax, pip-audit and Bandit security scans are included."
-            echo "- Android remains covered by its dedicated Android workflow; optional CHR/virtual hardware remains separate."
-            echo "- A green result here is software CI evidence only, not physical hardware or production acceptance."
+            echo "- Event: ${GITHUB_EVENT_NAME}"
+            echo "- No path filters are configured."
+            echo "- Full Python unittest discovery, Chromium browser tests, compileall, Node syntax, pip-audit and Bandit are included."
+            echo "- Android and optional CHR/virtual-hardware validation remain separate."
+            echo "- Software CI is not physical hardware or production acceptance."
           } >> "$GITHUB_STEP_SUMMARY"
