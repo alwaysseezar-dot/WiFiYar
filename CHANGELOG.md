@@ -9,7 +9,7 @@
 ### Browser test expectation cleanup (2026-12-28)
 - Kept the portal browser test aligned with the actual sign-in form's `username` field.
 - Reworked the site browser source check to allow exactly one legitimate sign-up label (`نام نمایشی`) while still scanning the remaining source for accidental demo text; it no longer strips that phrase globally before testing.
-- Added both specifically corrected Chromium browser tests to the fixed-ZIP focused Actions workflow. Browser-test result is pending; no browser pass is claimed yet.
+- Added both specifically corrected Chromium browser tests to the fixed-ZIP focused Actions workflow. Run [52173910772](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52173910772) passed both browser tests on commit `9a888e03a3f4ac386b9002e1e736235e49335300`; it also passed the 12 login-throttling tests and 17 imported input-hardening tests. A non-fatal existing `ResourceWarning` for an unclosed socket remains visible in the log. This is focused validation, not a full-suite result.
 
 ### Input hardening (2026-12-27)
 - `GET /public/quote` and `/price-preview`: the minimum-notice and single-chair refusals now answer 200 with `valid=false` and a reason (were 500).
