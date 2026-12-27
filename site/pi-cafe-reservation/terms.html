@@ -9,7 +9,15 @@
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="luxe.css">
   <style>
-    .terms-shell{width:min(920px,100%);margin:0 auto;padding:24px 18px 56px}
+    *,*::before,*::after{box-sizing:border-box}
+    body{margin:0}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:13px max(4vw,18px);background:#1c190d;border-bottom:1px solid #6b5426}
+    .brand{display:inline-flex;align-items:center;gap:8px;font-size:21px;font-weight:800;color:#e3b552}
+    .brand small{display:block;font-size:11px;color:#b8ad94;font-weight:500;line-height:1.2}
+    .brand .mark{width:52px;height:auto}
+    nav{display:flex;align-items:center;gap:20px;flex-wrap:wrap;font-size:13px;color:#b8ad94}
+    .top nav a{white-space:nowrap;display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:99px}
+    .terms-shell{width:min(920px,100%);min-width:0;margin:0 auto;padding:24px 18px 56px}
     .terms-card{background:linear-gradient(155deg,#211a0f,#15110b);border:1px solid #e4b45855;border-radius:22px;padding:clamp(18px,4vw,36px);box-shadow:0 24px 60px -28px #000}
     .terms-card h1{font-size:clamp(28px,5vw,46px);line-height:1.55;color:#f8e2a6;margin:0 0 8px}
     .terms-card h2{font-size:clamp(20px,3vw,27px);color:#f4d28a;margin:30px 0 8px}
@@ -22,7 +30,7 @@
     .terms-placeholder{color:#ffd27b;background:#3a2a12;border:1px dashed #c9974e;border-radius:4px;padding:0 4px;overflow-wrap:anywhere}
     .terms-card a,.terms-footer a{color:#f8d98b;text-decoration:underline;text-underline-offset:3px}
     .terms-footer{display:flex;justify-content:center;align-items:center;gap:12px 24px;flex-wrap:wrap;text-align:center;padding:24px 12px;color:#c6b995;font-size:12px}
-    @media(max-width:600px){.terms-shell{padding:16px 12px 40px}.terms-card{padding:16px 14px;border-radius:16px}.terms-card p,.terms-card li{font-size:14px}.terms-footer{align-items:flex-start}}
+    @media(max-width:850px){.top{gap:12px;flex-wrap:wrap}.top nav{order:3;width:100%;justify-content:center;gap:16px}}\n    @media(max-width:600px){.top{padding:10px 12px}.brand{font-size:17px}.brand small{display:none}.brand .mark{width:42px}.top nav{gap:8px 13px;font-size:10px}.terms-shell{padding:16px 12px 40px}.terms-card{padding:16px 14px;border-radius:16px}.terms-card p,.terms-card li{font-size:14px}.terms-footer{align-items:flex-start}}
   </style>
 </head>
 <body>
