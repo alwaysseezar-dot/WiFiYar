@@ -1,7 +1,5 @@
 # WiFiYar consolidated integration execution log
 
-# WiFiYar consolidated integration execution log
-
 **Date:** 2026-12-27  
 **Repository:** `alwaysseezar-dot/WiFiYar`  
 **Integration branch:** `alpha_8_consolidated_integration_2026-12-27`  
@@ -19,13 +17,6 @@
 - GitHub rejected the merge-commit method (HTTP 405: merge commits not allowed) and the rebase method (HTTP 405: branch cannot be rebased). The successful operation was a **squash merge**.
 - GitHub confirmed PR #33 merged and closed, with code-integration SHA `5f6d07f37aea41363d29b06b33c51a6771513da8`. Immediately after PR #33, `main` pointed to that SHA and remained protected with `Alpha 7.2 branch guard` as a required check.
 - PR #34 then squash-merged the documentation-only follow-up to protected `main`, producing `f5d3bc945c804d93503e3ec7d75714d0c68bf914`. This did not change application code or version metadata.
-- The integration branch and original source branches remain present; no branch was deleted, reset, or force-pushed.
-
-## Merge execution and method
-
-- The PR was confirmed open, non-draft, and `mergeable_state=clean`; the expected PR head SHA was pinned to `2ab488f084bf27230952a88f360d0bc568161141`.
-- GitHub rejected the merge-commit method (HTTP 405: merge commits not allowed) and the rebase method (HTTP 405: branch cannot be rebased). The successful operation was a **squash merge**.
-- GitHub confirmed PR #33 merged and closed, with code-integration SHA `5f6d07f37aea41363d29b06b33c51a6771513da8`. Immediately after PR #33, `main` pointed to that SHA and remained protected with `Alpha 7.2 branch guard` as a required check.
 - The integration branch and original source branches remain present; no branch was deleted, reset, or force-pushed.
 
 ## Included changes
