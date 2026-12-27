@@ -72,7 +72,10 @@ class TestCafePiPublicContent(unittest.TestCase):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         for template in ("order.html", "order_status.html"):
             with self.subTest(template=template):
-                with open(os.path.join(root, "wifiyar", "web", "templates", "portal", template), encoding="utf-8") as handle:
+                portal_template = os.path.join(
+                    root, "wifiyar", "web", "templates", "portal", template
+                )
+                with open(portal_template, encoding="utf-8") as handle:
                     self.assertIn("terms.html", handle.read())
 
     def test_home_pages_include_visit_details_and_closing_time(self):
