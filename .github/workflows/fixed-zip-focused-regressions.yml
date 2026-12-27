@@ -58,6 +58,10 @@ jobs:
       - name: Run floor branch-routing regressions
         run: python -m unittest -v tests.test_floor
 
+      - name: Run project style and structural checks
+        run: python -m unittest -v tests.test_code_style
+
+
 
       - name: Install Chromium browser test dependency
         run: |
