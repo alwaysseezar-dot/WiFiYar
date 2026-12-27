@@ -219,7 +219,7 @@ This register is a tracking record of the supplied review, not a complete securi
 5. Obtain owner decisions for R-09 and R-10 before changing prices or operating windows.
 6. Reconcile R-13 without rewriting historical CI or silently changing the intentional application version identifier.
 
-## Owner decisions still required
+## Owner decisions recorded (2026-12-28)
 
 The owner decisions for **R-02, R-03, R-05, R-08, R-09, R-10 and R-12** were recorded on 2026-12-28 in the relevant finding sections above. No further owner choice is currently needed for these items. They remain open until the required code, migration (where applicable), configuration and focused validation are complete.
 
@@ -230,4 +230,4 @@ Add a dated entry below for every finding changed. Include the branch/PR, exact 
 | Date | Finding | Decision/change | Branch / PR / commit | Focused validation | State |
 |---|---|---|---|---|---|
 | 2026-12-28 | R-01–R-13 | Register created from the owner-provided review; no product fixes made. | `docs/open_issues_register_2026_12_28` / PR #39 | Documentation content review only; product tests not run. | Tracking file added; findings remain open. |
-| 2026-12-28 | R-02, R-03, R-05, R-08, R-09, R-10, R-12 | Owner policies recorded: no phone verification; reuse existing spot picker; English/Latin credentials; Iran-only numbers; flexible but equal pricing; online orders offset by 30 minutes; clerk checks guest reservations while guest access remains reservation-scoped. | `docs/open_issues_register_2026_12_28` / PR #39 (decision documentation commit recorded in following entry) | Documentation-only review; no product tests run and no product behavior changed. | Owner decisions recorded; implementation remains open. |
+| 2026-12-28 | R-02, R-03, R-05, R-08, R-09, R-10, R-12 | Owner policies recorded: no phone verification; reuse existing spot picker; English/Latin credentials; Iran-only numbers; flexible but equal pricing; online orders offset by 30 minutes; clerk checks guest reservations while guest access remains reservation-scoped. | `docs/open_issues_register_2026_12_28` / PR #39 / commit `5e8b1ce395c87dd42b4224ad426ce97cd3ce4319` | Documentation-only review; no product tests run and no product behavior changed. | Owner decisions recorded; implementation remains open. |
