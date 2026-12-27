@@ -1278,6 +1278,29 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p.click("#closeBtn")
         self.assertEqual(p.evaluate("document.activeElement.id"), "sumGo")
 
+    def test_public_terms_page_is_reachable_and_responsive(self):
+        p = self.page
+        p.goto(self.origin + "/index.html")
+        p.locator('header.top nav a[href="terms.html"]').click()
+        p.wait_for_url(self.origin + "/terms.html")
+        self.assertIn("قوانین خرید، لغو و بازپرداخت کافه پای", p.locator("h1").inner_text())
+        self.assertIn("۷ روز کاری حق انصراف", p.locator("main").inner_text())
+        self.assertIn("[نام و نام خانوادگی]", p.locator("main").inner_text())
+        self.assertEqual(p.locator(".skip-link").get_attribute("href"), "#main-content")
+        for label, width in (("mobile-360", 360), ("desktop-1440", 1440)):
+            p.set_viewport_size({"width": width, "height": 900})
+            metrics = self.capture_visual(p, f"site-terms-{label}.png")
+            self.assertLessEqual(
+                metrics["scroll_width"],
+                metrics["client_width"] + 1,
+                f"terms page must not overflow horizontally at {width}px: {metrics}"
+            )
+        p.goto(self.api_base + "/order")
+        terms_link = p.locator('a[href="' + self.origin + '/terms.html"]')
+        terms_link.click()
+        p.wait_for_url(self.origin + "/terms.html")
+        self.assertIn("قوانین خرید، لغو و بازپرداخت کافه پای", p.locator("h1").inner_text())
+
     def test_public_layout_stays_within_phone_tablet_and_desktop_widths(self):
         p = self.open(self.tomorrow())
         for width in (320, 375, 768, 1024, 1440):
