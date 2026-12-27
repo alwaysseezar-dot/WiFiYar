@@ -63,7 +63,7 @@ Target commit: `5f6d07f37aea41363d29b06b33c51a6771513da8`.
 - **PASS:** Infrastructure fault models / backup recovery, Chromium label printing simulation, Zarinpal v4 HTTP gateway simulator, and RouterOS API / hotspot simulator — jobs in run [52105914461](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52105914461). All five jobs in that run completed successfully.
 - Android Alpha unit tests/lint/debug APK assembly passed on the exact PR head in run `52102271823`; a separate post-merge Android run was not identified in this check snapshot.
 
-## Deliberately excluded / preserved## Post-PR #34 checks on the documentation-only main commit
+## Post-PR #34 checks on the documentation-only main commit
 
 Target commit: `f5d3bc945c804d93503e3ec7d75714d0c68bf914` (PR #34; no application-code changes).
 
@@ -75,6 +75,10 @@ Target commit: `f5d3bc945c804d93503e3ec7d75714d0c68bf914` (PR #34; no applicatio
 - The benchmark used a GitHub-hosted Ubuntu 24.04 runner and local Gunicorn, not the target VPS. Preserve both attempts; neither proves production VPS capacity.
 
 ## Deliberately excluded / preserved
+
+- No physical hAP ax³/RouterOS, Wi-Fi or real-phone captive-portal acceptance was claimed; these remain Beta work.
+- No target VPS, live payment-provider callback, physical printer mechanics, or remote/offsite restore was exercised; these remain Beta acceptance.
+- Historical source and integration branches remain preserved; none was deleted, reset, or force-pushed.
 
 ## Final hand-off status
 
