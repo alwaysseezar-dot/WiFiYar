@@ -4,17 +4,17 @@
 
 ## وضعیت ادغام، شاخه و پذیرش
 
-- PR [#33](https://github.com/alwaysseezar-dot/WiFiYar/pull/33) در ۲۰۲۶-۱۲-۲۷ با روش **squash merge** ادغام کد شد؛ SHA ادغام `5f6d07f37aea41363d29b06b33c51a6771513da8` است. PR #34 به‌روزرسانی مستندات را با SHA فعلی `main` برابر `f5d3bc945c804d93503e3ec7d75714d0c68bf914` ادغام کرد. head بررسی‌شدهٔ PR #33 پیش از merge برابر `2ab488f084bf27230952a88f360d0bc568161141` بود.
+- PR [#33](https://github.com/alwaysseezar-dot/WiFiYar/pull/33) در ۲۰۲۶-۱۲-۲۷ با روش **squash merge** ادغام کد شد؛ SHA ادغام `5f6d07f37aea41363d29b06b33c51a6771513da8` است. PR #34 به‌روزرسانی مستندات را ادغام کرد؛ SHA حاصل از PR #34 و پایهٔ PR #35 برابر `f5d3bc945c804d93503e3ec7d75714d0c68bf914` بود. head بررسی‌شدهٔ PR #33 پیش از merge برابر `2ab488f084bf27230952a88f360d0bc568161141` بود.
 - PR #33 شامل Alpha 8 operational/POS (از PR #19)، محدودسازی نشست رزرو (PR #32)، زیرساخت مجازی CHR/QEMU (PR #17)، راهنمای مخزن (PR #16) و Android Alpha 0.3 به‌صورت selective import از PR #14 بود. backend/auth/installer قدیمی Android وارد نشد.
 
 ## پس‌آزمون CI پس از PR #34 — commit فعلی main
 
-- PR #34 یک PR مستنداتی بود؛ commit فعلی `main` برابر `f5d3bc945c804d93503e3ec7d75714d0c68bf914` است. کد اجرایی نسبت به ادغام PR #33 تغییر نکرد.
+- PR #34 یک PR مستنداتی بود؛ commit مبنای PR #35 برابر `f5d3bc945c804d93503e3ec7d75714d0c68bf914` است. کد اجرایی نسبت به ادغام PR #33 تغییر نکرد.
 - **PASS:** branch guard run `52107080800`; focused self-test/recovery run `52107080801`; هر پنج job شبیه‌سازی سخت‌افزار (RouterOS، Zarinpal، infrastructure/backup، Chromium label print و ثبت مرز پذیرش) در run `52107080792`.
 - **FAIL — attempt 1:** Alpha 8 focused regressions run `52107080784`, job `161121237486`. The 70-client shared-IP benchmark reported aggregate p95 `2.55s` (required <`2.00s`), with zero 5xx/network errors and zero 429s.
-- **PASS — attempt 2:** the same failed job was rerun separately, job `161125354428`, in workflow run [`52107080784`](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52107080784), on the same exact `main` SHA `f5d3bc945c804d93503e3ec7d75714d0c68bf914`. Aggregate p95 improved to `1.40s` (PASS, threshold <`2.00s`); entry `0.68s`, home `0.91s`, register `1.66s`, account `0.73s`, connect `0.49s`, net_state `0.26s`, site_config `0.55s`, site_day `0.20s`. All endpoints had zero 5xx/network errors and zero 429s.
+- **PASS — attempt 2:** the same failed job was rerun separately, job `161125354428`, in workflow run [`52107080784`](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52107080784), on the same exact pre-merge base-main SHA `f5d3bc945c804d93503e3ec7d75714d0c68bf914` used by PR #35. Aggregate p95 improved to `1.40s` (PASS, threshold <`2.00s`); entry `0.68s`, home `0.91s`, register `1.66s`, account `0.73s`, connect `0.49s`, net_state `0.26s`, site_config `0.55s`, site_day `0.20s`. All endpoints had zero 5xx/network errors and zero 429s.
 - The retry makes the current workflow attempt 2 successful. Preserve the attempt-1 failure as historical evidence; this is a GitHub-hosted runner benchmark against local Gunicorn, not a target-VPS performance measurement.
-- runهای `52105914420` تا `52105914461` روی commit پیشین `5f6d07f...` شواهد موفق همان commit هستند و نباید جایگزین نتیجهٔ SHA فعلی شوند.
+- runهای `52105914420` تا `52105914461` روی commit پیشین `5f6d07f...` شواهد موفق همان commit هستند و نباید جایگزین نتیجهٔ commit مبنای PR #35 شوند.
 - هر ۹ check run روی head دقیق PR #33 موفق شدند. workflowهای اصلی: Alpha 8 operational run `52102271877`، simulated-hardware acceptance run `52102271837`، focused self-test/recovery run `52102271805`، Android Alpha run `52102271823` و branch guard run `52102271821`.
 - post-merge CI روی SHA دقیق `5f6d07f...`: Alpha 8 focused regressions run `52105914420`، focused self-test/recovery run `52105914424`، branch guard run `52105914438`، و هر پنج job در run `52105914461` (RouterOS API/hotspot، Zarinpal، infrastructure/backup recovery، Chromium label print و ثبت مرز پذیرش) همگی PASS شدند.
 - شاخهٔ `alpha_8_consolidated_integration_2026-12-27` و شاخه‌های تاریخی/منبع حفظ شده‌اند. هیچ branch reset یا force-push نشده است.
