@@ -145,6 +145,9 @@ class TestBearerSecretsCannotSpendCredit(ResvBase):
         response = self.w.post("/portal/wallet/pay-tab", {}, page="/portal/account")
         self.assertEqual(response.status_code, 403, "unclassified legacy sessions must re-authenticate")
         self.assertEqual(self.bal(), 200000, "refused until the customer signs in with the password again")
+        home = self.w.get("/portal/")
+        self.assertEqual(home.status_code, 200)
+        self.assertIn('action="/portal/login"', home.get_data(as_text=True), "legacy session is rotated to a safe sign-in page")
     def test_reservation_code_cannot_top_up_a_customer_wallet(self):
         c = self.by_code()
         r = c.post("/portal/wallet/topup", {"amount": "100000"}, page="/portal/account")
