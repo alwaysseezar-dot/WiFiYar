@@ -252,7 +252,7 @@ def home():
         guest_pending=guest_svc.pending_for_device(g.conn, mac, _guest_keys())
     )
 
-def _login_ok(acc, kind_label, extra=None):
+def _login_ok(acc, kind_label, extra=None, ttl=None):
     """Finish sign-in with a fresh session; reservation sessions carry only their explicit booking scope."""
     cfg = wy().cfg
     data = dict(g.portal or {})
@@ -261,7 +261,13 @@ def _login_ok(acc, kind_label, extra=None):
     data["via"] = kind_label
     if extra:
         data.update(extra)
-    set_session("customer", acc["id"], cfg.CUSTOMER_SESSION_DAYS * 86400, data, replace_token=g.cust_token)
+    set_session(
+        "customer",
+        acc["id"],
+        ttl if ttl is not None else cfg.CUSTOMER_SESSION_DAYS * 86400,
+        data,
+        replace_token=g.cust_token
+    )
     g.customer = acc
     g.portal = data
     audit.log(
@@ -287,7 +293,8 @@ def reservation_login():
     if blocked:
         abort(429)
     code = util.ascii_digits(request.form.get("code", "")).strip()[:40]
-    row = g.conn.execute("""SELECT a.*,r.id AS reservation_id,r.public_id AS reservation_public_id
+    row = g.conn.execute("""SELECT a.*,r.id AS reservation_id,r.public_id AS reservation_public_id,
+                                   r.ends_at AS reservation_ends_at
                             FROM reservations r JOIN accounts a ON a.id=r.account_id
                             WHERE r.public_id=? AND a.phone=? AND a.status='active'
                             AND r.status IN ('confirmed','checked_in') AND r.ends_at>?""",
@@ -305,10 +312,13 @@ def reservation_login():
             )
         flash("شماره یا کد رزرو درست نیست، یا رزرو هنوز قطعی نشده/تمام شده است.", "error")
         return redirect(url_for("portal.home"))
+    reservation_ttl = max(
+        1, int((util.parse(row["reservation_ends_at"]) - util.now()).total_seconds())
+    )
     _login_ok(row, "reservation", {
         "reservation_id": row["reservation_id"],
         "reservation_public_id": row["reservation_public_id"]
-    })
+    }, ttl=reservation_ttl)
     reservation = _reservation_for_session()
     if not reservation:
         abort(403)
