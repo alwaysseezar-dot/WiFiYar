@@ -216,7 +216,7 @@ class RBAC(unittest.TestCase):
         r = c.jpost("/api/v1/auth/login", {"username": "u_owner", "password": "bad"})
         self.assertEqual(r.status_code, 401)
         tok = c.jpost(
-            "/api/v1/customer/login", {"phone": "09125550000", "password": "customer-pass-1"}
+            "/api/v1/customer/login", {"username": "rbac-customer", "password": "customer-pass-1"}
         ).get_json()["data"]["access_token"]
         b = self.e.client()
         for p in (
