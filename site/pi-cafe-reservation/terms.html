@@ -32,7 +32,7 @@
   <nav aria-label="ناوبری اصلی">
     <a href="index.html">صفحهٔ اصلی و رزرو</a>
     <a href="about.html">درباره ما</a>
-    <a href="/order">منو و سفارش</a>
+    <a id="termsOrderLink" href="/order">منو و سفارش</a>
   </nav>
 </header>
 <main class="terms-shell" id="main-content" tabindex="-1">
@@ -110,5 +110,20 @@
   <a href="about.html">دربارهٔ کافه پای</a>
   © کافه پای | فضای اشتراکی · π Cafe Shared Space
 </footer>
+<script src="config.js"></script>
+<script>
+(function(){
+  var link=document.getElementById("termsOrderLink");
+  var target="local-preview/menu-preview.html";
+  if(window.location.protocol!=="file:"){
+    target="/order";
+    try{
+      var base=window.CAFE_CONFIG&&window.CAFE_CONFIG.API_BASE;
+      if(base)target=new URL(base,window.location.href).origin+"/order";
+    }catch(_){}
+  }
+  if(link)link.href=target;
+})();
+</script>
 </body>
 </html>
