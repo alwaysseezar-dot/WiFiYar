@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Login throttling canonicalization
+- Customer and reservation login throttle keys now use the same NFKC/casefold username normalization and Iranian phone normalization as account lookup, preventing equivalent Unicode or phone spellings from splitting the pair-scoped failed-login budget.
+- Added focused regression tests for full-width username variants and alternate Iranian phone spellings. No global or shared-IP hard lock was introduced.
+
 ### Input hardening (2026-12-27)
 - `GET /public/quote` and `/price-preview`: the minimum-notice and single-chair refusals now answer 200 with `valid=false` and a reason (were 500).
 - `POST /customer/logout` with a cookie session now ends that session and removes the cookie.
