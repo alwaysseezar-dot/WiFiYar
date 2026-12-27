@@ -84,3 +84,18 @@ Related tracking: PR [#39](https://github.com/alwaysseezar-dot/WiFiYar/pull/39) 
 - **Application fixes:** Not yet started.
 - **Tests/CI:** Not run on this branch.
 - **Main, source ZIP branch and open PRs #36–#39:** Not modified.
+
+## Remediation progress — 2026-12-28
+
+### ZIP import completed
+- GitHub Actions run [52173168587](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52173168587) completed successfully on workflow commit `4caa01c67c8b821112633589beec18708872e1b4`.
+- Import commit: `e8f2a132be89d8b5e31c6d4205ce54764d073df3`.
+- Archive Git blob SHA-1: `d983f02fafb9d4ad66b63cc323a6ea0257abce2a`; SHA-256: `e18ff51be7a9471b263d0900f1e05f5f0d70a8ee197bd0c2d1d0abdd9cffb3f4`.
+- ZIP integrity/path checks passed. 604 entries / 552 files; 22 changed/new files imported; 530 unchanged files matched byte-for-byte. The ZIP was removed from this working branch only. The original source branch still preserves it.
+- First workflow attempt failed only at the Git ref update endpoint after archive validation; corrected to `PATCH /git/refs/heads/{branch}`. No files were committed by the failed attempt.
+
+### First code remediation — login throttle canonicalization
+- Finding: login throttle keys were built from raw lowercased identifiers, while customer account lookup applies NFKC/casefold to usernames and phone normalization to legacy phone aliases. Equivalent spellings could therefore evade the per-IP/identifier pair budget.
+- Changed `wifiyar/security.py` to canonicalize customer and reservation identifiers consistently before both counting and checking failed-login budgets. Staff identifier behavior remains unchanged; no global or shared-IP hard lock was added.
+- Added regression coverage for full-width username variants and alternate Iranian phone spellings for customer and reservation login.
+- **Validation:** pending focused test execution on the resulting commit SHA.
