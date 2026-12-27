@@ -2,7 +2,7 @@
 
 ## وضعیت ادغام یکپارچه‌سازی Alpha 8 و Android
 - PR #33 در ۲۰۲۶-۱۲-۲۷ با روش squash ادغام کد را با SHA `5f6d07f37aea41363d29b06b33c51a6771513da8` انجام داد. PR #34 یک follow-up مستنداتی بود که با squash ادغام شد؛ SHA فعلی و canonical `main`: `f5d3bc945c804d93503e3ec7d75714d0c68bf914`.
-- head دقیق PR #33 پیش از merge برابر `2ab488f084bf27230952a88f360d0bc568161141` بود و هر ۹ check run روی همان SHA موفق شدند. روی commit PR #33 یعنی `5f6d07f...` post-merge CI کامل موفق شد. اما روی commit فعلی پس از PR #34، branch guard، self-test/recovery و پنج job شبیه‌سازی سخت‌افزار PASS شدند؛ benchmark هفتاد دستگاه در اجرای اول fail شد و retry هدفمند آن در زمان ثبت هنوز در جریان بود. جزئیات در execution log است.
+- head دقیق PR #33 پیش از merge برابر `2ab488f084bf27230952a88f360d0bc568161141` بود و هر ۹ check run روی همان SHA موفق شدند. روی commit PR #33 یعنی `5f6d07f...` post-merge CI کامل موفق شد. روی commit فعلی پس از PR #34 نیز branch guard، self-test/recovery، پنج job شبیه‌سازی سخت‌افزار و Alpha 8 focused regressions در attempt 2 همگی PASS شدند. benchmark attempt 1 با p95=۲٫۵۵s fail و retry attempt 2 با p95=۱٫۴۰s pass شد؛ جزئیات در execution log آمده است.
 
 ## baseline و وضعیت فعلی در main
 - **شناسهٔ برنامه:** همچنان `alpha-7.2.0` است؛ ادغام PR #33 نسخهٔ شماره‌گذاری‌شده یا tag جدید ایجاد نکرد.
