@@ -82,7 +82,10 @@ class TestFloor(unittest.TestCase):
         order = db.execute("SELECT * FROM food_orders").fetchone()
         self.assertIsNotNone(order)
         self.assertEqual(order["branch_id"], branch2)
-        self.assertEqual(db.execute("SELECT branch_id FROM seat_sessions WHERE id=?", (session["id"],)).fetchone()[0], branch2)
+        session_branch = db.execute(
+            "SELECT branch_id FROM seat_sessions WHERE id=?", (session["id"],)
+        ).fetchone()[0]
+        self.assertEqual(session_branch, branch2)
         self.assertEqual(
             db.execute("SELECT COUNT(*) FROM seat_orders WHERE order_id=?", (order["id"],)).fetchone()[0],
             1
