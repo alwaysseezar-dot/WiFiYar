@@ -128,7 +128,7 @@ Related tracking: PR [#39](https://github.com/alwaysseezar-dot/WiFiYar/pull/39) 
 - The third stale test, `tests/test_v5_9_28.py::test_a_wrong_type_answer_is_422_with_a_code`, previously only checked the error code when status happened to be 422. It now requires both HTTP 422 and `invalid_input` for the deliberately wrong-typed registration payload.
 - Fixed unclosed source-file reads in the site browser test using context managers; site and portal test server teardown now calls `server_close()` after `shutdown()` to release listening sockets.
 - Added `tests.test_v5_9_28` to the focused branch workflow and its compile step.
-- **Validation pending:** run [52174839697](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174839697), exact workflow commit `6bd97af65cebd926e542114e4361997f2926e8e8`, is in progress. Do not count as a pass until GitHub reports completion and the logs are inspected.
+- **Validation passed:** run [52174839697](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174839697), exact tested commit `6bd97af65cebd926e542114e4361997f2926e8e8`: compilation; `tests.test_login_lock` (12); `tests.test_input_hardening` (17); `tests.test_v5_9_28` (17, including the strict 422 assertion); `tests.test_floor` (21); `tests.test_code_style` (7); and 4 Chromium browser tests all passed. Browser source file and server socket warnings no longer appeared. Screenshot artifact [18002775195](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174839697/artifacts/18002775195) uploaded. This remains focused validation, not a full-suite result.
 
 ### R-12 investigation — residual guest-to-account association, scope guard verified
 - `accounts.upsert_external()` returns an existing account when a guest-supplied phone matches an account phone, without proving phone ownership. The guest reservation is consequently stored against that existing account. This association behavior remains present and is not marked fixed.
@@ -152,3 +152,10 @@ Related tracking: PR [#39](https://github.com/alwaysseezar-dot/WiFiYar/pull/39) 
 - Open PR #37 overlaps reservation portal code and reservation-internet tests.
 - Open stacked PR #38 (based on PR #36) overlaps the public-site index and browser tests.
 - These PRs have not been modified. This remediation branch remains based on the supplied ZIP branch, which in turn was based on the existing main baseline. Before merging, reconcile those overlapping changes against the intended integration order; do not reset or silently rebase another workstream. PR #39 is the independent issue-register documentation PR and remains untouched.
+
+### Current focused validation gate — final result on 2026-12-28
+- Latest run [52174839697](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174839697), exact test commit `6bd97af65cebd926e542114e4361997f2926e8e8`, completed successfully.
+- Results: compile step passed; login 12/12; imported input hardening 17/17; legacy input-contract suite 17/17; floor suite 21/21; project style/structural checks 7/7; selected Chromium browser tests 4/4. The full log contains no ResourceWarning after the file/server cleanup.
+- Screenshot artifact [18002775195](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174839697/artifacts/18002775195), SHA-256 `98f6afa623a2b130bd1b1a73c499e5b1ae8fe152532c20352e92a824d708eb79`, uploaded successfully.
+- This is a focused milestone run, not the complete project test suite; the unfiltered main PR gate has been added separately and will execute against a future PR to `main`.
+
