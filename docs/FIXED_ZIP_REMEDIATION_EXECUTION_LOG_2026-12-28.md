@@ -145,7 +145,7 @@ Related tracking: PR [#39](https://github.com/alwaysseezar-dot/WiFiYar/pull/39) 
 ### R-12 — reservation identity-boundary review
 - Inspection confirms `accounts.upsert_external()` associates a guest reservation with an existing account solely by phone; it does not verify control of that phone. That residual account-linking policy remains unresolved.
 - The downstream exposure is intentionally narrowed: reservation-code login carries `via="reservation"` and binds the portal session to one reservation id/public id. `/portal/account` renders only `reservation_access.html`, not the registered-account page. In `wifiyar/web/auth.py`, every `@api(customer=True)` route rejects a reservation-scoped session with HTTP 403 `reservation_scope`; `spend_ok()` does not permit wallet spending for a reservation-code login.
-- Added regression `tests/test_reservation_internet.py::test_guest_phone_matching_an_account_stays_reservation_scoped` (test commit `f9ff2b00b6a2dbd6d18861dc8f462471f1049652`) to lock the observed limitation. It demonstrates the reservation is attached to the existing account but the portal/API session remains limited. The test is now included in the focused workflow path and test command. Run [52175378348](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52175378348), exact commit `9d98c435745b07afe7a883925571053d575cdeda`, is in progress; validation pending.
+- Added regression `tests/test_reservation_internet.py::test_guest_phone_matching_an_account_stays_reservation_scoped` (test commit `f9ff2b00b6a2dbd6d18861dc8f462471f1049652`) to lock the observed limitation. It demonstrates the reservation is attached to the existing account but the portal/API session remains limited. The test is included in the focused workflow path and test command. Run [52175378348](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52175378348) passed on exact commit `9d98c435745b07afe7a883925571053d575cdeda`; the full reservation-internet suite passed 12 tests, including the new case.
 
 ### Parallel PR overlap — integration coordination required
 - Open PR #36 overlaps this branch in public-site JavaScript/HTML and browser tests.
@@ -158,4 +158,11 @@ Related tracking: PR [#39](https://github.com/alwaysseezar-dot/WiFiYar/pull/39) 
 - Results: compile step passed; login 12/12; imported input hardening 17/17; legacy input-contract suite 17/17; floor suite 21/21; project style/structural checks 7/7; selected Chromium browser tests 4/4. The full log contains no ResourceWarning after the file/server cleanup.
 - Screenshot artifact [18002775195](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174839697/artifacts/18002775195), SHA-256 `98f6afa623a2b130bd1b1a73c499e5b1ae8fe152532c20352e92a824d708eb79`, uploaded successfully.
 - This is a focused milestone run, not the complete project test suite; the unfiltered main PR gate has been added separately and will execute against a future PR to `main`.
+
+
+### Latest focused validation — R-12 guard also passed
+- Run [52175378348](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52175378348), tested SHA `9d98c435745b07afe7a883925571053d575cdeda`, completed successfully.
+- Results: login throttling 12/12; input hardening 17/17; legacy input contract 17/17; floor 21/21; reservation internet 12/12 (including the new R-12 isolation case); style 7/7; selected Chromium browser tests 4/4. Python compilation also passed. No ResourceWarnings appeared.
+- Screenshot artifact [18001882316](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52175378348/artifacts/18001882316) uploaded successfully; SHA-256 `e17f1767a269b802b0909a48e26f10a9d827d57eb856174adc8bf500b49e67a6`.
+- **Total: 90 focused tests passed**, plus compilation. This is a focused milestone, not complete repository-wide CI.
 
