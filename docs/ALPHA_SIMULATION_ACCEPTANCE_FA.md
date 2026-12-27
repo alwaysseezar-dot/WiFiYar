@@ -31,6 +31,7 @@ python -m unittest -v \
   tests.test_selftest_alpha7 \
   tests.test_selftest_vps \
   tests.test_waiting_connect \
+  tests.test_guest_internet \
   tests.test_e2e_journeys.TestCashierTokenJourney \
   tests.test_e2e_journeys.TestLimits \
   tests.test_e2e_journeys.TestRouterResilience
@@ -41,6 +42,7 @@ python -m unittest -v \
 ```bash
 python -m unittest -v \
   tests.test_payment_hardening \
+  tests.test_edge_case_regressions \
   tests.test_payment_verify_codes \
   tests.test_live_payment_reuse \
   tests.test_reservation_payment \
@@ -68,10 +70,22 @@ python -m pip install -r requirements-lock.txt
 python -m pip install playwright==1.66.1
 python -m playwright install --with-deps chromium
 python -m unittest -v \
-  tests.test_portal_browser.TestPortalPagesInBrowser.test_label_page_prints_itself_only_when_asked
+  tests.test_portal_browser.TestPortalPagesInBrowser.test_label_page_prints_itself_only_when_asked \
+  tests.test_portal_browser.TestPortalPagesInBrowser.test_portal_and_staff_shells_have_accessible_landmarks_and_labels \
+  tests.test_site_browser.TestSiteInBrowser.test_skip_link_jalali_group_and_booking_dialog_keyboard_focus \
+  tests.test_site_browser.TestSiteInBrowser.test_public_layout_stays_within_phone_tablet_and_desktop_widths
+
+python -m unittest -v tests.test_accessibility_audit
 ```
 
 همین گروه‌ها در workflow اختصاصی `.github/workflows/alpha8-simulated-hardware.yml` به‌صورت jobهای مستقل اجرا می‌شوند. Workflow عملیاتی Alpha 8 نیز تست‌های responsive، POS، screenshot و benchmark هفتاد کلاینت را اجرا می‌کند.
+
+## دسترس‌پذیری و اسکن credentialهای تاریخی
+
+- ممیزی ایستای RTL/ARIA/label/contrast: \`tests.test_accessibility_audit\`.
+- سناریوهای keyboard/focus و عرض‌های سایت/پورتال در Chromium: تست‌های تازهٔ \`tests.test_site_browser\` و \`tests.test_portal_browser\`.
+- اسکن ZIPهای قابل‌دسترسی در Git history: \`python tools/audit_historical_archives.py --strict\`. این job به checkout کامل Git history نیاز دارد و فقط مسیر archive/member و نوع finding را گزارش می‌کند؛ مقدار secret چاپ نمی‌شود.
+- محافظ production: \`SECRET_KEY\` با پیشوند \`dev-\` رد می‌شود. هیچ‌یک از این تست‌ها جایگزین rotation کلیدهای فعال یا آزمون واقعی screen reader نیست.
 
 ## معیار عبور Alpha
 

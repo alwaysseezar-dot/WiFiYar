@@ -31,12 +31,12 @@
 
 ## ۵. وضعیت follow-upها و تصمیم دامنهٔ Alpha/Beta پس از batch آلفا ۸
 
-- **OTP پیامکی:** هنوز باز است؛ انتخاب سرویس‌دهنده، هزینه، قرارداد و credential نیازمند تصمیم مالک است.
+- **OTP پیامکی مشتری:** برای ورود فعلی username/password اجباری نیست و از دامنهٔ Alpha جاری خارج شد؛ TOTP کارکنان جداگانه برای نقش‌های حساس حفظ می‌شود. تأیید مالکیت شماره یا بازیابی خودخدمت در آینده یک قابلیت اختیاری و مستقل است و به سرویس‌دهنده/هزینه/credential نیاز دارد.
 - **تست ۷۰ دستگاه از یک IP:** benchmark تاریخی Alpha 8 روی یک SHA، ابتدا p95 تجمیعی ۲٫۲۹ ثانیه و سپس در retry همان SHA برابر ۰٫۶۷ ثانیه داشت؛ در هر دو اجرا 5xx/network error و 429 صفر بود. اجرای پس از PR #34 روی commit مستنداتی `f5d3bc945c804d93503e3ec7d75714d0c68bf914` (run `52107080784`) در attempt 1 با p95 تجمیعی ۲٫۵۵ ثانیه FAIL و در attempt 2/job `161125354428` با p95=۱٫۴۰ ثانیه PASS شد؛ همهٔ endpointها در attempt 2 بدون 5xx/network error و 429 بودند. این benchmark روی GitHub-hosted runner و Gunicorn محلی است، نه VPS عملیاتی.
 - **هشدار Worker و ابزار صندوقدار:** هشدار outage، میان‌برهای F2/F3 و صدای opt-in ورود/خروج در Alpha 8 پیاده و به‌صورت هدفمند آزموده شدند.
 - **helperهای تکراری:** `gateway_origin`، `cafe_timezone` و `branch_scope` در Alpha 8 متمرکز شدند؛ `_clean` و `_int` به علت تفاوت semantics عمداً یکی نشدند. قبل از ادغام هر helper باید equivalence رفتاری تست شود.
 - **تمرین restore:** restore بین دو دیتابیس مستقل روی runner و بررسی safety backup/audit/tampering، gate شبیه‌سازی Alpha است؛ restore از مقصد remote و ماشین دوم به برنامهٔ Beta منتقل شده است.
-- **دسترس‌پذیری و RTL:** بررسی ۳۲۰/۳۶۰/۱۴۴۰ پیکسل بخشی از کار است؛ screen reader، contrast، keyboard و تاریخ شمسی هنوز ممیزی کامل نشده‌اند.
+- **دسترس‌پذیری و RTL:** شاخهٔ پیگیری Alpha 9، skip link/landmark/label/live region، keyboard dialog و focus، Jalali group، token contrast و تست عرض‌های ۳۲۰/۳۷۵/۷۶۸/۱۰۲۴/۱۴۴۰ را اضافه کرده است؛ CI و آزمون واقعی NVDA/VoiceOver/TalkBack هنوز باید تأیید شوند. جزئیات در `docs/ALPHA_9_ACCESSIBILITY_AUDIT_FA.md`.
 
 تجهیزات فیزیکی برای تکمیل Alpha لازم نیستند؛ شبیه‌سازهای RouterOS، Zarinpal، مرورگر/چاپ و زیرساخت کنترل‌شده، gate نرم‌افزار Alpha را تشکیل می‌دهند. RouterOS/Wi-Fi واقعی، VPS، درگاه بیرونی، چاپگر، ISP و backup remote در برنامهٔ Beta قرار دارند. وضعیت فعلی merge و شواهد CI در `docs/CONSOLIDATION_EXECUTION_LOG_2026-12-27.md` و `STATUS_ALPHA_8_FA.md` ثبت شده است؛ PR #19 صرفاً شاخهٔ مبدأ تاریخی Alpha 8 بود و یکپارچه‌سازی نهایی از طریق PR #33 انجام شد.
 

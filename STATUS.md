@@ -1,5 +1,18 @@
 # وضعیت WiFiYar — Alpha 7.2.0
 
+## پیگیری‌های Alpha 9 — شاخهٔ کاری مستقل (۲۰۲۶-۱۲-۲۷)
+
+- شاخهٔ کاری \`alpha_9_accessibility_rbac_edgecases_2026_12_27\` از \`main\` در SHA پایهٔ \`f40dc4191c7dcb0350deb3a8f1112583f0cc23fc\` ساخته شده است؛ این تغییرات هنوز در \`main\` نیستند.
+- دسترس‌پذیری سایت رزرو، پورتال و ورود مدیریت (skip link، landmark، label، live region، modal keyboard/focus و Jalali group)، محافظ contrast و آزمون‌های مرورگری/ایستا به شاخه افزوده شده‌اند؛ اجرای CI روی SHA جدید هنوز در انتظار است.
+- ماتریس دقیق مجوزهای roleها با آزمون مستقل قفل می‌شود؛ هیچ permission grant تغییر نکرده است. تأیید نهایی امتیازهای حساس cashier/support در \`docs/ALPHA_9_ROLE_PERMISSION_REVIEW_FA.md\` لازم است.
+- برای جداسازی کامل هویت hotspot در هر رزرو، طراحی schema/principal/grant/session/reconciliation تهیه شده است؛ پیاده‌سازی data-plane هنوز باز است.
+- محافظ production برای رد \`SECRET_KEY\` با پیشوند توسعه‌ای \`dev-\` و اسکنر redacted برای ZIPهای تاریخچه افزوده شده‌اند؛ نتیجهٔ اسکن full history و rotation/revoke credentialهای فعال هنوز تأیید نشده است.
+- محتوای وب‌سایت (عکس واقعی، تلفن عمومی، قوانین نهایی) منتظر ورودی مالک است؛ فهرست دقیق در \`docs/ALPHA_9_WEBSITE_OWNER_INPUTS_FA.md\`.
+- SMS OTP اجباری برای ورود مشتری در نسخهٔ فعلی لازم نیست؛ ورود username/password باقی می‌ماند. مالکیت شماره/بازیابی خودخدمت در آینده می‌تواند با تأیید تلفن جداگانه اضافه شود. TOTP کارکنان مستقل باقی می‌ماند.
+- هیچ تغییری روی production secret، merge، release یا deployment انجام نشده است؛ نسخهٔ برنامه \`alpha-7.2.0\` باقی است.
+
+گزارش ریزفایل‌ها، آزمون‌ها و وضعیت CI: \`docs/ALPHA_9_REMEDIATION_EXECUTION_LOG_2026-12-27.md\`.
+
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۷
 
 ## ادغام یکپارچه‌سازی Alpha 8 و Android به `main`

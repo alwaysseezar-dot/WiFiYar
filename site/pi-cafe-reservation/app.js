@@ -8,6 +8,66 @@
   var STATUS = { pending: "در انتظار تأیید کافه", confirmed: "قطعی شد", rejected: "رد شد", cancelled: "لغو شد", checked_in: "حاضر", completed: "انجام شد", no_show: "عدم حضور" };
   var S = { config: null, date: null, day: null, sel: null, selectedSeats: [], quote: null, quoteSeq: 0, token: lsGet("piCafeToken"), customer: lsJson("piCafeCustomer"), idem: null, busy: false, wallet: undefined, gen: 0, dev: null };
 
+  function focusableDialogNodes(dialog) {
+    return Array.prototype.slice.call(dialog.querySelectorAll(
+      'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
+    )).filter(function (node) {
+      return !node.hidden && node.getAttribute("aria-hidden") !== "true" && node.getClientRects().length > 0;
+    });
+  }
+  var dialogFocusReturn = {};
+  function showAccessibleDialog(id, focusSelector) {
+    var dialog = $(id);
+    dialogFocusReturn[id] = document.activeElement;
+    dialog.style.display = "block";
+    var target = focusSelector ? dialog.querySelector(focusSelector) : null;
+    if (!target || target.disabled || target.hidden) target = focusableDialogNodes(dialog)[0];
+    if (target) target.focus();
+  }
+  function hideAccessibleDialog(id) {
+    var dialog = $(id);
+    if (!dialog || window.getComputedStyle(dialog).display === "none") return;
+    dialog.style.display = "none";
+    var prior = dialogFocusReturn[id];
+    delete dialogFocusReturn[id];
+    if (prior && prior.isConnected && typeof prior.focus === "function") prior.focus();
+  }
+  function activeAccessibleDialog() {
+    var sheet = $("sheet");
+    if (sheet) return sheet;
+    var ids = ["modal", "acctModal"];
+    for (var i = 0; i < ids.length; i++) {
+      var dialog = $(ids[i]);
+      if (dialog && window.getComputedStyle(dialog).display !== "none") return dialog;
+    }
+    return null;
+  }
+  function trapAccessibleDialogKeyboard(e) {
+    var dialog = activeAccessibleDialog();
+    if (!dialog) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (dialog.id === "sheet") closeSheet();
+      else hideAccessibleDialog(dialog.id);
+      return;
+    }
+    if (e.key !== "Tab") return;
+    var nodes = focusableDialogNodes(dialog);
+    if (!nodes.length) {
+      e.preventDefault();
+      dialog.focus();
+      return;
+    }
+    var first = nodes[0], last = nodes[nodes.length - 1];
+    if (e.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } }
   function lsJson(k) { try { return JSON.parse(lsGet(k) || "null"); } catch (e) { return null; } }
@@ -74,7 +134,7 @@
       return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, code: j.error ? j.error.code : null, data: j.data, error: j.error ? j.error.message : (r.ok ? null : "خطای ارتباط با سرور") }; });
     }, function () { return { ok: false, status: 0, error: "ارتباط با سرور کافه برقرار نشد. اینترنت خود را بررسی کنید و دوباره تلاش کنید." }; });
   }
-  function banner(id, msg, cls) { var b = $(id); b.hidden = !msg; b.className = "banner" + (cls ? " " + cls : ""); b.textContent = msg || ""; }
+  function banner(id, msg, cls) { var b = $(id); b.hidden = !msg; b.className = "banner" + (cls ? " " + cls : ""); b.setAttribute("role", cls === "warn" ? "alert" : "status"); b.setAttribute("aria-live", cls === "warn" ? "assertive" : "polite"); b.setAttribute("aria-atomic", "true"); b.textContent = msg || ""; }
   function fmtDate(iso) { try { return new Date(iso).toLocaleString("fa-IR", { timeZone: S.config ? S.config.timezone : "Asia/Tehran", dateStyle: "medium", timeStyle: "short" }); } catch (e) { return iso; } }
   function fmtTime(iso) { try { return new Date(iso).toLocaleTimeString("fa-IR", { timeZone: S.config ? S.config.timezone : "Asia/Tehran", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
   function dur(min) { if (min >= 1440 && min % 1440 === 0) return fa(min / 1440) + " روز"; if (min >= 60 && min % 60 === 0) return fa(min / 60) + " ساعت"; return fa(min) + " دقیقه"; }
@@ -123,7 +183,7 @@
     var n = Math.min(policy().max_days_ahead || 14, 21), t = todayCafe(), html = "";
     if (!S.date) S.date = t;
     for (var i = 0; i <= n; i++) {
-      var d = addDays(t, i); html += '<button type="button" class="dchip' + (d === S.date ? " on" : "") + (i === 0 ? " today" : "") + '" data-date="' + d + '" role="option"><small>' + esc(persianDay(d, { weekday: "short" })) + "</small><b>" + esc(persianDay(d, { day: "numeric" })) + "</b><small>" + esc(persianDay(d, { month: "short" })) + "</small></button>";
+      var d = addDays(t, i); html += '<button type="button" class="dchip' + (d === S.date ? " on" : "") + (i === 0 ? " today" : "") + '" data-date="' + d + '" aria-pressed="' + (d === S.date ? "true" : "false") + '"><small>' + esc(persianDay(d, { weekday: "short" })) + "</small><b>" + esc(persianDay(d, { day: "numeric" })) + "</b><small>" + esc(persianDay(d, { month: "short" })) + "</small></button>";
     }
     $("dates").innerHTML = html; $("otherDate").min = t; $("otherDate").max = addDays(t, policy().max_days_ahead || 30); $("otherDate").value = S.date;
   }
@@ -194,21 +254,21 @@
   function hhmm(r, i) { return r.slots[i].local; }
   function openSheet(code, start) {
     var r = resOf(code); if (!r) return;
-    K = { code: code, start: start == null ? null : start, len: policy().min_slots || 2, step: 1, seats: [] };
+    K = { code: code, start: start == null ? null : start, len: policy().min_slots || 2, step: 1, seats: [], returnFocus: document.activeElement };
     drawSheet();
   }
-  function closeSheet() { K = null; var el = $("sheet"); if (el) el.remove(); }
+  function closeSheet() { var prior = K && K.returnFocus; K = null; var el = $("sheet"); if (el) el.remove(); if (prior && prior.isConnected && typeof prior.focus === "function") prior.focus(); }
   function chairFree(n) {
     var c = (resOf("s7").chairs || []).find(function (x) { return Number(x.number) === n; });
     if (!c) return false;
     for (var i = K.start; i < K.start + K.len; i++) if (c.slots[i] !== "free") return false;
     return true;
   }
-  function drawSheet() {
+  function drawSheet(focusSelector) {
     var r = resOf(K.code), min = policy().min_slots || 2, max = Math.floor((policy().max_hours || 8) * 60 / S.day.slot_minutes);
     var chairsOn = K.code === "s7" && S.day.chair_booking !== false, h = "";
     if (K.start != null && !rangeOk(r, K.start, K.start + K.len - 1)) K.start = null;
-    var el = $("sheet"); if (!el) { el = document.createElement("div"); el.id = "sheet"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); document.body.appendChild(el); }
+    var el = $("sheet"); if (!el) { el = document.createElement("div"); el.id = "sheet"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "sheetTitle"); document.body.appendChild(el); }
     if (K.step === 1) {
       var lens = ""; for (var n = min; n <= max; n++) lens += '<option value="' + n + '"' + (n === K.len ? " selected" : "") + '>' + fa(n * S.day.slot_minutes / 60) + ' ساعت</option>';
       var times = r.slots.map(function (x, i) { return rangeOk(r, i, i + K.len - 1) ? '<button type="button" data-t="' + i + '" class="' + (i === K.start ? "on" : "") + '">' + x.local.replace(/\d/g, function (d) { return fa(d); }) + '</button>' : ""; }).join("");
@@ -220,7 +280,15 @@
     }
     var label = K.step === 1 && K.code === "s7" ? (chairsOn ? "انتخاب صندلی" : "رزرو کل میز") : "ادامه";
     var ok = K.start != null && (K.step === 1 || K.seats.length);
-    el.innerHTML = '<div class="box"><header><b>' + esc(r.name) + '</b><button type="button" data-x aria-label="بستن">✕</button></header>' + h + '<footer>' + (K.step === 2 ? '<button type="button" data-back class="alt">بازگشت</button>' : "") + '<button type="button" data-next' + (ok ? "" : " disabled") + '>' + label + '</button></footer></div>';
+    el.innerHTML = '<div class="box"><header><b id="sheetTitle">' + esc(r.name) + '</b><button type="button" data-x aria-label="بستن">✕</button></header>' + h + '<footer>' + (K.step === 2 ? '<button type="button" data-back class="alt">بازگشت</button>' : "") + '<button type="button" data-next' + (ok ? "" : " disabled") + '>' + label + '</button></footer></div>';
+    var focusTarget = focusSelector ? el.querySelector(focusSelector) : null;
+    if (!focusTarget || focusTarget.disabled) {
+      focusTarget = K.step === 1
+        ? (K.start != null ? el.querySelector('[data-t="' + K.start + '"]') : el.querySelector("#sheetLen"))
+        : el.querySelector(".chairs button:not([disabled])");
+    }
+    if (!focusTarget || focusTarget.disabled) focusTarget = el.querySelector("[data-x]");
+    if (focusTarget) focusTarget.focus();
   }
   function finishSheet() {
     var k = K; closeSheet();
@@ -233,17 +301,18 @@
     var b = e.target.closest("button"); if (e.target === el) return closeSheet(); if (!b || b.disabled) return;
     var all = [1,2,3,4,5,6,7,8,9,10,11,12,13];
     if (b.hasAttribute("data-x")) return closeSheet();
-    if (b.hasAttribute("data-back")) { K.step = 1; K.seats = []; }
-    else if (b.dataset.t) K.start = +b.dataset.t;
-    else if (b.dataset.c) { var at = K.seats.indexOf(+b.dataset.c); if (at >= 0) K.seats.splice(at, 1); else K.seats.push(+b.dataset.c); }
+    var focusSelector = null;
+    if (b.hasAttribute("data-back")) { K.step = 1; K.seats = []; focusSelector = "#sheetLen"; }
+    else if (b.dataset.t) { K.start = +b.dataset.t; focusSelector = '[data-t="' + b.dataset.t + '"]'; }
+    else if (b.dataset.c) { var at = K.seats.indexOf(+b.dataset.c); if (at >= 0) K.seats.splice(at, 1); else K.seats.push(+b.dataset.c); focusSelector = '[data-c="' + b.dataset.c + '"]'; }
     else if (b.hasAttribute("data-whole")) { K.seats = all; return finishSheet(); }
     else if (b.hasAttribute("data-next")) {
       if (K.code === "s7" && K.step === 1 && S.day.chair_booking !== false) K.step = 2;
       else { if (K.code === "s7" && K.step === 1) K.seats = all; return finishSheet(); }
     }
-    drawSheet();
+    drawSheet(focusSelector);
   });
-  document.addEventListener("change", function (e) { if (K && e.target.id === "sheetLen") { K.len = +e.target.value; drawSheet(); } });
+  document.addEventListener("change", function (e) { if (K && e.target.id === "sheetLen") { K.len = +e.target.value; drawSheet("#sheetLen"); } });
   function selInfo() {
     if (!S.sel || !S.day) return null; var r = resOf(S.sel.code); if (!r) return null; var a = r.slots[S.sel.start], b = r.slots[S.sel.end], step = S.day.slot_minutes, minutes = (S.sel.end - S.sel.start + 1) * step, endMin = (+b.local.slice(0, 2)) * 60 + (+b.local.slice(3)) + step;
     var sum = 0; for (var i = S.sel.start; i <= S.sel.end; i++) sum += r.slots[i].price;
@@ -276,7 +345,7 @@
     if (i.r.code === "s7") note = "صندلی‌های انتخاب‌شده: " + S.selectedSeats.map(fa).join("، ") + " (" + fa(S.selectedSeats.length) + " نفر). " + note;
     if (i.r.needs_approval) note += " این فضا پس از پرداخت هم باید توسط کافه تأیید شود (در صورت رد، پول برگردانده می‌شود).";
     $("payNote").textContent = note + " " + rulesText(); $("submitBtn").textContent = pm && pm.mode === 2 ? "پرداخت و رزرو" : "ثبت رزرو"; $("toast").style.display = "none"; $("website").value = "";
-    S.idem = newIdem(); $("modal").style.display = "block"; if (S.token && S.wallet === undefined) loadWallet(); syncPayHow(); requestQuote(true);
+    S.idem = newIdem(); showAccessibleDialog("modal", "#customer"); if (S.token && S.wallet === undefined) loadWallet(); syncPayHow(); requestQuote(true);
   }
   function syncPayHow() {
     var box = $("payHowBox"); if (!box) return; var pm = payMode(), w = S.wallet, q = S.quote, show = !!(S.token && w && w.enabled && pm && pm.mode === 2);
@@ -284,7 +353,7 @@
     $("walBal").textContent = money(w.balance); var enough = !!(q && q.valid && w.balance >= q.amount); $("payWallet").disabled = !enough;
     if (!enough && $("payWallet").checked) $("payOnline").checked = true; $("walHint").textContent = enough ? "" : (q && q.valid ? "اعتبار کافی نیست؛ می‌توانید آنلاین پرداخت کنید یا اول اعتبار را شارژ کنید." : "");
   }
-  function closeModal() { S.gen++; $("modal").style.display = "none"; }
+  function closeModal() { S.gen++; hideAccessibleDialog("modal"); }
   function mineLoad() { return lsJson("piCafeMine") || []; }
   function mineAdd(x) { var l = mineLoad().filter(function (y) { return y.id !== x.id; }); l.unshift(x); lsSet("piCafeMine", JSON.stringify(l.slice(0, 20))); }
   var pendingRecoveryBusy = false;
@@ -767,11 +836,11 @@
   $("closeBtn").addEventListener("click", closeModal); $("modal").addEventListener("click", function (e) { if (e.target === $("modal")) closeModal(); });
   $("people").addEventListener("change", function () { requestQuote(true); });
   $("bookingForm").addEventListener("submit", submitBooking);
-  $("accountBtn").addEventListener("click", function () { if (S.customer) signOut(); else { $("acctToast").style.display = "none"; $("acctModal").style.display = "block"; } });
-  $("acctClose").addEventListener("click", function () { $("acctModal").style.display = "none"; }); $("tabLogin").addEventListener("click", function () { setAcctMode("login"); }); $("tabReg").addEventListener("click", function () { setAcctMode("register"); });
+  $("accountBtn").addEventListener("click", function () { if (S.customer) signOut(); else { $("acctToast").style.display = "none"; showAccessibleDialog("acctModal", "#aUsername"); } });
+  $("acctClose").addEventListener("click", function () { hideAccessibleDialog("acctModal"); }); $("tabLogin").addEventListener("click", function () { setAcctMode("login"); }); $("tabReg").addEventListener("click", function () { setAcctMode("register"); });
   $("acctForm").addEventListener("submit", submitAccount);
   $("trackForm").addEventListener("submit", function (e) { e.preventDefault(); trackOne($("trackCode").value.trim(), $("trackPhone").value.trim(), $("trackResult")); });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") { closeModal(); $("acctModal").style.display = "none"; } });
+  document.addEventListener("keydown", trapAccessibleDialogKeyboard);
 
   loadConfig().then(function (ok) {
     if (!ok) return;

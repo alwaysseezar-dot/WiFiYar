@@ -22,6 +22,19 @@
 - شاخه‌های منبع Android و `zip-dump` حفظ شده‌اند. Android Alpha 0.3 به‌صورت انتخابی زیر `android/` در PR #33 وارد `main` شده است؛ backend/auth/installer قدیمی Android وارد نشده‌اند. PR #33 batch عملیاتی Alpha 8 را نیز با squash به `main` منتقل کرد.
 - هیچ tag، GitHub Release یا deployment ایجاد نشده است. ادغام به `main` به معنی production-ready یا پذیرش VPS و سخت‌افزار واقعی نیست؛ وضعیت آزمون‌ها و محدودیت‌ها در `STATUS.md` ثبت می‌شود.
 
+## پیگیری‌های Alpha 9 — کار در شاخهٔ مستقل (۲۰۲۶-۱۲-۲۷)
+
+شاخهٔ کاری \`alpha_9_accessibility_rbac_edgecases_2026_12_27\` از \`main\` با مبنای \`f40dc4191c7dcb0350deb3a8f1112583f0cc23fc\` ساخته شده است. این کار هنوز merge نشده و شناسهٔ برنامه عمداً \`alpha-7.2.0\` باقی می‌ماند.
+
+- **دسترس‌پذیری/RTL:** کد landmarks، keyboard dialog، live regions، labelها، گروه تاریخ شمسی و contrast guard اضافه شده؛ تست‌های ایستا و Playwright در workflow گنجانده شده‌اند. بررسی دستی screen reader هنوز gate جداست.
+- **نقش‌ها:** permission matrix دقیق با regression lock می‌شود؛ grants تغییر نکرده‌اند تا مالک مجوزهای حساس cashier/support را تأیید کند.
+- **سناریوهای edge:** workflow شبیه‌سازی guest internet، RouterOS و waiting/reconnect، پرداخت نامعلوم و reconciliation، failure/recovery، backup/restore و چاپ browser را اجرا می‌کند.
+- **هویت رزرو:** محدودیت account-scoped در سند طراحی Alpha 9 ثبت شده؛ پیاده‌سازی به migration و تغییر هماهنگ credits/network/reconciliation نیاز دارد.
+- **credential history:** production ردکردن \`dev-\` key و اسکن redacted کل ZIPهای Git history به CI اضافه شده؛ rotation فعال محیط production هنوز نیازمند اپراتور مجاز است.
+- **محتوای سایت:** عکس، تلفن و متن قوانین فقط پس از دریافت و تأیید مالک افزوده می‌شوند.
+
+جزئیات: \`docs/ALPHA_9_REMEDIATION_EXECUTION_LOG_2026-12-27.md\` و اسناد زیر \`docs/ALPHA_9_*\`.
+
 ## وضعیت تحویل شاخهٔ ChatGPT — 2026-12-19
 
 - شاخهٔ `alpha-2.6-chatgpt` از آخرین commit شاخهٔ `alpha-2.5-chatgpt` ساخته شده است.
