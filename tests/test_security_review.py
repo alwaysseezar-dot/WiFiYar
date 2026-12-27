@@ -147,7 +147,9 @@ class TestBearerSecretsCannotSpendCredit(ResvBase):
         self.assertEqual(self.bal(), 200000, "refused until the customer signs in with the password again")
         home = self.w.get("/portal/")
         self.assertEqual(home.status_code, 200)
-        self.assertIn('action="/portal/login"', home.get_data(as_text=True), "legacy session is rotated to a safe sign-in page")
+        self.assertIn(
+            'action="/portal/login"', home.get_data(as_text=True), "legacy session is rotated to a safe sign-in page"
+        )
     def test_reservation_code_callback_does_not_expose_an_unrelated_account_order(self):
         started = self.w.post(
             f"/portal/buy/{self.pid}", {"idem": "payment-before-reservation-login"}, page="/portal/account"
