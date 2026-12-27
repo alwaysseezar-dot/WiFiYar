@@ -1019,7 +1019,8 @@ def callback(gateway):
         "portal/payment_result.html",
         state=state,
         order=None if limited_session else order,
-        same_user=same_user
+        same_user=same_user,
+        limited_session=limited_session
     )
 
 @bp.get("/portal/order/<public_id>")
