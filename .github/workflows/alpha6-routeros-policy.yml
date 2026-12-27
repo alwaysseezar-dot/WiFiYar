@@ -93,7 +93,7 @@ jobs:
         run: python tools/run_tests.py -t 240 -j 4
       - name: Upload per-file test logs
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: alpha7-regression-py${{ matrix.python }}
           path: /tmp/wifiyar-tests/
@@ -127,7 +127,7 @@ jobs:
         run: python tools/run_tests.py --all browser -t 300 -j 2
       - name: Upload browser visual evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: alpha7-browser-visual-evidence
           path: ${{ runner.temp }}/wifiyar-browser-evidence
@@ -135,7 +135,7 @@ jobs:
           retention-days: 14
       - name: Upload browser test logs
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: alpha7-browser-regression
           path: /tmp/wifiyar-tests/
@@ -193,7 +193,7 @@ jobs:
           bandit -r wifiyar -ll -ii -x wifiyar/migrations || true
       - name: Upload Bandit report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: alpha7-bandit-report
           path: ${{ runner.temp }}/bandit.json
@@ -218,7 +218,7 @@ jobs:
           python tools/make_release.py --out "$RUNNER_TEMP/wifiyar-alpha7-preparation.zip"
           python tools/make_release.py --verify "$RUNNER_TEMP/wifiyar-alpha7-preparation.zip"
       - name: Upload source package
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: wifiyar-alpha7-preparation
           path: ${{ runner.temp }}/wifiyar-alpha7-preparation.zip
