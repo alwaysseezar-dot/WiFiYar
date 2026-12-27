@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Alpha 9 follow-up hardening — work in progress 2026-12-27
+- Add skip links, main landmarks, labelled forms, polite/assertive live regions, accessible dialog titles, focus trapping/restoration, Jalali date grouping and responsive keyboard regressions for the reservation site, customer portal and staff login.
+- Add a WCAG AA contrast guard for the public site's primary text tokens and improve the error token used on the dark site surface.
+- Lock the current full staff role permission matrix with independent regression tests; no role grant is changed pending owner decisions on cashier financial actions and support account/session powers.
+- Reject development-prefixed \`SECRET_KEY\` values when \`APP_ENV=production\`; add a redacted scanner for ZIP archives reachable through Git history, including text and SQLite members. The scanner never prints matched secret values.
+- Expand simulated CI coverage for guest internet, RouterOS reconnect/waiting behavior, ambiguous payment initiation/reconciliation, infrastructure failures, backup/restore and browser-printer lifecycle.
+- Document the account-scoped reservation hotspot identity limitation and a coordinated reservation-principal/grant/session/reconciliation migration design. The data-plane migration itself remains open.
+- Document production credential triage/rotation steps and the exact owner inputs needed for genuine gallery photographs, a public phone number and approved café rules. No production credential is rotated and no website content is invented.
+- This is an unmerged working branch; no application version bump, tag, release, deployment or physical Beta acceptance is implied.
+
+
 ### Documentation synchronization after PR #33 — merged 2026-12-27
 - PR #34 was a documentation-only squash merge into protected `main`; resulting `main` commit and pre-merge base SHA for PR #35: `f5d3bc945c804d93503e3ec7d75714d0c68bf914`. The code integration itself remains PR #33 merge commit `5f6d07f37aea41363d29b06b33c51a6771513da8`.
 - Updated the current-facing status, readme, Alpha 8 changelog, release index and consolidation execution record to distinguish the PR #33 code merge from the later documentation merge.

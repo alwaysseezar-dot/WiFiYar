@@ -199,6 +199,39 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertEqual(p.locator('[role="alert"]').count(), 0)
 
 
+
+    def test_portal_and_staff_shells_have_accessible_landmarks_and_labels(self):
+        p = self.page
+        p.goto(f"{self.base}/portal/")
+        self.assertEqual(p.locator("#main-content").count(), 1)
+        self.assertEqual(p.locator(".skip-link").get_attribute("href"), "#main-content")
+        self.assertEqual(p.locator('label[for="tokenCode"]').count(), 1)
+        p.keyboard.press("Tab")
+        self.assertEqual(p.evaluate("document.activeElement.className"), "skip-link")
+        p.keyboard.press("Enter")
+        self.assertEqual(p.evaluate("document.activeElement.id"), "main-content")
+
+        for width in (320, 375, 768, 1024, 1440):
+            p.set_viewport_size({"width": width, "height": 900})
+            metrics = p.evaluate(
+                "() => ({scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth})"
+            )
+            self.assertLessEqual(
+                metrics["scroll"], metrics["client"] + 1,
+                f"portal overflows at {width}px: {metrics}"
+            )
+
+        context = self.browser.new_context()
+        try:
+            guest = context.new_page()
+            guest.goto(f"{self.base}/admin/login")
+            self.assertEqual(guest.locator("#main-content").count(), 1)
+            for field in ("staffUsername", "staffPassword", "staffTotp"):
+                self.assertEqual(guest.locator(f'label[for="{field}"]').count(), 1, field)
+            self.assertEqual(guest.locator(".skip-link").get_attribute("href"), "#main-content")
+        finally:
+            context.close()
+
     def test_codes_the_clerk_reads_keep_latin_digits_and_redeem(self):
         """The Persian-digit pass must not touch codes: sale, correction message, two-step key."""
         from wifiyar.services import shifts

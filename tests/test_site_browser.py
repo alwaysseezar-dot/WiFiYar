@@ -1244,6 +1244,49 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         )
         self.assertEqual(top, "button", "nothing may sit on top of the submit button")
 
+    def test_skip_link_jalali_group_and_booking_dialog_keyboard_focus(self):
+        p = self.open(self.tomorrow())
+        self.assertEqual(p.locator(".skip-link").get_attribute("href"), "#main-content")
+        p.keyboard.press("Tab")
+        self.assertEqual(p.evaluate("document.activeElement.className"), "skip-link")
+        p.keyboard.press("Enter")
+        self.assertEqual(p.evaluate("document.activeElement.id"), "main-content")
+
+        picker = p.locator("#otherDate + span.jd")
+        self.assertEqual(picker.get_attribute("role"), "group")
+        self.assertEqual(picker.get_attribute("aria-label"), "انتخاب تاریخ شمسی")
+        self.assertEqual(
+            [picker.locator("select").nth(i).get_attribute("aria-label") for i in range(3)],
+            ["روز", "ماه", "سال"]
+        )
+
+        self.pick(p, "s6", "10:00", "10:30")
+        p.click("#sumGo")
+        p.wait_for_function("document.getElementById('total').textContent.includes('٬')")
+        self.assertEqual(p.locator("#modal").get_attribute("role"), "dialog")
+        self.assertEqual(p.locator("#modal").get_attribute("aria-labelledby"), "modalTitle")
+        self.assertEqual(p.evaluate("document.activeElement.id"), "customer")
+        p.keyboard.press("Shift+Tab")
+        self.assertEqual(p.evaluate("document.activeElement.id"), "closeBtn")
+        p.keyboard.press("Shift+Tab")
+        self.assertEqual(p.evaluate("document.activeElement.id"), "submitBtn")
+        p.keyboard.press("Tab")
+        self.assertEqual(p.evaluate("document.activeElement.id"), "closeBtn")
+        p.click("#closeBtn")
+        self.assertEqual(p.evaluate("document.activeElement.id"), "sumGo")
+
+    def test_public_layout_stays_within_phone_tablet_and_desktop_widths(self):
+        p = self.open(self.tomorrow())
+        for width in (320, 375, 768, 1024, 1440):
+            p.set_viewport_size({"width": width, "height": 900})
+            metrics = p.evaluate(
+                "() => ({scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth})"
+            )
+            self.assertLessEqual(
+                metrics["scroll"], metrics["client"] + 1,
+                f"public site overflows at {width}px: {metrics}"
+            )
+
 if __name__ == "__main__":
     unittest.main()
 

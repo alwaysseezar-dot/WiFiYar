@@ -85,6 +85,8 @@ class Config:
             if self.PRODUCTION:
                 raise RuntimeError("SECRET_KEY must be set in production")
             sk = self._dev_secret()
+        if self.PRODUCTION and sk.startswith("dev-"):
+            raise RuntimeError("SECRET_KEY cannot use a development key in production")
         if self.PRODUCTION and len(sk) < 32:
             raise RuntimeError("SECRET_KEY must be >= 32 chars")
         self.SECRET_KEY = sk

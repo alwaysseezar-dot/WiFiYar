@@ -21,6 +21,12 @@ on:
       - "tests/test_backup_restore.py"
       - "tests/test_dashboard_worker_alert.py"
       - "tests/test_portal_browser.py"
+      - "tests/test_site_browser.py"
+      - "tests/test_security_rbac.py"
+      - "tests/test_accessibility_audit.py"
+      - "tests/test_historical_secret_scan.py"
+      - "site/pi-cafe-reservation/**"
+      - "tools/audit_historical_archives.py"
       - "tests/test_food_orders.py"
       - "tools/benchmark_portal.py"
       - "docs/ALPHA_SIMULATION_ACCEPTANCE_FA.md"
@@ -53,6 +59,12 @@ on:
       - "tests/test_backup_restore.py"
       - "tests/test_dashboard_worker_alert.py"
       - "tests/test_portal_browser.py"
+      - "tests/test_site_browser.py"
+      - "tests/test_security_rbac.py"
+      - "tests/test_accessibility_audit.py"
+      - "tests/test_historical_secret_scan.py"
+      - "site/pi-cafe-reservation/**"
+      - "tools/audit_historical_archives.py"
       - "tests/test_food_orders.py"
       - "tools/benchmark_portal.py"
       - "docs/ALPHA_SIMULATION_ACCEPTANCE_FA.md"
@@ -83,6 +95,7 @@ jobs:
       - name: Check out exact commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Python
@@ -99,12 +112,15 @@ jobs:
 
       - name: Compile changed modules
         run: |
-          python -m py_compile wifiyar/web/helpers.py wifiyar/web/portal.py wifiyar/web/order.py wifiyar/health.py wifiyar/web/admin_home.py wifiyar/web/admin_common.py wifiyar/web/seats.py wifiyar/util.py wifiyar/services/food.py wifiyar/services/seats.py wifiyar/services/reservations.py
+          python -m py_compile wifiyar/config.py tools/audit_historical_archives.py tests/test_accessibility_audit.py tests/test_historical_secret_scan.py tests/test_security_rbac.py wifiyar/web/helpers.py wifiyar/web/portal.py wifiyar/web/order.py wifiyar/health.py wifiyar/web/admin_home.py wifiyar/web/admin_common.py wifiyar/web/seats.py wifiyar/util.py wifiyar/services/food.py wifiyar/services/seats.py wifiyar/services/reservations.py
           python -m py_compile tests/test_web_helpers.py tests/test_timezone_helpers.py tests/test_backup_restore.py tests/test_dashboard_worker_alert.py tests/test_benchmark_portal.py tests/test_portal_browser.py tools/benchmark_portal.py
 
       - name: Run focused Alpha 8 regressions
         run: |
-          python -m unittest -v             tests.test_web_helpers tests.test_timezone_helpers tests.test_seats tests.test_reservations             tests.test_backup_restore             tests.test_dashboard_worker_alert tests.test_benchmark_portal tests.test_food_orders             tests.test_web_watchdog             tests.test_web_liveness
+          python -m unittest -v             tests.test_web_helpers tests.test_timezone_helpers tests.test_seats tests.test_reservations             tests.test_backup_restore             tests.test_dashboard_worker_alert tests.test_benchmark_portal tests.test_food_orders             tests.test_web_watchdog             tests.test_web_liveness tests.test_accessibility_audit tests.test_historical_secret_scan tests.test_security_rbac
+
+      - name: Audit historical ZIP archives for credentials (redacted report only)
+        run: python tools/audit_historical_archives.py --strict --output "$RUNNER_TEMP/historical-credential-audit.json"
 
       - name: Check project style and module references
         run: |

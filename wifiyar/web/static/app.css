@@ -4,6 +4,7 @@
 :root{--ink:#12232d;--mut:#5b6b75;--bg:#f4f7f6;--card:#fff;--line:#d9e2e1;--acc:#0e7c86;--acc2:#0a5c64;--warn:#b7791f;--bad:#b3261e;--ok:#1b7f4b;--card2:#eef3f2;--st-new:#f79009;--st-prep:#2e90fa;--st-ready:#12b76a;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--ink:#e8f0ef;--mut:#9fb2b8;--bg:#0f1a20;--card:#17262e;--line:#2a3d46;--acc:#37b5c0;--acc2:#6fd0d8;--warn:#e0b04a;--bad:#ff8a80;--ok:#62d29a;--card2:#1d2f38;color-scheme:dark}}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+.skip-link{position:fixed;top:-5rem;inset-inline-start:1rem;z-index:1000;padding:.65rem 1rem;border:2px solid var(--acc);border-radius:8px;background:var(--card);color:var(--ink);font-weight:700;box-shadow:0 6px 24px #0004}.skip-link:focus{top:1rem}
 body{margin:0;overflow-x:hidden;background:var(--bg);color:var(--ink);font:15px/1.7 Vazirmatn,Tahoma,"Segoe UI",system-ui,sans-serif}
 a{color:var(--acc)}h1{font-size:1.35rem;margin:.2rem 0 1rem}h2{font-size:1.05rem;margin:0 0 .6rem}
 .wrap{max-width:1100px;margin:0 auto;padding:1rem}.narrow{max-width:480px}
@@ -172,7 +173,7 @@ body.portal .card{background:linear-gradient(160deg,#221b0f,#19140c 60%);border:
 body.portal input,body.portal select{background:#0e0b07;color:var(--ink);border:1px solid #e4b45866;border-radius:12px;min-height:46px}
 body.portal button:not(.step):not(.link),body.portal a.btn{min-height:46px;border-radius:99px;background:linear-gradient(115deg,#b98a2e,#f6dc95 50%,#d4a444);color:#17120a;border:0}
 body.portal a{color:var(--acc2)}body.portal a.btn{color:#17120a}
-body.portal :focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+body.portal :focus-visible,body.staff :focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
 }
 
 /* Staff panel theme: cream and gold. Scoped to body.staff so customer pages keep their own look. */

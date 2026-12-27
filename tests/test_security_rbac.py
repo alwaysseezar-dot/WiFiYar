@@ -195,6 +195,62 @@ class RBAC(unittest.TestCase):
         self.assertIn("sales.refund", sorted(rbac.ROLES["manager"]))
         self.assertNotIn("sales.refund", rbac.ROLES["cashier"])
 
+
+
+    def test_full_role_matrix_matches_reviewed_grants(self):
+        expected = {
+            "manager": {
+                "dashboard.view", "plans.view", "plans.manage", "discounts.manage",
+                "sales.create", "sales.view", "sales.view_all", "sales.refund", "sales.correct",
+                "wallet.payout", "tokens.view", "tokens.revoke", "customers.view", "customers.manage",
+                "customers.reset_password", "credit.adjust", "sessions.view", "sessions.kick",
+                "devices.manage", "reports.view", "reports.export", "accounting.view", "accounting.export",
+                "audit.view", "routers.view", "health.view", "shifts.close", "shifts.view_all", "shifts.manage",
+                "tab.manage", "tab.void", "menu.manage", "reservations.view", "reservations.manage",
+                "resources.manage", "settings.manage", "accounting.manage", "queue.manage", "food.cancel",
+                "wallet.adjust", "seats.manage", "seats.cancel", "payments.review"
+            },
+            "cashier": {
+                "sales.correct", "wallet.payout", "dashboard.view", "plans.view", "sales.create",
+                "sales.view", "tokens.view", "customers.view", "shifts.close", "tab.manage",
+                "reservations.view", "reservations.manage", "queue.manage", "seats.manage"
+            },
+            "support": {
+                "dashboard.view", "customers.view", "customers.reset_password", "sessions.view",
+                "sessions.kick", "devices.manage", "tokens.view", "routers.view", "health.view",
+                "reservations.view"
+            },
+        }
+        for role, grants in expected.items():
+            self.assertEqual(rbac.ROLES[role], grants, f"reviewed permission drift for {role}")
+        self.assertEqual(rbac.ROLES["owner"], rbac.PERMS)
+
+    def test_sensitive_role_boundaries_are_explicit(self):
+        owner_only = {"staff.manage", "backup.manage", "api_keys.manage", "webhooks.manage", "routers.manage"}
+        self.assertEqual(rbac.ROLES["owner"], rbac.PERMS)
+        for role in ("manager", "cashier", "support"):
+            self.assertFalse(owner_only & rbac.ROLES[role], role)
+
+        manager_only = {
+            "plans.manage", "customers.manage", "credit.adjust", "sales.refund",
+            "wallet.adjust", "settings.manage", "accounting.manage", "shifts.manage"
+        }
+        for role in ("cashier", "support"):
+            self.assertFalse(manager_only & rbac.ROLES[role], role)
+
+        # These operational powers are intentional and must remain visible during owner review.
+        self.assertTrue(
+            {"sales.create", "sales.correct", "wallet.payout", "reservations.manage", "seats.manage"}
+            <= rbac.ROLES["cashier"]
+        )
+        self.assertTrue(
+            {"customers.reset_password", "sessions.kick", "devices.manage"} <= rbac.ROLES["support"]
+        )
+        support_financial = {"sales.create", "sales.refund", "wallet.payout", "credit.adjust", "wallet.adjust"}
+        self.assertFalse(support_financial & rbac.ROLES["support"])
+        self.assertTrue(rbac.SCOPES)
+        self.assertNotIn("*", rbac.SCOPES)
+
     def test_anonymous_and_customer_cannot_reach_admin_or_staff_api(self):
         a = self.e.client()
         for p in PAGES:
@@ -392,6 +448,17 @@ class Hardening(unittest.TestCase):
             Config(env={"APP_ENV": "production"})
         with self.assertRaises(RuntimeError):
             Config(env={"APP_ENV": "production", "SECRET_KEY": "short", "MASTER_KEY": "x"})
+
+
+    def test_production_rejects_the_development_secret_key_family(self):
+        from cryptography.fernet import Fernet
+        from wifiyar.config import Config
+        with self.assertRaisesRegex(RuntimeError, "development key"):
+            Config(env={
+                "APP_ENV": "production",
+                "SECRET_KEY": "dev-" + "x" * 64,
+                "MASTER_KEY": Fernet.generate_key().decode()
+            })
 
     def test_no_secret_leaves_the_backend(self):
         w = self.e.client()
