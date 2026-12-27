@@ -22,6 +22,59 @@ class TestCafePiPublicContent(unittest.TestCase):
                 self.assertIn("index.html#book", page)
                 self.assertNotIn("۲۳:۰۰", page)
 
+    def test_public_purchase_terms_are_accessible_and_preserve_owner_text(self):
+        terms = read_site_file("terms.html")
+        original = read_site_file("cafe-pi-terms-final-FA.md")
+        for heading in (
+            "۱. فروشنده و راه تماس",
+            "۲. خدمات، قیمت و پرداخت",
+            "۳. تحویل",
+            "۴. حق انصراف",
+            "۵. لغو و بازپرداخت",
+            "۶. روش بازپرداخت",
+            "۷. شکایت",
+            "۸. حریم خصوصی",
+        ):
+            with self.subTest(heading=heading):
+                self.assertIn(heading, terms)
+                self.assertIn(heading, original)
+        for phrase in (
+            "۷ روز کاری حق انصراف",
+            "اعتبار هدیه قابل برداشت نیست",
+            "اطلاعات فروخته نمی‌شود",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, terms)
+                self.assertIn(phrase, original)
+        for placeholder in (
+            "[تاریخ]",
+            "[نام و نام خانوادگی]",
+            "[نشانی کامل]",
+            "[شماره‌ی ثابت]",
+            "[شماره]",
+            "[ایمیل]",
+        ):
+            with self.subTest(placeholder=placeholder):
+                self.assertIn(placeholder, terms)
+                self.assertIn(placeholder, original)
+        self.assertIn('<html lang="fa" dir="rtl">', terms)
+        self.assertIn('id="main-content"', terms)
+        self.assertIn('href="#main-content"', terms)
+        for path, link in (
+            (("index.html",), 'href="terms.html"'),
+            (("about.html",), 'href="terms.html"'),
+            (("local-preview", "index.html"), 'href="../terms.html"'),
+            (("local-preview", "about.html"), 'href="../terms.html"'),
+            (("local-preview", "menu-preview.html"), 'href="../terms.html"'),
+        ):
+            with self.subTest(path=path):
+                self.assertIn(link, read_site_file(*path))
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for template in ("order.html", "order_status.html"):
+            with self.subTest(template=template):
+                with open(os.path.join(root, "wifiyar", "web", "templates", "portal", template), encoding="utf-8") as handle:
+                    self.assertIn("terms.html", handle.read())
+
     def test_home_pages_include_visit_details_and_closing_time(self):
         for path in (("index.html",), ("local-preview", "index.html")):
             with self.subTest(path=path):
