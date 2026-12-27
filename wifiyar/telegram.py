@@ -356,9 +356,16 @@ def _manager_message(conn, cfg, msg, staff, uid):
                 raise PermissionError()
             q=" ".join(parts[1:]).strip()
             if not q:
-                _send_user(cfg,chat_id,"مثال: /customer username یا /customer 0912 یا /customer علی",_main_keyboard())
+                _send_user(
+                    cfg, chat_id,
+                    "مثال: /customer username یا /customer 0912 یا /customer علی",
+                    _main_keyboard()
+                )
                 return
-            sql="SELECT id,name,username,phone,status FROM accounts WHERE (username LIKE ? OR name LIKE ? OR phone LIKE ?)"
+            sql = (
+                "SELECT id,name,username,phone,status FROM accounts "
+                "WHERE (username LIKE ? OR name LIKE ? OR phone LIKE ?)"
+            )
             args=[f"%{q.casefold()}%",f"%{q}%",f"%{q}%"]
             if staff["branch_id"] is not None:
                 sql += " AND (branch_id IS NULL OR branch_id=?)"
