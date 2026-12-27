@@ -31,7 +31,13 @@ Corrected source head: `32246abf49c14e7e5bbb7eea16a4111686d05cfd`.
 - **RouterOS CHR / QEMU TCG — PASS:** run [52100697023](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52100697023), exact candidate code head `e61bf0d7eb7840f09b688a0fac755a43b13c8e06`. Disposable CHR 7.25.3 booted, `tests.chr_integration.test_chr_adapter` passed, and the VM was stopped and removed. This is Level 2 virtual control-plane evidence only; it is not physical hAP ax³, Wi-Fi/radio, throughput, payment, or production acceptance.
 - **Subsequent CHR workflow reruns — PASS:** runs [52101001975](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52101001975) and [52101144907](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52101144907), on documentation-only descendants `579f41a3330fada38f93136b78d12829a9d5a035` and `deace9eb3d0f4193874870da00d5aea0476c9dfc`.
 - **Android Alpha workflow — PASS:** run [52101505695](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52101505695), exact source SHA `225caec4a861aab779b9cecce7f3664212728cdc`; unit tests, Android lint, and debug APK assembly all completed successfully.
-- **Alpha 8 original branch checks:** historical green results are listed in `STATUS_ALPHA_8_FA.md`; they ran on the original PR #19 head, not on the final consolidated branch. The final draft PR must supply current-head regression evidence.
+- **Final consolidated PR #33 exact-head checks — ALL PASS on `7c8efd0f1fd8cee34cd33257679018ed0b72372b`:**
+  - [Alpha 8 operational checks — run 52101824874](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52101824874): focused POS/browser/load regressions PASS.
+  - [Alpha simulated-hardware acceptance — run 52101824825](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52101824825): RouterOS API/hotspot simulator, Zarinpal v4 gateway simulator, infrastructure fault/backup-recovery, and Chromium label-print simulation all PASS.
+  - [Alpha 7.x focused self-test/recovery — run 52101824857](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52101824857): PASS.
+  - [Android Alpha — run 52101824892](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52101824892): unit tests, lint, debug APK assembly/upload PASS.
+  - [Alpha 7.2 branch guard — run 52101824843](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52101824843): PASS.
+- These are CI/simulation results, not physical hAP ax³, real phone captive-portal, live payment, VPS, printer-mechanics, or production acceptance.
 
 ## Deliberately excluded / preserved
 
@@ -41,9 +47,10 @@ Corrected source head: `32246abf49c14e7e5bbb7eea16a4111686d05cfd`.
 - The old Android PR #10 server-side `ADMIN_ACCESS_MODE=public`, forced-TOTP, authentication and installer changes were not imported. Those files are based on a pre-current account/auth baseline and need a separate port/review if that feature is required. Current server access policy has not been relaxed.
 - No source branch was deleted, reset, or force-pushed.
 
-## Remaining gates
+## Final hand-off status
 
-1. Inspect the final Android workflow result and any relevant failure logs.
-2. Open one draft umbrella PR from this integration branch to `main`; review all workflows on its exact head SHA.
-3. Do not merge that PR to `main` without explicit owner approval.
-4. Keep physical hAP ax³, phone captive-portal, live payment, VPS, and production acceptance in the future Beta program.
+- Umbrella review PR: [#33](https://github.com/alwaysseezar-dot/WiFiYar/pull/33), head `7c8efd0f1fd8cee34cd33257679018ed0b72372b`, base `main`; open and ready for review, not merged.
+- The integration branch is 130 commits ahead of `main`, 0 behind; the GitHub comparison shows 84 changed files.
+- The final PR #33 CI workflows listed above all passed on the exact same head SHA.
+- `main` must remain untouched until the owner explicitly approves a merge.
+- Keep physical hAP ax³, phone captive-portal, live payment, VPS, printer-mechanics, and production acceptance in the future Beta program.
