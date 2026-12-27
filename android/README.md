@@ -33,7 +33,7 @@ A Persian-only native Android shell with an in-app WebView for the existing WiFi
 
 The Android app is VPN-neutral: it does not claim Android's VPN slot, activate WireGuard, or disconnect another VPN. WebView requests use the phone's normal network path, including the employee's existing personal VPN.
 
-The VPS must still permit remote staff traffic. The installer keeps the safer `ADMIN_ACCESS_MODE=allowlist` default. For staff who need to connect from changing mobile or personal-VPN exit IPs, the installer offers `ADMIN_ACCESS_MODE=public` with important safeguards: it requires production HTTPS and secure cookies, forces TOTP for all four staff roles, verifies that every active staff account has already enrolled TOTP before exposing `/admin`, refuses password-only login for an un-enrolled account, and throttles login endpoints. See `docs/SERVER_INSTALL_FA.md` for the initial enrolment and ongoing new-staff workflow.
+The Android app does not change server access policy or bypass network restrictions. The current server baseline remains protected by its configured Nginx/firewall/network policy; configure remote staff access separately and deliberately on the server. Do not expose the staff panel to the public internet or weaken the allowlist/firewall merely to make the app connect. HTTPS and the server's existing account, session, CSRF, 2FA and role controls remain authoritative. The older Android PR's proposed `ADMIN_ACCESS_MODE=public` installer changes are not part of this consolidated import.
 
 Enabling public mode is an explicit server-operator decision; it is not performed by the Android app. Until the server is deployed and this policy is configured, remote access may still be rejected by Nginx.
 
