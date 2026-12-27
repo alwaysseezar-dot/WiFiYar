@@ -53,8 +53,8 @@ def tab_home():
     q = request.args.get("q", "").strip()
     rows = []
     if q:
-        sql = "SELECT * FROM accounts WHERE (phone LIKE ? OR name LIKE ?)"
-        params = [f"%{util.norm_phone(q)}%", f"%{q}%"]
+        sql = "SELECT * FROM accounts WHERE (username LIKE ? OR phone LIKE ? OR name LIKE ?)"
+        params = [f"%{q.casefold()}%", f"%{util.norm_phone(q)}%", f"%{q}%"]
         if _bs() is not None:
             sql += " AND (branch_id IS NULL OR branch_id=?)"
             params.append(_bs())
