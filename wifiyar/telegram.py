@@ -369,7 +369,8 @@ def _manager_message(conn, cfg, msg, staff, uid):
                 chat_id,
                 "🔎 نتیجهٔ جست‌وجو\n"+(
                     "\n".join(
-                        f"#{r['id']} | {r['name'] or 'بدون نام'} | @{r['username'] or '-'} | {r['phone'] or '-'} | {r['status']}" for r in rows
+                        f"#{r['id']} | {r['name'] or 'بدون نام'} | @{r['username'] or '-'} | "
+                        f"{r['phone'] or '-'} | {r['status']}" for r in rows
                     ) if rows else "مشتری پیدا نشد."
                 ),
                 _main_keyboard()
