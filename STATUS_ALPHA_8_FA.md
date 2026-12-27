@@ -7,7 +7,7 @@
 - PR [#33](https://github.com/alwaysseezar-dot/WiFiYar/pull/33) در ۲۰۲۶-۱۲-۲۷ با روش **squash merge** ادغام کد شد؛ SHA ادغام `5f6d07f37aea41363d29b06b33c51a6771513da8` است. PR #34 به‌روزرسانی مستندات را ادغام کرد؛ SHA حاصل از PR #34 و پایهٔ PR #35 برابر `f5d3bc945c804d93503e3ec7d75714d0c68bf914` بود. head بررسی‌شدهٔ PR #33 پیش از merge برابر `2ab488f084bf27230952a88f360d0bc568161141` بود.
 - PR #33 شامل Alpha 8 operational/POS (از PR #19)، محدودسازی نشست رزرو (PR #32)، زیرساخت مجازی CHR/QEMU (PR #17)، راهنمای مخزن (PR #16) و Android Alpha 0.3 به‌صورت selective import از PR #14 بود. backend/auth/installer قدیمی Android وارد نشد.
 
-## پس‌آزمون CI پس از PR #34 — commit فعلی main
+## پس‌آزمون CI پس از PR #34 — SHA پایهٔ PR #35
 
 - PR #34 یک PR مستنداتی بود؛ commit مبنای PR #35 برابر `f5d3bc945c804d93503e3ec7d75714d0c68bf914` است. کد اجرایی نسبت به ادغام PR #33 تغییر نکرد.
 - **PASS:** branch guard run `52107080800`; focused self-test/recovery run `52107080801`; هر پنج job شبیه‌سازی سخت‌افزار (RouterOS، Zarinpal، infrastructure/backup، Chromium label print و ثبت مرز پذیرش) در run `52107080792`.
