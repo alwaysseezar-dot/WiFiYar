@@ -121,6 +121,23 @@ class CustomerUsernameAuth(unittest.TestCase):
         actions = {r["action"] for r in self.e.conn.execute("SELECT action FROM audit_log")}
         self.assertIn("customer.username_set", actions)
 
+    def test_staff_customer_search_can_find_a_username(self):
+        accounts.register_customer(
+            self.e.conn, self.e.cfg, "Search Test", None, "correct-horse-battery",
+            username="searchable-customer"
+        )
+        self.e.add_staff("searchowner", "owner")
+        staff = self.e.client()
+        staff.staff_login("searchowner")
+
+        api_response = staff.get("/api/v1/customers?q=searchable-customer")
+        self.assertEqual(api_response.status_code, 200)
+        self.assertEqual(api_response.get_json()["data"][0]["username"], "searchable-customer")
+
+        page = staff.get("/admin/customers?q=searchable-customer")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("searchable-customer", page.get_data(as_text=True))
+
     def test_password_policy_is_12_to_128_characters_without_composition_rules(self):
         cfg = self.e.cfg
         self.assertGreaterEqual(cfg.CUSTOMER_MIN_PASSWORD, 12)
