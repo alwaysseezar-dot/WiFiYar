@@ -2,6 +2,7 @@ name: WiFiYar Alpha 9 focused public-site regressions
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
     branches:
       - main
       - integration/alpha9-consolidation-2026-12-28
