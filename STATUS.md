@@ -4,11 +4,18 @@
 
 ## ادغام یکپارچه‌سازی Alpha 8 و Android به `main`
 
-- PR [#33](https://github.com/alwaysseezar-dot/WiFiYar/pull/33) در ۲۰۲۶-۱۲-۲۷ با روش **squash merge** ادغام شد؛ SHA فعلی و canonical شاخهٔ `main`: `5f6d07f37aea41363d29b06b33c51a6771513da8`. head دقیق PR پیش از merge برابر `2ab488f084bf27230952a88f360d0bc568161141` بود.
+- PR [#33](https://github.com/alwaysseezar-dot/WiFiYar/pull/33) در ۲۰۲۶-۱۲-۲۷ با روش **squash merge** ادغام شد؛ SHA ادغام کد این PR `5f6d07f37aea41363d29b06b33c51a6771513da8` است. head دقیق PR پیش از merge برابر `2ab488f084bf27230952a88f360d0bc568161141` بود.
 - PR #33 شامل ۸۴ فایل تغییرکرده، ۳۸۱۹ خط افزوده و ۲۷۷ خط حذف‌شده بود. شاخهٔ یکپارچه‌سازی و شاخه‌های منبع تاریخی حذف، reset یا force-push نشده‌اند.
 - هر ۹ check run مربوط به head دقیق PR #33 موفق شدند: Alpha 8 operational، چهار job شبیه‌سازی سخت‌افزار به‌علاوهٔ ثبت مرز پذیرش، focused self-test/recovery، Android Alpha و Alpha 7.2 branch guard. شناسه‌ها و لینک‌ها در `docs/CONSOLIDATION_EXECUTION_LOG_2026-12-27.md` ثبت شده‌اند.
 - CI پس از merge روی SHA دقیق `5f6d07f...` نیز تکمیل شد: Alpha 8 focused regressions، focused self-test/recovery، branch guard، Chromium label printing، Zarinpal simulator، infrastructure/backup recovery و RouterOS API/hotspot simulator همگی PASS شدند.
 - PR #33 قابلیت‌های Alpha 8 عملیاتی/صندوق (PR #19)، محدودسازی نشست کد رزرو (PR #32)، زیرساخت مجازی MikroTik CHR/QEMU (PR #17)، راهنمای کار مخزن (PR #16) و کلاینت Android Alpha 0.3 (انتقال انتخابی PR #14) را یکپارچه کرد.
+
+## وضعیت کنونی main و CI پس از PR #34
+
+- PR [#34](https://github.com/alwaysseezar-dot/WiFiYar/pull/34) در ۲۰۲۶-۱۲-۲۷ به‌صورت squash merge و صرفاً برای همگام‌سازی مستندات ادغام شد؛ commit حاصل از PR #34 و SHA پایهٔ PR #35 پیش از ادغام: `f5d3bc945c804d93503e3ec7d75714d0c68bf914`. این commit مستندات را روی commit ادغام کد PR #33 یعنی `5f6d07f37aea41363d29b06b33c51a6771513da8` به‌روز کرد و کد اجرایی را تغییر نداد.
+- روی SHA دقیق فعلی `main`، branch guard run `52107080800` و focused self-test/recovery run `52107080801` موفق شدند. شبیه‌سازی سخت‌افزار run `52107080792` نیز با هر پنج job موفق کامل شد.
+- **Benchmark هفتاد دستگاه — attempt 1 FAIL، attempt 2 PASS:** run `52107080784` روی SHA پایهٔ `main` پیش از ادغام PR #35 ابتدا p95 تجمیعی `2.55s` داشت (شرط <`2.00s`)؛ 5xx/network error و 429 صفر بودند. فقط همان job retry شد؛ attempt 2/job `161125354428` موفق شد و p95 تجمیعی به `1.40s` رسید. مقادیر p95 attempt 2: entry `0.68s`، home `0.91s`، register `1.66s`، account `0.73s`، connect `0.49s`، net_state `0.26s`، site_config `0.55s` و site_day `0.20s`؛ 5xx/network error و 429 همچنان صفر. هر دو نتیجه حفظ می‌شوند؛ اجرای موفق روی GitHub-hosted runner و Gunicorn محلی است، نه VPS عملیاتی.
+- نتیجهٔ پیشین همه‌سبز مربوط به commit ادغام PR #33 یعنی `5f6d07f...` و runهای `52105914420` تا `52105914461` است؛ آن نتیجه را به SHA پایهٔ PR #35 (`f5d3bc9...`) تعمیم ندهید.
 - آزمون CHR/QEMU در run `52100697023` موفق بود: RouterOS CHR 7.25.3 روی QEMU TCG و تست adapter اجرا شدند و VM آزمایشی پاک‌سازی شد. این Level 2 software/control-plane evidence است، نه پذیرش فیزیکی hAP ax³ یا Wi-Fi.
 - نشست کد رزرو اکنون به رزرو مشخص محدود است و API/عملیات کامل حساب از آن رد می‌شود؛ بااین‌حال identity هات‌اسپات RouterOS و تجمیع grantها همچنان account-scoped هستند و برای هر رزرو identity مستقل ساخته نمی‌شود.
 - Android Alpha 0.3 فقط در مسیر `android/` با workflow مستقل اضافه شده است؛ backend/auth/installer قدیمی شاخهٔ Android وارد نشده است.
@@ -24,7 +31,7 @@
 - bundle اصلی Claude با commit `244a09777a59d6427ddb6b2d17b54c1d6cef0fb5` وارد شد؛ اصلاح‌های بعدی در همین شاخه ثبت شده‌اند.
 - PR #20 در ۲۰۲۶-۱۲-۲۶ با روش merge commit baseline Alpha 7.2.0 را به `main` منتقل کرد؛ SHA: `e3b34b6e24958d031b81fdd592a31cf58e485b97`.
 - PR #30 در ۲۰۲۶-۱۲-۲۷ با روش squash، username-first customer accounts و سیاست رمز قوی‌تر را از شاخهٔ `customer_username_auth-2026-12-27` به `main` ادغام کرد؛ SHA فعلی `main`: `b0f36d8f8b293de170318b8863014cebd9cda6bb`. PR #30 بسته و merged است.
-- PR #31 در ۲۰۲۶-۱۲-۲۷ با روش squash، همگام‌سازی مستندات و دستور اجباری به‌روزرسانی مستندات را ادغام کرد؛ SHA پس از آن `3ef137e95edc1b67caf0ce42cc65affacd469ead` بود. سپس PR #33 در ۲۰۲۶-۱۲-۲۷ با روش squash یکپارچه‌سازی Alpha 8، امنیت نشست رزرو، CHR/QEMU و Android Alpha 0.3 را وارد `main` کرد؛ SHA فعلی `main`: `5f6d07f37aea41363d29b06b33c51a6771513da8`.
+- PR #31 در ۲۰۲۶-۱۲-۲۷ با روش squash، همگام‌سازی مستندات و دستور اجباری به‌روزرسانی مستندات را ادغام کرد؛ SHA پس از آن `3ef137e95edc1b67caf0ce42cc65affacd469ead` بود. سپس PR #33 کد یکپارچه‌سازی را با SHA `5f6d07f37aea41363d29b06b33c51a6771513da8` وارد `main` کرد؛ PR #34 نیز در همان روز فقط مستندات را به‌روزرسانی کرد و `main` را در آن مقطع به `f5d3bc945c804d93503e3ec7d75714d0c68bf914` رساند.
 - شاخهٔ منبع `alpha_7_2_fail_safe` در SHA `b398ab7ad58b37a6af04e93ca292875557e7ed82` حفظ شده است. وضعیت هر PR مستقل باید از GitHub دوباره بررسی شود.
 - Git tag، GitHub Release یا deployment ایجاد نشده‌اند. ادغام PR #20 baseline نرم‌افزاری را منتقل کرد و PR #30 قابلیت حساب مشتری را روی همان baseline افزود؛ هیچ‌کدام به معنی production-ready یا پذیرش سخت‌افزاری نیست.
 
@@ -98,4 +105,4 @@
 - پایش بیرونی برای خاموشی کامل VPS؛ timer محلی هنگام خاموشی قادر به ارسال هشدار نیست.
 - تکمیل محتوای سایت فقط پس از دریافت عکس واقعی، تلفن عمومی و متن نهایی قوانین از مالک.
 
-**وضعیت کلی در ۲۰۲۶-۱۲-۲۷:** `main` شاخهٔ canonical و محافظت‌شده است و اکنون روی `5f6d07f37aea41363d29b06b33c51a6771513da8` قرار دارد. PR #33 یکپارچه‌سازی Alpha 8، اصلاح امنیت نشست رزرو، CHR/QEMU و Android Alpha 0.3 را با روش squash وارد `main` کرد. هر هفت job گزارش‌شده در پس‌آزمون‌های post-merge روی SHA دقیق `main` PASS شدند؛ Android نیز روی head دقیق PR آزمایش موفق داشت. شناسهٔ برنامه همچنان `alpha-7.2.0` است؛ Git tag، GitHub Release یا deployment ایجاد نشده است. پذیرش واقعی VPS، restore مستقل offsite، hAP ax³/Wi-Fi، پرداخت زنده، چاپگر و پایلوت محل همچنان به Beta منتقل شده‌اند؛ محدودیت هویت hotspot در سطح حساب برای رزرو نیز باقی است.
+**وضعیت کلی در ۲۰۲۶-۱۲-۲۷:** `main` شاخهٔ canonical و محافظت‌شده است؛ SHA پایهٔ آن پیش از ادغام PR #35 برابر `f5d3bc945c804d93503e3ec7d75714d0c68bf914` بود. کد Alpha 8/رزرو/CHR/Android از PR #33 با SHA `5f6d07f37aea41363d29b06b33c51a6771513da8` ادغام شد و PR #34 فقط مستندات را به‌روز کرد. روی SHA پایهٔ PR #35، branch guard، focused self-test/recovery، پنج job شبیه‌سازی سخت‌افزار و Alpha 8 focused regressions (با retry هدفمند attempt 2) همگی PASS هستند. benchmark هفتاد دستگاه در attempt 1 با p95=۲٫۵۵s FAIL شد؛ retry همان job در attempt 2 با p95=۱٫۴۰s PASS شد. شناسهٔ برنامه همچنان `alpha-7.2.0` است؛ Git tag، GitHub Release یا deployment ایجاد نشده است. پذیرش واقعی VPS، restore مستقل offsite، hAP ax³/Wi-Fi، پرداخت زنده، چاپگر و پایلوت محل همچنان به Beta منتقل شده‌اند؛ محدودیت هویت hotspot در سطح حساب برای رزرو نیز باقی است.

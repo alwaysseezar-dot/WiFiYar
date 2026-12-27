@@ -1,8 +1,8 @@
 # فهرست نسخه‌ها و مستندات انتشار WiFiYar
 
 ## وضعیت ادغام یکپارچه‌سازی Alpha 8 و Android
-- PR [#33](https://github.com/alwaysseezar-dot/WiFiYar/pull/33) در ۲۰۲۶-۱۲-۲۷ با روش squash به شاخهٔ محافظت‌شدهٔ `main` ادغام شده است؛ SHA فعلی: `5f6d07f37aea41363d29b06b33c51a6771513da8`.
-- head دقیق PR پیش از merge برابر `2ab488f084bf27230952a88f360d0bc568161141` بود و هر ۹ check run روی همان SHA موفق شدند. post-merge CI روی SHA دقیق `main` نیز تکمیل شد: تمام jobهای مربوط به Alpha 8 focused regressions، focused self-test/recovery، branch guard، infrastructure/recovery، Chromium، Zarinpal و RouterOS simulator PASS شدند. جزئیات در execution log است.
+- PR #33 در ۲۰۲۶-۱۲-۲۷ با روش squash ادغام کد را با SHA `5f6d07f37aea41363d29b06b33c51a6771513da8` انجام داد. PR #34 یک follow-up مستنداتی بود که با squash ادغام شد؛ SHA پایهٔ `main` برای PR #35 پس از PR #34: `f5d3bc945c804d93503e3ec7d75714d0c68bf914`.
+- head دقیق PR #33 پیش از merge برابر `2ab488f084bf27230952a88f360d0bc568161141` بود و هر ۹ check run روی همان SHA موفق شدند. روی commit PR #33 یعنی `5f6d07f...` post-merge CI کامل موفق شد. روی SHA پایهٔ PR #35 پس از PR #34 نیز branch guard، self-test/recovery، پنج job شبیه‌سازی سخت‌افزار و Alpha 8 focused regressions در attempt 2 همگی PASS شدند. benchmark attempt 1 با p95=۲٫۵۵s fail و retry attempt 2 با p95=۱٫۴۰s pass شد؛ جزئیات در execution log آمده است.
 
 ## baseline و وضعیت فعلی در main
 - **شناسهٔ برنامه:** همچنان `alpha-7.2.0` است؛ ادغام PR #33 نسخهٔ شماره‌گذاری‌شده یا tag جدید ایجاد نکرد.
@@ -12,7 +12,7 @@
 - **مرز پذیرش:** CHR/QEMU فقط آزمون کنترل‌پلین مجازی RouterOS است. hAP ax³/Wi-Fi، گوشی واقعی، VPS، پرداخت بیرونی، مکانیک چاپگر، remote backup/restore و پایلوت عملیاتی در Beta ارزیابی می‌شوند.
 - خلاصهٔ وضعیت: [STATUS.md](../STATUS.md)، [STATUS_ALPHA_8_FA.md](../STATUS_ALPHA_8_FA.md)، [CHANGELOG.md](../CHANGELOG.md)، [CHANGELOG_ALPHA_8_FA.md](../CHANGELOG_ALPHA_8_FA.md)، [ALPHA_ROADMAP_FA.md](../ALPHA_ROADMAP_FA.md).
 
-**مرز انتشار:** PR #33 صرفاً کد را به `main` ادغام کرد؛ Git tag، GitHub Release، deployment یا مجوز go-live ایجاد نکرد. ماتریس Alpha 7.2 شامل macOS نبود؛ سازگاری macOS برای آن baseline همچنان تأیید نشده است.
+**مرز انتشار:** PR #33 کد را ادغام کرد و PR #34 فقط مستندات را همگام کرد؛ هیچ Git tag، GitHub Release، deployment یا مجوز go-live ایجاد نشد. ماتریس Alpha 7.2 شامل macOS نبود؛ سازگاری macOS برای آن baseline همچنان تأیید نشده است.
 
 
 

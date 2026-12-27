@@ -2,11 +2,18 @@
 
 ## [Unreleased]
 
+### Documentation synchronization after PR #33 — merged 2026-12-27
+- PR #34 was a documentation-only squash merge into protected `main`; resulting `main` commit and pre-merge base SHA for PR #35: `f5d3bc945c804d93503e3ec7d75714d0c68bf914`. The code integration itself remains PR #33 merge commit `5f6d07f37aea41363d29b06b33c51a6771513da8`.
+- Updated the current-facing status, readme, Alpha 8 changelog, release index and consolidation execution record to distinguish the PR #33 code merge from the later documentation merge.
+- Post-PR #34 checks on exact SHA `f5d3bc9...`: branch guard (`52107080800`), focused self-test/recovery (`52107080801`) and all five simulated-hardware jobs (`52107080792`) passed.
+- Alpha 8 focused workflow run `52107080784` failed its 70-device latency gate on attempt 1 (aggregate p95 2.55s; required <2.00s), with zero 5xx/network errors and zero 429 responses. A retry of only that job passed on attempt 2 / job `161125354428`: aggregate p95 1.40s; endpoint p95 values were entry 0.68s, home 0.91s, register 1.66s, account 0.73s, connect 0.49s, net_state 0.26s, site_config 0.55s and site_day 0.20s. 5xx/network errors and 429 responses remained zero. Both attempts are recorded; this is hosted-runner/local-Gunicorn simulation, not VPS performance evidence.
+- This is an automated shared-runner benchmark on a documentation-only commit; it is not a code change or a VPS performance measurement. Application version remains `alpha-7.2.0`; no tag, release or deployment was created.
+
 ### Consolidated Alpha 8 and Android integration — merged 2026-12-27
 - Squash-merge PR #33 into protected `main` at commit `5f6d07f37aea41363d29b06b33c51a6771513da8`; the reviewed PR head was `2ab488f084bf27230952a88f360d0bc568161141`.
 - Integrate Alpha 8 operational/POS reliability, reservation-code session scoping, the opt-in MikroTik CHR/QEMU integration harness, repository working-agreement updates, and the selectively imported Android Alpha 0.3 client under `android/`.
 - PR-head CI: all nine check runs passed on the exact PR head. Main workflow runs: Alpha 8 operational `52102271877`, simulated-hardware acceptance `52102271837`, focused self-test/recovery `52102271805`, Android Alpha `52102271823`, and branch guard `52102271821`.
-- Post-merge CI on exact `main` SHA `5f6d07f...`: Alpha 8 focused regressions, focused self-test/recovery, branch guard, infrastructure/backup recovery, Chromium label-print simulation, Zarinpal simulator, and RouterOS API/hotspot simulation all passed.
+- Post-PR #33 CI on its exact integration commit `5f6d07f...`: Alpha 8 focused regressions, focused self-test/recovery, branch guard, infrastructure/backup recovery, Chromium label-print simulation, Zarinpal simulator, and RouterOS API/hotspot simulation all passed.
 - Real hAP ax³/Wi-Fi, phone captive-portal, VPS, live payment, printer mechanics, and remote/offsite restore remain Beta acceptance; no deployment, tag, or GitHub Release was created. Application version metadata remains `alpha-7.2.0`.
 
 ### Android client
