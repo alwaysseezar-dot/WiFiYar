@@ -135,7 +135,7 @@ class TestUsageInsideTheWindow(Base):
             credits.summary(self.e.conn, aid)["usable"], "before the window the customer has no credit"
         )
         page = w.get("/portal/account").get_data(as_text=True)
-        self.assertIn("اینترنت همراه رزرو", page)
+        self.assertIn("دسترسی محدود رزرو", page)
         self.assertIn("اتاق ۱", page)
         denied = w.post("/portal/connect", page="/portal/account")
         self.assertEqual(
