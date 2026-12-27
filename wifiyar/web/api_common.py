@@ -352,6 +352,7 @@ def _create_with_payment(
 ):
     """Create a reservation and, when online payment applies, the gateway transaction. Returns (row, created, payment_dict|None)."""
     cfg, gw = wy().cfg, wy().gateway
+    contact_phone = util.norm_phone(contact_phone or b.get("contact_phone") or b.get("phone") or "") or None
     res = b.get("resource") or b.get("resource_id")
     q = resv.quote(
         g.conn,
