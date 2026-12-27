@@ -298,7 +298,8 @@ jobs:
           current_ref = github_api("GET", ref_path)
           if current_ref.get("object", {}).get("sha") != expected_head:
               raise SystemExit("Branch head moved during import; refusing to advance it.")
-          github_api("PATCH", ref_path, {"sha": commit["sha"], "force": False})
+          update_ref_path = "/git/refs/heads/" + urllib.parse.quote(branch, safe="/")
+          github_api("PATCH", update_ref_path, {"sha": commit["sha"], "force": False})
           verified_ref = github_api("GET", ref_path)
           if verified_ref.get("object", {}).get("sha") != commit["sha"]:
               raise SystemExit("GitHub did not report the expected import commit at branch head.")
