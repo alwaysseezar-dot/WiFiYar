@@ -5,18 +5,16 @@
 ## وضعیت زنده یکپارچه‌سازی Alpha 9
 
 - **main canonical و محافظت‌شده:** `f40dc4191c7dcb0350deb3a8f1112583f0cc23fc`. در این فرایند هیچ commit یا تغییر تنظیماتی روی `main` انجام نشده است.
-- **شاخهٔ کاری تجمیع:** `integration/alpha9-consolidation-2026-12-28`، ساخته‌شده از SHA دقیق بالا. PRهای #36، #38 و #37 فقط به این شاخه ادغام شده‌اند؛ شاخه‌های اصلی منبع حفظ شده‌اند.
+- **شاخهٔ کاری تجمیع:** `integration/alpha9-consolidation-2026-12-28`، ساخته‌شده از SHA دقیق بالا. پنج workstream و PRهای #36، #38، #37، #40 و #39 در همین شاخه ادغام شده‌اند؛ تمام شاخه‌های اصلی منبع حفظ شده‌اند.
 - **PR #36:** accessibility، RBAC و security baseline، merge commit `5bfcb6f8e116bf93a84f8c6c20c0dd98736d0916`.
-- **PR #38:** صفحهٔ عمومی قوانین کافه پای و لینک‌های پرداخت، merge commit `c8a8fcef6f5beb1db0ddd376fee8095ceb06003d`. آزمون محتوای قوانین موفق شد؛ آزمون مرورگر ابتدا overflow در ۳۶۰ پیکسل را پیدا کرد. CSS اصلاح شد و run `52180819750` روی commit دقیق `60bf7bede0d63eaab3e6b571e24ddd402fa507d1` موفق شد.
-- **PR #37:** جداسازی هویت hotspot و اعتبار هر رزرو، migration `0038` و آزمون‌های scope، با merge دووالدی `e3c8d51865107180d4d95d9617075a770d57cbd3`. این merge تعارض‌های مشترک را در tree شاخهٔ integration حل کرده؛ شاخهٔ منبع تغییر نکرده است. پنج workflow متمرکز روی head دقیق منبع #37 موفق بودند؛ اعتبارسنجی ترکیب‌شدهٔ نهایی همچنان لازم است.
-- **PR #40:** fixed-ZIP remediation در حال تجمیع و هنوز draft است؛ head منبع `4f3f4d39c7f16984fa8564ad58da4eda15c6b040`. پس از ادغام، focused regression و full gate باید روی SHA نهایی integration اجرا شوند.
-- **PR #39:** issue register مستنداتی مستقل، هنوز در انتظار ادغام به شاخهٔ integration است.
-- **CI کامل:** run `52176272145` روی head منبع #40 به‌علت نحوهٔ unittest discovery شکست خورد: `test_watchdog` با relative import به‌صورت top-level بارگذاری شد (۱ import error از ۱۱۳۶ تست). دستور صحیح `python -m unittest discover -v -s tests -t . -p "test_*.py"` است؛ اسکن‌های pip-audit و Bandit در همان run به‌دلیل وابستگی به job شکست‌خورده اجرا نشدند. workflow باید به jobهای مستقل تقسیم و در milestone نهایی اجرا شود.
-- **تصمیم‌های مالک:** بدون تلفن‌سنجی برای رزرو؛ استفاده از نمایش میز و popup انتخاب صندلی؛ اعتبارنامهٔ انگلیسی/لاتین؛ مشتریان فقط ایران و نرمال‌سازی شمارهٔ داخلی؛ قیمت‌های آنلاین و صندوق یکسان و قابل تنظیم؛ پنجرهٔ سفارش ۳۰ دقیقه قبل و ۳۰ دقیقه قبل از بسته‌شدن؛ بررسی حضوری رزرو توسط متصدی، بدون احراز مالکیت تلفن. جزئیات در execution log و issue register نگهداری می‌شوند.
-- **مرز عملیاتی:** هیچ migration روی دیتابیس زنده اجرا نشده؛ هیچ روتر/سرویس production تغییر نکرده؛ نه release، نه deployment و نه merge به `main` انجام نشده است. پذیرش واقعی VPS، hAP ax³، گوشی/captive portal، پرداخت زنده، چاپگر و restore مستقل همچنان جداست.
-
+- **PR #38:** صفحهٔ عمومی قوانین کافه پای و لینک‌های پرداخت، merge commit `c8a8fcef6f5beb1db0ddd376fee8095ceb06003d`. صفحه در Chromium بررسی شد؛ run `52180819750` روی commit دقیق `60bf7bede0d63eaab3e6b571e24ddd402fa507d1` و run `52181262362` روی commit ادغام #40 هر دو PASS شدند. اجرای اول `52180249585` overflow در عرض ۳۶۰ پیکسل را پیدا کرد؛ CSS اصلاح شد و آزمون بدون تضعیف assertion موفق شد.
+- **PR #37:** جداسازی هویت hotspot و اعتبار هر رزرو، migration `0038`، merge دووالدی `e3c8d51865107180d4d95d9617075a770d57cbd3`. تعارض‌های مشترک در درخت integration حل شد و شاخهٔ منبع تغییر نکرد. پنج workflow متمرکز روی head دقیق منبع PASS شدند؛ full suite نهایی در حال اعتبارسنجی روی شاخهٔ تجمیع است.
+- **PR #40:** fixed-ZIP remediation و hardening، merge دووالدی `b8700cc2b60ebf64b73e98365818973629eecd19`. contact fallback، login throttling canonicalization، floor branch routing، input/API validation و cleanup آزمون مرورگر وارد شدند.
+- **PR #39:** issue register و تصمیم‌های مالک، merge commit `deedfd5526720aae4963aec560fc125b803349e8`. این تغییر مستنداتی بود و product tests جداگانه اجرا نشدند.
+- **Full CI diagnosis:** اجرای قبلی `52176272145` روی head منبع #40 به‌علت unittest discovery شکست خورد: `test_watchdog` با relative import به‌صورت top-level بارگذاری شد (۱ import error از ۱۱۳۶ تست). دستور اصلاح‌شده در full gate اکنون `python -m unittest discover -v -s tests -t . -p "test_*.py"` است؛ compile/style/Node، full Chromium/Python، pip-audit و Bandit در jobهای مستقل اجرا می‌شوند تا failure یک job مانع اجرای امنیتی‌ها نشود.
+- **تصمیم‌های مالک برای پیاده‌سازی:** R-02 بدون تلفن‌سنجی؛ R-03 استفاده از نمایش میز و popup انتخاب صندلی؛ R-05 اعتبارنامهٔ انگلیسی/لاتین؛ R-08 فقط شمارهٔ ایرانی و canonicalization؛ R-09 قیمت منعطف ولی یکسان آنلاین/صندوق؛ R-10 سفارش از ۳۰ دقیقه قبل تا ۳۰ دقیقه قبل از بسته‌شدن؛ R-12 بررسی حضوری رزرو توسط متصدی بدون احراز مالکیت تلفن، درحالی‌که دسترسی مهمان محدود به همان رزرو است. این سیاست‌ها ثبت شده‌اند، ولی اجرای تمام موارد نیازمند تغییرات و تست‌های محصول جداگانه است.
+- **مرز عملیاتی:** migration 0038 روی دیتابیس زنده اجرا نشده؛ هیچ روتر/سرویس production تغییر نکرده؛ نه release، نه deployment و نه merge به `main` انجام نشده است. پذیرش واقعی VPS، hAP ax³، گوشی/captive portal، پرداخت زنده، چاپگر و restore مستقل همچنان جداست.
 ---
-
 ## ادغام یکپارچه‌سازی Alpha 8 و Android به `main`
 
 - PR [#33](https://github.com/alwaysseezar-dot/WiFiYar/pull/33) در ۲۰۲۶-۱۲-۲۷ با روش **squash merge** ادغام شد؛ SHA ادغام کد این PR `5f6d07f37aea41363d29b06b33c51a6771513da8` است. head دقیق PR پیش از merge برابر `2ab488f084bf27230952a88f360d0bc568161141` بود.

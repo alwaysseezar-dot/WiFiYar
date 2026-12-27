@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Alpha 9 integration consolidation — 2026-12-28
+- Consolidate the accessibility/RBAC/security work (#36), Cafe Pi terms and payment links (#38), reservation-specific hotspot identity (#37), fixed-ZIP remediation (#40), and owner open-issues register (#39) on `integration/alpha9-consolidation-2026-12-28`.
+- Resolve overlapping source changes by preserving both sides' behavior in a two-parent integration tree; keep all original source branches intact. The integration branch remains separate from protected `main`.
+- Merge commits: #36 `5bfcb6f8e116bf93a84f8c6c20c0dd98736d0916`; #38 `c8a8fcef6f5beb1db0ddd376fee8095ceb06003d`; #37 `e3c8d51865107180d4d95d9617075a770d57cbd3`; #40 `b8700cc2b60ebf64b73e98365818973629eecd19`; #39 `deedfd5526720aae4963aec560fc125b803349e8`.
+- Public terms and contact site coverage passed Chromium on exact integration commit `b8700cc2b60ebf64b73e98365818973629eecd19` in run [52181262362](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52181262362). The earlier mobile-overflow failure was fixed and retained as historical evidence.
+
+### Main PR full-gate correction — 2026-12-28
+- Correct unittest discovery to `python -m unittest discover -v -s tests -t . -p "test_*.py"`, ensuring tests with relative imports load through the `tests` package.
+- Split static/style checks, the complete Python/Chromium suite, `pip-audit`, and Bandit into independent jobs so a test failure cannot suppress security checks.
+- Trigger the workflow on every PR to `main`, every push to `main` and the integration branch, plus manual dispatch; no path filters are used. Exact integration-head run result is pending.
+
 ### Reservation hotspot identity isolation — integrated into Alpha 9 work branch 2026-12-28
 - Integrate PR #37's reservation-scoped RouterOS principal, migration 0038, reservation-only credit grant selection, session/usage attribution, reconciliation and device-limit behavior into `integration/alpha9-consolidation-2026-12-28`.
 - Preserve the original PR #37 source branch and its exact head `cbaa68dda9caa8786ddec7f896f38761f69ed0e9`; shared-file conflicts were resolved in the integration tree without overwriting the accessibility/site work from PRs #36 and #38.
