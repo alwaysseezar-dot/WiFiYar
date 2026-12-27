@@ -1,0 +1,85 @@
+name: Import Claude Alpha 8 sound fix bundle
+
+on:
+  push:
+    branches:
+      - ops/import-alpha8-sound-bundle-2026-12-27
+
+permissions:
+  contents: write
+
+concurrency:
+  group: import-alpha8-sound-fix
+  cancel-in-progress: false
+
+jobs:
+  verify-and-publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the exact Alpha 8 target
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: alpha_8_operational_reliability_release-2026-12-26
+          fetch-depth: 0
+          path: target
+
+      - name: Check out the ZIP dump containing Claude's bundle
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: zip-dump
+          fetch-depth: 1
+          persist-credentials: false
+          path: bundle-source
+
+      - name: Verify the bundle base and inspect its commit
+        id: inspect
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected_base="e92bc8abea45421b92336ebd3e83051244d49d05"
+          actual_base="$(git -C target rev-parse HEAD)"
+          test "$actual_base" = "$expected_base"
+
+          bundle="../bundle-source/wifiyar-alpha8-sound-fix.bundle"
+          test -s "bundle-source/wifiyar-alpha8-sound-fix.bundle"
+          git -C target bundle verify "$bundle"
+          git -C target fetch "$bundle" refs/heads/alpha_8_sound_fix
+          sound_sha="$(git -C target rev-parse FETCH_HEAD)"
+          sound_parent="$(git -C target rev-parse "${sound_sha}^")"
+          test "$sound_parent" = "$expected_base"
+
+          echo "sound_sha=$sound_sha" >> "$GITHUB_OUTPUT"
+          echo "### Imported sound-fix commit" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Base: `$expected_base`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Commit: `$sound_sha`" >> "$GITHUB_STEP_SUMMARY"
+          git -C target show --format=fuller --stat --no-renames "$sound_sha" | tee -a "$GITHUB_STEP_SUMMARY"
+          git -C target diff --check "$expected_base" "$sound_sha"
+
+      - name: Run focused compile and seating-sound browser regression
+        shell: bash
+        working-directory: target
+        env:
+          SOUND_SHA: ${{ steps.inspect.outputs.sound_sha }}
+        run: |
+          set -euo pipefail
+          git checkout "$SOUND_SHA"
+          mapfile -t pyfiles < <(git diff --name-only e92bc8abea45421b92336ebd3e83051244d49d05 "$SOUND_SHA" | grep '\.py$' || true)
+          if (("${#pyfiles[@]}" > 0)); then
+            python -m py_compile "${pyfiles[@]}"
+          fi
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+          python -m pip install playwright==1.66.1
+          python -m playwright install --with-deps chromium
+          python -m unittest -v tests.test_portal_browser.TestPortalPagesInBrowser.test_seat_entry_and_exit_sounds_are_opt_in
+
+      - name: Publish reviewed sound-fix branch
+        shell: bash
+        working-directory: target
+        env:
+          SOUND_SHA: ${{ steps.inspect.outputs.sound_sha }}
+        run: |
+          set -euo pipefail
+          git push origin "$SOUND_SHA:refs/heads/alpha_8_sound_fix"
+          echo "Published `alpha_8_sound_fix` at `$SOUND_SHA` after the focused browser regression passed." >> "$GITHUB_STEP_SUMMARY"
