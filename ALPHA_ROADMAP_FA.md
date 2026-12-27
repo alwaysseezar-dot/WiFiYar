@@ -19,7 +19,7 @@
 - دامنهٔ این مرحله: HTTPS fail-closed در نصب، جلوگیری از DNS rebinding در webhook، DNS timeout محدود، جداسازی اثر webhook از کارهای اصلی Worker، تشخیص دقیق stale heartbeat و پذیرش رقم‌های فارسی/عربی در کد رزرو.
 - آزمون مرورگری برای ثبت شواهد PNG در موبایل ۳۶۰ پیکسل و دسکتاپ ۱۴۴۰ پیکسل افزوده شده است.
 - دو commit قدیمی Alpha 7.1 که فقط workflow شبیه‌سازی را تکرار می‌کردند، به‌صورت خام ادغام نشدند. PR #15 همچنان باز است.
-- شاخه‌های Android و `zip-dump` دست‌نخورده‌اند. Alpha 8 در PR #19 جداگانه در حال بررسی است و جزو این ارتقای `main` نیست.
+- شاخه‌های منبع Android و `zip-dump` حفظ شده‌اند. Android Alpha 0.3 به‌صورت انتخابی زیر `android/` در PR #33 وارد `main` شده است؛ backend/auth/installer قدیمی Android وارد نشده‌اند. PR #33 batch عملیاتی Alpha 8 را نیز با squash به `main` منتقل کرد.
 - هیچ tag، GitHub Release یا deployment ایجاد نشده است. ادغام به `main` به معنی production-ready یا پذیرش VPS و سخت‌افزار واقعی نیست؛ وضعیت آزمون‌ها و محدودیت‌ها در `STATUS.md` ثبت می‌شود.
 
 ## وضعیت تحویل شاخهٔ ChatGPT — 2026-12-19
@@ -100,13 +100,13 @@
 - **موارد مانده:** پذیرش VPS و systemd واقعی، hAP ax³/RouterOS Stable و Wi-Fi، درگاه زرین‌پال عملیاتی، چاپگر و restore روی ماشین دوم. عکس گالری، تلفن عمومی و متن نهایی قوانین نیز ورودی مالک می‌خواهند.
 - **ملاک تکمیل نرم‌افزاری:** اجرای متمرکز `51996351697` و full matrix `51996736412` هر دو روی commit `2252e423089d05cc8b1172850bdb415a02523c5b` موفق‌اند؛ ۸/۸ job کامل سبز، formatter/static تمیز و artifact تصاویر بازبینی‌شده است. پذیرش سخت‌افزاری همچنان مرحلهٔ آتی است؛ این شاخه هنوز release یا production-ready نیست.
 
-### alpha-8 🔧 — قابلیت اطمینان عملیاتی و گردش کار صندوقدار
+### alpha-8 🟡 — قابلیت اطمینان عملیاتی و گردش کار صندوقدار (batch اصلی ادغام‌شده؛ follow-upها باز)
 
 **هدف و مرز پذیرش Alpha**
 - هدف Alpha 8 تحویل نرم‌افزار قابل‌آزمون و قابل‌اتکا با پوشش گستردهٔ شبیه‌سازی سخت‌افزار و زیرساخت است؛ تجهیزات فیزیکی شرط عبور از gate آلفا نیستند.
 - آزمون روتر واقعی، Wi-Fi و captive-portal گوشی‌ها، VPS واقعی، پرداخت بیرونی، driver/کاغذ چاپگر، ISP و restore از مقصد بیرونی به برنامهٔ Beta منتقل می‌شوند.
 - شبیه‌سازها برای پذیرش رفتار نرم‌افزار جای سخت‌افزار را می‌گیرند، اما ادعای سازگاری فیزیکی یا production-ready بودن ایجاد نمی‌کنند.
-- PR [#19](https://github.com/alwaysseezar-dot/WiFiYar/pull/19) کاندیدای ادغام Alpha 8 به `main` محافظت‌شده است؛ Android جدا باقی می‌ماند.
+- **وضعیت ادغام:** batch یکپارچهٔ Alpha 8 از طریق PR [#33](https://github.com/alwaysseezar-dot/WiFiYar/pull/33) با روش squash به `main` ادغام شد؛ SHA ادغام `5f6d07f37aea41363d29b06b33c51a6771513da8` است. PR #33 همچنین اصلاح نشست رزرو، CHR/QEMU، راهنمای مخزن و Android Alpha 0.3 را به‌صورت انتخابی زیر `android/` وارد کرد. همهٔ ۹ check run روی head دقیق PR موفق شدند. این ادغام milestone نرم‌افزاری است، نه release یا پذیرش فیزیکی.
 
 **شبیه‌سازی‌های مورد استفاده در gate آلفا**
 - MikroTik/RouterOS: `tests/support/fake_routeros.py` یک سرور محلی با پروتکل باینری RouterOS API، TLS/fingerprint، hotspot user/profile/session، محدودیت زمان/حجم/دستگاه، traffic counter، reboot و outage ارائه می‌دهد. آزمون‌های adapter و journey در `test_units`، `test_routeros_limits`، `test_router_update`، `test_selftest*`، `test_waiting_connect` و `test_e2e_journeys` اجرا می‌شوند.
@@ -133,7 +133,7 @@
 - انتخاب و پیاده‌سازی OTP فقط در صورتی که مالک آن را جزو دامنهٔ نسخهٔ نرم‌افزاری Alpha تأیید کند؛ اتصال به سرویس پیامک واقعی و credentialها فعلاً gate این PR نیست.
 - هر نقص نرم‌افزاری که شبیه‌سازها یا بازبینی کد آشکار کنند باید پیش از بسته‌شدن Alpha اصلاح شود.
 
-Alpha 8 پس از سبزشدن gateهای شبیه‌سازی‌شده می‌تواند به‌عنوان **نسخهٔ نرم‌افزاری Alpha** ادغام شود؛ ادغام به معنی پذیرش سخت‌افزاری، اجازهٔ بهره‌برداری عمومی، Beta یا production-ready بودن نیست.
+بخش اصلی تغییرات نرم‌افزاری Alpha 8 اکنون به‌عنوان milestone نرم‌افزاری در `main` ادغام شده است. این ادغام به معنی تکمیل همهٔ follow-upهای نرم‌افزاری، پذیرش سخت‌افزاری، مجوز بهره‌برداری عمومی، Beta یا production-ready بودن نیست. ممیزی کامل accessibility/RTL، تصمیم احتمالی OTP و هر نقص نرم‌افزاری تازه همچنان باید در scope آلفا triage و تکمیل شوند.
 
 ### alpha-9 ⏳ — تثبیت نرم‌افزار و تکمیل پذیرش شبیه‌سازی‌شده
 - گسترش سناریوهای مرزی RouterOS، پرداخت، قطع/وصل شبکه، backup/restore، printer-browser و recovery بر اساس یافته‌های Alpha 8.

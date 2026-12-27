@@ -2,15 +2,20 @@
 
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۷
 
-## شاخه، مبنا و وضعیت PR
-- شاخهٔ کاری: `alpha_8_operational_reliability_release-2026-12-26`.
-- Alpha 8 عملیاتی/صندوق از طریق PR #19 در شاخهٔ `alpha_8_consolidated_integration_2026-12-27` ادغام شده است (merge SHA `11b7d5bd435b1d7927f923c1b6ae5f36de1bea96`)، نه در `main`.
-- PR #32 اصلاح امنیتی نشست کد رزرو (merge SHA `84ac6e6ec2b12c5695318e6d5b4629109d834db8`) و PR #17 زیرساخت CHR/QEMU (merge SHA `b34ae5f07dcb2c5a22772c8a43b431c0645a17fc`) نیز به همین شاخهٔ تجمیع‌شده پیوسته‌اند.
-- آزمون مجازی CHR روی SHA `e61bf0d7eb7840f09b688a0fac755a43b13c8e06` در run `52100697023` موفق شد: RouterOS CHR 7.25.3، QEMU TCG، RouterOS API adapter integration و cleanup همگی PASS شدند. این Level 2 است و جایگزین پذیرش فیزیکی hAP ax³ نیست.
-- شاخهٔ canonical `main` در مبنای `3ef137e95edc1b67caf0ce42cc65affacd469ead` باقی مانده است. شاخه‌های اصلی منبع هر PR حفظ شده‌اند؛ PRها در شاخهٔ یکپارچه‌سازی ادغام شده‌اند، نه به‌معنی انتشار یا deployment.
-- شواهد روی candidate تجمیع‌شده: workflow مجازی CHR روی commit `e61bf0d7eb7840f09b688a0fac755a43b13c8e06` در run `52100697023` موفق شد. focused self-test و branch guard برای PR #32 روی SHA `32246abf49c14e7e5bbb7eea16a4111686d05cfd` نیز PASS شدند. workflowهای Alpha 8 روی head اصلی PR #19 شواهد تاریخی معتبر برای همان head هستند، نه جایگزین CI نهایی candidate تجمیع‌شده.
-- این شاخه release نیست؛ tag، GitHub Release، deployment یا تغییر live router/payment ایجاد نشده است.
-- PR یکپارچهٔ #33 در https://github.com/alwaysseezar-dot/WiFiYar/pull/33 باز و آمادهٔ review است؛ روی head `7c8efd0f1fd8cee34cd33257679018ed0b72372b` پنج workflow نهایی (Alpha 8 operational، simulated hardware، focused self-test/recovery، Android و branch guard) همگی PASS شدند. این نتیجه برای همین SHA معتبر است و merge به `main` محسوب نمی‌شود.
+## وضعیت ادغام، شاخه و پذیرش
+
+- قابلیت‌های این batch از طریق PR [#33](https://github.com/alwaysseezar-dot/WiFiYar/pull/33) در ۲۰۲۶-۱۲-۲۷ با روش **squash merge** وارد `main` شدند؛ SHA فعلی `main`: `5f6d07f37aea41363d29b06b33c51a6771513da8`. head بررسی‌شدهٔ PR پیش از merge برابر `2ab488f084bf27230952a88f360d0bc568161141` بود.
+- PR #33 شامل Alpha 8 operational/POS (از PR #19)، محدودسازی نشست رزرو (PR #32)، زیرساخت مجازی CHR/QEMU (PR #17)، راهنمای مخزن (PR #16) و Android Alpha 0.3 به‌صورت selective import از PR #14 بود. backend/auth/installer قدیمی Android وارد نشد.
+- هر ۹ check run روی head دقیق PR #33 موفق شدند. workflowهای اصلی: Alpha 8 operational run `52102271877`، simulated-hardware acceptance run `52102271837`، focused self-test/recovery run `52102271805`، Android Alpha run `52102271823` و branch guard run `52102271821`.
+- post-merge CI روی SHA دقیق `5f6d07f...`: Alpha 8 focused regressions run `52105914420`، focused self-test/recovery run `52105914424`، branch guard run `52105914438`، و هر پنج job در run `52105914461` (RouterOS API/hotspot، Zarinpal، infrastructure/backup recovery، Chromium label print و ثبت مرز پذیرش) همگی PASS شدند.
+- شاخهٔ `alpha_8_consolidated_integration_2026-12-27` و شاخه‌های تاریخی/منبع حفظ شده‌اند. هیچ branch reset یا force-push نشده است.
+- CHR 7.25.3 روی QEMU TCG در run `52100697023` با تست RouterOS API adapter موفق شد و VM آزمایشی پاک‌سازی شد. این Level 2 software/control-plane acceptance است، نه اثبات عملکرد Wi-Fi/radio یا سخت‌افزار hAP ax³.
+- نشست کد رزرو به همان booking محدود شده و API/عملیات حساب کامل از آن رد می‌شود؛ RouterOS identity و تجمیع grant هنوز account-scoped است و hotspot identity جداگانه برای هر رزرو ایجاد نمی‌شود.
+- شناسهٔ برنامه عمداً `alpha-7.2.0` باقی مانده است. این ادغام tag، GitHub Release، deployment یا مجوز go-live ایجاد نکرده است؛ پذیرش فیزیکی، VPS، پرداخت زنده، چاپگر و restore از remote در Beta انجام می‌شوند.
+
+## پیشینهٔ این batch
+- Alpha 8 operational/صندوق از PR #19 به شاخهٔ یکپارچه‌سازی راه یافت؛ PR #32 و PR #17 نیز قبل از PR #33 در همان شاخه جمع شدند.
+- headهای تاریخی و نتایج پیشین در ادامهٔ این سند نگه داشته شده‌اند؛ فقط نتایج exact-head جدیدتر برای ادعای وضعیت PR #33 استفاده می‌شوند.
 
 ## موارد تکمیل‌شده در این batch
 - CSP payment origin مشترک با اعتبارسنجی strict.
@@ -63,4 +68,4 @@
 - مقصد remote/offsite واقعی و restore روی ماشین دوم، ISP و پایلوت چندروزه در محل.
 
 ## مرز پذیرش
-Alpha 8 فقط پس از موفقیت workflow شبیه‌سازی جدید و workflow عملیاتی روی SHA دقیق کاندیدا، به‌عنوان نسخهٔ نرم‌افزاری Alpha قابل ادغام است. این موفقیت به معنی پذیرش سخت‌افزاری، production-ready یا اجازهٔ go-live نیست؛ تمام آزمون‌های فیزیکی در برنامهٔ Beta و با شواهد واقعی انجام می‌شوند.
+بخش اصلی تغییرات نرم‌افزاری Alpha 8 از طریق PR #33 به `main` ادغام شده است. این ادغام به معنی پذیرش فیزیکی، production-ready یا مجوز go-live نیست؛ آزمون واقعی hAP ax³/Wi-Fi، گوشی‌ها، VPS، پرداخت بیرونی، چاپگر مکانیکی و restore از remote در برنامهٔ Beta و با شواهد مستقل انجام می‌شوند. بررسی نرم‌افزاری accessibility/RTL، OTP در صورت تصمیم مالک و هر نقص نرم‌افزاری تازه همچنان follow-upهای باز هستند.

@@ -38,7 +38,7 @@
 - **تمرین restore:** restore بین دو دیتابیس مستقل روی runner و بررسی safety backup/audit/tampering، gate شبیه‌سازی Alpha است؛ restore از مقصد remote و ماشین دوم به برنامهٔ Beta منتقل شده است.
 - **دسترس‌پذیری و RTL:** بررسی ۳۲۰/۳۶۰/۱۴۴۰ پیکسل بخشی از کار است؛ screen reader، contrast، keyboard و تاریخ شمسی هنوز ممیزی کامل نشده‌اند.
 
-تجهیزات فیزیکی برای تکمیل Alpha لازم نیستند؛ شبیه‌سازهای RouterOS، Zarinpal، مرورگر/چاپ و زیرساخت کنترل‌شده، gate نرم‌افزار Alpha را تشکیل می‌دهند. RouterOS/Wi-Fi واقعی، VPS، درگاه بیرونی، چاپگر، ISP و backup remote در برنامهٔ Beta قرار دارند. جزئیات در `docs/ALPHA_SIMULATION_ACCEPTANCE_FA.md`، `STATUS_ALPHA_8_FA.md` و PR #19 است.
+تجهیزات فیزیکی برای تکمیل Alpha لازم نیستند؛ شبیه‌سازهای RouterOS، Zarinpal، مرورگر/چاپ و زیرساخت کنترل‌شده، gate نرم‌افزار Alpha را تشکیل می‌دهند. RouterOS/Wi-Fi واقعی، VPS، درگاه بیرونی، چاپگر، ISP و backup remote در برنامهٔ Beta قرار دارند. وضعیت فعلی merge و شواهد CI در `docs/CONSOLIDATION_EXECUTION_LOG_2026-12-27.md` و `STATUS_ALPHA_8_FA.md` ثبت شده است؛ PR #19 صرفاً شاخهٔ مبدأ تاریخی Alpha 8 بود و یکپارچه‌سازی نهایی از طریق PR #33 انجام شد.
 
 ## ۶. پرسش‌های باز از مالک پروژه
 1. محتوای بخش معرفی کافه (متن، عکس، ساعت کاری، آدرس، تماس) و اینکه از پنل قابل ویرایش باشد یا فایل تنظیمات.

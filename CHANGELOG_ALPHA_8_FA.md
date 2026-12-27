@@ -1,18 +1,18 @@
 # Alpha 8 — قابلیت اطمینان عملیاتی و گردش کار صندوقدار
 
-**شاخهٔ کاری:** `alpha_8_operational_reliability_release-2026-12-26`
+**شاخهٔ کاری اصلی:** `alpha_8_operational_reliability_release-2026-12-26`
 **تاریخ شروع:** ۲۰۲۶-۱۲-۲۶
-**وضعیت فعلی (۲۰۲۶-۱۲-۲۷):** قابلیت‌های Alpha 8 از طریق PR #19 با merge SHA `11b7d5bd435b1d7927f923c1b6ae5f36de1bea96` در شاخهٔ `alpha_8_consolidated_integration_2026-12-27` ادغام شده‌اند، نه در `main`. اصلاح امنیتی PR #32 و زیرساخت مجازی CHR در PR #17 نیز در همین شاخه ادغام شده‌اند. `main` روی SHA `3ef137e95edc1b67caf0ce42cc65affacd469ead` دست‌نخورده باقی مانده است. Tag، GitHub Release یا deployment ایجاد نشده است.
+**وضعیت فعلی (۲۰۲۶-۱۲-۲۷):** قابلیت‌های این batch از طریق PR [#33](https://github.com/alwaysseezar-dot/WiFiYar/pull/33) با روش squash به `main` ادغام شده‌اند؛ SHA فعلی `main` برابر `5f6d07f37aea41363d29b06b33c51a6771513da8` است. این PR شامل Alpha 8، اصلاح نشست رزرو از PR #32، CHR/QEMU از PR #17، راهنمای مخزن و Android Alpha 0.3 به‌صورت selective import بود. ادغام نرم‌افزاری به معنی release، deployment، go-live یا پذیرش فیزیکی نیست.
 
-## به‌روزرسانی وضعیت و پذیرش — پس از همگام‌سازی main
+## به‌روزرسانی وضعیت و پذیرش — پس از merge به main
 
-- PR #19 در شاخهٔ یکپارچه‌سازی تجمیع شده است؛ این ادغام به `main` انجام نشده و انتشار محسوب نمی‌شود.
-- SHA شاخهٔ `main` در زمان همگام‌سازی: `329ed074908b1dd9d0e0bff111f0861d962e9749`؛ این commit به‌عنوان parent دوم merge commit ثبت شده است.
-- head قبلی Alpha 8 پیش از همگام‌سازی: `6c6ecb1d211fa3e51dbdb998c0564c4e1b9145d2`. آخرین commit محصول/تست: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`.
-- runهای Alpha 8 operational checks `52021518386`، branch guard `52021518365` و focused recovery `52021518318` روی head پیشین PR #19 سبز بودند. برای candidate تجمیع‌شده، workflow مجازی CHR روی SHA `e61bf0d7eb7840f09b688a0fac755a43b13c8e06` با run `52100697023` موفق شد؛ workflowهای نهایی PR تجمیع باید روی SHA نهایی همان PR بررسی شوند.
-- در همگام‌سازی، فایل‌های Alpha 8 روی درخت به‌روز main اعمال شدند و بخش Alpha 8 در roadmap با SHA مبنای جدید و تفکیک شواهد قبلی از checkهای تازه به‌روزرسانی شد.
-- شواهد benchmark پیشین بدون حذف ثبت می‌مانند: اجرای اول p95=۲٫۲۹s و fail؛ retry روی همان SHA با p95=۰٫۶۷s و pass، بدون تغییر آستانهٔ ۲s.
-- این همگام‌سازی نه release است، نه deployment و نه پذیرش live router/payment. موارد OTP، offsite backup، accessibility/RTL و پذیرش VPS/سخت‌افزار/پرداخت همچنان باز هستند.
+- head دقیق PR #33 پیش از merge برابر `2ab488f084bf27230952a88f360d0bc568161141` بود؛ هر ۹ check run مربوط به همین SHA موفق شدند.
+- پنج workflow اصلی PR-head: Alpha 8 operational (`52102271877`)، simulated-hardware acceptance (`52102271837`)، focused self-test/recovery (`52102271805`)، Android Alpha (`52102271823`) و Alpha 7.2 branch guard (`52102271821`).
+- پس‌آزمون‌های روی SHA دقیق `main` یعنی `5f6d07f...`: Alpha 8 focused regressions (`52105914420`)، focused self-test/recovery (`52105914424`)، branch guard (`52105914438`)، و هر پنج job در run `52105914461` (RouterOS API/hotspot، Zarinpal، infrastructure/backup recovery، Chromium label print و ثبت مرز پذیرش) همگی PASS شدند.
+- run CHR/QEMU `52100697023` روی کد یکپارچه‌سازی پیش از PR #33 موفق بود: CHR 7.25.3 روی QEMU TCG بوت شد، تست adapter اجرا شد و VM پاک‌سازی شد. این Level 2 است و Wi-Fi/radio یا hAP ax³ فیزیکی را تأیید نمی‌کند.
+- benchmark تاریخی ۷۰ مشتری مجازی حفظ می‌شود: اجرای اول p95=۲٫۲۹s و fail؛ retry روی همان SHA با p95=۰٫۶۷s و pass، بدون تغییر آستانهٔ ۲s.
+- شاخهٔ یکپارچه‌سازی و شاخه‌های منبع حفظ شده‌اند. Tag، GitHub Release یا deployment ایجاد نشده و شناسهٔ برنامه همچنان `alpha-7.2.0` است.
+- آزمون واقعی hAP ax³/Wi-Fi، captive portal روی گوشی، VPS، پرداخت بیرونی، مکانیک چاپگر و restore از مقصد remote در برنامهٔ Beta باقی می‌مانند. accessibility/RTL، تصمیم احتمالی OTP و هر نقص نرم‌افزاری باقیمانده follow-up هستند.
 
 ## CSP و helperهای مشترک
 - helper مشترک `gateway_origin(cfg)` در `wifiyar/web/helpers.py` ساخته شد و `portal.py` و `order.py` از آن استفاده می‌کنند.
@@ -71,4 +71,4 @@
 - مقصد remote/offsite و restore روی ماشین دوم، ISP و پایلوت چندروزه در محل.
 
 ## مرز پذیرش
-Alpha 8 پس از سبزشدن تمام gateهای شبیه‌سازی روی SHA کاندیدا می‌تواند به‌عنوان نسخهٔ نرم‌افزاری Alpha ادغام شود. این نتیجه پذیرش فیزیکی، Beta، production-ready یا مجوز go-live نیست. Merge و هر انتشار بعدی جداگانه و با تأیید مالک انجام می‌شود.
+بخش اصلی تغییرات نرم‌افزاری Alpha 8 از طریق PR #33 به `main` ادغام شده است. این ادغام به‌تنهایی پذیرش فیزیکی، Beta، production-ready یا مجوز go-live نیست. آزمون‌های واقعی سخت‌افزار و محیط عملیاتی مطابق برنامهٔ Beta انجام می‌شوند.

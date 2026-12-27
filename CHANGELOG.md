@@ -2,9 +2,16 @@
 
 ## [Unreleased]
 
+### Consolidated Alpha 8 and Android integration — merged 2026-12-27
+- Squash-merge PR #33 into protected `main` at commit `5f6d07f37aea41363d29b06b33c51a6771513da8`; the reviewed PR head was `2ab488f084bf27230952a88f360d0bc568161141`.
+- Integrate Alpha 8 operational/POS reliability, reservation-code session scoping, the opt-in MikroTik CHR/QEMU integration harness, repository working-agreement updates, and the selectively imported Android Alpha 0.3 client under `android/`.
+- PR-head CI: all nine check runs passed on the exact PR head. Main workflow runs: Alpha 8 operational `52102271877`, simulated-hardware acceptance `52102271837`, focused self-test/recovery `52102271805`, Android Alpha `52102271823`, and branch guard `52102271821`.
+- Post-merge CI on exact `main` SHA `5f6d07f...`: Alpha 8 focused regressions, focused self-test/recovery, branch guard, infrastructure/backup recovery, Chromium label-print simulation, Zarinpal simulator, and RouterOS API/hotspot simulation all passed.
+- Real hAP ax³/Wi-Fi, phone captive-portal, VPS, live payment, printer mechanics, and remote/offsite restore remain Beta acceptance; no deployment, tag, or GitHub Release was created. Application version metadata remains `alpha-7.2.0`.
+
 ### Android client
 - Selectively import the Android Alpha 0.3 embedded-browser client under `android/`, including HTTPS-only server-address validation, strict same-origin WebView navigation, session-safe server switching, safer download handling, lifecycle-aware back navigation, and unit tests.
-- Add a dedicated Android CI workflow for unit tests, lint, and debug APK assembly on the consolidated integration branch. The older Android branch's backend/auth/installer/configuration snapshot is intentionally not imported.
+- Add a dedicated Android CI workflow for unit tests, lint, and debug APK assembly; the workflow and selectively imported Android Alpha 0.3 client were merged into `main` through PR #33. The older Android branch's backend/auth/installer/configuration snapshot is intentionally not imported.
 
 ### Customer Accounts
 - Make username + password the standard customer-account login; new usernames are case-insensitive, support Persian/Latin letters and separators, and phone is optional contact data rather than the login identity.
@@ -16,7 +23,7 @@
 - Fail closed on HTTP until the installer has successfully issued and loaded the HTTPS certificate; expose only the ACME challenge path in that state.
 - Pin webhook connections to the DNS addresses that passed validation, while preserving the original hostname for HTTPS SNI and certificate checks; disable environment proxy routing.
 - Run webhook DNS resolution in a killable child process with a hard timeout rather than leaving resolver threads occupied.
-- **Merged only into `alpha_8_consolidated_integration_2026-12-27` (PR #32, merge SHA `84ac6e6ec2b12c5695318e6d5b4629109d834db8`):** bind reservation-code portal sessions to one exact booking, hide customer-account details, reject customer API/full-account actions from that session, and require the matching booking's own internet grant for reservation-connect. Reservation sessions expire at the booking end. The existing RouterOS identity and grant aggregation remain account-scoped; this does not create a separate hotspot identity per reservation and is not yet in `main`.
+- **Merged to `main` via PR #33 (squash SHA `5f6d07f37aea41363d29b06b33c51a6771513da8`; reservation-scope work originated in PR #32):** bind reservation-code portal sessions to one exact booking, hide customer-account details, reject customer API/full-account actions from that session, and require the matching booking's own internet grant for reservation-connect. Reservation sessions expire at the booking end. The existing RouterOS identity and grant aggregation remain account-scoped; this does not create a separate hotspot identity per reservation.
 
 ### Reliability
 - Run webhook delivery after core Worker tasks, at most one event per cycle, with bounded connect/read timeouts.
@@ -29,7 +36,7 @@
 ### Notes
 - Customer-account work in this Unreleased section was merged to protected `main` through PR #30 on 2026-12-27 (squash merge `b0f36d8f8b293de170318b8863014cebd9cda6bb`). The focused post-merge regression/style workflow (`52088796823`) and Alpha 7.2 branch guard (`52088796885`) both passed on that exact commit.
 - The application version identifier remains `alpha-7.2.0`. No version tag, GitHub Release, or production deployment was created by this merge.
-- Alpha 8 PR #19, reservation-security PR #32, and CHR virtual-integration PR #17 have been merged into the separate consolidated integration branch; none has been merged into `main`. The integration candidate has no release tag and is not deployed.
+- Alpha 8 PR #19, reservation-session security changes from PR #32, CHR/QEMU integration from PR #17, repository guidance, and the selective Android Alpha 0.3 client were integrated into PR #33 and squash-merged into `main` at `5f6d07f37aea41363d29b06b33c51a6771513da8`. Source and integration branches remain preserved.
 - Alpha 7.2.0 was promoted to the canonical `main` branch through PR #20 on 2026-12-26 (merge commit `e3b34b6e24958d031b81fdd592a31cf58e485b97`). The source branch `alpha_7_2_fail_safe` remains preserved.
 - This promotion is a reviewed software baseline, not a Git tag, GitHub Release, production deployment, or live-system acceptance.
 - The Alpha 7.2.0 full CI result (8/8 jobs) did **not** include a macOS job; macOS compatibility for this code baseline remains unverified. Historical macOS results from earlier Alpha branches do not substitute for a current-commit run.

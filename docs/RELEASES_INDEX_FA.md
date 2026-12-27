@@ -1,24 +1,20 @@
 # فهرست نسخه‌ها و مستندات انتشار WiFiYar
 
-## وضعیت شاخهٔ یکپارچه‌سازی
-- PR یکپارچهٔ #33 برای review باز است؛ head بررسی‌شده `7c8efd0f1fd8cee34cd33257679018ed0b72372b` و هر پنج workflow CI روی همان SHA موفق هستند. هنوز به `main` ادغام نشده است.
+## وضعیت ادغام یکپارچه‌سازی Alpha 8 و Android
+- PR [#33](https://github.com/alwaysseezar-dot/WiFiYar/pull/33) در ۲۰۲۶-۱۲-۲۷ با روش squash به شاخهٔ محافظت‌شدهٔ `main` ادغام شده است؛ SHA فعلی: `5f6d07f37aea41363d29b06b33c51a6771513da8`.
+- head دقیق PR پیش از merge برابر `2ab488f084bf27230952a88f360d0bc568161141` بود و هر ۹ check run روی همان SHA موفق شدند. post-merge CI روی SHA دقیق `main` نیز تکمیل شد: تمام jobهای مربوط به Alpha 8 focused regressions، focused self-test/recovery، branch guard، infrastructure/recovery، Chromium، Zarinpal و RouterOS simulator PASS شدند. جزئیات در execution log است.
+
+## baseline و وضعیت فعلی در main
+- **شناسهٔ برنامه:** همچنان `alpha-7.2.0` است؛ ادغام PR #33 نسخهٔ شماره‌گذاری‌شده یا tag جدید ایجاد نکرد.
+- **Baseline:** Alpha 7.2.0 از طریق PR #20 ادغام شد؛ سپس PR #30 حساب‌های مشتری username-first و PR #31 راهنمای مخزن و سیاست مستندسازی را به `main` افزودند.
+- **یکپارچه‌سازی نرم‌افزاری Alpha 8:** PR #33 قابلیت‌های operational/POS از PR #19، محدودسازی نشست رزرو از PR #32، CHR/QEMU از PR #17، راهنمای مخزن و کلاینت Android Alpha 0.3 را با import انتخابی به `main` آورد. backend/auth/installer قدیمی Android وارد نشد.
+- **حفظ تاریخچه:** شاخهٔ `alpha_8_consolidated_integration_2026-12-27`، شاخه‌های اصلی منبع و شاخه‌های تاریخی حفظ شده‌اند؛ هیچ branch reset یا force-push انجام نشده است.
+- **مرز پذیرش:** CHR/QEMU فقط آزمون کنترل‌پلین مجازی RouterOS است. hAP ax³/Wi-Fi، گوشی واقعی، VPS، پرداخت بیرونی، مکانیک چاپگر، remote backup/restore و پایلوت عملیاتی در Beta ارزیابی می‌شوند.
+- خلاصهٔ وضعیت: [STATUS.md](../STATUS.md)، [STATUS_ALPHA_8_FA.md](../STATUS_ALPHA_8_FA.md)، [CHANGELOG.md](../CHANGELOG.md)، [CHANGELOG_ALPHA_8_FA.md](../CHANGELOG_ALPHA_8_FA.md)، [ALPHA_ROADMAP_FA.md](../ALPHA_ROADMAP_FA.md).
+
+**مرز انتشار:** PR #33 صرفاً کد را به `main` ادغام کرد؛ Git tag، GitHub Release، deployment یا مجوز go-live ایجاد نکرد. ماتریس Alpha 7.2 شامل macOS نبود؛ سازگاری macOS برای آن baseline همچنان تأیید نشده است.
 
 
-## baseline جاری در main
-- **Alpha 7.2.0** — شناسهٔ برنامه: `alpha-7.2.0`؛ baseline نرم‌افزاری از طریق PR #20 در ۲۰۲۶-۱۲-۲۶ به شاخهٔ canonical و محافظت‌شدهٔ `main` ادغام شد.
-- شاخهٔ منبع `alpha_7_2_fail_safe` حفظ شده است؛ این شاخه، محل استقرار جاری نیست.
-- **به‌روزرسانی حساب مشتری پس از baseline:** PR #30 در ۲۰۲۶-۱۲-۲۷ با روش squash به `main` ادغام شد؛ قابلیت username-first، رمز ۱۲ تا ۱۲۸ نویسه، گذار سازگار حساب‌های قدیمی و جست‌وجوی مشتریان را اضافه کرد. SHA ادغام PR #30 برابر `b0f36d8f8b293de170318b8863014cebd9cda6bb` بود؛ PR #31 مستندات و راهنمای مخزن را به‌روز کرد و SHA فعلی `main` را به `3ef137e95edc1b67caf0ce42cc65affacd469ead` رساند. این تغییرها شناسهٔ برنامه را از `alpha-7.2.0` تغییر ندادند و نسخهٔ انتشار مستقلی ایجاد نکردند. اصلاح امنیتی ورود کد رزرو (PR #32)، قابلیت‌های Alpha 8 (PR #19) و آزمون مجازی CHR (PR #17) در شاخهٔ مستقل `alpha_8_consolidated_integration_2026-12-27` ادغام شده‌اند؛ این شاخه هنوز به `main` نرفته است.
-- خلاصهٔ تغییرات: [CHANGELOG_ALPHA_7_2_0_FA.md](../CHANGELOG_ALPHA_7_2_0_FA.md).
-- مبنای محتوای سایت: [ALPHA_7_CONTENT_BASELINE_FA.md](ALPHA_7_CONTENT_BASELINE_FA.md).
-- وضعیت و موارد باز: [STATUS.md](../STATUS.md).
-- changelog استاندارد: [CHANGELOG.md](../CHANGELOG.md).
-- نقشهٔ راه: [ALPHA_ROADMAP_FA.md](../ALPHA_ROADMAP_FA.md).
-- پذیرش سخت‌افزاری آلفای آینده: [HARDWARE_ACCEPTANCE_FA.md](HARDWARE_ACCEPTANCE_FA.md).
-
-**مرز انتشار:** PR #20 و به‌روزرسانی PR #30 به `main` ادغام شده‌اند، اما Git tag، GitHub Release یا deployment ایجاد نشده است. candidate Alpha 8 شامل PR #19/#32/#17 فقط در شاخهٔ `alpha_8_consolidated_integration_2026-12-27` قرار دارد و هنوز به `main` منتقل نشده است. workflow مجازی CHR در run `52100697023` موفق شد؛ این نتیجه production-ready یا پذیرش فیزیکی نیست. ماتریس ۸ job Alpha 7.2 شامل macOS نبود؛ سازگاری macOS برای آن baseline تأیید نشده است.
-
-## کار در جریان
-- **Alpha 8 consolidated candidate:** PR #19 با merge SHA `11b7d5bd435b1d7927f923c1b6ae5f36de1bea96` به شاخهٔ `alpha_8_consolidated_integration_2026-12-27` ادغام شده است، نه `main`. PR #32 (merge SHA `84ac6e6ec2b12c5695318e6d5b4629109d834db8`) و PR #17 (merge SHA `b34ae5f07dcb2c5a22772c8a43b431c0645a17fc`) نیز در همین candidate هستند. کلاینت Android Alpha 0.3 از PR #14 فقط به‌صورت انتخابی در `android/` اضافه شده و backend قدیمی Android وارد نشده است. وضعیت CI نهایی و پذیرش مجازی را در `STATUS_ALPHA_8_FA.md` بررسی کنید.
 
 ## نسخه‌های قبلی
 - **Alpha 7.0.0** — محتوای عمومی سایت و ساعت/نشانی کافه؛ [CHANGELOG_ALPHA_7_0_0_FA.md](../CHANGELOG_ALPHA_7_0_0_FA.md).
