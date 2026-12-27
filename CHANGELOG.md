@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Android client
+- Selectively import the Android Alpha 0.3 embedded-browser client under `android/`, including HTTPS-only server-address validation, strict same-origin WebView navigation, session-safe server switching, safer download handling, lifecycle-aware back navigation, and unit tests.
+- Add a dedicated Android CI workflow for unit tests, lint, and debug APK assembly on the consolidated integration branch. The older Android branch's backend/auth/installer/configuration snapshot is intentionally not imported.
+
 ### Customer Accounts
 - Make username + password the standard customer-account login; new usernames are case-insensitive, support Persian/Latin letters and separators, and phone is optional contact data rather than the login identity.
 - Strengthen new/reset customer passwords to at least 12 characters (128-character default maximum), without forced character classes; reject common/simple values and retain scrypt hashing.
