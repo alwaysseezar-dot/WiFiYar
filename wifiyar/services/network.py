@@ -399,7 +399,7 @@ def hidden_device_count(conn, account_id, branch_id=None):
     sql = (
         "SELECT COUNT(*) n FROM devices d WHERE d.account_id=:acc AND d.last_seen_at<:cut "
         "AND d.blocked=0 AND NOT EXISTS (SELECT 1 FROM sessions s "
-        "WHERE s.device_id=d.id AND s.ended_at IS NULL)"
+        "WHERE s.device_id=d.id AND s.reservation_id IS NULL AND s.ended_at IS NULL)"
     )
     params = {"acc": account_id, "cut": _cut()}
     if branch_id is not None:

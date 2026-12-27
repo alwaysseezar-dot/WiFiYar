@@ -89,6 +89,8 @@ jobs:
             tests.test_selftest_alpha7 \
             tests.test_selftest_vps \
             tests.test_waiting_connect \
+            tests.test_guest_internet \
+            tests.test_reservation_internet \
             tests.test_e2e_journeys.TestCashierTokenJourney \
             tests.test_e2e_journeys.TestLimits \
             tests.test_e2e_journeys.TestRouterResilience
