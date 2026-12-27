@@ -1247,6 +1247,8 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
     def test_skip_link_jalali_group_and_booking_dialog_keyboard_focus(self):
         p = self.open(self.tomorrow())
         self.assertEqual(p.locator(".skip-link").get_attribute("href"), "#main-content")
+        p.evaluate("document.activeElement.blur()")
+        self.assertEqual(p.evaluate("document.activeElement.tagName"), "BODY")
         p.keyboard.press("Tab")
         self.assertEqual(p.evaluate("document.activeElement.className"), "skip-link")
         p.keyboard.press("Enter")
