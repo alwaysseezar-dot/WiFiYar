@@ -130,11 +130,11 @@ class CustomerUsernameAuth(unittest.TestCase):
         staff = self.e.client()
         staff.staff_login("searchowner")
 
-        api_response = staff.get("/api/v1/customers?q=searchable-customer")
+        api_response = staff.get("/api/v1/customers?q=SEARCHABLE-CUSTOMER")
         self.assertEqual(api_response.status_code, 200)
         self.assertEqual(api_response.get_json()["data"][0]["username"], "searchable-customer")
 
-        page = staff.get("/admin/customers?q=searchable-customer")
+        page = staff.get("/admin/customers?q=SEARCHABLE-CUSTOMER")
         self.assertEqual(page.status_code, 200)
         self.assertIn("searchable-customer", page.get_data(as_text=True))
 
