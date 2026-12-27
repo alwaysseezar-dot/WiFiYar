@@ -6,7 +6,7 @@
 
 - پیاده‌سازی مستقل در شاخهٔ `alpha_9_reservation_identity_2026_12_27` از پایهٔ `f40dc4191c7dcb0350deb3a8f1112583f0cc23fc` آغاز شد؛ شامل migration 0038، کاربر تصادفی MikroTik برای هر رزرو، scope مستقل grant/session/usage و workflow تست متمرکز.
 - کد ورود رزرو دیگر نباید از کیف پول حساب یا رزرو دیگر اعتبار بگیرد؛ محدودیت دستگاه، reconcile، قطع اتصال و ثبت مصرف به رزرو مشخص محدود شده‌اند.
-- هر رزرو در این پیاده‌سازی به یک روتر مشخص مقید است تا quota مشترک روی چند روتر تکثیر نشود. تست خودکار fake RouterOS و CI این شاخه در انتظار تکمیل/ثبت نتیجه است.
+- هر رزرو در این پیاده‌سازی به یک روتر مشخص مقید است تا quota مشترک روی چند روتر تکثیر نشود. تمام پنج workflow روی commit کد `c8d2d9097525067086068f76630c121db5eac4a2` موفق شدند: reservation identity، Alpha 8 operational، Alpha 7 recovery، branch guard و simulated-hardware acceptance (RouterOS، Zarinpal، infrastructure/backup و Chromium printing).
 - این تغییر هنوز به `main` ادغام نشده و در روتر یا سرویس واقعی deploy نشده است؛ روی هات‌اسپات‌های فعال نسخهٔ قدیمی، قبل از rollout باید نشست‌های قبلی تخلیه و ورود رزرو دوباره انجام شود.
 
 ## ادغام یکپارچه‌سازی Alpha 8 و Android به `main`
