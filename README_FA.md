@@ -11,7 +11,7 @@ Backend پایتون (Flask + SQLite WAL) که از طریق **RouterOS API وا
    shared-users
 ```
 
-> **شناسهٔ نسخهٔ کد: `alpha-7.2.0` (baseline نرم‌افزاری Alpha 7.2.0).** این baseline از طریق PR #20 در ۲۰۲۶-۱۲-۲۶ به شاخهٔ canonical `main` ادغام شده است (SHA: `e3b34b6e24958d031b81fdd592a31cf58e485b97`). شاخهٔ کاری منبع `alpha_7_2_fail_safe` با SHA `b398ab7ad58b37a6af04e93ca292875557e7ed82` جداگانه حفظ شده است. این ادغام Git tag، GitHub Release یا deployment ایجاد نمی‌کند و به معنی پذیرش production یا سخت‌افزار واقعی نیست. وضعیت: `STATUS.md`؛ changelog: `CHANGELOG_ALPHA_7_2_0_FA.md`؛ مبنای محتوای سایت: `docs/ALPHA_7_CONTENT_BASELINE_FA.md`؛ فهرست نسخه‌ها: `docs/RELEASES_INDEX_FA.md`.
+> **شناسهٔ نسخهٔ برنامه: `alpha-7.2.0`.** baseline نرم‌افزاری Alpha 7.2.0 از طریق PR #20 در ۲۰۲۶-۱۲-۲۶ به شاخهٔ canonical `main` منتقل شد (SHA آن ادغام: `e3b34b6e24958d031b81fdd592a31cf58e485b97`). سپس قابلیت حساب مشتری username-first از طریق PR #30 در ۲۰۲۶-۱۲-۲۷ با روش squash در `main` ادغام شد؛ SHA فعلی `main`: `b0f36d8f8b293de170318b8863014cebd9cda6bb`. شناسهٔ برنامه همچنان `alpha-7.2.0` است؛ این تغییر یک نسخهٔ شماره‌گذاری‌شده یا Git tag/GitHub Release جدید ایجاد نکرده است. شاخهٔ کاری منبع `alpha_7_2_fail_safe` با SHA `b398ab7ad58b37a6af04e93ca292875557e7ed82` جداگانه حفظ شده است. این ادغام‌ها deployment یا پذیرش production/سخت‌افزار واقعی محسوب نمی‌شوند. وضعیت: `STATUS.md`؛ changelog: `CHANGELOG_ALPHA_7_2_0_FA.md` و `CHANGELOG.md`؛ مبنای محتوای سایت: `docs/ALPHA_7_CONTENT_BASELINE_FA.md`؛ فهرست نسخه‌ها: `docs/RELEASES_INDEX_FA.md`.
 
 ## امکانات اصلی (از ۵.۸) در یک نگاه
 علاوه بر هستهٔ بالا (هات‌اسپات، بسته‌ها، پرداخت، حسابداری)، این نسخه برای **کافه‌ای در فود کورت** این‌ها را دارد (جزئیات و دستور ارتقا: **`CHANGELOG_V5_8_FA.md`**):
