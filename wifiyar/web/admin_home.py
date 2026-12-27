@@ -83,13 +83,13 @@ def _now_items():
 @bp.get("/customers")
 @staff_page("customers.view")
 def customers():
-    """Customer list with a search on phone or name, limited to the staff member's branch."""
+    """Customer list searchable by username, phone or name within the staff member's branch."""
     q = request.args.get("q", "").strip()
     sql = "SELECT * FROM accounts WHERE 1=1"
     p = []
     if q:
-        sql += " AND (phone LIKE ? OR name LIKE ?)"
-        p += [f"%{q}%", f"%{q}%"]
+        sql += " AND (username LIKE ? OR phone LIKE ? OR name LIKE ?)"
+        p += [f"%{q}%", f"%{q}%", f"%{q}%"]
     if _bs() is not None:
         sql += " AND (branch_id IS NULL OR branch_id=?)"
         p.append(_bs())
