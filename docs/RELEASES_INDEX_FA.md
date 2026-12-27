@@ -14,7 +14,7 @@
 **مرز انتشار:** PR #20 و به‌روزرسانی PR #30 به `main` ادغام شده‌اند، اما Git tag، GitHub Release یا deployment ایجاد نشده است. candidate Alpha 8 شامل PR #19/#32/#17 فقط در شاخهٔ `alpha_8_consolidated_integration_2026-12-27` قرار دارد و هنوز به `main` منتقل نشده است. workflow مجازی CHR در run `52100697023` موفق شد؛ این نتیجه production-ready یا پذیرش فیزیکی نیست. ماتریس ۸ job Alpha 7.2 شامل macOS نبود؛ سازگاری macOS برای آن baseline تأیید نشده است.
 
 ## کار در جریان
-- **Alpha 8 consolidated candidate:** PR #19 با merge SHA `11b7d5bd435b1d7927f923c1b6ae5f36de1bea96` به شاخهٔ `alpha_8_consolidated_integration_2026-12-27` ادغام شده است، نه `main`. PR #32 (merge SHA `84ac6e6ec2b12c5695318e6d5b4629109d834db8`) و PR #17 (merge SHA `b34ae5f07dcb2c5a22772c8a43b431c0645a17fc`) نیز در همین candidate هستند. وضعیت CI نهایی و پذیرش مجازی را در `STATUS_ALPHA_8_FA.md` بررسی کنید. PR مستقل Android نیز جداگانه باقی می‌ماند.
+- **Alpha 8 consolidated candidate:** PR #19 با merge SHA `11b7d5bd435b1d7927f923c1b6ae5f36de1bea96` به شاخهٔ `alpha_8_consolidated_integration_2026-12-27` ادغام شده است، نه `main`. PR #32 (merge SHA `84ac6e6ec2b12c5695318e6d5b4629109d834db8`) و PR #17 (merge SHA `b34ae5f07dcb2c5a22772c8a43b431c0645a17fc`) نیز در همین candidate هستند. کلاینت Android Alpha 0.3 از PR #14 فقط به‌صورت انتخابی در `android/` اضافه شده و backend قدیمی Android وارد نشده است. وضعیت CI نهایی و پذیرش مجازی را در `STATUS_ALPHA_8_FA.md` بررسی کنید.
 
 ## نسخه‌های قبلی
 - **Alpha 7.0.0** — محتوای عمومی سایت و ساعت/نشانی کافه؛ [CHANGELOG_ALPHA_7_0_0_FA.md](../CHANGELOG_ALPHA_7_0_0_FA.md).
