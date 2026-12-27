@@ -1,6 +1,6 @@
 """Credentials and web security helpers: password hashing, server-side sessions, CSRF tokens, DB-backed
 rate limits, API keys and TOTP."""
-import base64, hashlib, hmac, json, secrets, sqlite3, time
+import base64, hashlib, hmac, json, secrets, sqlite3, time, unicodedata
 from datetime import timedelta
 from . import util
 from .db import tx
@@ -216,13 +216,26 @@ def _login_count(conn, key, window_s):
     return int(row["count"]) if row else 0
 
 
+def _canonical_login_identifier(kind, identifier):
+    """Match the identifier normalization used by the corresponding authentication lookup."""
+    raw = str(identifier or "").strip()
+    if kind in ("customer", "reservation"):
+        normalized = unicodedata.normalize("NFKC", raw).casefold()
+        phone = util.norm_phone(raw)
+        if util.valid_phone(phone):
+            return "phone:" + phone
+        return "username:" + normalized
+    return raw.lower()[:80]
+
+
 def login_throttle(conn, cfg, ip, identifier, kind="staff"):
     """Return (pair_blocked, delay_seconds). The hard limit is per (IP, identifier) only.
 
     Shared-IP and global-identifier counters can add a small capped delay, but never block a whole NAT
-    or a username across networks. The same identifier derivation is used for real and invented names.
+    or a username across networks. Customer identifiers use the same NFKC/casefold and phone
+    canonicalization as account lookup, so equivalent spellings share one throttle budget.
     """
-    ident = str(identifier or "").strip().lower()[:80]
+    ident = _canonical_login_identifier(kind, identifier)[:80]
     pair_key = _login_counter_key(cfg, "pair", f"{kind}|{ip}|{ident}")
     ident_key = _login_counter_key(cfg, "ident", f"{kind}|{ident}")
     ip_key = _login_counter_key(cfg, "ip", f"{kind}|{ip}")
@@ -236,7 +249,7 @@ def login_throttle(conn, cfg, ip, identifier, kind="staff"):
 
 def login_failed(conn, cfg, ip, identifier, kind="staff"):
     """Count a failed credential attempt uniformly, without consulting whether the identifier exists."""
-    ident = str(identifier or "").strip().lower()[:80]
+    ident = _canonical_login_identifier(kind, identifier)[:80]
     pair_key = _login_counter_key(cfg, "pair", f"{kind}|{ip}|{ident}")
     ident_key = _login_counter_key(cfg, "ident", f"{kind}|{ident}")
     ip_key = _login_counter_key(cfg, "ip", f"{kind}|{ip}")
