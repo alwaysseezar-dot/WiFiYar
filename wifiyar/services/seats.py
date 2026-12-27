@@ -51,16 +51,22 @@ def billable_minutes(pol, elapsed):
     return max(billed, pol["seat_min_minutes"])
 
 def _price(conn, cfg, r, start, minutes, people):
-    """The exact price of `minutes` from `start`: every minute at the hourly rate that applies at that time of day (peak rules); per-person places multiply by the head count. The minutes are
-    summed as hourly rates and divided once at the end, so there is no floating drift. Returns (amount, segments) - consecutive minutes at the same rate are one segment."""
+    """Use one master tariff for a service: the whole table uses s7, and chair walk-ins use mid-seat."""
     from . import pricing
-    rules = pricing.load(conn, r["id"])
+    pricing_resource = r
+    if r["code"] == "mid-table":
+        master = conn.execute(
+            "SELECT * FROM resources WHERE code='s7' AND active=1"
+        ).fetchone()
+        if master:
+            pricing_resource = master
+    rules = pricing.load(conn, pricing_resource["id"])
     tz = util.cafe_timezone(cfg)
     acc = 0
     segs = []
     for t in range(minutes):
         local = (start + timedelta(minutes=t)).astimezone(tz)
-        rate, rule = pricing.rate_at(rules, r["price_per_hour"], local)
+        rate, rule = pricing.rate_at(rules, pricing_resource["price_per_hour"], local)
         name = rule["name"] if rule is not None else None
         # Every minute adds its hourly rate and the sum is divided by 60 once at the end: dividing each minute
         # would round 60 times and drift by a few tomans.
@@ -69,7 +75,9 @@ def _price(conn, cfg, r, start, minutes, people):
             segs[-1]["minutes"] += 1
         else:
             segs.append({"time": local.strftime("%H:%M"), "rate": rate, "rule": name, "minutes": 1})
-    total = acc / 60 * (people if r["per_person"] and not r["whole_only"] else 1)
+    total = acc / 60 * (
+        people if pricing_resource["per_person"] and not pricing_resource["whole_only"] else 1
+    )
     return math.ceil(round(total, 6)), segs
 
 def bill(conn, cfg, s, end_utc):
@@ -184,6 +192,8 @@ def start(
         and r["branch_id"] not in (None, staff["branch_id"])
     ):
         raise SeatError("جای نشستن پیدا نشد.")
+    if r["code"] == "s7":
+        raise SeatError("برای میز وسط، از نقشهٔ سالن و انتخاب صندلی‌ها استفاده کنید.")
     try:
         people = int(people or 1)
     except (TypeError, ValueError):
@@ -195,13 +205,21 @@ def start(
     if started < now - timedelta(hours=12):
         raise SeatError("این ساعت یا هنوز نرسیده یا بیش از ۱۲ ساعت پیش است.")
     phone = util.norm_phone(phone or "") or None
+    if r["code"] == "mid-seat":
+        selected_chairs = sorted(set(chairs or ()))
+        if not selected_chairs:
+            raise SeatError("برای میز وسط، نقشهٔ سالن و انتخاب صندلی‌ها را باز کنید.")
+        if len(selected_chairs) != people:
+            raise SeatError("تعداد نفرات باید با تعداد صندلی‌های انتخاب‌شده برابر باشد.")
+        chairs = selected_chairs
     if phone and not util.valid_phone(phone):
         raise SeatError("شمارهٔ موبایل درست نیست.")
     idem_key = (idem_key or "")[:64] or None
     with tx(conn):                                                            # one write transaction: the check and the row cannot be separated by another cash desk
-        acc = conn.execute(
-            "SELECT id,branch_id FROM accounts WHERE phone=?", (phone,)
-        ).fetchone() if phone else None
+        try:
+            acc = accounts.account_by_phone(conn, phone, kind="registered") if phone else None
+        except accounts.AccountError as e:
+            raise SeatError(str(e)) from e
         if (
             acc and r["branch_id"] is not None and acc["branch_id"] is not None
             and acc["branch_id"] != r["branch_id"]
@@ -527,6 +545,8 @@ def recent(conn, limit=12, branch=None):
 def spaces(conn, branch=None):
     """Active rooms and tables a branch can seat people in."""
     return conn.execute(
-        "SELECT id,name,capacity,price_per_hour,per_person,whole_only FROM resources WHERE active=1 AND (? IS NULL OR branch_id IS NULL OR branch_id=?) ORDER BY sort_order,id",
+        "SELECT id,name,capacity,price_per_hour,per_person,whole_only FROM resources "
+        "WHERE active=1 AND code NOT IN ('s7','mid-seat','mid-table') "
+        "AND (? IS NULL OR branch_id IS NULL OR branch_id=?) ORDER BY sort_order,id",
         (branch, branch)
     ).fetchall()
