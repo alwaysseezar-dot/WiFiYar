@@ -117,8 +117,8 @@ def api(perm=None, scope=None, customer=False, public=False):
                 )
                 return current_app.json_err(403, "forbidden", "API key scope does not allow this action")
             if g.customer and customer:
-                # A password-issued bearer token is a full customer credential. A browser session
-                # created by reservation code (or an unclassified legacy session) is not.
+                # A password-authenticated portal session or customer Bearer token is a full
+                # customer credential. Reservation-code and unclassified legacy sessions are not.
                 if getattr(g, "bearer_customer", False) or (g.portal or {}).get("via") in ("password", "register"):
                     return fn(*a, **kw)
                 audit.log(
