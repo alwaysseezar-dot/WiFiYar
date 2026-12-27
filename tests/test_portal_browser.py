@@ -55,7 +55,7 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
             cls.e.add_staff(u, r)
         # the browser uses the real clock: open all day
         from wifiyar import settings as S
-        S.set_many(cls.e.conn, {"food_open_time": "00:00", "food_close_time": "23:59"}, "test")
+        S.set_many(cls.e.conn, {"open_time": "00:30", "close_time": "24:00"}, "test")
         cls.e.router.add_host(MAC, IP)
         cls.pid = cls.e.plan(sell_online=1, price=20000, name="یک ساعته", devices=1)
         now = util.iso()
