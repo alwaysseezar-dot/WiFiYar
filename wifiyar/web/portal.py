@@ -207,12 +207,43 @@ def entry(code):
         return redirect(url_for("portal.account"))
     return redirect(url_for("portal.home"))
 
+def _reset_unclassified_portal_session():
+    """Rotate an untrusted legacy session into an anonymous portal session while keeping hotspot context."""
+    data = dict(g.portal or {})
+    for key in ("via", "reservation_id", "reservation_public_id"):
+        data.pop(key, None)
+    if g.customer:
+        audit.log(
+            g.conn,
+            "customer.session_reauth_required",
+            "account",
+            g.customer["id"],
+            {"reason": "unclassified_or_unscoped_session"}
+        )
+    set_session(
+        "customer",
+        None,
+        wy().cfg.PORTAL_ANON_SESSION_HOURS * 3600,
+        data,
+        replace_token=g.cust_token
+    )
+    g.customer = None
+    g.portal = data
+
+
 @bp.get("/portal/")
 def home():
-    """Portal home: signed-in customers go to their account, others see the code, login and purchase
-    options."""
+    """Portal home: valid sessions go to their allowed view; stale/unscoped sessions must sign in again."""
     if g.customer:
-        return redirect(url_for("portal.account"))
+        via = (g.portal or {}).get("via")
+        if via == "reservation":
+            if _reservation_for_session():
+                return redirect(url_for("portal.account"))
+            _reset_unclassified_portal_session()
+        elif via in PORTAL_ACCOUNT_LOGIN_METHODS:
+            return redirect(url_for("portal.account"))
+        else:
+            _reset_unclassified_portal_session()
     mac = g.portal.get("mac")
     return render_template(
         "portal/home.html",
