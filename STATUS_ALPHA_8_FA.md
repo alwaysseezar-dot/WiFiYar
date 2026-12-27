@@ -8,7 +8,7 @@
 - PR #32 اصلاح امنیتی نشست کد رزرو (merge SHA `84ac6e6ec2b12c5695318e6d5b4629109d834db8`) و PR #17 زیرساخت CHR/QEMU (merge SHA `b34ae5f07dcb2c5a22772c8a43b431c0645a17fc`) نیز به همین شاخهٔ تجمیع‌شده پیوسته‌اند.
 - آزمون مجازی CHR روی SHA `e61bf0d7eb7840f09b688a0fac755a43b13c8e06` در run `52100697023` موفق شد: RouterOS CHR 7.25.3، QEMU TCG، RouterOS API adapter integration و cleanup همگی PASS شدند. این Level 2 است و جایگزین پذیرش فیزیکی hAP ax³ نیست.
 - شاخهٔ canonical `main` در مبنای `3ef137e95edc1b67caf0ce42cc65affacd469ead` باقی مانده است. شاخه‌های اصلی منبع هر PR حفظ شده‌اند؛ PRها در شاخهٔ یکپارچه‌سازی ادغام شده‌اند، نه به‌معنی انتشار یا deployment.
-- آخرین CI سبز پیش از همگام‌سازی روی head قبلی ثبت شده است؛ اجرای مجدد checkها روی head جدید باید قبل از ادغام تأیید شود.
+- شواهد روی candidate تجمیع‌شده: workflow مجازی CHR روی commit `e61bf0d7eb7840f09b688a0fac755a43b13c8e06` در run `52100697023` موفق شد. focused self-test و branch guard برای PR #32 روی SHA `32246abf49c14e7e5bbb7eea16a4111686d05cfd` نیز PASS شدند. workflowهای Alpha 8 روی head اصلی PR #19 شواهد تاریخی معتبر برای همان head هستند، نه جایگزین CI نهایی candidate تجمیع‌شده.
 - این شاخه release نیست؛ tag، GitHub Release، deployment یا تغییر live router/payment ایجاد نشده است.
 
 ## موارد تکمیل‌شده در این batch
