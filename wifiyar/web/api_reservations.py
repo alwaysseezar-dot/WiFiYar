@@ -284,7 +284,8 @@ def reservations_create():
             resource_id=b.get("resource_id") or b.get("resource"), start=b.get("start"),
             minutes=b.get("minutes"), hours=b.get("hours"), people=b.get("people", 1),
                                    source="cashier" if g.staff else "api", staff=g.staff,
-                                   note=b.get("note", ""), idem_scope=scope, idem_key=key)
+                                   note=b.get("note", ""), idem_scope=scope, idem_key=key,
+                                   contact_phone=b.get("contact_phone") or b.get("phone"))
     except (resv.ResError, accounts.AccountError, ValueError, TypeError) as e:
         return err(422, "reservation_failed", str(e))
     return ok(res_dict(row) | {"replayed": not created}, 201 if created else 200)
