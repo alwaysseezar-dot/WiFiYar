@@ -12,7 +12,7 @@
 - Fail closed on HTTP until the installer has successfully issued and loaded the HTTPS certificate; expose only the ACME challenge path in that state.
 - Pin webhook connections to the DNS addresses that passed validation, while preserving the original hostname for HTTPS SNI and certificate checks; disable environment proxy routing.
 - Run webhook DNS resolution in a killable child process with a hard timeout rather than leaving resolver threads occupied.
-- **Proposed, not yet merged:** bind reservation-code portal sessions to one exact booking, hide customer-account details, reject customer API/full-account actions from that session, and require the matching booking's own internet grant for reservation-connect.
+- **Proposed in PR #32; not yet merged:** bind reservation-code portal sessions to one exact booking, hide customer-account details, reject customer API/full-account actions from that session, and require the matching booking's own internet grant for reservation-connect.
 
 ### Reliability
 - Run webhook delivery after core Worker tasks, at most one event per cycle, with bounded connect/read timeouts.
