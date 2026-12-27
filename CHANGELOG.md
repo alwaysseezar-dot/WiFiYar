@@ -26,7 +26,6 @@
 - The application version identifier remains `alpha-7.2.0`. No version tag, GitHub Release, or production deployment was created by this merge.
 - Alpha 7.2.0 was promoted to the canonical `main` branch through PR #20 on 2026-12-26 (merge commit `e3b34b6e24958d031b81fdd592a31cf58e485b97`). The source branch `alpha_7_2_fail_safe` remains preserved.
 - This promotion is a reviewed software baseline, not a Git tag, GitHub Release, production deployment, or live-system acceptance.
-- PR #30 added username-first customer accounts and the password-policy update to `main` on 2026-12-27 (squash merge `b0f36d8f8b293de170318b8863014cebd9cda6bb`); post-merge focused regression/style and branch-guard workflows passed.
 - The Alpha 7.2.0 full CI result (8/8 jobs) did **not** include a macOS job; macOS compatibility for this code baseline remains unverified. Historical macOS results from earlier Alpha branches do not substitute for a current-commit run.
 - VPS/systemd, physical-router/Wi-Fi, live payment, printer, independent offsite restore, and other operational acceptance remain outstanding. See `STATUS.md` and `docs/HARDWARE_ACCEPTANCE_FA.md`.
 
