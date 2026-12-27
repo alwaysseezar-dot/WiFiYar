@@ -135,7 +135,7 @@ class TestPanelMenu(unittest.TestCase):
     def test_a_customer_session_never_reaches_the_panel(self):
         w = self.e.client()
         w.portal_entry()
-        w.post("/portal/register", {"name": "س", "phone": "09121112233", "password": "customer-pass-1"})
+        w.post("/portal/register", {"username": "levels-customer", "name": "س", "phone": "09121112233", "password": "customer-pass-1"})
         self.assertEqual(w.get("/portal/account").status_code, 200)
         for path in ("/admin/", "/admin/seats", "/admin/queue", "/admin/pos", "/admin/settings"):
             self.assertIn(w.get(path).status_code, (302, 401, 403), path)
@@ -212,7 +212,7 @@ class TestSeparationRules(unittest.TestCase):
             w = e.client()
             w.portal_entry(mac="aa:bb:cc:00:00:51", ip="10.5.0.51")
             pages = [w.get(p).get_data(as_text=True) for p in ("/portal/", "/portal/internet", "/order")]
-            w.post("/portal/register", {"name": "س", "phone": "09121112233", "password": "customer-pass-1"})
+            w.post("/portal/register", {"username": "levels-customer", "name": "س", "phone": "09121112233", "password": "customer-pass-1"})
             pages.append(w.get("/portal/account").get_data(as_text=True))
             for h in pages:
                 self.assertRegex(h, r'<body class="portal( cafe-order)?">')

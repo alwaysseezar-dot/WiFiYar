@@ -183,6 +183,7 @@ def customer_dict(a, detail=False):
         "id": a["id"],
         "kind": a["kind"],
         "name": a["name"],
+        "username": a["username"],
         "phone": a["phone"],
         "status": a["status"],
         "branch_id": a["branch_id"],
@@ -271,24 +272,27 @@ def _do_customer_login():
     """Customer login: pair-scoped hard limit; shared-NAT and global identifier limits only add a small delay."""
     cfg = wy().cfg
     b = body()
-    phone = util.norm_phone(str(b.get("phone", "")))
+    identifier = str(b.get("username") or b.get("identifier") or b.get("phone") or "").strip()
     if nat_limited("cl", cfg.LOGIN_RATE, include_ip=False):
         return err(429, "rate_limited", "Too many attempts")
     ip = client_ip()
-    blocked, delay = security.login_throttle(g.conn, cfg, ip, phone, "customer")
+    blocked, delay = security.login_throttle(g.conn, cfg, ip, identifier, "customer")
     if blocked:
         return err(429, "rate_limited", "Too many attempts")
-    st, acc = accounts.customer_login(g.conn, cfg, phone, str(b.get("password", "")))
+    st, acc = accounts.customer_login(g.conn, cfg, identifier, str(b.get("password", "")))
     if st != "ok":
-        security.login_failed(g.conn, cfg, ip, phone, "customer")
+        security.login_failed(g.conn, cfg, ip, identifier, "customer")
         security.login_delay(delay)
-        return err(401, "invalid_credentials", "شماره یا رمز عبور نادرست است.")
+        return err(401, "invalid_credentials", "نام کاربری یا رمز عبور نادرست است.")
     return ok(
         {
             "access_token": _customer_token(acc),
             "token_type": "Bearer",
             "expires_in": cfg.CUSTOMER_SESSION_DAYS * 86400,
-            "customer": {"id": acc["id"], "name": acc["name"], "phone": acc["phone"]}
+            "customer": {
+                "id": acc["id"], "name": acc["name"],
+                "username": acc["username"], "phone": acc["phone"]
+            }
         }
     )
 

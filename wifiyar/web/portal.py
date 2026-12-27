@@ -197,19 +197,19 @@ def reservation_login():
 
 @bp.post("/portal/login")
 def login():
-    """Phone and password sign-in; rate-limited per phone."""
+    """Username/password sign-in; phone remains a temporary alias for legacy accounts."""
     cfg = wy().cfg
-    phone = util.norm_phone(request.form.get("phone", ""))
+    identifier = str(request.form.get("username") or request.form.get("phone") or "").strip()
     if _limited("cl", cfg.LOGIN_RATE, include_ip=False, device_only=True):
         abort(429)
-    blocked, delay = security.login_throttle(g.conn, cfg, client_ip(), phone, "customer")
+    blocked, delay = security.login_throttle(g.conn, cfg, client_ip(), identifier, "customer")
     if blocked:
         abort(429)
     st, acc = accounts.customer_login(
-        g.conn, cfg, phone, request.form.get("password", "")
+        g.conn, cfg, identifier, request.form.get("password", "")
     )
     if st != "ok":
-        security.login_failed(g.conn, cfg, client_ip(), phone, "customer")
+        security.login_failed(g.conn, cfg, client_ip(), identifier, "customer")
         security.login_delay(delay)
         if security.login_audit_allowed(g.conn, cfg, client_ip(), "customer"):
             audit.log(
@@ -217,9 +217,9 @@ def login():
                 "customer.login_failed",
                 "account",
                 None,
-                {"reason": "invalid_credentials", "identifier_ref": security.login_audit_ref(cfg, phone, "customer")}
+                {"reason": "invalid_credentials", "identifier_ref": security.login_audit_ref(cfg, identifier, "customer")}
             )
-        flash("شماره یا رمز عبور نادرست است.", "error")
+        flash("نام کاربری یا رمز عبور نادرست است.", "error")
         return redirect(url_for("portal.home"))
     _login_ok(acc, "password")
     if acc["pw_reset_pending"]:
@@ -265,11 +265,14 @@ def token_login():
 
 @bp.post("/portal/register")
 def register():
-    """Create a customer account (rate-limited per phone) from the portal form."""
+    """Create a customer account with a customer-chosen username; phone is optional."""
     cfg = wy().cfg
-    if _limited("rg", cfg.LOGIN_RATE, util.norm_phone(request.form.get("phone", ""))[:20]):
+    username = str(request.form.get("username") or "").strip()
+    if _limited("rg", cfg.LOGIN_RATE, username[:40].casefold()):
         abort(429)
     try:
+        if not username:
+            raise accounts.AccountError("نام کاربری الزامی است.")
         r = _ctx_router()
         aid = accounts.register_customer(
             g.conn,
@@ -277,7 +280,8 @@ def register():
             request.form.get("name"),
             request.form.get("phone"),
             request.form.get("password"),
-            r["branch_id"] if r else None
+            r["branch_id"] if r else None,
+            username=username
         )
     except accounts.AccountError as e:
         flash(str(e), "error")
@@ -293,6 +297,30 @@ def register():
     )
     _login_ok(acc, "register")
     return redirect(url_for("portal.account"))
+
+@bp.post("/portal/username")
+def set_username():
+    """Set or change the customer's username after password-based authentication."""
+    _need_customer()
+    if (
+        g.customer["kind"] != "registered"
+        or g.portal.get("via") not in ("password", "register")
+        or not g.customer["password_hash"]
+    ):
+        abort(403)
+    cfg = wy().cfg
+    if _limited("un", cfg.LOGIN_RATE, str(g.customer["id"])):
+        abort(429)
+    try:
+        accounts.set_customer_username(
+            g.conn, g.customer["id"], request.form.get("username", ""), request.form.get("password", "")
+        )
+        g.customer = g.conn.execute("SELECT * FROM accounts WHERE id=?", (g.customer["id"],)).fetchone()
+        flash("نام کاربری ذخیره شد.", "success")
+    except accounts.AccountError as e:
+        flash(str(e), "error")
+    return redirect(url_for("portal.account"))
+
 
 @bp.post("/portal/logout")
 def logout():
@@ -341,6 +369,10 @@ def account():
                                guest_svc.code_for_account(g.conn, cfg, a["id"]) if a["kind"] == "voucher" else None
                            ),
                            wallet_on=wallet_svc.enabled(g.conn) and a["kind"] == "registered",
+                           can_set_username=bool(
+                               a["kind"] == "registered" and g.portal.get("via") in ("password", "register")
+                               and a["password_hash"]
+                           ),
                            can_spend=spend_ok(), wal=wallet_svc.balance(g.conn, a["id"]),
                            wal_hist=wallet_svc.history(g.conn, a["id"], 8), kind_fa=wallet_svc.KIND_FA,
                            tab_due=tab_svc.balance(g.conn, a["id"]),

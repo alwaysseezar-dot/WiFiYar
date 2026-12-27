@@ -630,7 +630,10 @@ class TestSiteAccounts(Base):
         h = {"Origin": ORIGIN}
         r = self.site.c.post(
             "/api/v1/public/register",
-            json={"name": "سارا", "phone": "09121234567", "password": "customer-pass-1"},
+            json={
+                "username": "sara-customer", "name": "سارا",
+                "phone": "09121234567", "password": "customer-pass-1"
+            },
             headers=h
         )
         self.assertEqual(r.status_code, 201)
@@ -648,19 +651,23 @@ class TestSiteAccounts(Base):
         me = self.site.c.get("/api/v1/customer/credit", headers={**h, "Authorization": f"Bearer {tok}"})
         self.assertEqual((me.status_code, me.headers["Access-Control-Allow-Origin"]), (200, ORIGIN))
         lg = self.site.c.post(
-            "/api/v1/public/login", json={"phone": "۰۹۱۲۱۲۳۴۵۶۷", "password": "customer-pass-1"}, headers=h
+            "/api/v1/public/login",
+            json={"username": "sara-customer", "password": "customer-pass-1"}, headers=h
         )
         self.assertEqual(lg.status_code, 200)
         self.assertEqual(
             self.site.c.post(
-                "/api/v1/public/login", json={"phone": "09121234567", "password": "bad"}, headers=h
+                "/api/v1/public/login", json={"username": "sara-customer", "password": "bad"}, headers=h
             ).status_code,
             401
         )
         self.assertEqual(
             self.site.c.post(
                 "/api/v1/public/register",
-                json={"name": "x", "phone": "09121234567", "password": "another-pass-12"},
+                json={
+                    "username": "another-sara", "name": "x",
+                    "phone": "09121234567", "password": "another-pass-12"
+                },
                 headers=h
             ).status_code,
             422,
@@ -669,7 +676,7 @@ class TestSiteAccounts(Base):
         self.assertEqual(
             self.site.c.post(
                 "/api/v1/public/register",
-                json={"name": "x", "phone": "09121234568", "password": "short"},
+                json={"username": "short-password", "name": "x", "phone": "09121234568", "password": "short"},
                 headers=h
             ).status_code,
             422
@@ -677,7 +684,10 @@ class TestSiteAccounts(Base):
         self.assertEqual(
             self.site.c.post(
                 "/api/v1/public/register",
-                json={"name": "x", "phone": "09121234569", "password": "customer-pass-1", "website": "spam"},
+                json={
+                    "username": "spam-customer", "name": "x", "phone": "09121234569",
+                    "password": "customer-pass-1", "website": "spam"
+                },
                 headers=h
             ).status_code,
             422
@@ -694,18 +704,27 @@ class TestSiteAccounts(Base):
         headers = {"Origin": ORIGIN}
         created = self.site.c.post(
             "/api/v1/public/register",
-            json={"name": "Customer", "phone": "09129990001", "password": "customer-pass-1"},
+            json={
+                "username": "customer-90001", "name": "Customer",
+                "phone": "09129990001", "password": "customer-pass-1"
+            },
             headers=headers
         )
         self.assertEqual(created.status_code, 201)
         duplicate = self.site.c.post(
             "/api/v1/public/register",
-            json={"name": "Customer", "phone": "09129990001", "password": "customer-pass-1"},
+            json={
+                "username": "customer-90001", "name": "Customer",
+                "phone": "09129990001", "password": "customer-pass-1"
+            },
             headers=headers
         )
         invalid = self.site.c.post(
             "/api/v1/public/register",
-            json={"name": "Customer", "phone": "12", "password": "customer-pass-1"},
+            json={
+                "username": "customer-invalid-phone", "name": "Customer",
+                "phone": "12", "password": "customer-pass-1"
+            },
             headers=headers
         )
         self.assertEqual(
@@ -716,7 +735,10 @@ class TestSiteAccounts(Base):
     def test_registration_velocity_is_audit_only_and_does_not_tighten_shared_ip_limits(self):
         self.site.jpost(
             "/api/v1/public/register",
-            {"name": "Customer", "phone": "09129990002", "password": "customer-pass-1"},
+            {
+                "username": "customer-90002", "name": "Customer",
+                "phone": "09129990002", "password": "customer-pass-1"
+            },
             csrf=False
         )
         client = self.e.app.test_client(use_cookies=False)
@@ -724,7 +746,8 @@ class TestSiteAccounts(Base):
             response = client.post(
                 "/api/v1/public/register",
                 data=__import__("json").dumps({
-                    "name": "Customer", "phone": "09129990002", "password": "customer-pass-1"
+                    "username": "customer-90002", "name": "Customer",
+                    "phone": "09129990002", "password": "customer-pass-1"
                 }),
                 content_type="application/json",
                 headers={"Origin": ORIGIN, "X-Wifiyar-Device": f"velocity-{i:02d}-" + "x" * 24}
@@ -741,7 +764,10 @@ class TestSiteAccounts(Base):
         phone = "09129990126"
         registered = self.site.jpost(
             "/api/v1/public/register",
-            {"name": "مشتری", "phone": phone, "password": "customer-pass-1"},
+            {
+                "username": "reservation-customer", "name": "مشتری",
+                "phone": phone, "password": "customer-pass-1"
+            },
             csrf=False
         )
         self.assertEqual(registered.status_code, 201, registered.get_json())
@@ -790,7 +816,10 @@ class TestSiteAccounts(Base):
         self.assertEqual(
             self.site.c.post(
                 "/api/v1/public/register",
-                json={"name": "x", "phone": "09121234567", "password": "customer-pass-1"},
+                json={
+                    "username": "guest-claim", "name": "x",
+                    "phone": "09121234567", "password": "customer-pass-1"
+                },
                 headers={"Origin": ORIGIN}
             ).status_code,
             422
@@ -806,7 +835,10 @@ class TestDeviceHeaderForAnotherOrigin(Base):
             headers["X-Wifiyar-Device"] = device
         return client.post(
             "/api/v1/public/register",
-            json={"name": "Device Test", "phone": f"0912{3000000 + i}", "password": "Reg-Test-1234"},
+            json={
+                "username": f"device-test-{i}", "name": "Device Test",
+                "phone": f"0912{3000000 + i}", "password": "Reg-Test-1234"
+            },
             headers=headers
         ).status_code
 

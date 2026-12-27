@@ -117,7 +117,7 @@ class TestWalletCapCountsPendingTopups(SiteBase):
         super().setUp()
         r = self.site.jpost(
             "/api/v1/public/register",
-            {"name": "سارا", "phone": "09125550123", "password": "customer-pass-1"},
+            {"username": "payment-hardening-customer", "name": "سارا", "phone": "09125550123", "password": "customer-pass-1"},
             csrf=False
         )
         self.assertEqual(r.status_code, 201)
@@ -508,7 +508,7 @@ class TestStuckTopupDoesNotHoldTheCap(SiteBase):
     def test_needs_review_topup_is_not_counted(self):
         r = self.site.jpost(
             "/api/v1/public/register",
-            {"name": "سارا", "phone": "09125550123", "password": "customer-pass-1"},
+            {"username": "payment-hardening-customer", "name": "سارا", "phone": "09125550123", "password": "customer-pass-1"},
             csrf=False
         )
         self.assertEqual(r.status_code, 201)

@@ -15,7 +15,7 @@ class TestBearerSecretsCannotSpendCredit(ResvBase):
         # a REAL account with a password
         self.w = self.e.client()
         self.w.portal_entry()
-        self.w.post("/portal/register", {"name": "سارا", "phone": PHONE, "password": "customer-pass-1"})
+        self.w.post("/portal/register", {"username": "security-review-customer", "name": "سارا", "phone": PHONE, "password": "customer-pass-1"})
         self.aid = self.e.conn.execute("SELECT id FROM accounts WHERE phone=?", (PHONE,)).fetchone()["id"]
         cash = self.e.conn.execute("SELECT * FROM staff WHERE username='cash'").fetchone()
         wallet.topup_counter(

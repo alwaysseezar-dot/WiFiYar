@@ -144,7 +144,8 @@ class Config:
         self.STAFF_ABSOLUTE_H = int(g("STAFF_ABSOLUTE_H", 12))
         self.CUSTOMER_SESSION_DAYS = int(g("CUSTOMER_SESSION_DAYS", 7))
         self.STAFF_MIN_PASSWORD = 12
-        self.CUSTOMER_MIN_PASSWORD = int(g("CUSTOMER_MIN_PASSWORD", 8))
+        self.CUSTOMER_MIN_PASSWORD = max(12, int(g("CUSTOMER_MIN_PASSWORD", 12)))
+        self.CUSTOMER_MAX_PASSWORD = max(64, self.CUSTOMER_MIN_PASSWORD, int(g("CUSTOMER_MAX_PASSWORD", 128)))
         self.LOGIN_RATE = (int(g("LOGIN_RATE_MAX", 10)), 300)    # hard ceiling per (source IP, submitted identifier)
         self.LOGIN_IP_RATE = (int(g("LOGIN_IP_RATE_MAX", 100)), 300)  # delay-only shared-IP budget; never blocks a whole café
         self.LOGIN_UNKNOWN_RATE = self.LOGIN_IP_RATE  # backward-compatible alias; username existence is never consulted
