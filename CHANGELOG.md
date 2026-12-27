@@ -2,8 +2,6 @@
 
 ## [Unreleased]
 
-## [Unreleased]
-
 ### Documentation synchronization after PR #33 — merged 2026-12-27
 - PR #34 was a documentation-only squash merge into protected `main`; resulting commit/current `main` SHA: `f5d3bc945c804d93503e3ec7d75714d0c68bf914`. The code integration itself remains PR #33 merge commit `5f6d07f37aea41363d29b06b33c51a6771513da8`.
 - Updated the current-facing status, readme, Alpha 8 changelog, release index and consolidation execution record to distinguish the PR #33 code merge from the later documentation merge.
