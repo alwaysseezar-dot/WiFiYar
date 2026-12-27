@@ -5,8 +5,19 @@
 
   var soundButton = document.getElementById("seat-sound-toggle");
   var audio = null;
-  var soundEnabled = false;
-  var states = null;
+  // The choice and the known cards live in sessionStorage: entry, exit and payment are form posts that reload
+  // this page, and the change they made must still be heard afterwards.
+  var STORE = "wy-seat-sound";
+  var saved = null;
+  try { saved = JSON.parse(window.sessionStorage.getItem(STORE)); } catch (error) {}
+  var soundEnabled = !!(saved && saved.on);
+  var states = soundEnabled ? saved.states : null;
+  var waiting = [];
+
+  function save() {
+    if (!soundEnabled) return;
+    try { window.sessionStorage.setItem(STORE, JSON.stringify({ on: true, states: states })); } catch (error) {}
+  }
 
   function fmt(seconds) {
     var h = Math.floor(seconds / 3600);
@@ -25,8 +36,41 @@
     });
   }
 
+  function label() {
+    soundButton.textContent = audio && audio.state === "running"
+      ? "🔔 صدای ورود و خروج فعال است"
+      : "🔕 برای پخش صدا، صفحه را یک بار لمس کنید";
+  }
+
+  function flush() {
+    label();
+    if (audio.state === "running") waiting.splice(0).forEach(beep);
+  }
+
+  // Browsers may keep audio suspended after a reload until the next touch or key press.
+  function activate() {
+    try {
+      var AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) {
+        soundButton.textContent = "صدا در این مرورگر پشتیبانی نمی‌شود";
+        return false;
+      }
+      audio = audio || new AudioContextClass();
+      if (audio.state === "suspended" && audio.resume) Promise.resolve(audio.resume()).then(flush, function () {});
+      flush();
+      return true;
+    } catch (error) {
+      soundButton.textContent = "فعال‌سازی صدا ممکن نشد";
+      return false;
+    }
+  }
+
   function beep(frequency) {
     if (!soundEnabled || !audio) return;
+    if (audio.state !== "running") {
+      waiting = waiting.concat(frequency).slice(-2);
+      return;
+    }
     try {
       var oscillator = audio.createOscillator();
       var gain = audio.createGain();
@@ -52,6 +96,7 @@
 
     if (states === null) {
       states = latest;
+      save();
       return;
     }
 
@@ -74,6 +119,7 @@
         if (latest[id]) beep(880);
       }
     });
+    save();
   }
 
   function refresh() {
@@ -94,22 +140,19 @@
 
   if (soundButton) {
     soundButton.addEventListener("click", function () {
-      try {
-        var AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextClass) {
-          soundButton.textContent = "صدا در این مرورگر پشتیبانی نمی‌شود";
-          return;
-        }
-        audio = audio || new AudioContextClass();
-        if (audio.state === "suspended" && audio.resume) audio.resume();
-        soundEnabled = true;
-        soundButton.setAttribute("aria-pressed", "true");
-        soundButton.textContent = "🔔 صدای ورود و خروج فعال است";
-        beep(660);
-      } catch (error) {
-        soundButton.textContent = "فعال‌سازی صدا ممکن نشد";
-      }
+      if (!activate()) return;
+      soundEnabled = true;
+      soundButton.setAttribute("aria-pressed", "true");
+      beep(660);
+      save();
     });
+    if (soundEnabled) {
+      soundButton.setAttribute("aria-pressed", "true");
+      activate();
+      var wake = function () { if (audio && audio.state !== "running") activate(); };
+      document.addEventListener("pointerdown", wake);
+      document.addEventListener("keydown", wake);
+    }
   }
 
   tick();
