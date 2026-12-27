@@ -10,6 +10,7 @@
 - Expand simulated CI coverage for guest internet, RouterOS reconnect/waiting behavior, ambiguous payment initiation/reconciliation, infrastructure failures, backup/restore and browser-printer lifecycle.
 - Document the account-scoped reservation hotspot identity limitation and a coordinated reservation-principal/grant/session/reconciliation migration design. The data-plane migration itself remains open.
 - Document production credential triage/rotation steps and the exact owner inputs needed for genuine gallery photographs, a public phone number and approved café rules. No production credential is rotated and no website content is invented.
+- Add an Enamad/payment-acceptance readiness checklist for the Cafe Pi site: identity/domain/address/bank/provider inputs, public legal-page requirements, official badge-only display, and an online-payment go-live gate. The supplied terms file is not publication-ready while seller/contact/date placeholders remain; no online-payment, badge, or production setting is changed.
 - This is an unmerged working branch; no application version bump, tag, release, deployment or physical Beta acceptance is implied.
 
 
