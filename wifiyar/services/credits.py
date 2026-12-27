@@ -47,15 +47,30 @@ def create_grant(
                         note, time_mode, start_mode, validity))
     return cur.lastrowid
 
-def usable_grants(conn, account_id, branch_id=None):
-    """Active, not past their expiry/deadline (even if the worker has not closed them yet), in consumption order."""
+def _usable_grants(conn, account_id, branch_id=None, reservation_id=None):
+    """Return grants from exactly one entitlement scope."""
     now = util.iso()
     q = "SELECT * FROM credit_grants WHERE account_id=? AND status='active' AND (expires_at IS NULL OR expires_at>?) AND (time_deadline IS NULL OR time_deadline>?) AND (valid_from IS NULL OR valid_from<=?)"
     p = [account_id, now, now, now]
+    if reservation_id is None:
+        q += " AND reservation_id IS NULL"
+    else:
+        q += " AND reservation_id=?"
+        p.append(reservation_id)
     if branch_id is not None:
         q += " AND (branch_id IS NULL OR branch_id=?)"
         p.append(branch_id)
     return conn.execute(q + " " + _order_by(), p).fetchall()
+
+
+def usable_grants(conn, account_id, branch_id=None):
+    """Account-wallet grants only; reservation grants never enter this pool."""
+    return _usable_grants(conn, account_id, branch_id)
+
+
+def usable_grants_for_reservation(conn, account_id, reservation_id, branch_id=None):
+    """Only the grant attached to this exact reservation; no account-wallet fallback."""
+    return _usable_grants(conn, account_id, branch_id, reservation_id)
 
 def time_left(g, now=None):
     """Remaining seconds of one grant (None = unlimited). Continuous grants count down by wall-clock once activated."""
@@ -65,9 +80,9 @@ def time_left(g, now=None):
         return max(0, int((util.parse(g["time_deadline"]) - (now or util.now())).total_seconds()))
     return g["time_left_s"]
 
-def activate_head(conn, account_id, branch_id=None):
-    """Start the clocks of the pack that is being consumed (first connect or first observed usage). Idempotent."""
-    for g in usable_grants(conn, account_id, branch_id)[:1]:
+def _activate_grant_head(conn, grants):
+    """Activate the first grant in one explicit entitlement scope."""
+    for g in grants[:1]:
         if g["activated_at"] or (g["time_mode"] != "continuous" and g["start_mode"] != "first_use"):
             return False
         now = util.now()
@@ -82,6 +97,18 @@ def activate_head(conn, account_id, branch_id=None):
         conn.execute(f"UPDATE credit_grants SET {','.join(sets)} WHERE id=?", (*p, g["id"]))
         return True
     return False
+
+
+def activate_head(conn, account_id, branch_id=None):
+    """Activate the account-wallet head grant only."""
+    return _activate_grant_head(conn, usable_grants(conn, account_id, branch_id))
+
+
+def activate_reservation_head(conn, account_id, reservation_id, branch_id=None):
+    """Activate the head grant of one reservation only."""
+    return _activate_grant_head(
+        conn, usable_grants_for_reservation(conn, account_id, reservation_id, branch_id)
+    )
 
 def expire_due(conn):
     """Close grants past expires_at (expired) or past a continuous deadline (exhausted). Suspended accounts are frozen. Returns affected account ids."""
@@ -111,7 +138,8 @@ def resume_clock(conn, account_id):
     shift = timedelta(seconds=max(0, int((util.now() - util.parse(a["suspended_at"])).total_seconds())))
     n = 0
     for g in conn.execute(
-        "SELECT id,expires_at,time_deadline FROM credit_grants WHERE account_id=? AND status='active'",
+        "SELECT id,expires_at,time_deadline FROM credit_grants "
+        "WHERE account_id=? AND status='active' AND reservation_id IS NULL",
         (account_id,)
     ).fetchall():
         e = util.iso(util.parse(g["expires_at"]) + shift) if g["expires_at"] else None
@@ -121,16 +149,20 @@ def resume_clock(conn, account_id):
     conn.execute("UPDATE accounts SET suspended_at=NULL WHERE id=?", (account_id,))
     return n
 
-def allocate_usage(conn, account_id, router_id, seconds, b_in, b_out, branch_id=None):
-    """Debit consumed time/bytes from the oldest-expiring usable grants. A grant closes when ANY limited dimension reaches zero.
-    A delta spanning several grants is split proportionally. Usage not covered by any credit is recorded as overrun (grant_id NULL).
-    Continuous-time grants are not debited by uptime (their clock is the wall-clock deadline); their data dimension is."""
+def allocate_usage(
+    conn, account_id, router_id, seconds, b_in, b_out, branch_id=None, reservation_id=None
+):
+    """Debit usage from one scope only; NULL reservation_id means the account wallet.
+
+    Uncovered usage is recorded as overrun in the same scope and is never charged
+    to a different reservation or the account wallet.
+    """
     if seconds <= 0 and b_in <= 0 and b_out <= 0:
         return {"overrun_seconds": 0, "overrun_bytes": 0}
     now = util.iso()
     rs, ri, ro = seconds, b_in, b_out
     with tx(conn):
-        for g in usable_grants(conn, account_id, branch_id):
+        for g in _usable_grants(conn, account_id, branch_id, reservation_id):
             if rs <= 0 and ri <= 0 and ro <= 0:
                 break
             cont = g["time_mode"] == "continuous"
@@ -163,8 +195,8 @@ def allocate_usage(conn, account_id, router_id, seconds, b_in, b_out, branch_id=
                 (nt, nd, "exhausted" if exhausted else "active", now if exhausted else None, g["id"])
             )
             conn.execute(
-                "INSERT INTO usage_records(account_id,router_id,grant_id,seconds,bytes_in,bytes_out,recorded_at) VALUES(?,?,?,?,?,?,?)",
-                (account_id, router_id, g["id"], ts, ti, to, now)
+                "INSERT INTO usage_records(account_id,router_id,grant_id,seconds,bytes_in,bytes_out,recorded_at,reservation_id) VALUES(?,?,?,?,?,?,?,?)",
+                (account_id, router_id, g["id"], ts, ti, to, now, reservation_id)
             )
             rs -= ts
             ri -= ti
@@ -174,27 +206,37 @@ def allocate_usage(conn, account_id, router_id, seconds, b_in, b_out, branch_id=
                 break
         if rs > 0 or ri > 0 or ro > 0:
             conn.execute(
-                "INSERT INTO usage_records(account_id,router_id,grant_id,seconds,bytes_in,bytes_out,recorded_at) VALUES(?,?,NULL,?,?,?,?)",
-                (account_id, router_id, max(rs, 0), max(ri, 0), max(ro, 0), now)
+                "INSERT INTO usage_records(account_id,router_id,grant_id,seconds,bytes_in,bytes_out,recorded_at,reservation_id) VALUES(?,?,NULL,?,?,?,?,?)",
+                (account_id, router_id, max(rs, 0), max(ri, 0), max(ro, 0), now, reservation_id)
             )
     return {"overrun_seconds": max(rs, 0), "overrun_bytes": max(ri, 0) + max(ro, 0)}
 
-def summary(conn, account_id, branch_id=None):
-    """Totals over the account's usable grants: count, time and data left (or unlimited) and the earliest
-    expiry."""
-    gs = usable_grants(conn, account_id, branch_id)
+def _summary(grants):
+    """Summarize grants already filtered to a single entitlement scope."""
     now = util.now()
-    tl = [time_left(g, now) for g in gs]
-    return {"count": len(gs), "usable": bool(gs),
+    tl = [time_left(g, now) for g in grants]
+    return {"count": len(grants), "usable": bool(grants),
             "time_left_s": sum(t for t in tl if t is not None), "time_unlimited": any(t is None for t in tl),
-            "data_left_b": sum(g["data_left_b"] for g in gs if g["data_left_b"] is not None),
-            "data_unlimited": any(g["data_left_b"] is None for g in gs),
-            "expires_at": min([g["expires_at"] for g in gs if g["expires_at"]] or [None]),
-            "devices": gs[0]["devices"] if gs else 0,
+            "data_left_b": sum(g["data_left_b"] for g in grants if g["data_left_b"] is not None),
+            "data_unlimited": any(g["data_left_b"] is None for g in grants),
+            "expires_at": min([g["expires_at"] for g in grants if g["expires_at"]] or [None]),
+            "devices": grants[0]["devices"] if grants else 0,
             "pending_activation": any(
                 not g["activated_at"] and (g["time_mode"] == "continuous" or g["start_mode"] == "first_use")
-                for g in gs
+                for g in grants
             )}
+
+
+def summary(conn, account_id, branch_id=None):
+    """Summary of account-wallet grants only."""
+    return _summary(usable_grants(conn, account_id, branch_id))
+
+
+def summary_for_reservation(conn, account_id, reservation_id, branch_id=None):
+    """Summary of only the grant attached to this booking."""
+    return _summary(
+        usable_grants_for_reservation(conn, account_id, reservation_id, branch_id)
+    )
 
 def effective_limits(grants):
     """Router-side limits for the pack being consumed, plus the consecutive packs sharing speed/devices/time-mode, so back-to-back identical

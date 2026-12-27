@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Reservation hotspot identity isolation — implementation branch 2026-12-27
+- Add migration 0038 for per-reservation RouterOS principals and explicit reservation ownership on sessions and usage rows.
+- Separate account-wallet grant selection, activation, summaries and usage allocation from the grant attached to one exact reservation; no fallback between scopes.
+- Route reservation-code connections through a random reservation-specific hotspot username; scope reconciliation, device limits, counter deltas, expiry and cancellation to that booking.
+- Add a dedicated Python 3.12 workflow for reservation, guest-internet, waiting-device and wallet regressions. This is branch work pending PR review/CI, not a merge, release or deployment.
+- A reservation is pinned to one router to avoid replicating its quota across multiple RouterOS instances. Older live account-scoped reservation sessions are not auto-attributed; a controlled drain/re-login is required for a production rollout.
+
 ### Documentation synchronization after PR #33 — merged 2026-12-27
 - PR #34 was a documentation-only squash merge into protected `main`; resulting `main` commit and pre-merge base SHA for PR #35: `f5d3bc945c804d93503e3ec7d75714d0c68bf914`. The code integration itself remains PR #33 merge commit `5f6d07f37aea41363d29b06b33c51a6771513da8`.
 - Updated the current-facing status, readme, Alpha 8 changelog, release index and consolidation execution record to distinguish the PR #33 code merge from the later documentation merge.

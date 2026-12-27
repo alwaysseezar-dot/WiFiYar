@@ -178,6 +178,22 @@ class TestUsageInsideTheWindow(Base):
         self.tick()
         self.assertEqual(self.e.router.active_for(f"wy{aid}"), [])
 
+    def test_resume_clock_does_not_extend_a_reservation_window(self):
+        self.book()
+        self.tick()
+        r = self.rsv()
+        grant = self.grants()[0]
+        before = grant["expires_at"]
+        self.e.conn.execute(
+            "UPDATE accounts SET suspended_at=? WHERE id=?", (util.iso(), r["account_id"])
+        )
+        self.e.clock.advance(3600)
+        credits.resume_clock(self.e.conn, r["account_id"])
+        after = self.e.conn.execute(
+            "SELECT expires_at FROM credit_grants WHERE id=?", (grant["id"],)
+        ).fetchone()["expires_at"]
+        self.assertEqual(after, before, "a booking remains bounded by its scheduled end")
+
 class TestCodeLogin(Base):
     def test_wrong_phone_wrong_code_unconfirmed_and_ended_are_refused(self):
         d = self.book()
