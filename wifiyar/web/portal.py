@@ -586,10 +586,10 @@ def _net_state(try_connect=True):
 @bp.get("/portal/net-state")
 def net_state():
     """Small JSON the full account page polls; reservation-only sessions cannot query account-wide state."""
-    if (g.portal or {}).get("via") == "reservation":
-        return jsonify(state="reservation_scope"), 403
     if not g.customer:
         return jsonify(state="signed_out"), 401
+    if (g.portal or {}).get("via") not in PORTAL_ACCOUNT_LOGIN_METHODS:
+        return jsonify(state="reservation_scope"), 403
     if _limited("ns", (300, 600)):
         return jsonify(state="unknown"), 429
     resp = jsonify(state=_net_state())
