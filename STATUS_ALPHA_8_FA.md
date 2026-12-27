@@ -4,8 +4,16 @@
 
 ## وضعیت ادغام، شاخه و پذیرش
 
-- قابلیت‌های این batch از طریق PR [#33](https://github.com/alwaysseezar-dot/WiFiYar/pull/33) در ۲۰۲۶-۱۲-۲۷ با روش **squash merge** وارد `main` شدند؛ SHA فعلی `main`: `5f6d07f37aea41363d29b06b33c51a6771513da8`. head بررسی‌شدهٔ PR پیش از merge برابر `2ab488f084bf27230952a88f360d0bc568161141` بود.
+- PR [#33](https://github.com/alwaysseezar-dot/WiFiYar/pull/33) در ۲۰۲۶-۱۲-۲۷ با روش **squash merge** ادغام کد شد؛ SHA ادغام `5f6d07f37aea41363d29b06b33c51a6771513da8` است. PR #34 به‌روزرسانی مستندات را با SHA فعلی `main` برابر `f5d3bc945c804d93503e3ec7d75714d0c68bf914` ادغام کرد. head بررسی‌شدهٔ PR #33 پیش از merge برابر `2ab488f084bf27230952a88f360d0bc568161141` بود.
 - PR #33 شامل Alpha 8 operational/POS (از PR #19)، محدودسازی نشست رزرو (PR #32)، زیرساخت مجازی CHR/QEMU (PR #17)، راهنمای مخزن (PR #16) و Android Alpha 0.3 به‌صورت selective import از PR #14 بود. backend/auth/installer قدیمی Android وارد نشد.
+
+## پس‌آزمون CI پس از PR #34 — commit فعلی main
+
+- PR #34 یک PR مستنداتی بود؛ commit فعلی `main` برابر `f5d3bc945c804d93503e3ec7d75714d0c68bf914` است. کد اجرایی نسبت به ادغام PR #33 تغییر نکرد.
+- **PASS:** branch guard run `52107080800`; focused self-test/recovery run `52107080801`; هر پنج job شبیه‌سازی سخت‌افزار (RouterOS، Zarinpal، infrastructure/backup، Chromium label print و ثبت مرز پذیرش) در run `52107080792`.
+- **FAIL در attempt 1:** Alpha 8 focused regressions run `52107080784`، job `161121237486`. تست‌های هدفمند، style و browser مرحله‌ای پیش از benchmark اجرا شدند؛ تنها step ناموفق `Exercise 70 devices sharing one source IP` بود. p95 تجمیعی `2.55s` در برابر حد کمتر از `2.00s`؛ entry `2.66s`، home `2.12s`، register `2.70s`. 5xx/network error و 429 صفر بود.
+- **Retry در جریان هنگام آخرین ثبت:** attempt 2 همان job با ID `161125354428`؛ تا اعلام نتیجه، این benchmark را پاس‌شده یا شکست تکرارپذیر تلقی نکنید.
+- runهای `52105914420` تا `52105914461` روی commit پیشین `5f6d07f...` شواهد موفق همان commit هستند و نباید جایگزین نتیجهٔ SHA فعلی شوند.
 - هر ۹ check run روی head دقیق PR #33 موفق شدند. workflowهای اصلی: Alpha 8 operational run `52102271877`، simulated-hardware acceptance run `52102271837`، focused self-test/recovery run `52102271805`، Android Alpha run `52102271823` و branch guard run `52102271821`.
 - post-merge CI روی SHA دقیق `5f6d07f...`: Alpha 8 focused regressions run `52105914420`، focused self-test/recovery run `52105914424`، branch guard run `52105914438`، و هر پنج job در run `52105914461` (RouterOS API/hotspot، Zarinpal، infrastructure/backup recovery، Chromium label print و ثبت مرز پذیرش) همگی PASS شدند.
 - شاخهٔ `alpha_8_consolidated_integration_2026-12-27` و شاخه‌های تاریخی/منبع حفظ شده‌اند. هیچ branch reset یا force-push نشده است.
