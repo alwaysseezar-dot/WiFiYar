@@ -124,7 +124,7 @@ class CustomerUsernameAuth(unittest.TestCase):
     def test_password_policy_is_12_to_128_characters_without_composition_rules(self):
         cfg = self.e.cfg
         self.assertGreaterEqual(cfg.CUSTOMER_MIN_PASSWORD, 12)
-        self.assertGreaterEqual(cfg.CUSTOMER_MAX_PASSWORD, 64)
+        self.assertEqual(cfg.CUSTOMER_MAX_PASSWORD, 128)
         self.assertIsNotNone(
             security.password_problem("short-pass", cfg.CUSTOMER_MIN_PASSWORD, cfg.CUSTOMER_MAX_PASSWORD)
         )
