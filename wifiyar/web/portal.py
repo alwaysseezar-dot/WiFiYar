@@ -85,6 +85,76 @@ def _guest_keys():
     """The claim keys this browser was given when it bought internet (see guest.pending_for_device)."""
     return guest_svc.keys_from_cookie(request.cookies.get(GUEST_COOKIE))
 
+
+PORTAL_ACCOUNT_LOGIN_METHODS = ("password", "register", "voucher", "token", "guest")
+RESERVATION_LIVE = ("confirmed", "checked_in")
+
+
+def _reservation_for_session():
+    """Resolve the one booking explicitly bound to a reservation-code session."""
+    data = g.portal or {}
+    if data.get("via") != "reservation":
+        return None
+    reservation_id = data.get("reservation_id")
+    public_id = data.get("reservation_public_id")
+    if not isinstance(reservation_id, int) or isinstance(reservation_id, bool) or not public_id:
+        return None
+    return g.conn.execute(
+        """SELECT r.id,r.public_id,r.status,r.starts_at,r.ends_at,r.people,
+                  x.name AS resource_name,x.branch_id AS resource_branch
+           FROM reservations r JOIN resources x ON x.id=r.resource_id
+           WHERE r.id=? AND r.public_id=? AND r.account_id=?""",
+        (reservation_id, str(public_id), g.customer["id"])
+    ).fetchone()
+
+
+def _reservation_grant(reservation):
+    """The internet grant belonging only to this exact reservation, never another account grant."""
+    if not reservation or not g.customer:
+        return None
+    return g.conn.execute(
+        """SELECT * FROM credit_grants
+           WHERE reservation_id=? AND account_id=?
+           ORDER BY id DESC LIMIT 1""",
+        (reservation["id"], g.customer["id"])
+    ).fetchone()
+
+
+def _reservation_internet_ready(reservation, router=None):
+    """True only while the matching booking's own internet grant is inside its valid window."""
+    if (
+        not reservation
+        or reservation["status"] not in RESERVATION_LIVE
+        or util.parse(reservation["ends_at"]) <= util.now()
+    ):
+        return False
+    grant = _reservation_grant(reservation)
+    if not grant or grant["status"] != "active":
+        return False
+    now = util.now()
+    if grant["expires_at"] and util.parse(grant["expires_at"]) <= now:
+        return False
+    if grant["time_deadline"] and util.parse(grant["time_deadline"]) <= now:
+        return False
+    if grant["valid_from"] and util.parse(grant["valid_from"]) > now:
+        return False
+    if router and grant["branch_id"] is not None and grant["branch_id"] != router["branch_id"]:
+        return False
+    return True
+
+
+def _reservation_connect_or(reservation, fallback="portal.account"):
+    """Connect only while the reservation bound to this session has its own live internet grant."""
+    router = _ctx_router()
+    if not (router and g.portal.get("mac") and _reservation_internet_ready(reservation, router)):
+        return redirect(url_for(fallback))
+    st, result = _do_connect(g.customer)
+    if st == "ok":
+        return _connected_response(*result)
+    flash(result.message, "error")
+    return redirect(url_for(fallback))
+
+
 @bp.get("/portal/r/<code>")
 def entry(code):
     """Target of the MikroTik hotspot login redirect (see mikrotik/hotspot/login.html)."""
@@ -111,7 +181,9 @@ def entry(code):
             if g.portal_sess and g.cust_token:
                 # the hotspot redirects the browser again: still the same sign-in
                 if g.customer and (g.portal or {}).get("via"):
-                    ctx["via"] = g.portal["via"]
+                    for key in ("via", "reservation_id", "reservation_public_id"):
+                        if key in g.portal:
+                            ctx[key] = g.portal[key]
                 security.update_session(g.conn, g.cust_token, data=ctx)
             else:
                 # nobody is signed in yet: this row only carries the hotspot context, so it lives hours, not
@@ -121,8 +193,15 @@ def entry(code):
         abort(429)
     g.portal = ctx
     if g.customer:
-        # Returning customer with a valid login cookie: connect without any click. Trust comes from the secret
-        # session cookie, never from the MAC address.
+        via = (g.portal or {}).get("via")
+        if via == "reservation":
+            reservation = _reservation_for_session()
+            if not reservation:
+                abort(403)
+            return _reservation_connect_or(reservation)
+        if via not in PORTAL_ACCOUNT_LOGIN_METHODS:
+            abort(403)
+        # A normal customer/voucher session may reconnect using its account entitlements.
         if credits.summary(g.conn, g.customer["id"], r["branch_id"])["usable"]:
             return _auto_connect_or(g.customer, "portal.account")
         return redirect(url_for("portal.account"))
@@ -142,12 +221,15 @@ def home():
         guest_pending=guest_svc.pending_for_device(g.conn, mac, _guest_keys())
     )
 
-def _login_ok(acc, kind_label):
-    """Finish a successful sign-in: start a fresh customer session (replacing the old one) that remembers
-    how they signed in, and audit it."""
+def _login_ok(acc, kind_label, extra=None):
+    """Finish sign-in with a fresh session; reservation sessions carry only their explicit booking scope."""
     cfg = wy().cfg
     data = dict(g.portal or {})
+    data.pop("reservation_id", None)
+    data.pop("reservation_public_id", None)
     data["via"] = kind_label
+    if extra:
+        data.update(extra)
     set_session("customer", acc["id"], cfg.CUSTOMER_SESSION_DAYS * 86400, data, replace_token=g.cust_token)
     g.customer = acc
     g.portal = data
@@ -174,8 +256,11 @@ def reservation_login():
     if blocked:
         abort(429)
     code = util.ascii_digits(request.form.get("code", "")).strip()[:40]
-    row = g.conn.execute("""SELECT a.* FROM reservations r JOIN accounts a ON a.id=r.account_id WHERE r.public_id=? AND a.phone=? AND a.status='active'
-                            AND r.status IN ('confirmed','checked_in') AND r.ends_at>?""", (code, phone, util.iso())).fetchone() if phone and code else None
+    row = g.conn.execute("""SELECT a.*,r.id AS reservation_id,r.public_id AS reservation_public_id
+                            FROM reservations r JOIN accounts a ON a.id=r.account_id
+                            WHERE r.public_id=? AND a.phone=? AND a.status='active'
+                            AND r.status IN ('confirmed','checked_in') AND r.ends_at>?""",
+                         (code, phone, util.iso())).fetchone() if phone and code else None
     if not row:
         security.login_failed(g.conn, cfg, client_ip(), phone, "reservation")
         security.login_delay(delay)
@@ -189,11 +274,17 @@ def reservation_login():
             )
         flash("شماره یا کد رزرو درست نیست، یا رزرو هنوز قطعی نشده/تمام شده است.", "error")
         return redirect(url_for("portal.home"))
-    _login_ok(row, "reservation")
-    if credits.summary(g.conn, row["id"], (_ctx_router() or {"branch_id": None})["branch_id"])["usable"]:
-        return _auto_connect_or(row, "portal.account")
-    flash("وارد شدید. اینترنت رزرو شما در ساعت رزرو فعال می‌شود.", "success")
-    return redirect(url_for("portal.account"))
+    _login_ok(row, "reservation", {
+        "reservation_id": row["reservation_id"],
+        "reservation_public_id": row["reservation_public_id"]
+    })
+    reservation = _reservation_for_session()
+    if not reservation:
+        abort(403)
+    if not _reservation_internet_ready(reservation, _ctx_router()):
+        flash("دسترسی این ورود فقط به همین رزرو محدود است؛ اینترنت در بازهٔ رزرو فعال می‌شود.", "success")
+        return redirect(url_for("portal.account"))
+    return _reservation_connect_or(reservation)
 
 @bp.post("/portal/login")
 def login():
@@ -331,13 +422,39 @@ def logout():
     return redirect(url_for("portal.home"))
 
 def _need_customer():
-    """Redirect to the portal home unless a customer is signed in."""
+    """Require a full portal session; reservation codes and unclassified legacy sessions are insufficient."""
     if not g.customer:
         abort(redirect(url_for("portal.home")))
+    if (g.portal or {}).get("via") not in PORTAL_ACCOUNT_LOGIN_METHODS:
+        abort(403)
 
 @bp.get("/portal/account")
 def account():
-    """The customer's account page: credit, devices, notifications, plans and the network status bar."""
+    """Show the full account only to a full session; reservation codes see one booking only."""
+    if g.customer and (g.portal or {}).get("via") == "reservation":
+        reservation = _reservation_for_session()
+        if not reservation:
+            abort(403)
+        grant = _reservation_grant(reservation)
+        router = _ctx_router()
+        status_labels = {
+            "pending": "در انتظار تأیید",
+            "confirmed": "قطعی",
+            "checked_in": "در حال استفاده",
+            "completed": "پایان‌یافته",
+            "cancelled": "لغوشده",
+            "rejected": "ردشده",
+            "no_show": "عدم حضور"
+        }
+        return render_template(
+            "portal/reservation_access.html",
+            reservation=reservation,
+            grant=grant,
+            status_label=status_labels.get(reservation["status"], "نامشخص"),
+            internet_ready=_reservation_internet_ready(reservation, router),
+            has_context=bool(router and g.portal.get("mac")),
+            now_iso=util.iso()
+        )
     _need_customer()
     cfg = wy().cfg
     a = g.customer
@@ -437,8 +554,9 @@ def _net_state(try_connect=True):
 
 @bp.get("/portal/net-state")
 def net_state():
-    """Small JSON the account page polls: the internet state of this device, asked from the router; rate-
-    limited."""
+    """Small JSON the full account page polls; reservation-only sessions cannot query account-wide state."""
+    if (g.portal or {}).get("via") == "reservation":
+        return jsonify(state="reservation_scope"), 403
     if not g.customer:
         return jsonify(state="signed_out"), 401
     if _limited("ns", (300, 600)):
@@ -477,6 +595,17 @@ def _connected_response(res, router):
     return render_template(
         "portal/connected.html", form=False, orig=g.portal.get("orig"), already=res.get("already")
     )
+
+@bp.post("/portal/reservation-connect")
+def reservation_connect():
+    """Connect using only the internet grant attached to this session's matching reservation."""
+    if not g.customer or (g.portal or {}).get("via") != "reservation":
+        abort(403)
+    reservation = _reservation_for_session()
+    if not reservation:
+        abort(403)
+    return _reservation_connect_or(reservation)
+
 
 @bp.post("/portal/connect")
 def connect():
