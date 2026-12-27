@@ -1,0 +1,86 @@
+# Fixed ZIP Import and Remediation Execution Log
+
+**Status:** In progress — working branch created; extraction workflow and source import are pending. No application fixes or test runs have been made on this branch yet.
+**Date opened:** 2026-12-28
+**Repository:** `alwaysseezar-dot/WiFiYar`
+**Working branch:** `fix/fixed-zip-remediation-2026-12-28`
+**Branch starting SHA:** `86323ffe3661952386bd58ec3c66d9482e4fb626`
+**Source branch:** `WiFiYar-main-fixed-(1)`
+**Source branch SHA:** `86323ffe3661952386bd58ec3c66d9482e4fb626`
+**Source branch parent / main baseline:** `f40dc4191c7dcb0350deb3a8f1112583f0cc23fc`
+**Source archive:** `WiFiYar-main-fixed (1).zip`
+**Archive Git blob SHA-1:** `d983f02fafb9d4ad66b63cc323a6ea0257abce2a`
+**Archive SHA-256:** Pending calculation by the extraction workflow.
+**Source archive structure inspected:** 604 ZIP entries (552 files and 52 directory entries); all files are under the single `WiFiYar-main/` wrapper. It contains 84 root-level Markdown files and the new `tests/test_input_hardening.py`.
+
+## Why this branch exists
+
+The source branch contains the supplied ZIP as one added Git file; it does not yet contain the ZIP's source changes as individually updated repository files. Its one commit is based directly on the current `main` baseline, and the branch is not behind that baseline. This task therefore uses the supplied branch as the exact source of truth for the archive, then imports the archive contents into a separate task branch. The original source branch and ZIP remain preserved.
+
+The ZIP has a newer internal `CHANGELOG.md` than the source branch's root `CHANGELOG.md`. The archive changelog describes input-hardening changes dated 2026-12-27, including route validation, logout invalidation, API-key validation, settings parsing, staff-form handling, and two browser-test expectation updates. These are candidate changes, not yet independently validated.
+
+## Findings and review context
+
+The work is based on the owner's review and the accompanying Claude findings:
+
+1. Input validation is inconsistent across route and form boundaries; prevent malformed values from crashing handlers or causing partial side effects.
+2. Current `main` CI is divided into targeted/path-filtered workflows; establish a stable full PR gate for `main`, without workflow-level path filters.
+3. Retain focused tests during development, while running complete backend and browser regression coverage plus static/security checks before merging a PR to `main`.
+4. Reduce root documentation clutter while preserving historical changelogs, review records, and execution evidence.
+5. Keep performance benchmarking separate from functional correctness; noisy shared-runner latency should be advisory, while 5xx, network failures, unexpected 429s, and functional failures remain blocking.
+6. Maintain explicit Level 1 software, Level 2 virtual-hardware, and Level 3 physical/production acceptance records. Automated or CHR simulations must not be reported as physical acceptance.
+
+Related tracking: PR [#39](https://github.com/alwaysseezar-dot/WiFiYar/pull/39) adds `docs/OPEN_ISSUES_REGISTER.md` for findings R-01–R-13. It is open and unmerged. This branch will not modify PR #39 or mark any registered finding resolved without checking the current code and its regression evidence. Other open PRs #36, #37 and #38 are also outside this branch's write scope.
+
+## Execution plan
+
+### Phase 1 — Preserve and import the supplied ZIP
+
+- [x] Re-read the live `AGENTS.md` and `AI_WORKFLOW_PROTOCOL.md` on the source branch. Their blob SHAs are `9a7cad47f04de2446605094fe5ea2eb0cd6bdd41` and `10823d0cf47cd3236cf87b4df9fe30218de60e5e`.
+- [x] Confirm source branch head, its parent, archive path and Git blob SHA.
+- [x] Create this isolated working branch from the exact source branch head; leave `main` and the source branch unchanged.
+- [ ] Add a one-time GitHub Actions extraction workflow scoped only to this working branch and the exact archive path.
+- [ ] In Actions, verify the archive's Git blob SHA, compute and record SHA-256, validate ZIP CRCs and the one expected wrapper directory, and reject absolute/traversal paths, backslashes, symlinks/special files, duplicate or case-colliding paths, encrypted entries, and unreasonable file counts or expanded sizes.
+- [ ] Scan the extracted file set for local databases, credentials, private keys, development secrets, caches and generated artifacts; stop rather than import anything unexpected.
+- [ ] Compare archive file contents against the checked-out branch. Import only changed/new files, do not delete unrelated tracked files, and verify that no existing repository file is missing from the archive.
+- [ ] Use GitHub's Git Data API from the workflow to create changed blobs, one tree and one commit, then advance this branch without force. Confirm the branch head before writing so a concurrent branch update causes a safe failure.
+- [ ] Verify the resulting tree and commit; remove the ZIP from this working branch only after successful import. Keep the original ZIP and source branch untouched.
+
+### Phase 2 — Review and validate the imported source
+
+- [ ] Compare every imported file against the branch baseline; inspect the full code/test/documentation diff, not only file sizes or the changelog.
+- [ ] Verify that existing security controls, branch isolation, financial/accounting atomicity, response contracts, and protected files are preserved.
+- [ ] Run the new input-hardening tests and only the directly affected regression/browser tests first. Record exact commands, counts and commit SHA.
+- [ ] Investigate failures as product defects, test expectation errors, or environment/setup failures; do not weaken valid tests to obtain a pass.
+
+### Phase 3 — Remediate the highest-priority findings
+
+- [ ] Trace common validation rules and route boundaries; add reusable validation where it genuinely removes inconsistent parsing while preserving endpoint-specific response contracts.
+- [ ] Add regression cases for demonstrated malformed-input paths and assert no partial database, session, ledger, or accounting side effects.
+- [ ] Create a stable required PR workflow for `main` with no branch/path-level skip filters. It should run the full supported backend test suite, the full Chromium/browser suite, static/style/compile checks, dependency audit and code-security scanning on the exact PR head.
+- [ ] Keep targeted tests as the development default. Reserve the complete matrix for PR-to-main acceptance rather than repeating it after every small patch.
+- [ ] Review the portal latency benchmark and make noisy shared-runner latency advisory without suppressing functional failures or misleadingly reporting a pass.
+- [ ] Keep Android-specific validation in its own job and keep optional CHR/virtual-hardware validation separate from the mandatory hosted-runner gate.
+
+### Phase 4 — Documentation and acceptance records
+
+- [ ] Consolidate the root documentation only after mapping links and release-index references. Preserve historical changelogs and review records under a clearly named archive folder; keep current README, CHANGELOG, STATUS and contributor instructions easy to find.
+- [ ] Update the relevant status/changelog/technical guides and this execution log with only verified changes and test evidence.
+- [ ] Keep outstanding VPS, physical hAP ax³/Wi-Fi, real-phone captive portal, live-payment, physical-printer and independent offsite-restore checks explicitly marked pending until exercised.
+
+### Phase 5 — Review hand-off
+
+- [ ] Re-read the final diff and compare the final branch against its exact base.
+- [ ] Open a draft PR for the coherent remediation work when it is reviewable; select the intended base explicitly.
+- [ ] Report exact branch/base/final SHAs, changed files, focused tests and CI evidence, failures/blockers, and Level 1/2/3 acceptance status.
+- [ ] Do not merge, release, deploy, change branch protection, or alter production settings without separate owner approval.
+
+## Current checkpoint
+
+- **Branch creation:** Complete. The branch was created from source branch SHA `86323ffe3661952386bd58ec3c66d9482e4fb626`; compare against the source branch reports identical at creation.
+- **Plan file:** Being committed as the first working-branch change.
+- **Extraction workflow:** Not yet created or run.
+- **Source extraction/import:** Not yet performed.
+- **Application fixes:** Not yet started.
+- **Tests/CI:** Not run on this branch.
+- **Main, source ZIP branch and open PRs #36–#39:** Not modified.
