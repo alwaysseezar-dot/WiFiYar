@@ -24,7 +24,7 @@
 ### R-04 contract assertion and browser harness cleanup — 2026-12-28
 - Strengthened the third stale registration test so a wrong-typed public-registration payload must return exactly `422 invalid_input`; the previous conditional assertion could silently pass on any other status.
 - Browser test teardown now closes its underlying HTTP server sockets, and static source files are read with context managers to avoid ResourceWarnings.
-- Validation run [52174839697](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174839697) on exact commit `6bd97af65cebd926e542114e4361997f2926e8e8` is currently in progress; result not yet recorded.
+- Validation passed: run [52174839697](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174839697) on exact commit `6bd97af65cebd926e542114e4361997f2926e8e8` passed 12 login, 17 input-hardening, 17 legacy contract, 21 floor and 7 style tests plus 4 Chromium browser tests. No ResourceWarnings were present after cleanup. Screenshot artifact [18002775195](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174839697/artifacts/18002775195) uploaded successfully.
 
 ### Main PR CI gate
 - Added `.github/workflows/main-pr-full-gate.yml`, triggered for every pull request targeting `main` and every push to `main`, with no branch-level or path-level skip filters.
