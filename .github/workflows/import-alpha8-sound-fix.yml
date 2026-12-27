@@ -1,4 +1,4 @@
-name: Import Claude Alpha 8 sound fix bundle
+name: Validate Alpha 8 seating sound fix
 
 on:
   push:
@@ -6,93 +6,47 @@ on:
       - ops/import-alpha8-sound-fix-bundle-2026-12-27
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: import-alpha8-sound-fix
+  group: validate-alpha8-sound-fix
   cancel-in-progress: false
 
 jobs:
-  verify-and-publish:
+  focused-browser-regressions:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
-      - name: Check out the exact Alpha 8 target
+      - name: Check out the sound-only Alpha 8 branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: alpha_8_operational_reliability_release-2026-12-26
+          ref: alpha_8_sound_fix
           fetch-depth: 0
-          path: target
-
-      - name: Check out ZIP dump containing Claude's bundle
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: zip-dump
-          fetch-depth: 1
           persist-credentials: false
-          path: bundle-source
 
-      - name: Verify the bundle and build a sound-only commit
-        id: import
-        shell: bash
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+
+      - name: Install locked dependencies and Chromium
         run: |
-          set -euo pipefail
-          expected_base="e92bc8abea45421b92336ebd3e83051244d49d05"
-          actual_base="$(git -C target rev-parse HEAD)"
-          test "$actual_base" = "$expected_base"
-
-          bundle="../bundle-source/wifiyar-alpha8-sound-fix.bundle"
-          test -s "bundle-source/wifiyar-alpha8-sound-fix.bundle"
-          git -C target bundle verify "$bundle"
-          git -C target fetch "$bundle" refs/heads/alpha_8_sound_fix
-          sound_sha="$(git -C target rev-parse FETCH_HEAD)"
-          sound_parent="$(git -C target rev-parse "${sound_sha}^")"
-          test "$sound_parent" = "$expected_base"
-
-          git -C target checkout -B alpha_8_sound_fix "$expected_base"
-          git -C target diff --binary "$expected_base" "$sound_sha" -- tests/test_portal_browser.py wifiyar/web/static/seats.js | git -C target apply --index
-
-          changed="$(git -C target diff --cached --name-only)"
-          printf '%s\n' "$changed"
-          if git -C target diff --cached --name-only | grep -Ev '^(tests/test_portal_browser.py|wifiyar/web/static/seats.js)$'; then
-            echo "Unexpected path in the sound-only patch" >&2
-            exit 1
-          fi
-          test -n "$changed"
-          git -C target diff --cached --check
-          git -C target diff --cached --stat
-
-          git -C target -c user.name="WiFiYar Maintainers" -c user.email="maintainers@users.noreply.github.com" commit -m "fix(alpha-8): preserve seating sounds across form reloads"
-          filtered_sha="$(git -C target rev-parse HEAD)"
-          echo "filtered_sha=$filtered_sha" >> "$GITHUB_OUTPUT"
-          {
-            echo "### Sound-only import"
-            echo "- Original Claude commit: $sound_sha"
-            echo "- Alpha 8 base: $expected_base"
-            echo "- Filtered commit: $filtered_sha"
-            echo "- Included: `wifiyar/web/static/seats.js`, `tests/test_portal_browser.py`"
-            echo "- Excluded unrelated backup-restore and CI workflow edits."
-            git -C target show --format=short --stat "$filtered_sha"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Run focused compile and seating-sound browser regression
-        shell: bash
-        working-directory: target
-        run: |
-          set -euo pipefail
-          python -m py_compile tests/test_portal_browser.py
           python -m pip install --upgrade pip
           python -m pip install -r requirements-lock.txt
           python -m pip install playwright==1.66.1
           python -m playwright install --with-deps chromium
-          python -m unittest -v tests.test_portal_browser.TestPortalPagesInBrowser.test_seat_entry_and_exit_sounds_are_opt_in
 
-      - name: Publish sound-only review branch
-        shell: bash
-        working-directory: target
-        env:
-          FILTERED_SHA: ${{ steps.import.outputs.filtered_sha }}
+      - name: Compile the browser tests and check JavaScript syntax
         run: |
-          set -euo pipefail
-          git push origin "$FILTERED_SHA:refs/heads/alpha_8_sound_fix"
-          printf 'Published alpha_8_sound_fix at %s after the focused browser regression passed.\n' "$FILTERED_SHA" >> "$GITHUB_STEP_SUMMARY"
+          python -m py_compile tests/test_portal_browser.py
+          node --check wifiyar/web/static/seats.js
+          git diff --check HEAD^ HEAD
+
+      - name: Run existing and new seating-sound browser regressions
+        run: |
+          python -m unittest -v \
+            tests.test_portal_browser.TestPortalPagesInBrowser.test_seat_entry_and_exit_sounds_are_opt_in \
+            tests.test_portal_browser.TestPortalPagesInBrowser.test_seat_sounds_stay_on_after_the_page_forms_reload_it \
+            tests.test_portal_browser.TestPortalPagesInBrowser.test_a_blocked_sound_says_so_and_plays_on_the_next_touch
