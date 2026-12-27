@@ -15,9 +15,6 @@ permissions:
 jobs:
   full-pr-gate:
     runs-on: ubuntu-24.04
-    env:
-      WIFIYAR_BROWSER_ARTIFACTS: ${{ runner.temp }}/wifiyar-full-browser-evidence
-      PYTHONUNBUFFERED: "1"
     steps:
       - name: Check out exact PR or branch commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,6 +36,9 @@ jobs:
 
       - name: Install Chromium and browser system dependencies
         run: python -m playwright install --with-deps chromium
+
+      - name: Prepare browser evidence directory
+        run: echo "WIFIYAR_BROWSER_ARTIFACTS=$RUNNER_TEMP/wifiyar-full-browser-evidence" >> "$GITHUB_ENV"
 
       - name: Compile the complete Python project
         run: python -m compileall -q wifiyar tests tools
