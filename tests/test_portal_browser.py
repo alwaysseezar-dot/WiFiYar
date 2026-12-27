@@ -26,6 +26,24 @@ def free_port():
 # The panel shows Persian digits; compare amounts and clocks in Latin digits.
 LATIN_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")
 
+FAKE_AUDIO = """
+window.__tones = [];
+window.AudioContext = function () {
+  var context = this;
+  this.state = "suspended";
+  this.destination = {};
+  this.resume = function () {
+    if (!window.__blocked) context.state = "running";
+    return Promise.resolve();
+  };
+  this.createGain = function () { return {gain: {value: 0}, connect: function () {}}; };
+  this.createOscillator = function () {
+    return {frequency: {value: 0}, connect: function () {}, stop: function () {},
+            start: function () { window.__tones.push(this.frequency.value); }};
+  };
+};
+"""
+
 @unittest.skipUnless(HAVE, "Playwright/Chromium not available")
 class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
     @classmethod
@@ -466,6 +484,45 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
         wait_for_tone(440)
         self.assertIn(880, p.evaluate("window.__wiyarTones"))
         self.assertIn(440, p.evaluate("window.__wiyarTones"))
+
+    def wait_until(self, page, expression):
+        """Poll from the test: the page's CSP forbids wait_for_function."""
+        for _ in range(60):
+            if page.evaluate(expression):
+                return
+            page.wait_for_timeout(50)
+        self.fail(f"never true: {expression}")
+
+    def test_seat_sounds_stay_on_after_the_page_forms_reload_it(self):
+        """Entry and exit are ordinary form posts: the choice and the known cards must survive the reload."""
+        from wifiyar.services import shifts
+        before = sqlite3.connect(":memory:", check_same_thread=False)
+        self.e.conn.backup(before)
+        self.addCleanup(before.backup, self.e.conn)
+        self.staff("cash")
+        p = self.page
+        p.add_init_script(FAKE_AUDIO)
+        p.goto(f"{self.base}/admin/seats")
+        p.click("#seat-sound-toggle")
+        p.locator('form[action="/admin/seats/start"] button').first.click()
+        p.wait_for_load_state()
+        self.assertEqual(p.get_attribute("#seat-sound-toggle", "aria-pressed"), "true")
+        self.wait_until(p, "window.__tones.includes(880)")
+        p.locator(".stopform button").first.click()
+        p.wait_for_load_state()
+        self.wait_until(p, "window.__tones.includes(440)")
+
+    def test_a_blocked_sound_says_so_and_plays_on_the_next_touch(self):
+        self.staff("cash")
+        p = self.page
+        p.add_init_script(FAKE_AUDIO + "window.__blocked = true;")
+        p.goto(f"{self.base}/admin/seats")
+        p.evaluate("sessionStorage.setItem('wy-seat-sound', JSON.stringify({on: true, states: {}}))")
+        p.reload()
+        self.assertIn("لمس", p.inner_text("#seat-sound-toggle"))
+        p.evaluate("window.__blocked = false")
+        p.click("h1")
+        self.wait_until(p, "document.getElementById('seat-sound-toggle').textContent.includes('فعال است')")
 
     def test_seats_page_clock_ticks_and_the_whole_flow_works_in_the_browser(self):
         self.staff("cash")
