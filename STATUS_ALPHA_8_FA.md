@@ -4,9 +4,9 @@
 
 ## شاخه، مبنا و وضعیت PR
 - شاخهٔ کاری: `alpha_8_operational_reliability_release-2026-12-26`.
-- شاخه با یک merge commit واقعی با `main` همگام شده است؛ SHA شاخهٔ main که در زمان همگام‌سازی به‌عنوان parent دوم ثبت شد: `329ed074908b1dd9d0e0bff111f0861d962e9749`. درخت ادغام، مستندات جدید main را حفظ می‌کند و تغییرات Alpha 8 را روی آن اعمال می‌کند.
-- PR #19: https://github.com/alwaysseezar-dot/WiFiYar/pull/19 — باز و ادغام‌نشده؛ مقصد `main` است.
-- head شاخه پیش از همگام‌سازی: `6c6ecb1d211fa3e51dbdb998c0564c4e1b9145d2`. آخرین commit محصول/تست Alpha 8: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`.
+- Alpha 8 عملیاتی/صندوق از طریق PR #19 در شاخهٔ `alpha_8_consolidated_integration_2026-12-27` ادغام شده است (merge SHA `11b7d5bd435b1d7927f923c1b6ae5f36de1bea96`)، نه در `main`.
+- PR #32 اصلاح امنیتی نشست کد رزرو (merge SHA `84ac6e6ec2b12c5695318e6d5b4629109d834db8`) و PR #17 زیرساخت CHR/QEMU (merge SHA `b34ae5f07dcb2c5a22772c8a43b431c0645a17fc`) نیز به همین شاخهٔ تجمیع‌شده پیوسته‌اند.
+- شاخهٔ canonical `main` در مبنای `3ef137e95edc1b67caf0ce42cc65affacd469ead` باقی مانده است. شاخه‌های اصلی منبع هر PR حفظ شده‌اند؛ PRها در شاخهٔ یکپارچه‌سازی ادغام شده‌اند، نه به‌معنی انتشار یا deployment.
 - آخرین CI سبز پیش از همگام‌سازی روی head قبلی ثبت شده است؛ اجرای مجدد checkها روی head جدید باید قبل از ادغام تأیید شود.
 - این شاخه release نیست؛ tag، GitHub Release، deployment یا تغییر live router/payment ایجاد نشده است.
 
@@ -23,7 +23,7 @@
 
 ## آخرین اعتبارسنجی کامل موفق پیش از همگام‌سازی
 - head تأییدشدهٔ قبلی PR: `6c6ecb1d211fa3e51dbdb998c0564c4e1b9145d2`; آخرین commit محصول/تست: `6d3ebd0b0a54de2ebf5b98d512d6076601fd8aaf`؛ تغییرات بعدی روی آن head مستنداتی بودند. این شواهد به head جدید پس از همگام‌سازی تعمیم داده نمی‌شوند.
-- Alpha 8 operational checks، run `52019653070` روی head مستنداتی `00abf40...`: موفق.
+- Alpha 8 operational checks، run `52019653070` روی head مستنداتی `00abf40...`: موفق؛ این شواهد مربوط به head قدیمی PR #19 است و جایگزین بررسی CI روی candidate تجمیع‌شده نمی‌شود.
 - focused self-test/recovery، run `52019653137`: موفق؛ branch guard، run `52019653079`: موفق.
 - ۱۰۰ تست هدفمند Python: موفق.
 - ۷ تست style/module-reference: موفق.
@@ -32,7 +32,7 @@
 - screenshot artifact: https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52018510312/artifacts/17938898515
 - benchmark با ۷۰ مشتری مجازی از یک IP مبدأ مشترک، یک round و Gunicorn با پیکربندی سرویس: همهٔ endpointها بدون 5xx/network error و بدون HTTP 429؛ p95 تجمیعی در تکرار موفق ۰٫۶۷ ثانیه بود.
 - اجرای اول همان benchmark روی همان commit به دلیل p95 تجمیعی ۲٫۲۹ ثانیه (بیشتر از حد ۲ ثانیه) fail شد؛ اجرای مجدد همان job روی همان SHA با p95 برابر ۰٫۶۷ ثانیه پاس شد. آستانه تغییر نکرده است؛ نتیجهٔ اول به‌عنوان نوسان مشاهده‌شده حفظ می‌شود، نه اینکه از گزارش حذف شود.
-- Alpha 7.2 branch guard، run `52019653079`: موفق.
+- Alpha 7.2 branch guard، run `52019653079`: موفق روی شاخهٔ Alpha 8 قدیمی. PR #32 نیز branch guard run `52100347065` را روی head `32246abf49c14e7e5bbb7eea16a4111686d05cfd` با موفقیت گذراند.
 - focused self-test/recovery، run `52019653137`: موفق.
 - اجرای قبلی روی commit محصول/تست، runهای `52018510377` و `52018510329` نیز موفق بودند.
 - اجرای تاریخی baseline Alpha 8، run `52002320808` روی commit قدیمی‌تر `acf49e66dd9759de051ab6c094d51c4aaf0fe256` نیز موفق بود؛ آن نتیجه جایگزین شواهد exact-head بالا نیست.
