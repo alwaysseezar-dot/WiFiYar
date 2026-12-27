@@ -26,6 +26,11 @@
 - Browser test teardown now closes its underlying HTTP server sockets, and static source files are read with context managers to avoid ResourceWarnings.
 - Validation run [52174839697](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174839697) on exact commit `6bd97af65cebd926e542114e4361997f2926e8e8` is currently in progress; result not yet recorded.
 
+### Main PR CI gate
+- Added `.github/workflows/main-pr-full-gate.yml`, triggered for every pull request targeting `main` and every push to `main`, with no branch-level or path-level skip filters.
+- It runs Python 3.12 compilation, Node syntax checks, complete unittest discovery with pinned Chromium, `pip-audit` for the lock file and Bandit at the repository's existing `-ll` threshold.
+- It keeps Android CI and optional CHR/virtual-hardware acceptance separate. It has not yet been exercised by a PR to `main`; no branch-protection required-check setting was changed.
+
 ### Input hardening (2026-12-27)
 - `GET /public/quote` and `/price-preview`: the minimum-notice and single-chair refusals now answer 200 with `valid=false` and a reason (were 500).
 - `POST /customer/logout` with a cookie session now ends that session and removes the cookie.
