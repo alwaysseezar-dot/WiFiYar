@@ -40,6 +40,63 @@ class TestFloor(unittest.TestCase):
         c.post(f"/admin/floor/{sid}/pay", {"method": "cash"})
         self.assertEqual(db.execute("SELECT paid_with FROM food_orders").fetchone()[0], "cash")
 
+    def test_global_manager_floor_order_uses_session_branch_and_rejects_other_branch_items(self):
+        c, db = self.e.client(), self.e.conn
+        now = util.iso()
+        branch2 = db.execute(
+            "INSERT INTO branches(code,name,created_at) VALUES('floor-b2','شعبهٔ دوم',?)", (now,)
+        ).lastrowid
+        branch1 = db.execute(
+            "SELECT id FROM branches WHERE id<>? ORDER BY id LIMIT 1", (branch2,)
+        ).fetchone()["id"]
+        rid = db.execute("SELECT id FROM resources WHERE code='s1'").fetchone()["id"]
+        db.execute("UPDATE resources SET branch_id=? WHERE id=?", (branch2, rid))
+        self.e.add_staff("branch2-cashier", "cashier", branch_id=branch2)
+        self.e.add_staff("own", "owner")
+        branch_cashier = db.execute(
+            "SELECT * FROM staff WHERE username='branch2-cashier'"
+        ).fetchone()
+        session, _ = seats.start(
+            db, self.e.cfg, resource_id=rid, people=1, name="شعبهٔ دوم",
+            phone="", note="", staff=branch_cashier
+        )
+        self.assertEqual(session["branch_id"], branch2)
+
+        item_b2 = db.execute(
+            "INSERT INTO menu_items(name,category,price,branch_id,active,created_at,updated_at) "
+            "VALUES('قهوهٔ شعبهٔ دوم','نوشیدنی',50000,?,1,?,?)",
+            (branch2, now, now)
+        ).lastrowid
+        item_b1 = db.execute(
+            "INSERT INTO menu_items(name,category,price,branch_id,active,created_at,updated_at) "
+            "VALUES('چای شعبهٔ اول','نوشیدنی',30000,?,1,?,?)",
+            (branch1, now, now)
+        ).lastrowid
+
+        c.staff_login("own")
+        c.post(
+            f"/admin/floor/{session['id']}/order",
+            {f"q_{item_b2}": "1", "idem": "global-manager-branch2"},
+            page="/admin/"
+        )
+        order = db.execute("SELECT * FROM food_orders").fetchone()
+        self.assertIsNotNone(order)
+        self.assertEqual(order["branch_id"], branch2)
+        self.assertEqual(db.execute("SELECT branch_id FROM seat_sessions WHERE id=?", (session["id"],)).fetchone()[0], branch2)
+        self.assertEqual(
+            db.execute("SELECT COUNT(*) FROM seat_orders WHERE order_id=?", (order["id"],)).fetchone()[0],
+            1
+        )
+
+        # A global manager must still respect the menu ownership of the session's branch.
+        c.post(
+            f"/admin/floor/{session['id']}/order",
+            {f"q_{item_b1}": "1", "idem": "global-manager-wrong-branch"},
+            page="/admin/"
+        )
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM food_orders").fetchone()[0], 1)
+        self.assertEqual(order["branch_id"], branch2)
+
     def test_settle_page_total_includes_open_menu_orders(self):
         c, db = self.e.client(), self.e.conn
         c.staff_login("cash")
