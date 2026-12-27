@@ -85,6 +85,34 @@ class LoginLock(unittest.TestCase):
         security.rate_limit(self.e.conn, "su:boss", *self.e.cfg.LOGIN_RATE)
         self.assertFalse(security.login_blocked(self.e.conn, self.e.cfg, "198.51.100.30", "boss"))
 
+    def test_customer_username_throttle_uses_nfkc_casefold(self):
+        for _ in range(self.e.cfg.LOGIN_RATE[0]):
+            security.login_failed(self.e.conn, self.e.cfg, "198.51.100.50", "userabc", "customer")
+        blocked, _ = security.login_throttle(
+            self.e.conn, self.e.cfg, "198.51.100.50", "ｕｓｅｒａｂｃ", "customer"
+        )
+        self.assertTrue(blocked)
+
+    def test_customer_phone_throttle_uses_the_same_phone_normalization_as_lookup(self):
+        for _ in range(self.e.cfg.LOGIN_RATE[0]):
+            security.login_failed(
+                self.e.conn, self.e.cfg, "198.51.100.51", "09120000007", "customer"
+            )
+        blocked, _ = security.login_throttle(
+            self.e.conn, self.e.cfg, "198.51.100.51", "+98 912 000 0007", "customer"
+        )
+        self.assertTrue(blocked)
+
+    def test_reservation_phone_throttle_uses_phone_normalization(self):
+        for _ in range(self.e.cfg.LOGIN_RATE[0]):
+            security.login_failed(
+                self.e.conn, self.e.cfg, "198.51.100.52", "09120000007", "reservation"
+            )
+        blocked, _ = security.login_throttle(
+            self.e.conn, self.e.cfg, "198.51.100.52", "+98 912 000 0007", "reservation"
+        )
+        self.assertTrue(blocked)
+
     def test_registration_velocity_counter_is_observational_only(self):
         key = security._login_counter_key(self.e.cfg, "register-ip", "198.51.100.40")
         for _ in range(24):
