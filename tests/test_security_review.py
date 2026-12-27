@@ -106,6 +106,27 @@ class TestBearerSecretsCannotSpendCredit(ResvBase):
         )
         self.assertEqual(self.bal(), 200000)
 
+    def test_pre_scope_reservation_session_is_forced_to_reauthenticate(self):
+        c = self.by_code()
+        self.e.conn.execute(
+            "UPDATE web_sessions SET data=json_remove(data, '$.reservation_id', '$.reservation_public_id') "
+            "WHERE kind='customer' AND subject_id=?",
+            (self.aid,)
+        )
+        self.assertEqual(c.get("/portal/account").status_code, 403)
+        home = c.get("/portal/")
+        self.assertEqual(home.status_code, 200)
+        page = home.get_data(as_text=True)
+        self.assertIn('action="/portal/login"', page)
+        self.assertIn('action="/portal/reservation-login"', page)
+        self.assertNotIn("دسترسی محدود رزرو", page)
+        row = self.e.conn.execute(
+            "SELECT data,subject_id FROM web_sessions WHERE kind='customer' ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        import json
+        self.assertIsNone(row["subject_id"])
+        self.assertNotIn("reservation", json.loads(row["data"]).get("via", ""))
+
     def test_reservation_scope_survives_hotspot_redirect(self):
         c = self.by_code()
         reservation = self.e.conn.execute(
