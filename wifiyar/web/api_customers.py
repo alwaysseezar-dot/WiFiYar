@@ -12,7 +12,7 @@ def customers_list():
     p = []
     if q:
         sql += " AND (username LIKE ? OR phone LIKE ? OR name LIKE ?)"
-        p += [f"%{q}%", f"%{q}%", f"%{q}%"]
+        p += [f"%{q.casefold()}%", f"%{q}%", f"%{q}%"]
     if bs is not None:
         sql += " AND (branch_id IS NULL OR branch_id=?)"
         p.append(bs)
