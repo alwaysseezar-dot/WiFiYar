@@ -36,7 +36,30 @@ PLACEHOLDER_MARKERS = ("example", "placeholder", "change-me", "changeme", "your_
 
 def scan_text(text):
     """Return finding classes only; never return or log matching values."""
-    findings = {name for name, pattern in PATTERNS if pattern.search(text)}
+    findings = set()
+    for name, pattern in PATTERNS:
+        for match in pattern.finditer(text):
+            if name == "url-credential":
+                host_match = re.match(r"([^/:?#\s]+)", text[match.end():])
+                if host_match:
+                    host = host_match.group(1).lower().rstrip(".")
+                    reserved_test_host = (
+                        host in ("example", "test", "invalid", "localhost")
+                        or host.endswith(
+                            (
+                                ".example",
+                                ".test",
+                                ".invalid",
+                                ".localhost",
+                                ".example.com",
+                                ".example.net",
+                                ".example.org",
+                            )
+                        )
+                    )
+                    if reserved_test_host:
+                        continue
+            findings.add(name)
     for match in ASSIGNMENT.finditer(text):
         value = match.group("value").lower()
         if not any(marker in value for marker in PLACEHOLDER_MARKERS):

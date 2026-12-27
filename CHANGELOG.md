@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Historical archive scanner test-fixture handling — 2026-12-28
+- Treat URL credentials targeting reserved example/testing host suffixes as non-live fixtures; continue flagging credential-bearing URLs for non-reserved hosts.
+- Add focused regression cases for the reserved `.example` test host and a non-reserved synthetic host. Historical audit remains redacted; known development-key filenames and credential-assignment review candidates remain reported.
+- Alpha 8's 130 focused tests passed on integration head `4b7706492c7d513fd93ca1518036fecb36aec09c`; the strict history scan failed on the reserved-host URL fixture. The scanner fix is committed for focused re-verification; it is not yet recorded as passing.
+
 ### Alpha 9 integration consolidation — 2026-12-28
 - Consolidate the accessibility/RBAC/security work (#36), Cafe Pi terms and payment links (#38), reservation-specific hotspot identity (#37), fixed-ZIP remediation (#40), and owner open-issues register (#39) on `integration/alpha9-consolidation-2026-12-28`.
 - Resolve overlapping source changes by preserving both sides' behavior in a two-parent integration tree; keep all original source branches intact. The integration branch remains separate from protected `main`.

@@ -26,6 +26,14 @@ class HistoricalArchiveScanTests(unittest.TestCase):
         self.assertIn("credential-assignment-review", report)
         self.assertNotIn(fake, report)
 
+    def test_reserved_example_host_credentials_are_not_treated_as_live_secrets(self):
+        value = 'PAYMENT_URL="https://user:password@bank.example/start"'
+        self.assertEqual(scan_text(value), [])
+
+    def test_non_reserved_host_credentials_remain_flagged(self):
+        value = 'PAYMENT_URL="https://user:password@bank.fake/start"'
+        self.assertIn("url-credential", scan_text(value))
+
     def test_placeholder_environment_values_are_not_reported_as_credentials(self):
         self.assertEqual(scan_text("TELEGRAM_TOKEN=your_token_here"), [])
 
