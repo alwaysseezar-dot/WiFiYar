@@ -20,7 +20,11 @@ class TestRecovery(unittest.TestCase):
             s.jpost(f"/api/v1/customers/{self.aid}/password", {"password": "short"}).status_code, 422
         )
         self.assertEqual(
-            s.jpost(f"/api/v1/customers/{self.aid}/password", {"password": "temporary-passphrase-9"}).status_code, 200
+            s.jpost(
+                f"/api/v1/customers/{self.aid}/password",
+                {"password": "temporary-passphrase-9"}
+            ).status_code,
+            200
         )
         self.assertEqual(w.get("/portal/account").status_code, 302, "old customer sessions are revoked")
         self.assertEqual(
@@ -34,7 +38,11 @@ class TestRecovery(unittest.TestCase):
         self.assertEqual(
             accounts.customer_login(self.e.conn, self.e.cfg, "09123456789", "brand-new-pass-1")[0], "bad"
         )
-        w2.post("/portal/password", {"old": "temporary-passphrase-9", "new": "brand-new-pass-1"}, page="/portal/account")
+        w2.post(
+            "/portal/password",
+            {"old": "temporary-passphrase-9", "new": "brand-new-pass-1"},
+            page="/portal/account"
+        )
         self.assertEqual(
             accounts.customer_login(self.e.conn, self.e.cfg, "09123456789", "brand-new-pass-1")[0], "ok"
         )
@@ -56,12 +64,19 @@ class TestRecovery(unittest.TestCase):
         c = self.e.client()
         c.staff_login("ca1")
         self.assertEqual(
-            c.jpost(f"/api/v1/customers/{self.aid}/password", {"password": "temporary-passphrase-9"}).status_code,
+            c.jpost(
+                f"/api/v1/customers/{self.aid}/password",
+                {"password": "temporary-passphrase-9"}
+            ).status_code,
             403,
             "cashiers cannot reset passwords"
         )
         self.assertEqual(
-            m.jpost(f"/api/v1/customers/{self.aid}/password", {"password": "temporary-passphrase-9"}).status_code, 200
+            m.jpost(
+                f"/api/v1/customers/{self.aid}/password",
+                {"password": "temporary-passphrase-9"}
+            ).status_code,
+            200
         )
         self.assertEqual(
             accounts.customer_login(self.e.conn, self.e.cfg, "09123456789", "temporary-passphrase-9")[0], "ok"
