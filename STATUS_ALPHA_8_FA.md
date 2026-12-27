@@ -6,6 +6,7 @@
 - شاخهٔ کاری: `alpha_8_operational_reliability_release-2026-12-26`.
 - Alpha 8 عملیاتی/صندوق از طریق PR #19 در شاخهٔ `alpha_8_consolidated_integration_2026-12-27` ادغام شده است (merge SHA `11b7d5bd435b1d7927f923c1b6ae5f36de1bea96`)، نه در `main`.
 - PR #32 اصلاح امنیتی نشست کد رزرو (merge SHA `84ac6e6ec2b12c5695318e6d5b4629109d834db8`) و PR #17 زیرساخت CHR/QEMU (merge SHA `b34ae5f07dcb2c5a22772c8a43b431c0645a17fc`) نیز به همین شاخهٔ تجمیع‌شده پیوسته‌اند.
+- آزمون مجازی CHR روی SHA `e61bf0d7eb7840f09b688a0fac755a43b13c8e06` در run `52100697023` موفق شد: RouterOS CHR 7.25.3، QEMU TCG، RouterOS API adapter integration و cleanup همگی PASS شدند. این Level 2 است و جایگزین پذیرش فیزیکی hAP ax³ نیست.
 - شاخهٔ canonical `main` در مبنای `3ef137e95edc1b67caf0ce42cc65affacd469ead` باقی مانده است. شاخه‌های اصلی منبع هر PR حفظ شده‌اند؛ PRها در شاخهٔ یکپارچه‌سازی ادغام شده‌اند، نه به‌معنی انتشار یا deployment.
 - آخرین CI سبز پیش از همگام‌سازی روی head قبلی ثبت شده است؛ اجرای مجدد checkها روی head جدید باید قبل از ادغام تأیید شود.
 - این شاخه release نیست؛ tag، GitHub Release، deployment یا تغییر live router/payment ایجاد نشده است.
@@ -46,7 +47,7 @@
 - آزمون‌های DNS/TCP، ENOSPC، فشار محدود CPU/RAM، clock skew، گواهی، restart/backoff، watchdog و backup روی runner در سطح شبیه‌سازی اجرا می‌شوند.
 - restore بین دیتابیس‌های مستقل روی runner، safety copy و tamper detection را می‌سنجد؛ مقصد remote/ماشین دوم را اثبات نمی‌کند.
 - workflow جدید `.github/workflows/alpha8-simulated-hardware.yml` این مجموعه را در jobهای مستقل RouterOS، payment، infrastructure/recovery و browser-printer اجرا می‌کند.
-- workflow عملیاتی Alpha 8 همچنان browser/UI و benchmark هفتاد کلاینت را بررسی می‌کند؛ هر دو workflow باید روی همان commit کاندیدا سبز باشند.
+- workflow عملیاتی Alpha 8 همچنان browser/UI و benchmark هفتاد کلاینت را بررسی می‌کند؛ نتیجه‌های نهایی candidate تجمیع‌شده باید روی head نهایی PR تجمیع بررسی شوند. روی head قدیمی PR #19، operational checks و simulated-hardware workflow سبز بودند؛ این شواهد با نتیجهٔ CHR مستقل ادغام نمی‌شوند.
 
 ## موارد باقی‌مانده در Alpha
 - ممیزی کامل accessibility/RTL شامل screen reader، contrast، صفحه‌کلید، تاریخ شمسی و اندازه‌های بیشتر.
