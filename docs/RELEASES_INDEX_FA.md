@@ -3,7 +3,7 @@
 ## baseline جاری در main
 - **Alpha 7.2.0** — شناسهٔ برنامه: `alpha-7.2.0`؛ baseline نرم‌افزاری از طریق PR #20 در ۲۰۲۶-۱۲-۲۶ به شاخهٔ canonical و محافظت‌شدهٔ `main` ادغام شد.
 - شاخهٔ منبع `alpha_7_2_fail_safe` حفظ شده است؛ این شاخه، محل استقرار جاری نیست.
-- **به‌روزرسانی حساب مشتری پس از baseline:** PR #30 در ۲۰۲۶-۱۲-۲۷ با روش squash به `main` ادغام شد؛ قابلیت username-first، رمز ۱۲ تا ۱۲۸ نویسه، گذار سازگار حساب‌های قدیمی و جست‌وجوی مشتریان را اضافه کرد. SHA ادغام PR #30 برابر `b0f36d8f8b293de170318b8863014cebd9cda6bb` بود؛ PR #31 مستندات و راهنمای مخزن را به‌روز کرد و SHA فعلی `main` را به `3ef137e95edc1b67caf0ce42cc65affacd469ead` رساند. این تغییرها شناسهٔ برنامه را از `alpha-7.2.0` تغییر ندادند و نسخهٔ انتشار مستقلی ایجاد نکردند. اصلاح امنیتی ورود کد رزرو در شاخهٔ `security/reservation-code-scope-2026-12-27` پیشنهاد شده و هنوز ادغام نشده است.
+- **به‌روزرسانی حساب مشتری پس از baseline:** PR #30 در ۲۰۲۶-۱۲-۲۷ با روش squash به `main` ادغام شد؛ قابلیت username-first، رمز ۱۲ تا ۱۲۸ نویسه، گذار سازگار حساب‌های قدیمی و جست‌وجوی مشتریان را اضافه کرد. SHA ادغام PR #30 برابر `b0f36d8f8b293de170318b8863014cebd9cda6bb` بود؛ PR #31 مستندات و راهنمای مخزن را به‌روز کرد و SHA فعلی `main` را به `3ef137e95edc1b67caf0ce42cc65affacd469ead` رساند. این تغییرها شناسهٔ برنامه را از `alpha-7.2.0` تغییر ندادند و نسخهٔ انتشار مستقلی ایجاد نکردند. اصلاح امنیتی ورود کد رزرو (PR #32)، قابلیت‌های Alpha 8 (PR #19) و آزمون مجازی CHR (PR #17) در شاخهٔ مستقل `alpha_8_consolidated_integration_2026-12-27` ادغام شده‌اند؛ این شاخه هنوز به `main` نرفته است.
 - خلاصهٔ تغییرات: [CHANGELOG_ALPHA_7_2_0_FA.md](../CHANGELOG_ALPHA_7_2_0_FA.md).
 - مبنای محتوای سایت: [ALPHA_7_CONTENT_BASELINE_FA.md](ALPHA_7_CONTENT_BASELINE_FA.md).
 - وضعیت و موارد باز: [STATUS.md](../STATUS.md).
@@ -14,7 +14,7 @@
 **مرز انتشار:** PR #20 و به‌روزرسانی PR #30 به `main` ادغام شده‌اند، اما Git tag، GitHub Release یا deployment ایجاد نشده است. این وضعیت production-ready یا پذیرش سخت‌افزاری محسوب نمی‌شود. ماتریس ۸ job Alpha 7.2 شامل macOS نبود؛ سازگاری macOS برای این baseline تأیید نشده است.
 
 ## کار در جریان
-- **Alpha 8** در PR #19 به `main` باز است و هنوز ادغام نشده؛ شواهد و gateهای آن باید از خود PR و `STATUS_ALPHA_8_FA.md` خوانده شوند. PR مستقل Android نیز جداگانه باقی می‌ماند.
+- **Alpha 8 consolidated candidate:** PR #19 با merge SHA `11b7d5bd435b1d7927f923c1b6ae5f36de1bea96` به شاخهٔ `alpha_8_consolidated_integration_2026-12-27` ادغام شده است، نه `main`. PR #32 (merge SHA `84ac6e6ec2b12c5695318e6d5b4629109d834db8`) و PR #17 (merge SHA `b34ae5f07dcb2c5a22772c8a43b431c0645a17fc`) نیز در همین candidate هستند. وضعیت CI نهایی و پذیرش مجازی را در `STATUS_ALPHA_8_FA.md` بررسی کنید. PR مستقل Android نیز جداگانه باقی می‌ماند.
 
 ## نسخه‌های قبلی
 - **Alpha 7.0.0** — محتوای عمومی سایت و ساعت/نشانی کافه؛ [CHANGELOG_ALPHA_7_0_0_FA.md](../CHANGELOG_ALPHA_7_0_0_FA.md).
