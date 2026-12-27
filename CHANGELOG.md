@@ -6,7 +6,7 @@
 - Squash-merge PR #33 into protected `main` at commit `5f6d07f37aea41363d29b06b33c51a6771513da8`; the reviewed PR head was `2ab488f084bf27230952a88f360d0bc568161141`.
 - Integrate Alpha 8 operational/POS reliability, reservation-code session scoping, the opt-in MikroTik CHR/QEMU integration harness, repository working-agreement updates, and the selectively imported Android Alpha 0.3 client under `android/`.
 - PR-head CI: all nine check runs passed on the exact PR head. Main workflow runs: Alpha 8 operational `52102271877`, simulated-hardware acceptance `52102271837`, focused self-test/recovery `52102271805`, Android Alpha `52102271823`, and branch guard `52102271821`.
-- Post-merge CI on exact `main` SHA `5f6d07f...`: Alpha 8 focused regressions, focused self-test/recovery, branch guard, infrastructure/backup recovery, Chromium label-print simulation, and Zarinpal simulator passed. RouterOS API/hotspot simulator was still in progress at the time of this documentation update.
+- Post-merge CI on exact `main` SHA `5f6d07f...`: Alpha 8 focused regressions, focused self-test/recovery, branch guard, infrastructure/backup recovery, Chromium label-print simulation, Zarinpal simulator, and RouterOS API/hotspot simulation all passed.
 - Real hAP ax³/Wi-Fi, phone captive-portal, VPS, live payment, printer mechanics, and remote/offsite restore remain Beta acceptance; no deployment, tag, or GitHub Release was created. Application version metadata remains `alpha-7.2.0`.
 
 ### Android client
@@ -23,7 +23,7 @@
 - Fail closed on HTTP until the installer has successfully issued and loaded the HTTPS certificate; expose only the ACME challenge path in that state.
 - Pin webhook connections to the DNS addresses that passed validation, while preserving the original hostname for HTTPS SNI and certificate checks; disable environment proxy routing.
 - Run webhook DNS resolution in a killable child process with a hard timeout rather than leaving resolver threads occupied.
-- **Merged only into `alpha_8_consolidated_integration_2026-12-27` (PR #32, merge SHA `84ac6e6ec2b12c5695318e6d5b4629109d834db8`):** bind reservation-code portal sessions to one exact booking, hide customer-account details, reject customer API/full-account actions from that session, and require the matching booking's own internet grant for reservation-connect. Reservation sessions expire at the booking end. The existing RouterOS identity and grant aggregation remain account-scoped; this does not create a separate hotspot identity per reservation and is not yet in `main`.
+- **Merged to `main` via PR #33 (squash SHA `5f6d07f37aea41363d29b06b33c51a6771513da8`; reservation-scope work originated in PR #32):** bind reservation-code portal sessions to one exact booking, hide customer-account details, reject customer API/full-account actions from that session, and require the matching booking's own internet grant for reservation-connect. Reservation sessions expire at the booking end. The existing RouterOS identity and grant aggregation remain account-scoped; this does not create a separate hotspot identity per reservation.
 
 ### Reliability
 - Run webhook delivery after core Worker tasks, at most one event per cycle, with bounded connect/read timeouts.
