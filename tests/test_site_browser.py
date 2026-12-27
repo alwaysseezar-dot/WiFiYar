@@ -1199,10 +1199,13 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         html = open(
             os.path.join(SITE, "index.html"), encoding="utf-8"
         ).read() + open(os.path.join(SITE, "app.js"), encoding="utf-8").read()
-        # "نمایشی" marks leftover demo text; the "display name" field label of sign-up is the one real use
-        html = html.replace("نام نمایشی", "")
+        # The display-name label is legitimate; allow exactly that field and scan all other
+        # source text for accidental demo remnants.
+        display_name_label = '<label for="aName">نام نمایشی</label>'
+        self.assertEqual(html.count(display_name_label), 1, "the sign-up display-name label remains")
+        without_expected_label = html.replace(display_name_label, "", 1)
         for bad in ("piCafePrices", "نمایشی", "toggleAdmin", "onclick="):
-            self.assertNotIn(bad, html)
+            self.assertNotIn(bad, without_expected_label)
 
     def test_visual_acceptance_screenshots_for_mobile_and_desktop(self):
         """Capture the customer reservation site at 360px and desktop width; reject document-level horizontal overflow."""
