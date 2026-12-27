@@ -121,7 +121,7 @@ class TestBearerSecretsCannotSpendCredit(ResvBase):
         self.assertIn('action="/portal/reservation-login"', page)
         self.assertNotIn("دسترسی محدود رزرو", page)
         row = self.e.conn.execute(
-            "SELECT data,subject_id FROM web_sessions WHERE kind='customer' ORDER BY id DESC LIMIT 1"
+            "SELECT data,subject_id FROM web_sessions WHERE kind='customer' ORDER BY rowid DESC LIMIT 1"
         ).fetchone()
         import json
         self.assertIsNone(row["subject_id"])
@@ -134,7 +134,7 @@ class TestBearerSecretsCannotSpendCredit(ResvBase):
         ).fetchone()
         c.portal_entry(mac="aa:bb:cc:00:00:99", ip="10.5.0.99")
         row = self.e.conn.execute(
-            "SELECT data FROM web_sessions WHERE kind='customer' AND subject_id=? ORDER BY id DESC LIMIT 1",
+            "SELECT data FROM web_sessions WHERE kind='customer' AND subject_id=? ORDER BY rowid DESC LIMIT 1",
             (self.aid,)
         ).fetchone()
         import json
