@@ -8,7 +8,7 @@
 
 - head دقیق PR #33 پیش از merge برابر `2ab488f084bf27230952a88f360d0bc568161141` بود؛ هر ۹ check run مربوط به همین SHA موفق شدند.
 - پنج workflow اصلی PR-head: Alpha 8 operational (`52102271877`)، simulated-hardware acceptance (`52102271837`)، focused self-test/recovery (`52102271805`)، Android Alpha (`52102271823`) و Alpha 7.2 branch guard (`52102271821`).
-- پس‌آزمون‌های روی SHA دقیق `main` یعنی `5f6d07f...`: Alpha 8 focused regressions (`52105914420`)، focused self-test/recovery (`52105914424`)، branch guard (`52105914438`)، jobهای infrastructure/backup recovery، Chromium label print و Zarinpal simulator در run `52105914461` موفق شدند. در زمان نگارش، فقط job مربوط به RouterOS API/hotspot simulator در همان run هنوز `in_progress` بود؛ نتیجهٔ نهایی آن نباید پیشاپیش PASS فرض شود.
+- پس‌آزمون‌های روی SHA دقیق `main` یعنی `5f6d07f...`: Alpha 8 focused regressions (`52105914420`)، focused self-test/recovery (`52105914424`)، branch guard (`52105914438`)، و هر پنج job در run `52105914461` (RouterOS API/hotspot، Zarinpal، infrastructure/backup recovery، Chromium label print و ثبت مرز پذیرش) همگی PASS شدند.
 - run CHR/QEMU `52100697023` روی کد یکپارچه‌سازی پیش از PR #33 موفق بود: CHR 7.25.3 روی QEMU TCG بوت شد، تست adapter اجرا شد و VM پاک‌سازی شد. این Level 2 است و Wi-Fi/radio یا hAP ax³ فیزیکی را تأیید نمی‌کند.
 - benchmark تاریخی ۷۰ مشتری مجازی حفظ می‌شود: اجرای اول p95=۲٫۲۹s و fail؛ retry روی همان SHA با p95=۰٫۶۷s و pass، بدون تغییر آستانهٔ ۲s.
 - شاخهٔ یکپارچه‌سازی و شاخه‌های منبع حفظ شده‌اند. Tag، GitHub Release یا deployment ایجاد نشده و شناسهٔ برنامه همچنان `alpha-7.2.0` است.
