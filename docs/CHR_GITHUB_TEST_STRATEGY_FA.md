@@ -1,6 +1,6 @@
 # راهبرد پذیرش مجازی RouterOS با GitHub Actions
 
-**وضعیت:** زیرساخت CHR در PR #17 به شاخهٔ `alpha_8_consolidated_integration_2026-12-27` ادغام شده است. workflow روی commit `e61bf0d7eb7840f09b688a0fac755a43b13c8e06` با run `52100697023` اجرا می‌شود؛ نتیجه فقط پس از تکمیل job و بررسی log ثبت می‌شود. این اجرا شبیه‌سازی نرم‌افزاری RouterOS با CHR/QEMU TCG است، نه پذیرش فیزیکی hAP ax³.
+**وضعیت:** زیرساخت CHR در PR #17 به شاخهٔ `alpha_8_consolidated_integration_2026-12-27` ادغام شد. workflow روی commit `e61bf0d7eb7840f09b688a0fac755a43b13c8e06` با run `52100697023` موفق شد: ایجاد CHR 7.25.3، اجرای `tests.chr_integration.test_chr_adapter`، و توقف/حذف VM همگی PASS شدند. این اجرا شبیه‌سازی نرم‌افزاری RouterOS با CHR/QEMU TCG است، نه پذیرش فیزیکی hAP ax³.
 **تاریخ مبنا:** ۲۰۲۶-۱۲-۲۶
 **نسخهٔ پایهٔ RouterOS:** 7.25.3 — کانال Stable در تاریخ بالا.
 
