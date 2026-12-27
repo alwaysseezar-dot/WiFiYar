@@ -968,13 +968,13 @@ def sec2(ctx):
         )
     minlen = getattr(cfg, "CUSTOMER_MIN_PASSWORD", 8)
     weak, strong = security.password_problem("password", minlen), security.password_problem(
-        "Test2026ab", minlen
+        "correct-horse-battery-staple", minlen, getattr(cfg, "CUSTOMER_MAX_PASSWORD", 128)
     )
     rep.add(
         "pw_policy",
         "Password rules",
         "ok" if weak and not strong else "fail",
-        f"'password' -> {'refused' if weak else 'ACCEPTED'}; 'Test2026ab' -> {'accepted' if not strong else 'REFUSED'}",
+        f"'password' -> {'refused' if weak else 'ACCEPTED'}; passphrase -> {'accepted' if not strong else 'REFUSED'}",
         "",
         S
     )

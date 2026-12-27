@@ -716,14 +716,30 @@
     });
   }
   var acctMode = "login";
-  function setAcctMode(m) { acctMode = m; $("tabLogin").classList.toggle("on", m === "login"); $("tabReg").classList.toggle("on", m === "register"); $("nameBox").hidden = m === "login"; $("acctSubmit").textContent = m === "login" ? "ورود" : "ساخت حساب"; $("aPass").autocomplete = m === "login" ? "current-password" : "new-password"; }
+  function setAcctMode(m) {
+    acctMode = m;
+    $("tabLogin").classList.toggle("on", m === "login");
+    $("tabReg").classList.toggle("on", m === "register");
+    $("nameBox").hidden = m === "login";
+    $("phoneBox").hidden = m === "login";
+    $("acctSubmit").textContent = m === "login" ? "ورود" : "ساخت حساب";
+    $("aPass").autocomplete = m === "login" ? "current-password" : "new-password";
+    $("aPass").minLength = m === "login" ? 1 : 12;
+    $("aPass").maxLength = m === "login" ? 256 : 128;
+    $("aUsername").placeholder = m === "login" ? "نام کاربری یا شماره حساب قدیمی" : "نام کاربری دلخواه";
+  }
   // Prevent duplicate login/register submissions and stale account responses after identity changes.
   var accountSubmitBusy = false;
   function submitAccount(e) {
     e.preventDefault(); if (accountSubmitBusy) return;
     accountSubmitBusy = true; $("acctSubmit").disabled = true;
     var t = $("acctToast"); t.style.display = "block"; t.className = "toast"; t.textContent = "در حال ارسال…";
-    var body = { phone: $("aPhone").value.trim(), password: $("aPass").value }; if (acctMode === "register") { body.name = $("aName").value.trim(); body.website = $("aWebsite").value; }
+    var body = { username: $("aUsername").value.trim(), password: $("aPass").value };
+    if (acctMode === "register") {
+      body.name = $("aName").value.trim();
+      body.phone = $("aPhone").value.trim();
+      body.website = $("aWebsite").value;
+    }
     call(acctMode === "login" ? "/public/login" : "/public/register", { body: body }).then(function (r) {
       accountSubmitBusy = false; $("acctSubmit").disabled = false;
       if (!r.ok) { t.className = "toast err"; t.textContent = r.error; return; } $("acctModal").style.display = "none"; setCustomer(r.data.access_token, r.data.customer);

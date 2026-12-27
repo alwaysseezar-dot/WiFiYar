@@ -20,7 +20,11 @@ class TestRecovery(unittest.TestCase):
             s.jpost(f"/api/v1/customers/{self.aid}/password", {"password": "short"}).status_code, 422
         )
         self.assertEqual(
-            s.jpost(f"/api/v1/customers/{self.aid}/password", {"password": "temp-pass-9"}).status_code, 200
+            s.jpost(
+                f"/api/v1/customers/{self.aid}/password",
+                {"password": "temporary-passphrase-9"}
+            ).status_code,
+            200
         )
         self.assertEqual(w.get("/portal/account").status_code, 302, "old customer sessions are revoked")
         self.assertEqual(
@@ -28,13 +32,17 @@ class TestRecovery(unittest.TestCase):
         )
         w2 = self.e.client()
         w2.portal_entry()
-        w2.post("/portal/login", {"phone": "09123456789", "password": "temp-pass-9"})
+        w2.post("/portal/login", {"phone": "09123456789", "password": "temporary-passphrase-9"})
         self.assertEqual(w2.get("/portal/account").status_code, 200)
         w2.post("/portal/password", {"old": "wrong", "new": "brand-new-pass-1"}, page="/portal/account")
         self.assertEqual(
             accounts.customer_login(self.e.conn, self.e.cfg, "09123456789", "brand-new-pass-1")[0], "bad"
         )
-        w2.post("/portal/password", {"old": "temp-pass-9", "new": "brand-new-pass-1"}, page="/portal/account")
+        w2.post(
+            "/portal/password",
+            {"old": "temporary-passphrase-9", "new": "brand-new-pass-1"},
+            page="/portal/account"
+        )
         self.assertEqual(
             accounts.customer_login(self.e.conn, self.e.cfg, "09123456789", "brand-new-pass-1")[0], "ok"
         )
@@ -56,19 +64,26 @@ class TestRecovery(unittest.TestCase):
         c = self.e.client()
         c.staff_login("ca1")
         self.assertEqual(
-            c.jpost(f"/api/v1/customers/{self.aid}/password", {"password": "temp-pass-9"}).status_code,
+            c.jpost(
+                f"/api/v1/customers/{self.aid}/password",
+                {"password": "temporary-passphrase-9"}
+            ).status_code,
             403,
             "cashiers cannot reset passwords"
         )
         self.assertEqual(
-            m.jpost(f"/api/v1/customers/{self.aid}/password", {"password": "temp-pass-9"}).status_code, 200
+            m.jpost(
+                f"/api/v1/customers/{self.aid}/password",
+                {"password": "temporary-passphrase-9"}
+            ).status_code,
+            200
         )
         self.assertEqual(
-            accounts.customer_login(self.e.conn, self.e.cfg, "09123456789", "temp-pass-9")[0], "ok"
+            accounts.customer_login(self.e.conn, self.e.cfg, "09123456789", "temporary-passphrase-9")[0], "ok"
         )
         self.assertEqual(
             self.e.client().jpost(
-                f"/api/v1/customers/{self.aid}/password", {"password": "temp-pass-9"}
+                f"/api/v1/customers/{self.aid}/password", {"password": "temporary-passphrase-9"}
             ).status_code,
             401
         )
@@ -81,7 +96,7 @@ class TestRecovery(unittest.TestCase):
         m = self.e.client()
         m.staff_login("mg2")
         self.assertEqual(
-            m.jpost("/api/v1/customers/2/password", {"password": "temp-pass-9"}).status_code, 422
+            m.jpost("/api/v1/customers/2/password", {"password": "temporary-passphrase-9"}).status_code, 422
         )
 
 if __name__ == "__main__":

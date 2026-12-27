@@ -25,11 +25,14 @@
 ## ۳) حساب مشتری (یک نفر = یک حساب در همه‌جا)
 ```
 POST /api/v1/customers/register      (کلید با customers:write)
-{"name":"سارا","phone":"09121234567","password":"...","ext_ref":"id-در-سایت"}   → 201 ساخته شد / 200 از قبل بود
+{"name":"سارا","phone":"09121234567","ext_ref":"id-در-سایت"}   → 201 ساخته شد / 200 از قبل بود
 ```
-* شماره تلفن کلید یکتاست؛ اگر حساب وجود داشته باشد **همان برمی‌گردد و رمزش هرگز عوض نمی‌شود**.
-* همان رمز در پورتال کافه هم کار می‌کند. ورود مشتری روی سایت:
-`POST /api/v1/customer/login {"phone","password"}` ⇒ `access_token` (Bearer). با آن:
+* این مسیر مدیریتی برای اتصال سامانهٔ مورداعتماد است؛ حساب را بر اساس شمارهٔ تماس پیدا/ایجاد می‌کند و **رمز عبور موجود را هرگز بازنویسی نمی‌کند**. برای ثبت‌نام مستقیم مشتری از `/public/register` استفاده کنید.
+* حساب مشتری برای ورود مستقیم با نام کاربری و رمز عبور کار می‌کند: `POST /api/v1/customer/login {"username","password"}` ⇒ `access_token` (Bearer). در حساب‌های قدیمی، شمارهٔ موبایل به‌عنوان شناسهٔ موقت ورود پذیرفته می‌شود تا مشتری نام کاربری انتخاب کند.
+* ثبت‌نام عمومی: `POST /api/v1/public/register {"username","name","phone"?, "password"}`. نام کاربری یکتا و ۳ تا ۳۲ نویسه است؛ حروف فارسی/لاتین، عدد، نقطه، خط تیره و زیرخط پذیرفته می‌شود. شمارهٔ تلفن اختیاری و فقط راه تماس است.
+* رمز مشتری حداقل ۱۲ و حداکثر ۱۲۸ نویسه است؛ الزام اجباری برای حروف بزرگ/کوچک، عدد یا نماد ندارد. گذرواژه‌های رایج و بسیار ساده رد می‌شوند. هش رمز با scrypt ذخیره می‌شود.
+* ورود سایت/پورتال از `username + password` استفاده می‌کند. حساب‌های قدیمی بدون نام کاربری تا زمان مهاجرت داوطلبانه می‌توانند با شمارهٔ قبلی و رمز فعلی وارد شوند؛ سپس از صفحهٔ حساب نام کاربری را انتخاب کنند.
+پس از دریافت `access_token`، در هدر `Authorization: Bearer` بفرستید و از این مسیرها استفاده کنید:
 `GET /customer/credit` (اعتبار اینترنت + `balance_due`)، `GET /customer/tab`، `GET/POST /customer/reservations`، `POST /customer/reservations/{public_id}/cancel`، `POST /customer/orders` (خرید آنلاین بسته) و `POST /customer/redeem` (توکن).
 
 ## ۴) رزرو
@@ -86,7 +89,7 @@ POST /api/v1/customers/register      (کلید با customers:write)
 | `POST /public/reservations` | همان قبلی + `return_url` (باید با یکی از `SITE_ORIGINS` شروع شود). پاسخ: `payment: {required, url, amount, pay_by}`؛ اگر `required` بود مرورگر را به `url` بفرستید. |
 | `POST /public/reservations/{id}/pay` `{phone, return_url}` | پرداخت مجدد (پرداخت ناتمام یا پیش‌پرداخت اختیاری) |
 | `GET /public/reservations/{id}?phone=` | وضعیت + `paid_amount`، `awaiting_payment`، `can_pay`، `amount_due` |
-| `POST /public/register` / `POST /public/login` | ثبت‌نام (فقط شمارهٔ جدید) / ورود ← `access_token`؛ سپس `Authorization: Bearer` برای `/customer/*` (CORS برای `SITE_ORIGINS` فعال است). |
+| `POST /public/register` / `POST /public/login` | ثبت‌نام با نام کاربری یکتا و رمز عبور / ورود با `username + password` ← `access_token`. تلفن در ثبت‌نام اختیاری است؛ حساب‌های قدیمی تا زمان انتخاب نام کاربری می‌توانند با شمارهٔ قبلی وارد شوند. سپس `Authorization: Bearer` برای `/customer/*` (CORS برای `SITE_ORIGINS` فعال است). |
 | `/customer/reservations` (GET/POST)، `/customer/reservations/{id}/pay`، `/cancel`، `/customer/credit` | رزروها، پرداخت، لغو، اعتبار اینترنت و بدهی کافه |
 * **بازگشت از بانک:** Callback به سرور کافه می‌آید و مرورگر با `303` به `return_url?rsv=<public_id>&result=success|failed|pending` برمی‌گردد.
 * **سیاست‌ها (`/public/config` ▸ `policies`):** `prepay_mode` (۰/۱/۲)، `deposit_percent`، `pay_hold_minutes`؛ `payments_enabled` نشان می‌دهد درگاه تنظیم است. بدون درگاه هرگز پرداخت اجباری نمی‌شود.

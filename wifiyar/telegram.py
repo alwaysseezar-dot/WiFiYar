@@ -356,10 +356,17 @@ def _manager_message(conn, cfg, msg, staff, uid):
                 raise PermissionError()
             q=" ".join(parts[1:]).strip()
             if not q:
-                _send_user(cfg,chat_id,"مثال: /customer 0912 یا /customer علی",_main_keyboard())
+                _send_user(
+                    cfg, chat_id,
+                    "مثال: /customer username یا /customer 0912 یا /customer علی",
+                    _main_keyboard()
+                )
                 return
-            sql="SELECT id,name,phone,status FROM accounts WHERE (name LIKE ? OR phone LIKE ?)"
-            args=[f"%{q}%",f"%{q}%"]
+            sql = (
+                "SELECT id,name,username,phone,status FROM accounts "
+                "WHERE (username LIKE ? OR name LIKE ? OR phone LIKE ?)"
+            )
+            args=[f"%{q.casefold()}%",f"%{q}%",f"%{q}%"]
             if staff["branch_id"] is not None:
                 sql += " AND (branch_id IS NULL OR branch_id=?)"
                 args.append(staff["branch_id"])
@@ -369,7 +376,8 @@ def _manager_message(conn, cfg, msg, staff, uid):
                 chat_id,
                 "🔎 نتیجهٔ جست‌وجو\n"+(
                     "\n".join(
-                        f"#{r['id']} | {r['name'] or 'بدون نام'} | {r['phone'] or '-'} | {r['status']}" for r in rows
+                        f"#{r['id']} | {r['name'] or 'بدون نام'} | @{r['username'] or '-'} | "
+                        f"{r['phone'] or '-'} | {r['status']}" for r in rows
                     ) if rows else "مشتری پیدا نشد."
                 ),
                 _main_keyboard()

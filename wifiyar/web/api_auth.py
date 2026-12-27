@@ -95,15 +95,19 @@ def public_login():
 @bp.post("/public/register")
 @api(public=True)
 def public_register():
-    """Self-registration from the website. Only NEW phone numbers: an existing account (e.g. created by the cashier or an earlier guest booking) can never be claimed this way."""
+    """Create a new customer account from a customer-selected username and password."""
     cfg = wy().cfg
     b = body()
     if b.get("website"):
         return err(422, "invalid", "درخواست نامعتبر است.")
     if nat_limited("rg", (10, 3600)):
         return err(429, "rate_limited", "Too many attempts")
+    if not b.get("username"):
+        return err(422, "invalid_customer", "نام کاربری، نام و رمز عبور لازم است.")
     try:
-        aid = accounts.register_customer(g.conn, cfg, b.get("name"), b.get("phone"), b.get("password"))
+        aid = accounts.register_customer(
+            g.conn, cfg, b.get("name"), b.get("phone"), b.get("password"), username=b.get("username")
+        )
     except accounts.AccountError as e:
         # Existing phone, malformed phone, and other validation failures deliberately share one public shape.
         # This reduces (but cannot eliminate before OTP) phone-existence probing.
@@ -115,7 +119,7 @@ def public_register():
                 {"source": "public", "ip_ref": ip_ref, "failed_attempts_per_hour": failures}
             )
         return err(422, "invalid_customer",
-                   "اطلاعات ثبت‌نام معتبر نیست یا این شماره امکان ثبت‌نام ندارد. برای ورود یا بازیابی رمز از راهنمای پشتیبانی استفاده کنید.")
+                   "اطلاعات ثبت‌نام معتبر نیست یا نام کاربری قابل استفاده نیست. برای ورود یا بازیابی رمز از راهنمای پشتیبانی استفاده کنید.")
     audit.log(
         g.conn,
         "customer.registered",
@@ -130,7 +134,10 @@ def public_register():
         {
             "access_token": _customer_token(acc),
             "token_type": "Bearer",
-            "customer": {"id": acc["id"], "name": acc["name"], "phone": acc["phone"]}
+            "customer": {
+                "id": acc["id"], "name": acc["name"],
+                "username": acc["username"], "phone": acc["phone"]
+            }
         },
         201
     )

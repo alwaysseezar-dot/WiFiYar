@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Customer Accounts
+- Make username + password the standard customer-account login; new usernames are case-insensitive, support Persian/Latin letters and separators, and phone is optional contact data rather than the login identity.
+- Strengthen new/reset customer passwords to at least 12 characters (128-character default maximum), without forced character classes; reject common/simple values and retain scrypt hashing.
+- Add migration 0037 with a nullable unique username so existing accounts, balances, reservations and history remain intact; keep phone + password as a temporary login alias until each existing customer chooses a username.
+- Update the hotspot portal and Cafe Pi reservation website to register and log in with usernames while preserving account-free guest purchasing and reservation flows.
+
 ### Security
 - Fail closed on HTTP until the installer has successfully issued and loaded the HTTPS certificate; expose only the ACME challenge path in that state.
 - Pin webhook connections to the DNS addresses that passed validation, while preserving the original hostname for HTTPS SNI and certificate checks; disable environment proxy routing.

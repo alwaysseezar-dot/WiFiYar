@@ -383,7 +383,13 @@ class TestNatSafeApiThrottles(Base):
     def test_registration_is_limited_per_device_not_per_cafe(self):
         def reg(client, i):
             return client.jpost(
-                "/api/v1/public/register", {"name": "Ali", "phone": f"0913333{i:04d}", "password": "customer-pass-1"}
+                "/api/v1/public/register",
+                {
+                    "username": f"review-customer-{i}",
+                    "name": "Ali",
+                    "phone": f"0913333{i:04d}",
+                    "password": "customer-pass-1",
+                },
             ).status_code
         a = self.e.client()
         codes = [reg(a, i) for i in range(12)]

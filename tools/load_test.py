@@ -60,9 +60,18 @@ class Device(threading.Thread):
             if home is None or home.status_code != 200:
                 continue
             if i == 0:
-                self.step("register", "POST", "/portal/register", data={
-                    "csrf_token": _csrf(home.text), "name": f"load {self.n}", "phone": self.phone,
-                    "password": "Load2026-" + self.phone[-4:]})
+                self.step(
+                    "register",
+                    "POST",
+                    "/portal/register",
+                    data={
+                        "csrf_token": _csrf(home.text),
+                        "username": f"load-{self.n}",
+                        "name": f"load {self.n}",
+                        "phone": self.phone,
+                        "password": "Load2026-" + self.phone[-4:],
+                    },
+                )
             acc = self.step("account", "GET", "/portal/account")
             if acc is not None and acc.status_code == 200:
                 self.step("connect", "POST", "/portal/connect", data={"csrf_token": _csrf(acc.text)})

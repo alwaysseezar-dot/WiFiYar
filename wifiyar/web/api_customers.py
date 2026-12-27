@@ -5,14 +5,14 @@ from .api_common import *
 @bp.get("/customers")
 @api(perm="customers.view", scope="customers:read")
 def customers_list():
-    """Customers searchable by phone or name, limited to the caller's branch."""
+    """Customers searchable by username, phone or name, limited to the caller's branch."""
     q = request.args.get("q", "").strip()
     bs = branch_scope()
     sql = "SELECT * FROM accounts WHERE 1=1"
     p = []
     if q:
-        sql += " AND (phone LIKE ? OR name LIKE ?)"
-        p += [f"%{q}%", f"%{q}%"]
+        sql += " AND (username LIKE ? OR phone LIKE ? OR name LIKE ?)"
+        p += [f"%{q.casefold()}%", f"%{q}%", f"%{q}%"]
     if bs is not None:
         sql += " AND (branch_id IS NULL OR branch_id=?)"
         p.append(bs)

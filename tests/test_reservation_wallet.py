@@ -11,7 +11,7 @@ class TestPayReservationFromCredit(Base):
         super().setUp()
         r = self.site.jpost(
             "/api/v1/public/register",
-            {"name": "سارا", "phone": PHONE, "password": "customer-pass-1"},
+            {"username": "reservation-wallet-a", "name": "سارا", "phone": PHONE, "password": "customer-pass-1"},
             csrf=False
         )
         self.assertEqual(r.status_code, 201, r.get_data(as_text=True))
@@ -169,7 +169,7 @@ class TestPayReservationFromCredit(Base):
         )
         o = self.site.jpost(
             "/api/v1/public/register",
-            {"name": "دیگری", "phone": "09125559999", "password": "customer-pass-2"},
+            {"username": "reservation-wallet-b", "name": "دیگری", "phone": "09125559999", "password": "customer-pass-2"},
             csrf=False
         ).get_json()["data"]["access_token"]
         self.assertEqual(

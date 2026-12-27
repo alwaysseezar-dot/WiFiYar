@@ -45,13 +45,20 @@ def dummy_verify(pw):
     if _DUMMY is None:
         _DUMMY = hash_password("dummy-password-for-timing")
     verify_password(pw, _DUMMY)
-def password_problem(pw, minlen):
-    """Return a Persian message when `pw` is too short, too long or trivially weak, otherwise None."""
+def password_problem(pw, minlen, maxlen=256):
+    """Return a Persian message when a password is outside policy or obviously weak."""
+    if not isinstance(pw, str):
+        return "رمز عبور معتبر نیست."
     if len(pw) < minlen:
         return f"رمز عبور باید حداقل {minlen} کاراکتر باشد."
-    if len(pw) > 256:
-        return "رمز عبور بیش از حد طولانی است."
-    if pw.lower() in {"password", "12345678", "123456789012", "qwertyuiopas"} or len(set(pw)) < 4:
+    if len(pw) > maxlen:
+        return f"رمز عبور نباید بیش از {maxlen} کاراکتر باشد."
+    common = {
+        "password", "password123456", "12345678", "123456789012",
+        "1234567890123", "qwertyuiopas", "qwerty123456",
+        "letmein123456", "welcome123456", "iloveyou1234"
+    }
+    if pw.casefold() in common or len(set(pw)) < 4:
         return "رمز عبور بسیار ساده است."
     return None
 
