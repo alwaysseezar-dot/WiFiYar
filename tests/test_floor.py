@@ -47,12 +47,16 @@ class TestFloor(unittest.TestCase):
         c.staff_login("cash")
         present_guests = c.get("/admin/seats").get_data(as_text=True)
         self.assertIn('href="/admin/floor"', present_guests)
-        self.assertNotIn('data-code="mid-seat"', present_guests)
-
-        floor_page = c.get("/admin/floor").get_data(as_text=True)
         resource_id = self.e.conn.execute(
             "SELECT id FROM resources WHERE code='mid-seat'"
         ).fetchone()["id"]
+        public_table_id = self.e.conn.execute(
+            "SELECT id FROM resources WHERE code='s7'"
+        ).fetchone()["id"]
+        self.assertNotIn(f'value="{resource_id}"', present_guests)
+        self.assertNotIn(f'value="{public_table_id}"', present_guests)
+
+        floor_page = c.get("/admin/floor").get_data(as_text=True)
         self.assertIn(f'<option value="{resource_id}">', floor_page)
         self.assertIn('name="chair" value="5"', floor_page)
         self.assertIn('name="chair" value="6"', floor_page)
