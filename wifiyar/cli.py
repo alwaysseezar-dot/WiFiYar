@@ -24,6 +24,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="wifiyar")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("migrate")
+    sub.add_parser(
+        "audit-customer-credentials",
+        help="report counts of legacy non-Latin usernames and canonical Iranian phone collisions without exposing personal data"
+    )
     sub.add_parser("check")
     sub.add_parser("verify-audit")
     sub.add_parser("worker")
@@ -118,6 +122,8 @@ def main(argv=None):
     c = _conn(cfg)
     if a.cmd == "migrate":
         print("schema version", db.schema_version(c))
+    elif a.cmd == "audit-customer-credentials":
+        print(json.dumps(accounts.audit_customer_credentials(c), indent=2))
     elif a.cmd == "init":
         c.execute(
             "INSERT OR IGNORE INTO branches(code,name,created_at) VALUES(?,?,?)",
@@ -292,9 +298,11 @@ def import_legacy(c, cfg, path):
                         util.iso()
                     )
                 )
-                row = c.execute(
-                    "SELECT id FROM accounts WHERE phone=?", (util.norm_phone(u["phone"]),)
-                ).fetchone()
+                row = accounts.find_by_phone(c, u["phone"], registered_only=True)
+                if not row:
+                    raise accounts.AccountError(
+                        f"legacy customer {u['id']} could not be resolved after canonical phone normalization"
+                    )
                 um[u["id"]] = row["id"]
                 stats["customers"] += 1
         for e in o.execute(
