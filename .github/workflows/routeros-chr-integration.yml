@@ -123,7 +123,7 @@ jobs:
             --arch x86 --accel tcg --no-secure-login --port-base "$CHR_PORT_BASE"
 
           # Read-only identity check first: do not modify an unexpected RouterOS guest.
-          RESOURCE="$(quickchr exec wifiyar-ci --via=console -- "/system/resource/print")"
+          RESOURCE="$(quickchr exec wifiyar-ci --via=console -- "/system/resource/print without-paging")"
           if ! grep -Eiq 'board-name:[[:space:]]*CHR([[:space:]]|$)' <<< "$RESOURCE"; then
             echo "Refusing CHR setup: the guest board does not identify itself as CHR." >&2
             exit 1
