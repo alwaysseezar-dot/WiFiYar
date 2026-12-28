@@ -303,12 +303,15 @@ def reservation_login():
     if blocked:
         abort(429)
     code = util.ascii_digits(request.form.get("code", "")).strip()[:40]
-    row = g.conn.execute("""SELECT a.*,r.id AS reservation_id,r.public_id AS reservation_public_id,
+    row = g.conn.execute("""SELECT a.*,r.contact_phone AS reservation_contact_phone,
+                                   r.id AS reservation_id,r.public_id AS reservation_public_id,
                                    r.ends_at AS reservation_ends_at
                             FROM reservations r JOIN accounts a ON a.id=r.account_id
-                            WHERE r.public_id=? AND a.phone=? AND a.status='active'
+                            WHERE r.public_id=? AND a.status='active'
                             AND r.status IN ('confirmed','checked_in') AND r.ends_at>?""",
-                         (code, phone, util.iso())).fetchone() if phone and code else None
+                         (code, util.iso())).fetchone() if phone and code else None
+    if row and util.norm_phone(row["reservation_contact_phone"] or row["phone"] or "") != phone:
+        row = None
     if not row:
         security.login_failed(g.conn, cfg, client_ip(), phone, "reservation")
         security.login_delay(delay)

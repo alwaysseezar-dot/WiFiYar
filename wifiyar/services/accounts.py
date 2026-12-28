@@ -1,6 +1,6 @@
 """Staff and customer account management + authentication primitives (lockout, timing-safe checks)."""
 from datetime import timedelta
-import sqlite3, unicodedata
+import re, sqlite3, unicodedata
 from .. import util, security, audit, rbac
 from ..db import tx
 
@@ -9,26 +9,74 @@ class AccountError(ValueError):
 
 
 def normalize_customer_username(value):
-    """Return a canonical Unicode username or raise AccountError.
-
-    NFKC + casefold makes equivalent spellings collide; letters and numbers from
-    any script are supported, with dot, underscore and hyphen as separators.
-    """
-    if not isinstance(value, str):
-        raise AccountError("نام کاربری معتبر نیست.")
-    username = unicodedata.normalize("NFKC", value).strip().casefold()
-    if not 3 <= len(username) <= 32:
-        raise AccountError("نام کاربری باید بین ۳ تا ۳۲ نویسه باشد.")
-    if not any(ch.isalpha() for ch in username):
-        raise AccountError("نام کاربری باید دست‌کم یک حرف داشته باشد.")
-    if not (username[0].isalnum() and username[-1].isalnum()):
-        raise AccountError("نام کاربری باید با حرف یا عدد شروع و تمام شود.")
-    for ch in username:
-        category = unicodedata.category(ch)
-        if not (ch.isalpha() or ch.isdigit() or category.startswith("M") or ch in "._-"):
-            raise AccountError("نام کاربری فقط می‌تواند شامل حروف، عدد، نقطه، خط تیره و زیرخط باشد.")
+    """Canonical ASCII/Latin customer username; legacy Unicode usernames remain login-compatible."""
+    if not isinstance(value, str) or not value.isascii():
+        raise AccountError("نام کاربری فقط باید با حروف انگلیسی و اعداد لاتین نوشته شود.")
+    username = value.strip().lower()
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{1,30}[a-z0-9]", username) or not any(
+        ch.isalpha() for ch in username
+    ):
+        raise AccountError("نام کاربری باید ۳ تا ۳۲ نویسهٔ انگلیسی، عدد، نقطه، خط تیره یا زیرخط باشد.")
     return username
 
+
+def customer_password_problem(password, cfg):
+    """Validate a new customer password while preserving existing password hashes for login."""
+    if not isinstance(password, str) or any(ord(ch) < 32 or ord(ch) > 126 for ch in password):
+        return "رمز عبور جدید فقط می‌تواند شامل حروف انگلیسی، اعداد و نمادهای معمول صفحه‌کلید باشد."
+    return security.password_problem(
+        password, cfg.CUSTOMER_MIN_PASSWORD, getattr(cfg, "CUSTOMER_MAX_PASSWORD", 128)
+    )
+
+
+def find_by_phone(conn, phone, *, registered_only=False, username_null_only=False):
+    """Resolve phone formats canonically; refuse ambiguity across all eligible customer accounts."""
+    canonical = util.norm_phone(phone)
+    if not util.valid_phone(canonical):
+        return None
+    sql = "SELECT * FROM accounts WHERE phone IS NOT NULL"
+    if registered_only:
+        sql += " AND kind='registered'"
+    matches = [
+        row for row in conn.execute(sql).fetchall()
+        if util.norm_phone(row["phone"]) == canonical
+    ]
+    if len(matches) > 1:
+        raise AccountError("این شماره در حساب‌های قدیمی تکراری است؛ برای جلوگیری از ورود اشتباه با پشتیبانی تماس بگیرید.")
+    if not matches:
+        return None
+    if username_null_only and matches[0]["username"] is not None:
+        return None
+    return matches[0]
+
+
+def audit_customer_credentials(conn):
+    """Return a privacy-safe count-only audit before tightening customer credential/phone rules."""
+    rows = conn.execute(
+        "SELECT id,username,phone FROM accounts WHERE kind='registered'"
+    ).fetchall()
+    non_ascii_usernames = sum(
+        1 for row in rows if row["username"] and not row["username"].isascii()
+    )
+    invalid_phones = sum(
+        1 for row in rows if row["phone"] and not util.valid_phone(util.norm_phone(row["phone"]))
+    )
+    by_phone = {}
+    for row in rows:
+        phone = util.norm_phone(row["phone"] or "")
+        if util.valid_phone(phone):
+            by_phone.setdefault(phone, []).append(row["id"])
+    duplicate_groups = [ids for ids in by_phone.values() if len(ids) > 1]
+    return {
+        "registered_accounts": len(rows),
+        "legacy_non_ascii_usernames": non_ascii_usernames,
+        "non_iranian_or_invalid_phone_records": invalid_phones,
+        "canonical_phone_collision_groups": len(duplicate_groups),
+        "accounts_in_canonical_phone_collisions": sum(len(ids) for ids in duplicate_groups)
+    }
+
+
+# ---------- staff ----------
 
 # ---------- staff ----------
 def create_staff(conn, cfg, username, name, role, password, branch_id=None, must_change=True):
@@ -204,7 +252,7 @@ def reset_staff_password(conn, cfg, staff_id, new_password):
 
 # ---------- customers ----------
 def register_customer(conn, cfg, name, phone, password, branch_id=None, username=None):
-    """Create a registered customer; phone is optional contact data, username is the login identifier.
+    """Create a registered customer using an atomic canonical-phone duplicate check.
 
     username=None is retained for trusted internal/legacy account creation; public self-registration
     routes require an explicitly chosen username.
@@ -219,40 +267,45 @@ def register_customer(conn, cfg, name, phone, password, branch_id=None, username
     if phone and not util.valid_phone(phone):
         raise AccountError("شماره تلفن معتبر نیست.")
     username = normalize_customer_username(username) if username not in (None, "") else None
-    p = security.password_problem(
-        password, cfg.CUSTOMER_MIN_PASSWORD, getattr(cfg, "CUSTOMER_MAX_PASSWORD", 128)
-    )
-    if p:
-        raise AccountError(p)
+    password_error = customer_password_problem(password, cfg)
+    if password_error:
+        raise AccountError(password_error)
     try:
-        cur = conn.execute(
-            "INSERT INTO accounts(kind,username,phone,name,password_hash,branch_id,created_at) "
-            "VALUES('registered',?,?,?,?,?,?)",
-            (username, phone, name, security.hash_password(password), branch_id, util.iso())
-        )
+        with tx(conn):
+            # BEGIN IMMEDIATE serializes the check+insert across concurrent registrations.
+            if phone and find_by_phone(conn, phone):
+                raise AccountError("این شماره تلفن قبلاً ثبت شده است.")
+            cur = conn.execute(
+                "INSERT INTO accounts(kind,username,phone,name,password_hash,branch_id,created_at) "
+                "VALUES('registered',?,?,?,?,?,?)",
+                (username, phone, name, security.hash_password(password), branch_id, util.iso())
+            )
+        return cur.lastrowid
     except sqlite3.IntegrityError:
         if username and conn.execute(
             "SELECT 1 FROM accounts WHERE username=? COLLATE NOCASE", (username,)
         ).fetchone():
             raise AccountError("این نام کاربری قبلاً انتخاب شده است.")
-        if phone and conn.execute("SELECT 1 FROM accounts WHERE phone=?", (phone,)).fetchone():
+        if phone and find_by_phone(conn, phone):
             raise AccountError("این شماره تلفن قبلاً ثبت شده است.")
         raise
-    return cur.lastrowid
+
 
 def create_walkin(conn, name, phone, branch_id=None):
-    """Cashier-created customer without a password (customer can set one later via 'forgot password' at the cashier)."""
+    """Create or find a cashier customer under the same atomic Iranian-phone policy."""
     phone = util.norm_phone(phone)
     if not util.valid_phone(phone):
         raise AccountError("شماره تلفن معتبر نیست.")
-    ex = conn.execute("SELECT id FROM accounts WHERE phone=?", (phone,)).fetchone()
-    if ex:
-        return ex["id"], False
-    cur = conn.execute(
-        "INSERT INTO accounts(kind,phone,name,branch_id,created_at) VALUES('registered',?,?,?,?)",
-        ((phone), (name or phone)[:100], branch_id, util.iso())
-    )
-    return cur.lastrowid, True
+    with tx(conn):
+        existing = find_by_phone(conn, phone)
+        if existing:
+            return existing["id"], False
+        cur = conn.execute(
+            "INSERT INTO accounts(kind,phone,name,branch_id,created_at) VALUES('registered',?,?,?,?)",
+            (phone, (name or phone)[:100], branch_id, util.iso())
+        )
+        return cur.lastrowid, True
+
 
 def customer_login(conn, cfg, identifier, password):
     """Authenticate by username; phone remains a temporary alias only for accounts not yet migrated."""
@@ -265,10 +318,10 @@ def customer_login(conn, cfg, identifier, password):
         # Legacy accounts keep phone + password login until the customer chooses a username.
         phone = util.norm_phone(value)
         if util.valid_phone(phone):
-            row = conn.execute(
-                "SELECT * FROM accounts WHERE phone=? AND username IS NULL AND kind='registered'",
-                (phone,)
-            ).fetchone()
+            try:
+                row = find_by_phone(conn, phone, registered_only=True, username_null_only=True)
+            except AccountError:
+                return "bad", None
     if row is not None and not row["password_hash"]:
         security.dummy_verify(password)
         return "bad", None
@@ -353,9 +406,7 @@ def reset_customer_password(conn, cfg, account_id, new_password, branch_id=None)
         or (branch_id is not None and row["branch_id"] != branch_id)
     ):
         raise AccountError("این حساب رمز عبور ندارد.")
-    p = security.password_problem(
-        new_password, cfg.CUSTOMER_MIN_PASSWORD, getattr(cfg, "CUSTOMER_MAX_PASSWORD", 128)
-    )
+    p = customer_password_problem(new_password, cfg)
     if p:
         raise AccountError(p)
     with tx(conn):
@@ -365,6 +416,7 @@ def reset_customer_password(conn, cfg, account_id, new_password, branch_id=None)
         )
         security.revoke_customer_sessions(conn, account_id)
         audit.log(conn, "customer.password_reset", "account", account_id)
+
 
 def change_customer_password(conn, cfg, account_id, old, new, keep_session_token=None):
     """Change a registered customer's own password after checking the old one and the policy. Every other device
@@ -376,7 +428,7 @@ def change_customer_password(conn, cfg, account_id, old, new, keep_session_token
         or not security.verify_password(old, row["password_hash"])[0]
     ):
         raise AccountError("رمز فعلی نادرست است.")
-    p = security.password_problem(new, cfg.CUSTOMER_MIN_PASSWORD, getattr(cfg, "CUSTOMER_MAX_PASSWORD", 128))
+    p = customer_password_problem(new, cfg)
     if p:
         raise AccountError(p)
     with tx(conn):
@@ -387,6 +439,7 @@ def change_customer_password(conn, cfg, account_id, old, new, keep_session_token
         # A password change signs out every OTHER browser/API session; the one making the change stays.
         security.revoke_customer_sessions(conn, account_id, keep_token=keep_session_token)
         audit.log(conn, "customer.password_changed", "account", account_id)
+
 
 def adjust_credit(conn, account_id, snap, note, staff_id=None, branch_id=None):
     """Manual goodwill/correction grant, owned by the operator's branch when one is assigned."""
@@ -413,28 +466,26 @@ def adjust_credit(conn, account_id, snap, note, staff_id=None, branch_id=None):
     return gid
 
 def upsert_external(conn, cfg, name, phone, password=None, source="site", branch_id=None, ext_ref=None):
-    """Create (or find by phone) a customer on behalf of the website / mobile app / another system. One person = one account everywhere.
-    An existing account is returned untouched (its password is never overwritten by an external system). Returns (id, created)."""
+    """Create or find an external customer with an atomic canonical-phone duplicate check."""
     from . import events
     phone = util.norm_phone(phone)
     if not util.valid_phone(phone):
         raise AccountError("شماره تلفن معتبر نیست.")
-    ex = conn.execute("SELECT id FROM accounts WHERE phone=?", (phone,)).fetchone()
-    if ex:
-        return ex["id"], False
-    ph = None
+    password_hash = None
     if password:
-        p = security.password_problem(
-            password, cfg.CUSTOMER_MIN_PASSWORD, getattr(cfg, "CUSTOMER_MAX_PASSWORD", 128)
-        )
-        if p:
-            raise AccountError(p)
-        ph = security.hash_password(password)
+        password_error = customer_password_problem(password, cfg)
+        if password_error:
+            raise AccountError(password_error)
+        password_hash = security.hash_password(password)
     try:
         with tx(conn):
+            existing = find_by_phone(conn, phone)
+            if existing:
+                return existing["id"], False
             cur = conn.execute(
-                "INSERT INTO accounts(kind,phone,name,password_hash,branch_id,source,ext_ref,created_at) VALUES('registered',?,?,?,?,?,?,?)",
-                (phone, (name or phone).strip()[:100], ph, branch_id, source, ext_ref, util.iso())
+                "INSERT INTO accounts(kind,phone,name,password_hash,branch_id,source,ext_ref,created_at) "
+                "VALUES('registered',?,?,?,?,?,?,?)",
+                (phone, (name or phone).strip()[:100], password_hash, branch_id, source, ext_ref, util.iso())
             )
             audit.log(conn, "customer.created", "account", cur.lastrowid, {"source": source})
             events.emit(
@@ -444,9 +495,7 @@ def upsert_external(conn, cfg, name, phone, password=None, source="site", branch
             )
         return cur.lastrowid, True
     except sqlite3.IntegrityError:
-        # A concurrent request may have inserted the same normalized phone after our first SELECT.
-        # Resolve the unique-key race as an ordinary "existing account" result.
-        existing = conn.execute("SELECT id FROM accounts WHERE phone=?", (phone,)).fetchone()
+        existing = find_by_phone(conn, phone)
         if existing:
             return existing["id"], False
         raise
