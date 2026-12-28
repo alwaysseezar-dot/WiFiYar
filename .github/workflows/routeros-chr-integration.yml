@@ -122,6 +122,18 @@ jobs:
           quickchr start wifiyar-ci --version "$ROUTEROS_CHR_VERSION" \
             --arch x86 --accel tcg --no-secure-login --port-base "$CHR_PORT_BASE"
 
+          # Read-only identity check first: do not modify an unexpected RouterOS guest.
+          RESOURCE="$(quickchr exec wifiyar-ci --via=console -- "/system/resource/print")"
+          if ! grep -Eiq 'board-name:[[:space:]]*CHR([[:space:]]|$)' <<< "$RESOURCE"; then
+            echo "Refusing CHR setup: the guest board does not identify itself as CHR." >&2
+            exit 1
+          fi
+          ACTUAL_VERSION="$(awk -F: '/^[[:space:]]*version:/ { sub(/^[[:space:]]+/, "", $2); split($2, parts, /[[:space:]]+/); print parts[1]; exit }' <<< "$RESOURCE")"
+          if [[ "$ACTUAL_VERSION" != "$ROUTEROS_CHR_VERSION" ]]; then
+            echo "Refusing CHR setup: expected RouterOS $ROUTEROS_CHR_VERSION, received $ACTUAL_VERSION." >&2
+            exit 1
+          fi
+
           # Create a short-lived self-signed server certificate, disable the
           # plaintext API service, and enable only API-SSL on the disposable guest.
           quickchr exec wifiyar-ci --via=console -- \
@@ -151,7 +163,7 @@ jobs:
               timeout 10 openssl s_client -connect "127.0.0.1:$API_SSL_PORT" \
                 -servername 127.0.0.1 -showcerts </dev/null 2>/dev/null | \
                 openssl x509 -noout -fingerprint -sha256 2>/dev/null | \
-                sed 's/.*=//;s/://g' | tr -d '\\r\\n' || true
+                sed 's/.*=//;s/://g' || true
             )"
             if [[ "$FINGERPRINT" =~ ^[0-9A-Fa-f]{64}$ ]]; then break; fi
             sleep 2
