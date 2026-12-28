@@ -236,5 +236,94 @@ class TestReservationContactPhoneMigration0039(unittest.TestCase):
         ).fetchone()["contact_phone"])
 
 
+class TestDeveloperStaffRoleMigration0040(unittest.TestCase):
+    def setUp(self):
+        self.original_migrations_dir = db.MIGRATIONS_DIR
+        self.temp_dir = tempfile.mkdtemp(prefix="wifiyar-developer-role-migration-")
+        self.pre_0040_dir = os.path.join(self.temp_dir, "migrations-0039")
+        os.makedirs(self.pre_0040_dir)
+        self.conn = None
+
+    def tearDown(self):
+        if self.conn is not None:
+            self.conn.close()
+        db.MIGRATIONS_DIR = self.original_migrations_dir
+        shutil.rmtree(self.temp_dir, ignore_errors=True)
+
+    def test_0040_adds_developer_role_without_losing_staff_or_foreign_keys(self):
+        source_files = sorted(glob.glob(os.path.join(self.original_migrations_dir, "*.sql")))
+        pre_0040 = [
+            path for path in source_files
+            if int(os.path.basename(path).split("_", 1)[0]) < 40
+        ]
+        self.assertEqual(len(pre_0040), 39, "expected the complete migration history through 0039")
+        for path in pre_0040:
+            shutil.copy2(path, self.pre_0040_dir)
+
+        database_path = os.path.join(self.temp_dir, "developer-role.sqlite3")
+        db.MIGRATIONS_DIR = self.pre_0040_dir
+        self.conn = db.connect(database_path)
+        db.migrate(self.conn)
+        self.assertEqual(db.schema_version(self.conn), 39)
+
+        now = util.iso()
+        self.conn.execute(
+            "INSERT INTO branches(code,name,created_at) VALUES('main','Main',?)", (now,)
+        )
+        owner_id = self.conn.execute(
+            """INSERT INTO staff(
+                   username,name,role,password_hash,branch_id,created_at,last_login_at,
+                   totp_secret,totp_enabled,totp_last_step
+               ) VALUES('admin','Legacy owner','owner','test-hash',1,?,?, 'encrypted-test-secret',1,123)""",
+            (now, now)
+        ).lastrowid
+        shift_id = self.conn.execute(
+            """INSERT INTO cash_shifts(
+                   staff_id,branch_id,status,opened_at,expected_cash,expected_pos,
+                   expected_transfer,orders_count
+               ) VALUES(?,1,'open',?,0,0,0,0)""",
+            (owner_id, now)
+        ).lastrowid
+
+        db.MIGRATIONS_DIR = self.original_migrations_dir
+        applied = db.migrate(self.conn)
+        self.assertEqual(applied, ["0040_developer_staff_role.sql"])
+        self.assertEqual(db.schema_version(self.conn), 40)
+
+        owner = self.conn.execute(
+            """SELECT username,name,role,password_hash,totp_secret,totp_enabled,totp_last_step
+               FROM staff WHERE id=?""",
+            (owner_id,)
+        ).fetchone()
+        self.assertEqual(
+            tuple(owner),
+            ("admin","Legacy owner","owner","test-hash","encrypted-test-secret",1,123)
+        )
+        self.assertEqual(
+            self.conn.execute("SELECT staff_id FROM cash_shifts WHERE id=?", (shift_id,)).fetchone()["staff_id"],
+            owner_id
+        )
+
+        developer_id = self.conn.execute(
+            """INSERT INTO staff(username,name,role,password_hash,branch_id,created_at)
+               VALUES('developer','Developer','developer','developer-test-hash',1,?)""",
+            (now,)
+        ).lastrowid
+        self.assertGreater(developer_id, owner_id)
+        self.assertEqual(
+            self.conn.execute("SELECT role FROM staff WHERE id=?", (developer_id,)).fetchone()["role"],
+            "developer"
+        )
+        self.assertEqual(self.conn.execute("PRAGMA foreign_keys").fetchone()[0], 1)
+        self.assertEqual(self.conn.execute("PRAGMA foreign_key_check").fetchall(), [])
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.conn.execute(
+                """INSERT INTO staff(username,name,role,password_hash,created_at)
+                   VALUES('invalid-role','Invalid role','not-a-role','x',?)""",
+                (now,)
+            )
+        self.assertEqual(db.migrate(self.conn), [], "migration 0040 must remain checksum-locked")
+
+
 if __name__ == "__main__":
     unittest.main()

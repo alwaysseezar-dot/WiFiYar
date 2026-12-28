@@ -113,16 +113,34 @@ def migrate(conn, extra_dir=None, before_apply=None):
         before_apply()
     done = []
     for ver, base, sql, chk in pending:
+        # A table rebuild that changes a parent table's CHECK constraint must temporarily
+        # disable FK enforcement. The migration opts in with this marker on its first line.
+        fk_off = bool(sql.splitlines() and sql.splitlines()[0].strip() == "-- WIFIYAR:REQUIRES_FOREIGN_KEYS_OFF")
+        fk_before = int(conn.execute("PRAGMA foreign_keys").fetchone()[0]) if fk_off else None
+        if fk_off:
+            if conn.in_transaction:
+                raise RuntimeError(f"Migration {base} requires a clean connection before disabling foreign keys")
+            conn.execute("PRAGMA foreign_keys=OFF")
         try:
             conn.executescript("BEGIN IMMEDIATE;\n" + sql + "\n")
             conn.execute(
                 "INSERT INTO schema_migrations(version,name,checksum,applied_at) VALUES(?,?,?,?)",
                 (ver, base, chk, util.iso())
             )
+            if fk_off:
+                violations = conn.execute("PRAGMA foreign_key_check").fetchall()
+                if violations:
+                    sample = [tuple(row) for row in violations[:5]]
+                    raise RuntimeError(
+                        f"Migration {base} would leave {len(violations)} foreign-key violation(s): {sample}"
+                    )
             conn.execute("COMMIT")
         except BaseException:
             if conn.in_transaction:
                 conn.execute("ROLLBACK")
             raise
+        finally:
+            if fk_off:
+                conn.execute(f"PRAGMA foreign_keys={fk_before}")
         done.append(base)
     return done
