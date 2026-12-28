@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Full-access Developer role — 2026-12-29
+
+- Add a distinct `developer` staff role with the same complete permission set as `owner`.
+- Keep the installed default `REQUIRE_2FA_ROLES=owner,manager`; Developer accounts are not forced to enroll TOTP by default.
+- Cover Developer's full HTML/API access, staff creation and default no-2FA behavior with focused RBAC regressions. Validation is pending on this branch.
+
 ### Alpha 9 merged to protected main — 2026-12-28
 
 - PR [#41](https://github.com/alwaysseezar-dot/WiFiYar/pull/41) was squash-merged into protected main. Merge commit and current main head: 36feeeed9554fd267fd97c357f790cfddb25e92d. Original source branches remain preserved.
