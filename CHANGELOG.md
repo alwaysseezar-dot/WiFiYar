@@ -10,7 +10,6 @@
 
 ### Alpha 9 owner findings implemented on candidate branch — 2026-12-28
 
-### Alpha 9 owner findings implemented on candidate branch — 2026-12-28
 - **R-02:** add migration 0039 for reservation-owned contact phones, backfill existing reservations from account phone, and use the booking contact for follow-up, customer history, reservation-code login, payment retry and staff views.
 - **R-03:** require explicit numbered chairs for staff mid-seat walk-ins, keep whole-table walk-ins separate, and remove public s7 from the generic staff walk-in resource list.
 - **R-05:** require ASCII/Latin input for new customer usernames and new/reset passwords while preserving authentication for legacy non-Latin usernames and existing Unicode password hashes. Add a count-only credential audit CLI command.
