@@ -22,11 +22,11 @@
 - **PASS — PR full gate:** [run 52352409916](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352409916)، چهار job موفق؛ ۱۱۷۴ تست Python/Chromium با ۲ skip.
 - **PASS — push full gate:** [run 52352403730](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352403730)، چهار job موفق روی همان SHA.
 - focused site، reservation isolation، self-test/recovery، branch guard و simulated hardware نیز روی همان head موفق شدند.
-- **Benchmark تکمیلی — FAIL در هر دو تلاش:** [run 52352409982](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352409982). در ۷۰ کلاینت مشترک‌IP، 5xx/network error و 429 صفر بود؛ اما p95 تجمیعی attempt 1 برابر 2.81s و attempt 2 برابر 2.01s شد؛ هدف <2.00s است. این مورد را PASS گزارش نکنید.
+- **Benchmark روی candidate پیش از merge:** [run 52352409982](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352409982) دو تلاش با p95 تجمیعی 2.81s و 2.01s داشت و به هدف <2.00s نرسید؛ در هر دو تلاش 5xx/network error و 429 صفر بود. **پذیرش نهایی post-merge روی main PASS شد:** Alpha 8 operational [run 52356395713](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395713)، ۷۰ کلاینت، p95 تجمیعی 1.75s، 5xx/network error=0 و 429=0.
 
 ### بررسی post-merge روی main
-- **PASS:** branch guard روی merge SHA؛ [run 52356395663](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395663).
-- در زمان این snapshot، full gate روی SHA merge [run 52356395684](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395684)، Alpha 8 operational [run 52356395713](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395713)، simulated hardware [run 52356395665](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395665) و self-test/recovery [run 52356395648](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395648) هنوز در حال اجرا بودند. نتایج این runها را pending نگه دارید تا GitHub terminal result بدهد.
+- **PASS:** branch guard [run 52356395663](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395663)، Alpha 8 operational و benchmark [run 52356395713](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395713)، simulated hardware [run 52356395665](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395665) و self-test/recovery [run 52356395648](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395648).
+- **PENDING در زمان این snapshot:** post-merge full gate روی SHA merge [run 52356395684](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395684)؛ چهار job باید تا نتیجهٔ نهایی بررسی شوند.
 
 ### مرز Beta و Release
 - merge به معنی انتشار یا production readiness نیست. هیچ tag، GitHub Release، deployment، migration زنده یا go-live انجام نشده است.

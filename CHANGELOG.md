@@ -9,7 +9,7 @@
 - On pre-merge code head 6ecd284da4b7ca11c6ede59ea423ecd31f4f4a64, both PR [full gate 52352409916](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352409916) and push [full gate 52352403730](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352403730) passed all four jobs. Python/Chromium: 1,174 tests, 2 skipped.
 - The browser regression test now reselects its intended booking date after reload and waits for the target slot; its payment and account-isolation assertions remain unchanged.
 - The supplemental 70-client shared-NAT benchmark did not meet its strict aggregate p95 target: attempt 1 = 2.81s; targeted retry = 2.01s; required <2.00s. Both attempts had zero 5xx/network errors and zero 429 responses. See [run 52352409982](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352409982); this is a performance-threshold failure, not a functional/API error.
-- Post-merge validation on the actual main SHA is tracked separately in STATUS.md; at this documentation snapshot the main full gate and operational/simulation workflows were still running. No release, live migration or deployment was created.
+- Post-merge branch guard, Alpha 8 operational and 70-device shared-NAT benchmark (p95 1.75s; zero 5xx/network errors and zero 429s), simulated hardware, and self-test/recovery passed on main SHA 36feeeed. The post-merge complete Python/Chromium full gate remained in progress at this documentation snapshot. No release, live migration or deployment was created.
 
 ### Browser regression synchronization fix — 2026-12-28 (validated before merge)
 

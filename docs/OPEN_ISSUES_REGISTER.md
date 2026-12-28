@@ -14,7 +14,7 @@
 - PR [#41](https://github.com/alwaysseezar-dot/WiFiYar/pull/41) was squash-merged into protected main; merge/current main SHA: 36feeeed9554fd267fd97c357f790cfddb25e92d.
 - On pre-merge code head 6ecd284da4b7ca11c6ede59ea423ecd31f4f4a64, PR and push full gates both passed all four jobs, including 1,174 Python/Chromium tests (2 skipped): [PR run 52352409916](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352409916), [push run 52352403730](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352403730).
 - Browser synchronization finding R-04 is resolved in merged code and has focused plus full-suite evidence.
-- The supplemental 70-client shared-NAT benchmark did not meet aggregate p95 <2.00s: 2.81s on attempt 1 and 2.01s on targeted retry; 5xx/network errors and 429s were zero in both attempts. Keep this performance-threshold follow-up visible; do not misclassify it as a code-suite failure or a benchmark pass.
+- The supplemental 70-client benchmark on the pre-merge candidate missed aggregate p95 <2.00s twice (2.81s and 2.01s, both with zero 5xx/network errors and zero 429s). The post-merge run on actual main passed at 1.75s with zero 5xx/network errors and zero 429s (run 52356395713).
 - Post-merge full/operational/simulation/recovery workflows on main SHA 36feeeed are tracked in STATUS.md; their in-progress states must not be presented as passes.
 
 

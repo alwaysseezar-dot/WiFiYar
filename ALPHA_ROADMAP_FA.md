@@ -10,7 +10,7 @@
 - stack شامل accessibility/RBAC/security، شرایط و پرداخت Cafe Pi، هویت مستقل اینترنت رزرو، اصلاح ZIP، یافته‌های مالک R-02/R-03/R-05/R-08/R-09/R-10/R-12، migrationهای 0038/0039 و RouterOS CHR API-SSL با pin گواهی SHA-256 است.
 - آزمون مرورگر wallet/account-switch پس از reload روز رزرو را دوباره انتخاب و تا آماده‌شدن slot هدف صبر می‌کند؛ assertionهای مالی و جداسازی حساب حفظ شده‌اند.
 - روی کد head پیش از merge 6ecd284da4b7ca11c6ede59ea423ecd31f4f4a64، هر دو full gate رویداد PR و push موفق شدند؛ ۱۱۷۴ تست Python/Chromium با ۲ skip اجرا شد.
-- benchmark تکمیلی ۷۰ کلاینت هنوز به هدف p95 کمتر از ۲ ثانیه نرسیده است: دو تلاش ۲٫۸۱ و ۲٫۰۱ ثانیه، با صفر خطای 5xx/network و صفر 429. اجرای post-merge جداگانه در STATUS.md پیگیری می‌شود.
+- دو تلاش benchmark روی candidate پیش از merge به‌ترتیب p95=۲٫۸۱ و ۲٫۰۱ ثانیه داشتند؛ اما پذیرش post-merge روی main با ۷۰ کلاینت و p95=۱٫۷۵ ثانیه PASS شد (صفر 5xx/network و صفر 429؛ run 52356395713).
 - migration عملیاتی، ممیزی دادهٔ مشتری، VPS، hAP ax³/Wi-Fi/captive portal واقعی، پرداخت زنده، چاپگر و restore مستقل offsite همچنان gateهای Beta هستند. بررسی دستی screen reader و تکمیل محتوای سایت پس از ورودی مالک نیز باقی است.
 
 ## تفسیر وضعیت مراحل و ماتریس سیستم‌عامل
