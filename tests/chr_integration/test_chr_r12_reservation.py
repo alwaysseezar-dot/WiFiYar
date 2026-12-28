@@ -68,7 +68,6 @@ class TestReservationIdentityOnCHR(unittest.TestCase):
         try:
             # Replace only the test fixture's fake endpoint with this run's disposable CHR.
             self.env.pool.close()
-            self.env.router.close()
             routers.update_router_connection(
                 self.env.conn,
                 self.env.cfg,
