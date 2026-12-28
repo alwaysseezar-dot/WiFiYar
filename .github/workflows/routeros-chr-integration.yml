@@ -133,7 +133,7 @@ jobs:
           echo "Checking disposable CHR RouterOS version (read only)..."
           VERSION_OUTPUT="$(quickchr exec wifiyar-ci --via=console -- \
             ":put [/system/resource/get version]")"
-          ACTUAL_VERSION="$(grep -Eo '[0-9]+\\.[0-9]+\\.[0-9]+' <<< "$VERSION_OUTPUT" | head -n1)"
+          ACTUAL_VERSION="$(grep -Eo '[0-9]+[.][0-9]+[.][0-9]+' <<< "$VERSION_OUTPUT" | head -n1)"
           if [[ "$ACTUAL_VERSION" != "$ROUTEROS_CHR_VERSION" ]]; then
             echo "Refusing CHR setup: expected RouterOS $ROUTEROS_CHR_VERSION, received $ACTUAL_VERSION." >&2
             exit 1
