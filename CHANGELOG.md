@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Alpha 9 owner findings implemented on candidate branch — 2026-12-28
+- **R-02:** add migration 0039 for reservation-owned contact phones, backfill existing reservations from account phone, and use the booking contact for follow-up, customer history, reservation-code login, payment retry and staff views.
+- **R-03:** require explicit numbered chairs for staff mid-seat walk-ins, keep whole-table walk-ins separate, and remove public s7 from the generic staff walk-in resource list.
+- **R-05:** require ASCII/Latin input for new customer usernames and new/reset passwords while preserving authentication for legacy non-Latin usernames and existing Unicode password hashes. Add a count-only credential audit CLI command.
+- **R-08:** canonicalize Iranian mobile formats and make customer creation duplicate checks atomic; ambiguous legacy collisions fail closed without account auto-merging.
+- **R-09:** use public s7 as the shared editable whole-table tariff for online reservations and cashier mid-table sessions; retain but stop applying legacy mid-table-specific price rules.
+- **R-10:** derive online food-ordering hours from café opening/closing with 30-minute offsets and show the derived values as read-only.
+- Add focused regression tests and a dedicated Alpha 9 owner-findings GitHub Actions workflow. At this changelog checkpoint, the candidate branch CI has not yet run; no merge to main, live migration, deployment or release is claimed.
+
+
 ### R-12 disposable GitHub database and RouterOS acceptance — 2026-12-28
 - Add an isolated GitHub-hosted acceptance path for reservation HotSpot identity: a disposable SQLite database is built through schema 37 and migration 0038 is applied and checked without touching any external database.
 - Extend the opt-in RouterOS CHR workflow to the Alpha 9 integration/acceptance branches. On exact commit `b9efecf4858586b7eddaa8adec2063baf7f50203`, run [52243768304](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52243768304) passed both jobs: migration 0038 acceptance and MikroTik CHR 7.25.3 / QEMU TCG integration.
