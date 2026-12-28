@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Alpha 9 owner-finding focused acceptance — 2026-12-28
+- **PASS:** PR #43 workflow [52331481211](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52331481211) tested the PR merge commit `d78809db6da3035d3a9ec26160b0ad1947296d45` (source head `8871ba24fe85e4196ec6e8568e780157737b2fe6`, base PR #42 head `051a0913b1f040eeef2c35ab6c14b3e9c8df0d2e)).
+- The focused workflow passed **48 tests in 54.667 seconds**, covering customer credentials and Iranian phone normalization, reservation contact/migration 0039, legacy migration 0038, reservation-code access, staff numbered-chair walk-ins, shared online/cashier whole-table pricing, food-order windows and relevant portal/site browser flows.
+- Compilation, deterministic formatting, project reflow/style checks, website JavaScript syntax, and mobile/desktop browser evidence upload also passed. Evidence artifact: [18064772822](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52331481211).
+- Scope is focused acceptance, not the complete repository suite or production acceptance. The live customer database audit, production migration 0039 and operational rollout have not been performed.
+
+### Alpha 9 owner findings implemented on candidate branch — 2026-12-28
+
 ### Alpha 9 owner findings implemented on candidate branch — 2026-12-28
 - **R-02:** add migration 0039 for reservation-owned contact phones, backfill existing reservations from account phone, and use the booking contact for follow-up, customer history, reservation-code login, payment retry and staff views.
 - **R-03:** require explicit numbered chairs for staff mid-seat walk-ins, keep whole-table walk-ins separate, and remove public s7 from the generic staff walk-in resource list.
@@ -9,7 +17,7 @@
 - **R-08:** canonicalize Iranian mobile formats and make customer creation duplicate checks atomic; ambiguous legacy collisions fail closed without account auto-merging.
 - **R-09:** use public s7 as the shared editable whole-table tariff for online reservations and cashier mid-table sessions; retain but stop applying legacy mid-table-specific price rules.
 - **R-10:** derive online food-ordering hours from café opening/closing with 30-minute offsets and show the derived values as read-only.
-- Add focused regression tests and a dedicated Alpha 9 owner-findings GitHub Actions workflow. At this changelog checkpoint, the candidate branch CI has not yet run; no merge to main, live migration, deployment or release is claimed.
+- Add focused regression tests and a dedicated Alpha 9 owner-findings GitHub Actions workflow. The exact-head focused acceptance later passed as recorded above. PR #43 remains a candidate stacked on PR #42 pending ordered integration and the final full gate; no merge to main, live migration, deployment or release is claimed at this checkpoint.
 
 
 ### R-12 disposable GitHub database and RouterOS acceptance — 2026-12-28
