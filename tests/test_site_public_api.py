@@ -316,6 +316,15 @@ class TestMiddleTableChairReservations(Base):
         self.assertEqual(middle["chairs"][1]["slots"][(18 - 10) * 2], "taken")
         self.assertEqual(middle["chairs"][2]["slots"][(18 - 10) * 2], "free")
 
+    def test_mid_table_is_not_a_separate_pricing_rule_target(self):
+        mid = self.e.conn.execute("SELECT id FROM resources WHERE code='mid-table'").fetchone()
+        with self.assertRaises(pricing.PricingError):
+            pricing.save(self.e.conn, {"resource_id": mid["id"], "days": "0123456", "from_time": "00:00", "to_time": "24:00", "mode": "percent", "value": 25})
+        resources_page = self.o.get("/admin/resources").get_data(as_text=True)
+        self.assertIn("تعرفهٔ متصل به s7", resources_page)
+        pricing_page = self.o.get("/admin/pricing").get_data(as_text=True)
+        self.assertIn("قانون قدیمی", pricing_page)
+
     def _acct(self, phone="09121110000"):
         return self.site.jpost(
             "/api/v1/customers/register", {"name": "x", "phone": phone}, headers=self.H
