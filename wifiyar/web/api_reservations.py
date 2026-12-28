@@ -457,7 +457,9 @@ def c_res_pay(public_id):
     r = g.conn.execute(
         "SELECT * FROM reservations WHERE public_id=? AND account_id=?", (public_id, g.customer["id"])
     ).fetchone()
-    return _pay_link(r, body(), r["contact_phone"] or g.customer["phone"]) if r else err(404, "not_found", "رزرو پیدا نشد.")
+    return _pay_link(
+        r, body(), r["contact_phone"] or g.customer["phone"]
+    ) if r else err(404, "not_found", "رزرو پیدا نشد.")
 
 @bp.post("/customer/reservations/<public_id>/cancel")
 @api(customer=True)

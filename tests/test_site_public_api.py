@@ -319,7 +319,17 @@ class TestMiddleTableChairReservations(Base):
     def test_mid_table_is_not_a_separate_pricing_rule_target(self):
         mid = self.e.conn.execute("SELECT id FROM resources WHERE code='mid-table'").fetchone()
         with self.assertRaises(pricing.PricingError):
-            pricing.save(self.e.conn, {"resource_id": mid["id"], "days": "0123456", "from_time": "00:00", "to_time": "24:00", "mode": "percent", "value": 25})
+            pricing.save(
+                self.e.conn,
+                {
+                    "resource_id": mid["id"],
+                    "days": "0123456",
+                    "from_time": "00:00",
+                    "to_time": "24:00",
+                    "mode": "percent",
+                    "value": 25
+                }
+            )
         resources_page = self.o.get("/admin/resources").get_data(as_text=True)
         self.assertIn("تعرفهٔ متصل به s7", resources_page)
         pricing_page = self.o.get("/admin/pricing").get_data(as_text=True)

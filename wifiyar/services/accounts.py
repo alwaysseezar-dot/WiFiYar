@@ -42,7 +42,9 @@ def find_by_phone(conn, phone, *, registered_only=False, username_null_only=Fals
         if util.norm_phone(row["phone"]) == canonical
     ]
     if len(matches) > 1:
-        raise AccountError("این شماره در حساب‌های قدیمی تکراری است؛ برای جلوگیری از ورود اشتباه با پشتیبانی تماس بگیرید.")
+        raise AccountError(
+            "این شماره در حساب‌های قدیمی تکراری است؛ برای جلوگیری از ورود اشتباه با پشتیبانی تماس بگیرید."
+        )
     if not matches:
         return None
     if username_null_only and matches[0]["username"] is not None:

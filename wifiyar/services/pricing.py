@@ -81,14 +81,18 @@ def save(conn, b, rule_id=None, branch_id=None):
             "SELECT code FROM resources WHERE id=?", (v["resource_id"],)
         ).fetchone()
         if target and target["code"] == "mid-table":
-            raise PricingError("تعرفهٔ میز کامل از منبع آنلاین s7 گرفته می‌شود؛ قانون قیمت را برای s7 ثبت کنید.")
+            raise PricingError(
+                "تعرفهٔ میز کامل از منبع آنلاین s7 گرفته می‌شود؛ قانون قیمت را برای s7 ثبت کنید."
+            )
     if rule_id:
         previous = conn.execute(
             "SELECT r.code FROM price_rules p LEFT JOIN resources r ON r.id=p.resource_id WHERE p.id=?",
             (rule_id,)
         ).fetchone()
         if previous and previous["code"] == "mid-table":
-            raise PricingError("این قانون قدیمی برای منبع قیمت مستقل mid-table است و دیگر قابل ویرایش نیست؛ تعرفهٔ s7 را ویرایش کنید.")
+            raise PricingError(
+                "این قانون قدیمی برای منبع قیمت مستقل mid-table است و دیگر قابل ویرایش نیست؛ تعرفهٔ s7 را ویرایش کنید."
+            )
     if branch_id is not None:
         if v["resource_id"] is None:
             raise PricingError("کارمند شعبه نمی‌تواند قانون سراسری قیمت را تغییر دهد.")

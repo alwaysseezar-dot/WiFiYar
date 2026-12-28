@@ -92,7 +92,8 @@ class CustomerUsernameAuth(unittest.TestCase):
         phone = "09123456789"
         account_id = self.e.customer(phone)
         self.e.conn.execute("UPDATE accounts SET username=? WHERE id=?", ("کافه_پای-2", account_id))
-        # Existing Unicode usernames remain usable; the new restriction applies only to new/changed credentials.
+        # Existing Unicode usernames remain usable; the new restriction applies only
+        # to new/changed credentials.
         self.assertEqual(
             accounts.customer_login(self.e.conn, self.e.cfg, "کافه_پای-2", "customer-pass-1")[0],
             "ok"
@@ -107,7 +108,9 @@ class CustomerUsernameAuth(unittest.TestCase):
 
     def test_iranian_phone_formats_are_canonical_and_legacy_duplicates_fail_closed(self):
         from wifiyar import util
-        for entered in ("09121234567", "+989121234567", "00989121234567", "989121234567", "9121234567", "۰۹۱۲۱۲۳۴۵۶۷"):
+        for entered in (
+            "09121234567", "+989121234567", "00989121234567", "989121234567", "9121234567", "۰۹۱۲۱۲۳۴۵۶۷"
+        ):
             self.assertEqual(util.norm_phone(entered), "09121234567")
             self.assertTrue(util.valid_phone(util.norm_phone(entered)))
         for invalid in ("+14155550123", "1234567", "0912123456", "091212345678"):

@@ -73,7 +73,10 @@ class TestFloor(unittest.TestCase):
         self.assertEqual([(row["people"], row["chairs"]) for row in sessions], [(1, "5"), (1, "6")])
 
         # An entry with no numbered chair must fail closed; an already occupied chair cannot be reused.
-        c.post("/admin/floor/start", {"resource": resource_id, "people": "1", "planned": "60", "idem": "walkin-no-chair"})
+        c.post(
+            "/admin/floor/start",
+            {"resource": resource_id, "people": "1", "planned": "60", "idem": "walkin-no-chair"}
+        )
         c.post(
             "/admin/floor/start",
             {"resource": resource_id, "people": "1", "chair": ["5"], "planned": "60", "idem": "walkin-duplicate-chair"}
