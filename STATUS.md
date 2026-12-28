@@ -6,16 +6,29 @@
 
 ## وضعیت نامزد اصلاح یافته‌های مالک — ۲۰۲۶-۱۲-۲۸
 
+### نتیجهٔ پذیرش متمرکز — ۲۰۲۶-۱۲-۲۸
+
+- **PASS — PR #43:** workflow [52331481211](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52331481211) روی commit ادغام موقت PR با SHA دقیق `d78809db6da3035d3a9ec26160b0ad1947296d45` اجرا شد؛ این commit، source head شاخهٔ `8871ba24fe85e4196ec6e8568e780157737b2fe6` را روی base دقیق PR #42 یعنی `051a0913b1f040eeef2c35ab6c14b3e9c8df0d2e` آزمایش کرد.
+- **۴۸ تست متمرکز موفق** در ۵۴٫۶۶۷ ثانیه؛ شامل credential/phone، reservation-code، migrationهای 0038/0039، walk-in و chair allocation، تعرفهٔ مشترک سایت/صندوق، ساعات سفارش، portal/site browser. compile، formatter، reflow/style، بررسی JavaScript و شواهد بصری mobile/desktop نیز موفق شدند. artifact مرورگر: [18064772822](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52331481211).
+- **محدوده:** این پذیرش focused است، نه full-suite. PR #43 هنوز پیش از ادغام است؛ migration 0039 روی دیتابیس زنده اجرا نشده و audit داده‌های مشتری برای شماره‌های تکراری/نامعتبر و سازگاری اعتبارنامه‌های قدیمی همچنان پیش از rollout لازم است.
+- **R-02، R-03، R-05، R-08، R-09 و R-10:** پیاده‌سازی و regressionهای متمرکز قبول شده‌اند؛ R-03 در مسیر staff walk-in نیز شمارهٔ صندلی‌ها را به سرویس وصل می‌کند. موارد مربوط به دادهٔ قدیمی در مرحلهٔ rollout باقی می‌مانند.
+- **PR #42 — R-12:** روی head دقیق `051a0913b1f040eeef2c35ab6c14b3e9c8df0d2e`، run [52244218378](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52244218378) هر دو job پذیرش disposable SQLite و RouterOS CHR 7.25.3 را PASS کرد؛ دو تست CHR موفق و VM آزمایشی متوقف/حذف شد.
+- **PR #41 full gate تاریخی:** روی head پیشین `8f9e2a60859bb62a1f5950d2572e6bb3450972f8`، run [52239346673](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52239346673) هر چهار job، از جمله ۱۱۶۱ تست Python/Chromium، را PASS کرد. چون PRهای #42 و #43 بعد از این snapshot هستند، full gate باید روی head نهایی پس از ادغام stack دوباره اجرا شود.
+- **ادغام:** PRهای #41/#42/#43 در این checkpoint هنوز Draft و open هستند؛ هیچ‌یک به main ادغام نشده‌اند. SHA فعلی main همان `f40dc4191c7dcb0350deb3a8f1112583f0cc23fc` است. این کار هیچ deployment، release، migration زنده یا تغییر روتر انجام نداده است.
+
+
 - **شاخهٔ کاری فعلی برای شش اصلاح:** `alpha_9_owner_findings_fixes_2026_12_28`، بر پایهٔ SHA دقیق شاخهٔ پذیرش PR #42 یعنی `051a0913b1f040eeef2c35ab6c14b3e9c8df0d2e`.
 - **موارد پیاده‌سازی‌شده روی این شاخه:** R-02 شمارهٔ تماس مستقل هر رزرو و migration 0039؛ R-03 انتخاب صندلی شماره‌دار در ورود حضوری؛ R-05 محدودیت اعتبارنامه‌های جدید به لاتین با حفظ ورود حساب‌های قدیمی؛ R-08 یکسان‌سازی شمارهٔ موبایل ایران و رد امن برخوردهای قدیمی؛ R-09 تعرفهٔ واحد s7 برای سایت و صندوق؛ R-10 ساعات سفارش مشتق‌شده از ساعات کافه با offset سی‌دقیقه‌ای.
 - **آزمون‌ها:** regressionهای هدفمند برای migration 0039، حساب‌های قدیمی، شماره‌های تکراری، چرخهٔ کامل شمارهٔ رزرو، walk-in صندلی‌ها، تعرفهٔ مشترک و مرزهای ساعات سفارش اضافه شده‌اند. workflow مستقل `.github/workflows/alpha9-owner-findings-fixes.yml` برای اجرای focused acceptance روی PR به شاخهٔ پذیرش #42 تنظیم شده است.
-- **وضعیت پذیرش:** اجرای دقیق Actions برای این شاخه هنوز در انتظار است؛ تا PASS شدن آن، شش مورد را «پیاده‌سازی‌شده روی شاخهٔ نامزد، پذیرش در انتظار» بدانید، نه resolved نهایی.
+- **وضعیت پذیرش:** اجرای دقیق workflow متمرکز PR #43 در run [52331481211](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52331481211) موفق شد: ۴۸ تست در ۵۴٫۶۶۷ ثانیه روی commit ادغام موقت PR با SHA `d78809db6da3035d3a9ec26160b0ad1947296d45`؛ شواهد بصری mobile/desktop نیز بارگذاری شد. این نتیجه پذیرش focused است، نه full-suite یا پذیرش production.
 - **حفاظت شاخه‌ها:** `main`، شاخهٔ یکپارچه‌سازی PR #41 و شاخهٔ منبع PR #42 تغییر نکرده‌اند. PR جدید فقط برای بازبینی به شاخهٔ پذیرش PR #42 هدف‌گذاری می‌شود؛ هیچ merge به main، deployment، release یا migration روی دیتابیس زنده انجام نشده است.
 - **محدودیت rollout:** migration 0039 هنوز روی دیتابیس عملیاتی اجرا نشده است. فرمان `python -m wifiyar.cli audit-customer-credentials` باید پیش از rollout روی دادهٔ مقصد اجرا و تعداد نام‌های کاربری غیرلاتین، شماره‌های نامعتبر و گروه‌های شمارهٔ تکراری بازبینی شود؛ هیچ حسابی به‌صورت خودکار ادغام یا تغییرنام داده نمی‌شود.
 
 ---
 
-## وضعیت زنده یکپارچه‌سازی Alpha 9
+## وضعیت تاریخی یکپارچه‌سازی Alpha 9 پیش از ادغام PRهای #42 و #43
+
+> این snapshot وضعیت integration پیش از ورود R-12 و شش اصلاح owner findings را نگه می‌دارد. وضعیت جاری پذیرش و stack در بخش بالای سند ثبت شده است؛ وضعیت‌های قدیمی R-02/R-03/R-05/R-08/R-09/R-10 در این snapshot دیگر وضعیت جاری نیستند.
 
 - **main canonical و محافظت‌شده:** `f40dc4191c7dcb0350deb3a8f1112583f0cc23fc`. در این فرایند هیچ commit یا تغییر تنظیماتی روی `main` انجام نشده است.
 - **شاخهٔ کاری تجمیع:** `integration/alpha9-consolidation-2026-12-28`، ساخته‌شده از SHA دقیق بالا. پنج workstream و PRهای #36، #38، #37، #40 و #39 در همین شاخه ادغام شده‌اند؛ تمام شاخه‌های اصلی منبع حفظ شده‌اند.
