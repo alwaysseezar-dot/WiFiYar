@@ -1,9 +1,10 @@
 name: WiFiYar Alpha 9 owner findings fixes
 
 on:
-  push:
+  pull_request:
     branches:
-      - alpha_9_owner_findings_fixes_2026_12_28
+      - alpha_9_r12_github_acceptance_2026_12_28
+    types: [opened, synchronize, reopened]
     paths:
       - "wifiyar/**"
       - "site/pi-cafe-reservation/**"
@@ -13,20 +14,17 @@ on:
       - "tests/test_floor.py"
       - "tests/test_site_public_api.py"
       - "tests/test_food_orders.py"
+      - "tests/support/**"
       - "tests/test_portal_browser.py"
       - "tests/test_site_browser.py"
       - ".github/workflows/alpha9-owner-findings-fixes.yml"
-  pull_request:
-    branches:
-      - alpha_9_r12_github_acceptance_2026_12_28
-    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: wifiyar-alpha9-owner-findings-fixes-${{ github.ref }}
+  group: wifiyar-alpha9-owner-findings-fixes-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
