@@ -506,7 +506,17 @@ def create(
     if contact_phone and not util.valid_phone(contact_phone):
         raise ResError("شمارهٔ تماس رزرو معتبر نیست.")
     h = json.dumps(
-        [account_id, r0["id"], util.iso(s), minutes, people, source, selected_seats, contact_phone], sort_keys=True
+        [
+            account_id,
+            r0["id"],
+            util.iso(s),
+            minutes,
+            people,
+            source,
+            selected_seats,
+            contact_phone,
+        ],
+        sort_keys=True,
     )
     with tx(conn):
         # Policies are read again under the write lock. A request may have waited while
