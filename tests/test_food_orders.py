@@ -2,7 +2,7 @@
 import re, unittest
 from tests.support.web import WebEnv
 from tests.support.fake_telegram import FakeTelegram
-from wifiyar import util
+from wifiyar import util, settings
 from wifiyar.services import food, ledger, shifts
 
 class Base(unittest.TestCase):
@@ -136,6 +136,35 @@ class TestPublicFlow(Base):
             1,
             "rejected orders create nothing"
         )
+    def test_online_order_window_follows_cafe_hours_with_30_minute_offsets(self):
+        settings.set_many(self.e.conn, {"open_time": "10:00", "close_time": "22:30"}, "test")
+        policy = settings.get_all(self.e.conn)
+        self.assertEqual((policy["food_open_time"], policy["food_close_time"]), ("09:30", "22:00"))
+
+        with self.assertRaises(settings.SettingsError):
+            settings.set_many(self.e.conn, {"food_open_time": "09:00"}, "test")
+        with self.assertRaises(settings.SettingsError):
+            settings.set_many(self.e.conn, {"food_close_time": "21:30"}, "test")
+
+        tz = ZoneInfo(self.e.cfg.TIMEZONE)
+        today = util.now().astimezone(tz).date()
+
+        def available_at(hour, minute):
+            local = datetime.combine(today, time(hour, minute), tzinfo=tz)
+            self.e.clock.t = local.astimezone(timezone.utc)
+            return food.availability(self.e.conn, self.e.cfg, self.e.gateway)[0]
+
+        self.assertFalse(available_at(9, 29), "online orders must not open before the offset")
+        self.assertTrue(available_at(9, 30), "online orders open 30 minutes before the café")
+        self.assertTrue(available_at(21, 59), "online orders remain open until the configured offset")
+        self.assertFalse(available_at(22, 0), "online orders close 30 minutes before the café")
+
+        # A café configured for 24-hour operation remains continuously available.
+        settings.set_many(self.e.conn, {"open_time": "00:00", "close_time": "24:00"}, "test")
+        all_day = settings.get_all(self.e.conn)
+        self.assertEqual((all_day["food_open_time"], all_day["food_close_time"]), ("00:00", "24:00"))
+        self.assertTrue(available_at(3, 0))
+
     def test_availability_switches(self):
         o = self.staffc("own")
         self.assertEqual(
