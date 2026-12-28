@@ -1,0 +1,109 @@
+name: WiFiYar Alpha 9 owner findings fixes
+
+on:
+  push:
+    branches:
+      - alpha_9_owner_findings_fixes_2026_12_28
+    paths:
+      - "wifiyar/**"
+      - "site/pi-cafe-reservation/**"
+      - "tests/test_customer_username_auth.py"
+      - "tests/test_reservation_internet.py"
+      - "tests/test_r12_migration_acceptance.py"
+      - "tests/test_floor.py"
+      - "tests/test_site_public_api.py"
+      - "tests/test_food_orders.py"
+      - "tests/test_portal_browser.py"
+      - "tests/test_site_browser.py"
+      - ".github/workflows/alpha9-owner-findings-fixes.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wifiyar-alpha9-owner-findings-fixes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  focused-acceptance:
+    name: Focused owner-finding regressions / Python 3.12
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out exact task commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+
+      - name: Install locked runtime and pinned browser dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+          python -m pip install "playwright==1.66.1"
+
+      - name: Install Chromium and browser system dependencies
+        run: python -m playwright install --with-deps chromium
+
+      - name: Prepare browser evidence directory
+        run: echo "WIFIYAR_BROWSER_ARTIFACTS=$RUNNER_TEMP/alpha9-owner-findings-browser-evidence" >> "$GITHUB_ENV"
+
+      - name: Compile changed Python modules
+        run: |
+          python -m py_compile \
+            wifiyar/util.py wifiyar/settings.py wifiyar/cli.py \
+            wifiyar/services/accounts.py wifiyar/services/food.py \
+            wifiyar/services/reservations.py wifiyar/services/seats.py \
+            wifiyar/web/api_common.py wifiyar/web/api_reservations.py \
+            wifiyar/web/portal.py wifiyar/web/seats.py \
+            tests/test_customer_username_auth.py tests/test_reservation_internet.py \
+            tests/test_r12_migration_acceptance.py tests/test_floor.py \
+            tests/test_site_public_api.py tests/test_food_orders.py \
+            tests/test_portal_browser.py tests/test_site_browser.py
+
+      - name: Run focused application and migration regressions
+        run: |
+          python -m unittest -v \
+            tests.test_customer_username_auth \
+            tests.test_reservation_internet \
+            tests.test_r12_migration_acceptance \
+            tests.test_floor \
+            tests.test_site_public_api.TestMiddleTableChairReservations \
+            tests.test_food_orders \
+            tests.test_portal_browser \
+            tests.test_site_browser
+
+      - name: Check project formatting and website JavaScript
+        run: |
+          python tools/reflow.py --check
+          python tools/check_code.py
+          for file in site/pi-cafe-reservation/*.js; do
+            node --check "$file"
+          done
+
+      - name: Upload mobile and desktop browser evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: alpha9-owner-findings-browser-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/alpha9-owner-findings-browser-evidence/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Record exact acceptance scope
+        if: always()
+        run: |
+          {
+            echo "### Alpha 9 owner-finding focused acceptance"
+            echo "- Tested commit: ${GITHUB_SHA}"
+            echo "- Python: 3.12"
+            echo "- Regression modules: customer credential/phone, reservation-code access, migration 0038/0039, staff walk-ins, middle-table pricing, food ordering, portal browser, site browser."
+            echo "- This is targeted acceptance, not the complete repository test suite or production/hardware acceptance."
+          } >> "$GITHUB_STEP_SUMMARY"
