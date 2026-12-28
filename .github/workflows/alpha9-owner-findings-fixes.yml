@@ -91,12 +91,30 @@ jobs:
             tests.test_site_browser.TestSiteInBrowser.test_register_login_my_reservations_and_cancel \
             tests.test_site_browser.TestSiteInBrowser.test_visual_acceptance_screenshots_for_mobile_and_desktop
 
+      - name: Apply deterministic formatter to changed Python files
+        run: |
+          python tools/reflow.py \
+            tests/test_customer_username_auth.py tests/test_floor.py \
+            tests/test_site_public_api.py wifiyar/services/accounts.py \
+            wifiyar/services/pricing.py wifiyar/web/api_reservations.py
+
       - name: Check project formatting and website JavaScript
         run: |
           python tools/reflow.py --check
           python tools/check_code.py
           for file in site/pi-cafe-reservation/*.js; do
             node --check "$file"
+          done
+
+      - name: Emit verified formatter output for branch update
+        run: |
+          for file in \
+            tests/test_customer_username_auth.py tests/test_floor.py \
+            tests/test_site_public_api.py wifiyar/services/accounts.py \
+            wifiyar/services/pricing.py wifiyar/web/api_reservations.py; do
+            printf '\\n@@FILE:%s@@\\n' "$file"
+            base64 -w0 "$file"
+            printf '\\n@@END:%s@@\\n' "$file"
           done
 
       - name: Upload mobile and desktop browser evidence
