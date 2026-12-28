@@ -1,7 +1,7 @@
 """Opt-in integration test against a disposable MikroTik CHR running in QEMU.
 
 The ordinary CI suite skips this class. The dedicated CHR workflow explicitly sets
-WIFIYAR_CHR_TEST_APPROVED=YES and connects only to a loopback-forwarded API port.
+WIFIYAR_CHR_TEST_APPROVED=YES and connects to loopback-forwarded API-SSL with a pinned SHA-256 certificate.
 """
 import os
 import re
@@ -26,6 +26,7 @@ class TestRouterOSCHRAdapter(unittest.TestCase):
             "WIFIYAR_CHR_USERNAME",
             "WIFIYAR_CHR_PASSWORD",
             "WIFIYAR_CHR_EXPECTED_VERSION",
+            "WIFIYAR_CHR_TLS_FINGERPRINT",
         )
         missing = [name for name in required if not os.environ.get(name)]
         if missing:
@@ -39,12 +40,14 @@ class TestRouterOSCHRAdapter(unittest.TestCase):
             "1", "true", "yes"
         }
 
-        # This first CI stage uses QEMU user-mode networking and a loopback-only
-        # host forward. Never permit plaintext API credentials to leave loopback.
-        if not use_tls and cls.host not in {"127.0.0.1", "::1", "localhost"}:
-            raise RuntimeError("Plain RouterOS API is permitted only on loopback")
+        # The disposable guest is reachable only through QEMU's loopback host-forward,
+        # and its API credentials must still be protected by API-SSL with a certificate pin.
+        if cls.host not in {"127.0.0.1", "::1", "localhost"}:
+            raise RuntimeError("CHR API-SSL credentials are permitted only on loopback")
+        if not use_tls:
+            raise RuntimeError("CHR integration requires TLS; plaintext RouterOS API is not accepted")
         fingerprint = os.environ.get("WIFIYAR_CHR_TLS_FINGERPRINT")
-        if use_tls and not fingerprint:
+        if not fingerprint:
             raise RuntimeError("TLS CHR runs require a pinned certificate fingerprint")
         if fingerprint and not re.fullmatch(r"[0-9a-fA-F:]{64,95}", fingerprint):
             raise RuntimeError("Invalid CHR TLS fingerprint format")
