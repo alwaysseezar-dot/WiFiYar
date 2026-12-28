@@ -841,6 +841,73 @@ class TestSiteAccounts(Base):
         )
 
 
+    def test_signed_in_reservation_uses_its_own_contact_phone(self):
+        headers = {"Origin": ORIGIN}
+        profile_phone = "09120000021"
+        booking_phone = "09120000022"
+        registered = self.site.c.post(
+            "/api/v1/public/register",
+            json={
+                "username": "contact-phone-owner", "name": "Customer",
+                "phone": profile_phone, "password": "customer-pass-1"
+            },
+            headers=headers
+        )
+        self.assertEqual(registered.status_code, 201, registered.get_json())
+        token = registered.get_json()["data"]["access_token"]
+        account_id = self.e.conn.execute(
+            "SELECT id FROM accounts WHERE username='contact-phone-owner'"
+        ).fetchone()["id"]
+        booking_headers = {
+            "Authorization": "Bearer " + token,
+            "Idempotency-Key": "reservation-contact-number-01",
+            "Origin": ORIGIN
+        }
+        body = {
+            "phone": booking_phone, "resource": "s6",
+            "start": self.at(10), "hours": 1, "people": 1
+        }
+        created = self.site.c.post(
+            "/api/v1/customer/reservations", json=body, headers=booking_headers
+        )
+        self.assertEqual(created.status_code, 201, created.get_json())
+        data = created.get_json()["data"]
+        reservation = self.e.conn.execute(
+            "SELECT * FROM reservations WHERE public_id=?", (data["public_id"],)
+        ).fetchone()
+        account = self.e.conn.execute(
+            "SELECT phone FROM accounts WHERE id=?", (account_id,)
+        ).fetchone()
+        self.assertEqual(reservation["contact_phone"], booking_phone)
+        self.assertEqual(account["phone"], profile_phone)
+        self.assertEqual(data["phone"], booking_phone)
+
+        followed = self.site.get(
+            f"/api/v1/public/reservations/{data['public_id']}?phone={booking_phone}"
+        )
+        wrong = self.site.get(
+            f"/api/v1/public/reservations/{data['public_id']}?phone={profile_phone}"
+        )
+        self.assertEqual(followed.status_code, 200, followed.get_data(as_text=True))
+        self.assertEqual(followed.get_json()["data"]["phone"], booking_phone)
+        self.assertEqual(wrong.status_code, 404)
+        staff_reservations = self.o.get("/admin/reservations").get_data(as_text=True)
+        self.assertIn(booking_phone, staff_reservations)
+
+        changed_replay = self.site.c.post(
+            "/api/v1/customer/reservations",
+            json=body | {"phone": profile_phone},
+            headers=booking_headers
+        )
+        self.assertEqual(changed_replay.status_code, 422, changed_replay.get_json())
+        self.assertEqual(
+            self.e.conn.execute(
+                "SELECT COUNT(*) FROM reservations WHERE account_id=?", (account_id,)
+            ).fetchone()[0],
+            1
+        )
+
+
 class TestDeviceHeaderForAnotherOrigin(Base):
     """R-206: a website on another origin never sends the API's cookie, so its per-device limit rests on its own device header."""
 
