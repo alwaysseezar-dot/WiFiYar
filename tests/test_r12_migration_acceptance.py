@@ -71,7 +71,13 @@ class TestReservationHotspotMigration0038(unittest.TestCase):
             (now,)
         )
 
-        db.MIGRATIONS_DIR = self.original_migrations_dir
+        # Keep this acceptance test scoped to 0038 even as later migrations are added.
+        self.post_0038_dir = os.path.join(self.temp_dir, "migrations-0038")
+        os.makedirs(self.post_0038_dir)
+        for path in source_files:
+            if int(os.path.basename(path).split("_", 1)[0]) == 38:
+                shutil.copy2(path, self.post_0038_dir)
+        db.MIGRATIONS_DIR = self.post_0038_dir
         applied = db.migrate(self.conn)
         self.assertEqual(applied, ["0038_reservation_hotspot_isolation.sql"])
         self.assertEqual(db.schema_version(self.conn), 38)
@@ -142,6 +148,92 @@ class TestReservationHotspotMigration0038(unittest.TestCase):
                    ) VALUES(999,1,1,'wyrsv-invalid-fk',?)""",
                 (now,)
             )
+
+
+
+
+class TestReservationContactPhoneMigration0039(unittest.TestCase):
+    def setUp(self):
+        self.original_migrations_dir = db.MIGRATIONS_DIR
+        self.temp_dir = tempfile.mkdtemp(prefix="wifiyar-rsv-contact-migration-")
+        self.pre_0039_dir = os.path.join(self.temp_dir, "migrations-0038")
+        os.makedirs(self.pre_0039_dir)
+        self.conn = None
+
+    def tearDown(self):
+        if self.conn is not None:
+            self.conn.close()
+        db.MIGRATIONS_DIR = self.original_migrations_dir
+        shutil.rmtree(self.temp_dir, ignore_errors=True)
+
+    def test_0039_backfills_booking_phone_without_changing_account_phone(self):
+        source_files = sorted(glob.glob(os.path.join(self.original_migrations_dir, "*.sql")))
+        pre_0039 = [
+            path for path in source_files
+            if int(os.path.basename(path).split("_", 1)[0]) < 39
+        ]
+        self.assertEqual(len(pre_0039), 38, "expected the complete migration history through 0038")
+        for path in pre_0039:
+            shutil.copy2(path, self.pre_0039_dir)
+
+        database_path = os.path.join(self.temp_dir, "rsv-contact.sqlite3")
+        db.MIGRATIONS_DIR = self.pre_0039_dir
+        self.conn = db.connect(database_path)
+        db.migrate(self.conn)
+        self.assertEqual(db.schema_version(self.conn), 38)
+
+        now = util.iso()
+        self.conn.execute(
+            "INSERT INTO branches(code,name,created_at) VALUES('main','Main',?)", (now,)
+        )
+        self.conn.execute(
+            "INSERT INTO accounts(phone,name,created_at) VALUES('09121234567','Legacy customer',?)",
+            (now,)
+        )
+        self.conn.execute(
+            """INSERT INTO resources(
+                   name,kind,capacity,price_per_hour,branch_id,code,created_at,updated_at
+               ) VALUES('Migration test room','room',2,1000,1,'rsv-contact',?,?)""",
+            (now, now)
+        )
+        resource_id = self.conn.execute(
+            "SELECT id FROM resources WHERE code='rsv-contact'"
+        ).fetchone()["id"]
+        self.conn.execute(
+            """INSERT INTO reservations(
+                   public_id,resource_id,account_id,starts_at,ends_at,people,status,source,created_at
+               ) VALUES('legacy-contact-booking',?,?,?, ?,1,'confirmed','site',?)""",
+            (resource_id, 1, now, util.iso(util.parse(now) + timedelta(days=1)), now)
+        )
+
+        db.MIGRATIONS_DIR = self.original_migrations_dir
+        applied = db.migrate(self.conn)
+        self.assertEqual(applied, ["0039_reservation_contact_phone.sql"])
+        self.assertEqual(db.schema_version(self.conn), 39)
+        reservation = self.conn.execute(
+            "SELECT contact_phone FROM reservations WHERE public_id='legacy-contact-booking'"
+        ).fetchone()
+        account = self.conn.execute(
+            "SELECT phone FROM accounts WHERE id=1"
+        ).fetchone()
+        self.assertEqual(reservation["contact_phone"], "09121234567")
+        self.assertEqual(account["phone"], "09121234567")
+
+        self.conn.execute(
+            "INSERT INTO accounts(name,created_at) VALUES('No phone',?)", (now,)
+        )
+        second_account_id = self.conn.execute(
+            "SELECT id FROM accounts WHERE name='No phone'"
+        ).fetchone()["id"]
+        self.conn.execute(
+            """INSERT INTO reservations(
+                   public_id,resource_id,account_id,starts_at,ends_at,people,status,source,created_at
+               ) VALUES('new-contact-booking',?,?,?, ?,1,'pending','site',?)""",
+            (resource_id, second_account_id, now, util.iso(util.parse(now) + timedelta(days=1)), now)
+        )
+        self.assertIsNone(self.conn.execute(
+            "SELECT contact_phone FROM reservations WHERE public_id='new-contact-booking'"
+        ).fetchone()["contact_phone"])
 
 
 if __name__ == "__main__":
