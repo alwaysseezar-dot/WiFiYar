@@ -12,18 +12,31 @@
 | ID | Report severity | Current register status | Summary |
 |---|---|---|---|
 | R-01 | High | **Resolved in integration code** | Customer/reservation throttle keys now canonicalize equivalent username and phone spellings before counting failures. |
-| R-02 | High | **Open — implementation missing** | Signed-in reservation creation still needs to persist the phone entered on that reservation, independently of the optional account phone. |
-| R-03 | High | **Partially resolved — staff walk-in path remains open** | The public table/spot picker exists; the staff present-guests form still does not select and pass the numbered chair(s). |
+| R-02 | High | **Implemented on candidate branch; CI pending** | Reservation contact phone is stored independently and used for follow-up, payment retry, reservation-code login, customer history and staff views; migration 0039 adds/backfills the field. |
+| R-03 | High | **Implemented on candidate branch; CI pending** | Staff mid-seat walk-ins require numbered chairs, one per person; the whole-table resource remains separate and public `s7` is excluded from generic walk-in choices. |
 | R-04 | Medium | **Resolved for the reported stale expectations and missing coverage** | The reported browser/API expectations are corrected and the full Python/Chromium suite is now in the PR gate; a separate browser failure was observed in one push-triggered run and is recorded below. |
-| R-05 | Medium | **Open — credential policy not implemented** | Username/password input still needs the agreed English/Latin restriction and a safe audit/compatibility plan for legacy usernames. |
+| R-05 | Medium | **Implemented on candidate branch; legacy audit pending** | New customer usernames and new/reset passwords use ASCII Latin input; existing non-Latin usernames and Unicode password hashes remain usable for login. A count-only audit command is available. |
 | R-06 | Medium | **Resolved in integration code** | Empty optional contact settings preserve the static address, opening hours and visit fallback. |
 | R-07 | Medium | **Resolved in integration code** | Invalid minimum-notice and single-chair quotes return the documented `valid=false` response rather than an unhandled 500. |
-| R-08 | Medium | **Open — phone canonicalization not implemented** | Iranian domestic and `+98` representations are not yet unified; non-Iranian numbers and existing duplicates need handling. |
-| R-09 | Medium | **Open — parity not demonstrated** | Pricing remains configurable, but a single authoritative tariff mapping between equivalent online and cashier middle-table services is not yet demonstrated. |
-| R-10 | Low | **Open — ordering window not aligned** | Online food ordering still uses its own `food_open_time` / `food_close_time` values instead of the café-hours offset policy. |
+| R-08 | Medium | **Implemented on candidate branch; target-data audit pending** | Iranian domestic and international-prefix formats normalize to one mobile form. Customer creation checks are serialized; legacy collisions fail closed and can be counted without exposing phone values. |
+| R-09 | Medium | **Implemented on candidate branch; CI pending** | Public `s7` is the canonical editable whole-table tariff for online bookings and cashier `mid-table` sessions; independent legacy mid-table pricing rules are retained but no longer applied. |
+| R-10 | Low | **Implemented on candidate branch; CI pending** | Online food ordering is derived from café opening/closing times: opens 30 minutes earlier and closes 30 minutes earlier; derived values are read-only. |
 | R-11 | Low | **Resolved in integration code** | Floor orders and menu-item validation now use the validated seat-session branch. |
 | R-12 | Low | **Software and disposable GitHub acceptance passed; production rollout pending** | Guest access remains reservation-scoped. Migration 0038 passed on a disposable SQLite database, and two independent reservation principals passed against a disposable RouterOS CHR 7.25.3 instance. No production database or physical router was changed. |
 | R-13 | Low | **Resolved in current-facing documentation** | README and STATUS now distinguish the current `main` baseline from dated historical snapshots and the unmerged integration branch. |
+
+## Candidate implementation update — 2026-12-28
+
+The six findings R-02, R-03, R-05, R-08, R-09 and R-10 have been implemented on the separate candidate branch `alpha_9_owner_findings_fixes_2026_12_28`, based on PR #42 head `051a0913b1f040eeef2c35ab6c14b3e9c8df0d2e`. This branch is stacked on the R-12 acceptance work and does not modify `main`, PR #41's integration branch, or PR #42's source branch.
+
+- **R-02:** migration `0039_reservation_contact_phone.sql` stores a booking's contact phone independently and backfills existing bookings from the account phone. Public follow-up, signed-in booking, payment retry, reservation-code login, customer history and staff reservation/refund views use the booking contact value.
+- **R-03:** the staff walk-in form and service require one distinct chair per person for `mid-seat`; `mid-table` reserves all 13 chairs. Public `s7` is no longer offered as a duplicate generic walk-in resource.
+- **R-05:** new usernames and new/reset passwords use ASCII Latin input. Legacy non-Latin usernames and existing Unicode password hashes remain login-compatible. `python -m wifiyar.cli audit-customer-credentials` reports counts without displaying personal values.
+- **R-08:** Iranian mobile formats are canonicalized. Registration, cashier creation and external upsert perform duplicate lookup and insertion inside serialized SQLite write transactions; existing duplicate groups fail closed and are not auto-merged. Run the audit command against the target database before rollout.
+- **R-09:** public resource `s7` is the single editable whole-table tariff source. Cashier `mid-table` billing uses the same base price and hourly rules; legacy `mid-table`-specific rules remain stored and are shown as unused rather than deleted.
+- **R-10:** food ordering uses a date-aware window from café opening minus 30 minutes to café closing minus 30 minutes. The old independent food-hour values are derived/read-only, including explicit 24-hour operation handling.
+
+Focused regression coverage has been added for these behaviors, including migration 0039, legacy credential compatibility, phone collisions, reservation-specific phone flow, staff chair allocation, shared cashier/online pricing and food-order boundaries. The dedicated Actions workflow is configured to run on a PR targeting the PR #42 acceptance branch. At this checkpoint, candidate-branch CI has not yet been run; these findings are implemented but are not marked resolved until exact-commit focused checks pass. Production migration, live database audit and device deployment remain pending.
 
 The finding narratives below preserve the original review evidence and cause descriptions; the **Current register status** column and disposition record below are authoritative for today's state. The original owner decisions for R-02, R-03, R-05, R-08, R-09, R-10 and R-12 remain the policy baseline. Integration work is on [PR #41](https://github.com/alwaysseezar-dot/WiFiYar/pull/41), based on `main` at `f40dc4191c7dcb0350deb3a8f1112583f0cc23fc`; none of these integration fixes has been merged to `main` or deployed.
 
