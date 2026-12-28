@@ -1,8 +1,11 @@
 """Customer username-first registration, legacy migration and password policy regressions."""
-import unittest
+import io, unittest
+from contextlib import redirect_stdout
+from types import SimpleNamespace
+from unittest import mock
 
 from tests.support.web import WebEnv
-from wifiyar import security
+from wifiyar import cli, security
 from wifiyar.services import accounts
 
 
@@ -12,6 +15,23 @@ class CustomerUsernameAuth(unittest.TestCase):
 
     def tearDown(self):
         self.e.close()
+
+    def test_credential_audit_cli_does_not_apply_pending_migrations(self):
+        connection = mock.Mock()
+        output = io.StringIO()
+        with (
+            mock.patch.object(cli, "Config", return_value=SimpleNamespace(DB_PATH="audit-test.sqlite3")),
+            mock.patch.object(cli.db, "connect", return_value=connection) as connect,
+            mock.patch.object(cli.db, "migrate") as migrate,
+            mock.patch.object(cli.accounts, "audit_customer_credentials", return_value={"canonical_phone_collision_groups": 2}) as audit,
+            redirect_stdout(output),
+        ):
+            cli.main(["audit-customer-credentials"])
+        connect.assert_called_once_with("audit-test.sqlite3")
+        migrate.assert_not_called()
+        audit.assert_called_once_with(connection)
+        connection.close.assert_called_once_with()
+        self.assertIn('"canonical_phone_collision_groups": 2', output.getvalue())
 
     def test_self_registration_requires_username_but_not_phone(self):
         w = self.e.client()
