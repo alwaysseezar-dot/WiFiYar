@@ -122,17 +122,24 @@ jobs:
           quickchr start wifiyar-ci --version "$ROUTEROS_CHR_VERSION" \
             --arch x86 --accel tcg --no-secure-login --port-base "$CHR_PORT_BASE"
 
-          # Read-only identity check first: do not modify an unexpected RouterOS guest.
-          RESOURCE="$(quickchr exec wifiyar-ci --via=console -- "/system/resource/print without-paging")"
-          if ! grep -Eiq 'board-name:[[:space:]]*CHR([[:space:]]|$)' <<< "$RESOURCE"; then
-            echo "Refusing CHR setup: the guest board does not identify itself as CHR." >&2
+          # Read-only identity check first: use scalar get calls, never a paginated print.
+          echo "Checking disposable CHR board identity (read only)..."
+          BOARD="$(quickchr exec wifiyar-ci --via=console -- \
+            ":put [/system/resource/get board-name]" | tr -d '\\r\\n')"
+          if ! grep -Eiq 'CHR' <<< "$BOARD"; then
+            echo "Refusing CHR setup: the guest board does not identify itself as CHR (board='$BOARD')." >&2
             exit 1
           fi
-          ACTUAL_VERSION="$(awk -F: '/^[[:space:]]*version:/ { sub(/^[[:space:]]+/, "", $2); split($2, parts, /[[:space:]]+/); print parts[1]; exit }' <<< "$RESOURCE")"
+          echo "Checking disposable CHR RouterOS version (read only)..."
+          VERSION_OUTPUT="$(quickchr exec wifiyar-ci --via=console -- \
+            ":put [/system/resource/get version]")"
+          ACTUAL_VERSION="$(grep -Eo '[0-9]+\\.[0-9]+\\.[0-9]+' <<< "$VERSION_OUTPUT" | head -n1)"
           if [[ "$ACTUAL_VERSION" != "$ROUTEROS_CHR_VERSION" ]]; then
             echo "Refusing CHR setup: expected RouterOS $ROUTEROS_CHR_VERSION, received $ACTUAL_VERSION." >&2
             exit 1
           fi
+          echo "Disposable CHR identity and version verified."
+
 
           # RouterOS needs a CA to issue a TLS server certificate. Create a
           # disposable self-signed CA, wait until RouterOS marks it as an authority,
