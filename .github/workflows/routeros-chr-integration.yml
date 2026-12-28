@@ -143,17 +143,17 @@ jobs:
           quickchr exec wifiyar-ci --via=console -- \
             "/certificate/sign wifiyar-ci-ca"
 
-          CA_READY=0
+          CA_FINGERPRINT=""
           for attempt in $(seq 1 30); do
-            CA_STATE="$(quickchr exec wifiyar-ci --via=console -- \
-              "/certificate/print detail without-paging where name=wifiyar-ci-ca")"
-            if grep -Eq '^[[:space:]]*[0-9]+[[:space:]]+K[[:space:]]*L?[[:space:]]*AT([[:space:]]|$)' <<< "$CA_STATE"; then
-              CA_READY=1
-              break
-            fi
+            CA_FINGERPRINT="$(
+              quickchr exec wifiyar-ci --via=console -- \
+                ":put [/certificate/get [/certificate/find name=wifiyar-ci-ca] fingerprint]" \
+                2>/dev/null | tr -d '[:space:]' || true
+            )"
+            if [[ "$CA_FINGERPRINT" =~ ^[0-9A-Fa-f]{64}$ ]]; then break; fi
             sleep 2
           done
-          [[ "$CA_READY" -eq 1 ]] || {
+          [[ "$CA_FINGERPRINT" =~ ^[0-9A-Fa-f]{64}$ ]] || {
             echo "RouterOS did not finish signing the temporary CHR CA." >&2
             exit 1
           }
