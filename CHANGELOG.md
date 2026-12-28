@@ -5,7 +5,7 @@
 ### Full-access Developer role — 2026-12-29
 
 - Add a distinct `developer` staff role with the same complete permission set as `owner`, including Owner-level unrestricted sale correction and tab-limit override paths.
-- Add migration 0040 to permit `developer` in `staff.role` while preserving existing staff/TOTP data and validating foreign-key integrity.
+- Add migration 0040 to permit `developer` in `staff.role` while preserving existing staff/TOTP data and rejecting newly introduced foreign-key violations without blocking on unrelated pre-existing legacy orphans.
 - Keep the installed default `REQUIRE_2FA_ROLES=owner,manager`; Developer accounts are not forced to enroll TOTP by default.
 - Cover Developer's full HTML/API access, staff creation and default no-2FA behavior with focused RBAC regressions. Validation is pending on this branch.
 

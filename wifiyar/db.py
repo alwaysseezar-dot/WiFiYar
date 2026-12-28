@@ -119,6 +119,13 @@ def migrate(conn, extra_dir=None, before_apply=None):
             sql.splitlines() and sql.splitlines()[0].strip() == "-- WIFIYAR:REQUIRES_FOREIGN_KEYS_OFF"
         )
         fk_before = int(conn.execute("PRAGMA foreign_keys").fetchone()[0]) if fk_off else None
+        # Older installations may already contain unrelated orphaned rows (for example
+        # from imports performed with FK checks disabled). Reject only violations added
+        # by this migration, not pre-existing findings that the staff-table rebuild cannot fix.
+        fk_violations_before = (
+            {tuple(row) for row in conn.execute("PRAGMA foreign_key_check").fetchall()}
+            if fk_off else set()
+        )
         if fk_off:
             if conn.in_transaction:
                 raise RuntimeError(
@@ -132,11 +139,14 @@ def migrate(conn, extra_dir=None, before_apply=None):
                 (ver, base, chk, util.iso())
             )
             if fk_off:
-                violations = conn.execute("PRAGMA foreign_key_check").fetchall()
-                if violations:
-                    sample = [tuple(row) for row in violations[:5]]
+                violations = {
+                    tuple(row) for row in conn.execute("PRAGMA foreign_key_check").fetchall()
+                }
+                introduced = sorted(violations - fk_violations_before)
+                if introduced:
                     raise RuntimeError(
-                        f"Migration {base} would leave {len(violations)} foreign-key violation(s): {sample}"
+                        f"Migration {base} would introduce {len(introduced)} foreign-key violation(s): "
+                        f"{introduced[:5]}"
                     )
             conn.execute("COMMIT")
         except BaseException:
