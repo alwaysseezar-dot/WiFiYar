@@ -71,6 +71,7 @@ class TestReservationHotspotMigration0038(unittest.TestCase):
             (now,)
         )
 
+        db.MIGRATIONS_DIR = self.original_migrations_dir
         applied = db.migrate(self.conn)
         self.assertEqual(applied, ["0038_reservation_hotspot_isolation.sql"])
         self.assertEqual(db.schema_version(self.conn), 38)
