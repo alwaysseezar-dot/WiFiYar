@@ -1,16 +1,28 @@
 # Alpha 9 Consolidation Execution Log
 
-**Current checkpoint:** Browser-test synchronization remediation added on the integration branch. Focused and final CI validation are pending on the resulting commit. PR #41 remains the only final integration PR against protected `main`; no production migration, deployment or release is authorized by this change.
+**Current checkpoint:** PR #41 was squash-merged into protected main on 2026-12-28. Merge commit/current main SHA: 36feeeed9554fd267fd97c357f790cfddb25e92d. Pre-merge candidate code head: 6ecd284da4b7ca11c6ede59ea423ecd31f4f4a64. Both exact-head PR and push full gates passed before merge. Post-merge workflows are tracked in STATUS.md; no release, production migration or deployment has occurred.
 **Last updated:** 2026-12-28
 
-## Browser regression remediation — 2026-12-28
+## Merge and final acceptance checkpoint — 2026-12-28
+
+- PR [#41](https://github.com/alwaysseezar-dot/WiFiYar/pull/41) merged successfully by squash; GitHub merge commit 36feeeed9554fd267fd97c357f790cfddb25e92d. main is confirmed at that SHA and remains protected.
+- Candidate code head before merge: 6ecd284da4b7ca11c6ede59ea423ecd31f4f4a64; base SHA: f40dc4191c7dcb0350deb3a8f1112583f0cc23fc.
+- PR full gate [52352409916](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352409916) and push full gate [52352403730](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352403730) passed all four jobs; complete Python/Chromium discovery ran 1,174 tests with 2 skipped.
+- Focused public-site, reservation identity isolation, self-test/recovery, branch guard and simulated-hardware workflows passed on the same candidate SHA.
+- R-04 browser test synchronization fix is accepted: the test explicitly restores its intended booking day after reload and waits for the expected slot; wallet/account-switch/no-double-debit assertions remain unchanged.
+- Supplemental 70-client shared-NAT benchmark did not pass the strict p95 target: attempt 1 = 2.81s; targeted retry = 2.01s; threshold is <2.00s. Both attempts recorded zero 5xx/network errors and zero 429s. Record the measured failure accurately.
+- Post-merge validation on main SHA 36feeeed9554fd267fd97c357f790cfddb25e92d: branch guard [52356395663](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395663) passed; main full gate [52356395684](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395684), Alpha 8 operational [52356395713](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395713), simulated hardware [52356395665](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395665) and self-test/recovery [52356395648](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395648) were still in progress at this snapshot. Update these only when terminal results are confirmed.
+- No tag, GitHub Release, production migration, VPS deployment or go-live was created. Beta physical and production gates remain separate.
+
+
+## Browser regression remediation — 2026-12-28 (validated and merged)
 
 - Failing test: `tests.test_site_browser.TestSiteInBrowser.test_late_wallet_payment_response_after_account_switch_is_not_shown`.
 - Observed failure: Playwright could not find `.slot[data-code="s4"][title^="14:00 ·"]` immediately after reload.
 - Cause identified in test flow: `open(self.tomorrow())` selected tomorrow before login, but `page.reload()` reinitializes the public calendar to its default date. The test waited for account restoration, not for the intended date/slot.
 - Change: after reload, explicitly wait for and select `self.tomorrow()`, then wait for the `s4` 14:00 slot within that date's grid before continuing.
 - Wallet debit, account-switch, held-response, no-cross-account-display and no-double-debit assertions remain unchanged.
-- Validation state at this checkpoint: **pending**. Do not mark R-04 or the final PR gate passed until the targeted browser regression and final PR-triggered full gate pass on the exact new head.
+- Validation: **PASS** on code head 6ecd284da4b7ca11c6ede59ea423ecd31f4f4a64; focused site workflow and final PR/push full gates passed. The PR #41 squash merge is recorded in the latest checkpoint above.
 
 ## Latest integrated stack and final-gate checkpoint — 2026-12-28
 

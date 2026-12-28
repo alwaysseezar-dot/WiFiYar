@@ -4,14 +4,17 @@ WiFiYar is a Python/Flask application for managing MikroTik hotspot access, cust
 
 ## Version and project status
 
-- **Application version identifier:** `alpha-7.2.0` remains unchanged; no version tag or GitHub Release is implied by the Alpha 9 integration.
-- **Protected baseline:** `main` remains at `f40dc4191c7dcb0350deb3a8f1112583f0cc23fc` until PR [#41](https://github.com/alwaysseezar-dot/WiFiYar/pull/41) is accepted and merged.
-- **Alpha 9 integration:** PR #41 consolidates accessibility/RBAC/security, Cafe Pi terms and payment-readiness links, reservation-scoped hotspot identity, fixed-ZIP remediation, the owner findings, migrations 0038/0039 and secure RouterOS CHR API-SSL acceptance. The source branches remain preserved.
-- **Current browser-gate remediation:** the wallet/account-switch browser regression now explicitly reselects its intended booking date after reload and waits for the matching calendar slot before proceeding. The assertions remain unchanged. Focused and final CI validation on the resulting commit are pending; see `STATUS.md`, `docs/OPEN_ISSUES_REGISTER.md` and the [Alpha 9 execution log](docs/ALPHA9_CONSOLIDATION_EXECUTION_LOG_2026-12-28.md).
+- **Application version identifier:** alpha-7.2.0 remains unchanged; the Alpha 9 merge did not create a version tag or GitHub Release.
+- **Protected canonical main:** PR [#41](https://github.com/alwaysseezar-dot/WiFiYar/pull/41) was squash-merged on 2026-12-28. Current main head: 36feeeed9554fd267fd97c357f790cfddb25e92d.
+- **Merged Alpha 9 scope:** accessibility/RBAC/security, Cafe Pi terms and payment-readiness links, reservation-specific hotspot identity, fixed-ZIP remediation, owner findings R-02/R-03/R-05/R-08/R-09/R-10/R-12, migrations 0038/0039 and secure RouterOS CHR API-SSL with SHA-256 certificate pinning. Original source branches remain preserved.
+- **Browser regression:** the wallet/account-switch browser regression now reselects its intended booking date after reload and waits for the matching calendar slot. Its wallet, account-isolation and no-double-debit assertions were unchanged.
+- **Exact pre-merge candidate CI:** on code head 6ecd284da4b7ca11c6ede59ea423ecd31f4f4a64, the PR full gate and push full gate both passed all four jobs. The complete Python/Chromium suite ran 1,174 tests with 2 skipped. See [PR run 52352409916](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352409916) and [push run 52352403730](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352403730).
+- **Post-merge verification:** branch guard passed on merge commit 36feeeed ([run 52356395663](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395663)). The full post-merge gate and Alpha 8/simulation/recovery workflows were still running when this status snapshot was prepared; see STATUS.md for current run links.
+- **Shared-NAT benchmark qualification:** on candidate SHA 6ecd284d, 70 virtual clients produced zero 5xx/network errors and zero 429s, but aggregate p95 was 2.81s on attempt 1 and 2.01s on the targeted retry, against a strict target of less than 2.00s. This supplementary benchmark did not pass. [Run 52352409982](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352409982).
 - **Acceptance boundary:** CI and CHR/QEMU provide software and virtual RouterOS control-plane evidence only. Physical hAP ax³/Wi-Fi, real phone captive portal, VPS, live payment, printer, independent offsite restore and production data migration remain separate Beta/rollout gates.
 - **Release status:** no Git tag, GitHub Release, production deployment, live migration or go-live is created by this integration.
 
-Merging code into `main` does not itself create a version tag, GitHub Release, production deployment, or claim of production readiness. See the branch-specific status and acceptance documents for the exact software, virtual-hardware, and physical-hardware evidence.
+Merging code into main does not itself create a version tag, GitHub Release, production deployment, or claim of production readiness. See the branch-specific status and acceptance documents for the exact software, virtual-hardware, and physical-hardware evidence.
 
 ## Documentation and development
 

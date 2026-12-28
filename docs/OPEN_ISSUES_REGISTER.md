@@ -4,26 +4,36 @@
 
 **Last reviewed:** 2026-12-28  
 **Review source:** `REVIEW_2026-12-27_alpha-7.2.0_Claude(1).md` (owner-provided attachment)  
-**Review baseline:** `main` at `f40dc4191c7dcb0350deb3a8f1112583f0cc23fc`  
-**Baseline verification:** GitHub's latest-commit listing still reports this exact SHA as the latest `main` commit. The review therefore describes the current `main` baseline at the time this register was created.
+**Review baseline:** main at f40dc4191c7dcb0350deb3a8f1112583f0cc23fc (historical review baseline; Alpha 9 merged to main at 36feeeed9554fd267fd97c357f790cfddb25e92d)  
+**Baseline verification:** this was the latest main SHA when the owner review was performed. It is now a historical review baseline; current main includes the Alpha 9 squash merge.
 
 ## Status at a glance
 
+## Alpha 9 merged-to-main checkpoint — 2026-12-28
+
+- PR [#41](https://github.com/alwaysseezar-dot/WiFiYar/pull/41) was squash-merged into protected main; merge/current main SHA: 36feeeed9554fd267fd97c357f790cfddb25e92d.
+- On pre-merge code head 6ecd284da4b7ca11c6ede59ea423ecd31f4f4a64, PR and push full gates both passed all four jobs, including 1,174 Python/Chromium tests (2 skipped): [PR run 52352409916](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352409916), [push run 52352403730](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352403730).
+- Browser synchronization finding R-04 is resolved in merged code and has focused plus full-suite evidence.
+- The supplemental 70-client shared-NAT benchmark did not meet aggregate p95 <2.00s: 2.81s on attempt 1 and 2.01s on targeted retry; 5xx/network errors and 429s were zero in both attempts. Keep this performance-threshold follow-up visible; do not misclassify it as a code-suite failure or a benchmark pass.
+- Post-merge full/operational/simulation/recovery workflows on main SHA 36feeeed are tracked in STATUS.md; their in-progress states must not be presented as passes.
+
+
+
 | ID | Report severity | Current register status | Summary |
 |---|---|---|---|
-| R-01 | High | **Resolved in integration code** | Customer/reservation throttle keys now canonicalize equivalent username and phone spellings before counting failures. |
-| R-02 | High | **Integrated in PR #41 stack; focused acceptance PASS; pre-rollout audit pending** | Reservation contact phone is stored independently and used for follow-up, payment retry, reservation-code login, customer history and staff views; migration 0039 adds/backfills the field. |
-| R-03 | High | **Integrated in PR #41 stack; focused acceptance PASS** | Staff mid-seat walk-ins require numbered chairs, one per person; the whole-table resource remains separate and public `s7` is excluded from generic walk-in choices. |
-| R-04 | Medium | **Browser-test synchronization fix committed; validation pending** | The wallet/account-switch browser test now explicitly reselects its intended booking day after reload and waits for the matching `s4` 14:00 slot. Existing payment, account-isolation and no-double-debit assertions are unchanged. Keep open until the focused regression and final PR full gate pass on the exact remediation head. |
-| R-05 | Medium | **Integrated in PR #41 stack; focused acceptance PASS; legacy-data audit pending** | New customer usernames and new/reset passwords use ASCII Latin input; existing non-Latin usernames and Unicode password hashes remain usable for login. A count-only audit command is available. |
-| R-06 | Medium | **Resolved in integration code** | Empty optional contact settings preserve the static address, opening hours and visit fallback. |
-| R-07 | Medium | **Resolved in integration code** | Invalid minimum-notice and single-chair quotes return the documented `valid=false` response rather than an unhandled 500. |
-| R-08 | Medium | **Integrated in PR #41 stack; focused acceptance PASS; canonical-phone data audit pending** | Iranian domestic and international-prefix formats normalize to one mobile form. Customer creation checks are serialized; legacy collisions fail closed and can be counted without exposing phone values. |
-| R-09 | Medium | **Integrated in PR #41 stack; focused acceptance PASS** | Public `s7` is the canonical editable whole-table tariff for online bookings and cashier `mid-table` sessions; independent legacy mid-table pricing rules are retained but no longer applied. |
-| R-10 | Low | **Integrated in PR #41 stack; focused acceptance PASS** | Online food ordering is derived from café opening/closing times: opens 30 minutes earlier and closes 30 minutes earlier; derived values are read-only. |
-| R-11 | Low | **Resolved in integration code** | Floor orders and menu-item validation now use the validated seat-session branch. |
-| R-12 | Low | **Disposable migration and secure virtual RouterOS acceptance passed; production rollout pending** | Guest access remains reservation-scoped. Migrations 0038/0039 passed on disposable SQLite, and reservation principals passed against disposable RouterOS CHR 7.25.3 using API-SSL with a SHA-256 certificate pin. No production database or physical router was changed. |
-| R-13 | Low | **Resolved in current-facing documentation** | README and STATUS now distinguish the current `main` baseline from dated historical snapshots and the unmerged integration branch. |
+| R-01 | High | **Resolved and merged to main in PR #41** | Customer/reservation throttle keys now canonicalize equivalent username and phone spellings before counting failures. |
+| R-02 | High | **Merged to main; focused acceptance PASS; pre-rollout data audit pending** | Reservation contact phone is stored independently and used for follow-up, payment retry, reservation-code login, customer history and staff views; migration 0039 adds/backfills the field. |
+| R-03 | High | **Merged to main; focused acceptance PASS** | Staff mid-seat walk-ins require numbered chairs, one per person; the whole-table resource remains separate and public `s7` is excluded from generic walk-in choices. |
+| R-04 | Medium | **Resolved and merged to main; final PR full gate PASS** | The wallet/account-switch browser test reselects its intended booking day after reload and waits for the matching `s4` 14:00 slot. Focused public-site checks and the exact-head PR full gate passed; wallet, account-isolation and no-double-debit assertions remain unchanged. |
+| R-05 | Medium | **Merged to main; focused acceptance PASS; legacy-data audit pending** | New customer usernames and new/reset passwords use ASCII Latin input; existing non-Latin usernames and Unicode password hashes remain usable for login. A count-only audit command is available. |
+| R-06 | Medium | **Resolved and merged to main in PR #41** | Empty optional contact settings preserve the static address, opening hours and visit fallback. |
+| R-07 | Medium | **Resolved and merged to main in PR #41** | Invalid minimum-notice and single-chair quotes return the documented `valid=false` response rather than an unhandled 500. |
+| R-08 | Medium | **Merged to main; focused acceptance PASS; canonical-phone data audit pending** | Iranian domestic and international-prefix formats normalize to one mobile form. Customer creation checks are serialized; legacy collisions fail closed and can be counted without exposing phone values. |
+| R-09 | Medium | **Merged to main; focused acceptance PASS** | Public `s7` is the canonical editable whole-table tariff for online bookings and cashier `mid-table` sessions; independent legacy mid-table pricing rules are retained but no longer applied. |
+| R-10 | Low | **Merged to main; focused acceptance PASS** | Online food ordering is derived from café opening/closing times: opens 30 minutes earlier and closes 30 minutes earlier; derived values are read-only. |
+| R-11 | Low | **Resolved and merged to main in PR #41** | Floor orders and menu-item validation now use the validated seat-session branch. |
+| R-12 | Low | **Merged to main; disposable migration and secure virtual RouterOS acceptance passed; production rollout pending** | Guest access remains reservation-scoped. Migrations 0038/0039 passed on disposable SQLite, and reservation principals passed against disposable RouterOS CHR 7.25.3 using API-SSL with a SHA-256 certificate pin. No production database or physical router was changed. |
+| R-13 | Low | **Current-facing documentation correction merged to main; post-merge docs synchronized by follow-up PR** | README and STATUS now distinguish the current `main` baseline from dated historical snapshots and the unmerged integration branch. |
 
 ## Browser regression follow-up — 2026-12-28
 
