@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 from tests.support.web import WebEnv
 from tests.support.fake_telegram import FakeTelegram
 from wifiyar import util, cli, settings, security
-from wifiyar.services import pricing, reservations as resv
+from wifiyar.services import pricing, reservations as resv, seats as seat_svc
 
 ORIGIN = "https://cafepi.example"
 class Base(unittest.TestCase):
@@ -278,7 +278,13 @@ class TestMiddleTableChairReservations(Base):
         q = self.quote("s7", self.at(18), 3, people=2, seats=[1, 2])      # two chairs at the chair rate
         self.assertEqual((q["amount"], q["needs_approval"], q["seat_numbers"]), (2 * 3 * 60000, True, [1, 2]))
         every = self.quote("s7", self.at(18), 3, people=13, seats=range(1, 14))
-        self.assertEqual(every["amount"], 3 * 2200000, "all 13 chairs cost the table")
+        table = self.e.conn.execute("SELECT * FROM resources WHERE code='mid-table'").fetchone()
+        cashier_start = resv.parse_start(self.e.cfg, self.at(18))
+        cashier_amount, _ = seat_svc._price(self.e.conn, self.e.cfg, table, cashier_start, 180, 13)
+        self.assertEqual(
+            every["amount"], cashier_amount,
+            "the online whole-table quote must use the exact same tariff calculation as the cashier"
+        )
         self.assertTrue(q["available"])
         self.assertFalse(self.quote("s7", self.at(18), 3, people=2, seats=[1])["valid"])
 
