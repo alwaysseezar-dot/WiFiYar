@@ -2,10 +2,16 @@
 
 ## [Unreleased]
 
+### Alpha 9 finding disposition and documentation synchronization — 2026-12-28
+- Reconcile `docs/OPEN_ISSUES_REGISTER.md` against the integrated implementation: R-01, R-04's original stale expectations/coverage gap, R-06, R-07 and R-11 are resolved in software; R-12's reservation-scoped isolation is implemented in integration code but its live migration/RouterOS rollout remains pending.
+- Record R-03 as partial because the public table/spot picker exists but the staff present-guests path still does not wire numbered chair selection into the seat-start service. Keep R-02, R-05, R-08, R-09 and R-10 open. Correct README/STATUS to distinguish current `main` base `f40dc419...` from dated historical SHA snapshots, resolving R-13's current-facing documentation conflict.
+- Evidence was checked on integration code head `6a0bdb5282fcba14220d544c312a059c9774e62c`. PR-triggered full gate [52182685049](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685049) passed all four jobs; Alpha 8/archive scan [52182685024](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685024), reservation isolation [52182685047](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685047), and public terms/Chromium [52182685133](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685133) also passed. A separate push-triggered full gate on the same SHA failed one additional browser regression; the exact test and failure are retained in `STATUS.md` and the open-issues register.
+- This update changes documentation only. No application version bump, product code, live migration, merge to `main`, release or deployment is included.
+
 ### Historical archive scanner test-fixture handling — 2026-12-28
 - Treat URL credentials targeting reserved example/testing host suffixes as non-live fixtures; continue flagging credential-bearing URLs for non-reserved hosts.
-- Add focused regression cases for the reserved `.example` test host and a non-reserved synthetic host. Historical audit remains redacted; known development-key filenames and credential-assignment review candidates remain reported.
-- Alpha 8's 130 focused tests passed on integration head `4b7706492c7d513fd93ca1518036fecb36aec09c`; the strict history scan failed on the reserved-host URL fixture. The scanner fix is committed for focused re-verification; it is not yet recorded as passing.
+- Add focused regression cases for the reserved `.example` test host and a non-reserved synthetic host. Historical audit output remains redacted; known development-key filenames and credential-assignment review candidates remain separately reported.
+- The initial strict scan on `4b7706492c7d513fd93ca1518036fecb36aec09c` failed on the deliberately credential-bearing reserved-host test fixture after 130 focused tests passed. The scanner correction and regressions then passed in the Alpha 8 operational workflow on integration head `6a0bdb5282fcba14220d544c312a059c9774e62c`, run [52182685024](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685024).
 
 ### Alpha 9 integration consolidation — 2026-12-28
 - Consolidate the accessibility/RBAC/security work (#36), Cafe Pi terms and payment links (#38), reservation-specific hotspot identity (#37), fixed-ZIP remediation (#40), and owner open-issues register (#39) on `integration/alpha9-consolidation-2026-12-28`.
@@ -16,14 +22,16 @@
 ### Main PR full-gate correction — 2026-12-28
 - Correct unittest discovery to `python -m unittest discover -v -s tests -t . -p "test_*.py"`, ensuring tests with relative imports load through the `tests` package.
 - Split static/style checks, the complete Python/Chromium suite, `pip-audit`, and Bandit into independent jobs so a test failure cannot suppress security checks.
-- Trigger the workflow on every PR to `main`, every push to `main` and the integration branch, plus manual dispatch; no path filters are used. Exact integration-head run result is pending.
+- Trigger the workflow on every PR to `main`, every push to `main` and the integration branch, plus manual dispatch; no path filters are used.
+- On exact integration code head `6a0bdb5282fcba14220d544c312a059c9774e62c`, PR-triggered run [52182685049](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685049) passed all four full-gate jobs, including complete Python/Chromium discovery.
+- The separate push-triggered run [52182677524](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182677524) on the same SHA failed the full browser suite after 1,161 tests on `test_late_wallet_payment_response_after_account_switch_is_not_shown` (missing `s4` 14:00 slot). Its style/compile, dependency and Bandit jobs passed. This independent browser failure remains a follow-up; do not report the combined CI state as uniformly green.
 
 ### Reservation hotspot identity isolation — integrated into Alpha 9 work branch 2026-12-28
 - Integrate PR #37's reservation-scoped RouterOS principal, migration 0038, reservation-only credit grant selection, session/usage attribution, reconciliation and device-limit behavior into `integration/alpha9-consolidation-2026-12-28`.
 - Preserve the original PR #37 source branch and its exact head `cbaa68dda9caa8786ddec7f896f38761f69ed0e9`; shared-file conflicts were resolved in the integration tree without overwriting the accessibility/site work from PRs #36 and #38.
 - Retain the existing Alpha 9 simulated-hardware workflow's additional PR #36 regression while keeping PR #37's guest-internet and reservation-internet regression coverage.
-- The five existing focused workflows passed on PR #37's exact source head; combined integration validation remains pending. Migration 0038 has not been applied to a live database or production router.
-- This is integration-branch work only; no merge to `main`, release or deployment is implied.
+- The reservation identity and grant-isolation workflow passed on the exact integration code head `6a0bdb5282fcba14220d544c312a059c9774e62c` in run [52182685047](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685047). Alpha 8 focused regressions including the corrected historical archive scan also passed in [52182685024](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685024).
+- Migration 0038 has not been applied to a live database or production router. This is integration-branch work only; no merge to `main`, release or deployment is implied.
 
 ### Login throttling canonicalization
 - Customer and reservation login throttle keys now use the same NFKC/casefold username normalization and Iranian phone normalization as account lookup, preventing equivalent Unicode or phone spellings from splitting the pair-scoped failed-login budget.
