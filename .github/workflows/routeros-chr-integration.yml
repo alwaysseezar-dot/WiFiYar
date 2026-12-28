@@ -7,6 +7,7 @@ on:
       - alpha_8_consolidated_integration_2026-12-27
       - integration/alpha9-consolidation-2026-12-28
       - alpha_9_r12_github_acceptance_2026_12_28
+      - alpha_9_chr_tls_hardening_2026_12_28
     paths:
       - ".github/workflows/routeros-chr-integration.yml"
       - "wifiyar/routeros/**"
@@ -32,7 +33,7 @@ env:
 jobs:
   r12-migration-acceptance:
     name: R-12 and R-02 migrations 0038/0039 / disposable SQLite
-    if: github.ref == 'refs/heads/integration/alpha9-consolidation-2026-12-28' || github.ref == 'refs/heads/alpha_9_r12_github_acceptance_2026_12_28'
+    if: github.ref == 'refs/heads/integration/alpha9-consolidation-2026-12-28' || github.ref == 'refs/heads/alpha_9_r12_github_acceptance_2026_12_28' || github.ref == 'refs/heads/alpha_9_chr_tls_hardening_2026_12_28'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -64,7 +65,7 @@ jobs:
   # branch. Keep unsupported branch runs explicitly green and never boot CHR outside an approved target.
   skip-non-target-branch:
     name: Skip CHR integration outside approved branches
-    if: github.ref != 'refs/heads/alpha_7_2_fail_safe' && github.ref != 'refs/heads/alpha_8_consolidated_integration_2026-12-27' && github.ref != 'refs/heads/integration/alpha9-consolidation-2026-12-28' && github.ref != 'refs/heads/alpha_9_r12_github_acceptance_2026_12_28'
+    if: github.ref != 'refs/heads/alpha_7_2_fail_safe' && github.ref != 'refs/heads/alpha_8_consolidated_integration_2026-12-27' && github.ref != 'refs/heads/integration/alpha9-consolidation-2026-12-28' && github.ref != 'refs/heads/alpha_9_r12_github_acceptance_2026_12_28' && github.ref != 'refs/heads/alpha_9_chr_tls_hardening_2026_12_28'
     runs-on: ubuntu-24.04
     steps:
       - name: Explain the scope
@@ -72,7 +73,7 @@ jobs:
 
   chr-integration:
     name: RouterOS CHR / QEMU TCG / API integration
-    if: github.ref == 'refs/heads/alpha_7_2_fail_safe' || github.ref == 'refs/heads/alpha_8_consolidated_integration_2026-12-27' || github.ref == 'refs/heads/integration/alpha9-consolidation-2026-12-28' || github.ref == 'refs/heads/alpha_9_r12_github_acceptance_2026_12_28'
+    if: github.ref == 'refs/heads/alpha_7_2_fail_safe' || github.ref == 'refs/heads/alpha_8_consolidated_integration_2026-12-27' || github.ref == 'refs/heads/integration/alpha9-consolidation-2026-12-28' || github.ref == 'refs/heads/alpha_9_r12_github_acceptance_2026_12_28' || github.ref == 'refs/heads/alpha_9_chr_tls_hardening_2026_12_28'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
