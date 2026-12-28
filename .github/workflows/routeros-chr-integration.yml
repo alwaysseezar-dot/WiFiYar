@@ -147,9 +147,11 @@ jobs:
           quickchr exec wifiyar-ci --via=console -- \
             "/certificate/add name=wifiyar-ci-ca common-name=wifiyar-ci-ca key-size=2048 days-valid=1 key-usage=key-cert-sign,crl-sign"
 
+          echo "Starting temporary CHR CA signing in RouterOS background..."
           quickchr exec wifiyar-ci --via=console -- \
-            "/certificate/sign wifiyar-ci-ca"
+            ":execute {/certificate/sign wifiyar-ci-ca}"
 
+          echo "Waiting for the signed CHR CA fingerprint..."
           CA_FINGERPRINT=""
           for attempt in $(seq 1 30); do
             CA_FINGERPRINT="$(
@@ -168,8 +170,25 @@ jobs:
           quickchr exec wifiyar-ci --via=console -- \
             "/certificate/add name=wifiyar-ci-api common-name=127.0.0.1 subject-alt-name=IP:127.0.0.1 key-size=2048 days-valid=1 key-usage=tls-server"
 
+          echo "Starting API-SSL leaf certificate signing in RouterOS background..."
           quickchr exec wifiyar-ci --via=console -- \
-            "/certificate/sign wifiyar-ci-api ca=wifiyar-ci-ca name=wifiyar-ci-api"
+            ":execute {/certificate/sign wifiyar-ci-api ca=wifiyar-ci-ca name=wifiyar-ci-api}"
+
+          echo "Waiting for the signed API-SSL leaf certificate..."
+          LEAF_FINGERPRINT=""
+          for attempt in $(seq 1 30); do
+            LEAF_FINGERPRINT="$(
+              quickchr exec wifiyar-ci --via=console -- \
+                ":put [/certificate/get [/certificate/find name=wifiyar-ci-api] fingerprint]" \
+                2>/dev/null | tr -d '[:space:]' || true
+            )"
+            if [[ "$LEAF_FINGERPRINT" =~ ^[0-9A-Fa-f]{64}$ ]]; then break; fi
+            sleep 2
+          done
+          [[ "$LEAF_FINGERPRINT" =~ ^[0-9A-Fa-f]{64}$ ]] || {
+            echo "RouterOS did not finish issuing the API-SSL leaf certificate." >&2
+            exit 1
+          }
 
           quickchr exec wifiyar-ci --via=console -- \
             "/ip/service/set [find name=api] disabled=yes"
