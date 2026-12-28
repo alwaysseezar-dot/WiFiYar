@@ -45,6 +45,7 @@ class TestFloor(unittest.TestCase):
         c.staff_login("cash")
         page = c.get("/admin/seats").get_data(as_text=True)
         self.assertIn('id="seat-chair-picker"', page)
+        self.assertNotIn('data-code="s7"', page, "the public whole-table resource is not a generic walk-in option")
         resource_id = self.e.conn.execute(
             "SELECT id FROM resources WHERE code='mid-seat'"
         ).fetchone()["id"]
