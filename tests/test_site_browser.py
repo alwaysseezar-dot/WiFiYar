@@ -389,6 +389,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
 
     def test_register_login_my_reservations_and_cancel(self):
         d = self.tomorrow()
+        booking_phone = "09125550124"
         self.e.conn.execute("DELETE FROM accounts WHERE phone='09125550123'")
         self.e.conn.execute(
             "INSERT OR REPLACE INTO settings(key,value,updated_at) VALUES('prepay_mode','0','t')"
@@ -406,15 +407,27 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p.click("#sumGo")
         self.assertEqual(p.input_value("#customer"), "مریم")
         self.assertEqual(p.input_value("#phone"), "09125550123")
+        # A booking can use a separate contact number without mutating the account profile.
+        p.fill("#phone", booking_phone)
         self.assertEqual(p.inner_text("#submitBtn"), "ثبت رزرو")
         p.wait_for_function("document.getElementById('total').textContent.includes('٬')")
         p.click("#submitBtn")
         p.wait_for_function("document.getElementById('toast').textContent.includes('rsv_')")
         r = self.row()
         self.assertEqual((r["status"], r["source"], r["awaiting_payment"]), ("pending", "site", 0))
+        self.assertEqual(r["contact_phone"], booking_phone)
+        profile = self.e.conn.execute(
+            "SELECT phone FROM accounts WHERE id=?", (r["account_id"],)
+        ).fetchone()
+        self.assertEqual(profile["phone"], "09125550123")
         p.reload()
         p.wait_for_selector("#mine .badge")
         self.assertIn("حساب شما", p.inner_text("#mine"))
+        self.assertEqual(
+            p.locator("#mine button[data-cancel]").get_attribute("data-phone"),
+            booking_phone,
+            "customer booking history actions must use the reservation's saved contact phone"
+        )
         p.click("#mine [data-cancel]")
         p.wait_for_selector("#mine .badge.s-cancelled")
         self.assertEqual(self.row()["status"], "cancelled")
