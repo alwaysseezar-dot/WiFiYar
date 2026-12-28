@@ -9,25 +9,48 @@
 
 ## Status at a glance
 
-| ID | Report severity | Register status | Summary |
+| ID | Report severity | Current register status | Summary |
 |---|---|---|---|
-| R-01 | High | Open — reproduced in review | Login throttling can be bypassed with equivalent identifier spellings. |
-| R-02 | High | Open — owner policy decided; reservation-level phone persistence needed | Reservation phone must be saved without requiring phone confirmation. |
-| R-03 | High | Open — owner clarified existing spot-picker UX; flow verification needed | Mid-seat walk-in must reserve only the selected spot, not all 13 chairs. |
-| R-04 | Medium | Open — test/CI repair needed | Three stale test expectations and inadequate browser-suite CI coverage. |
-| R-05 | Medium | Open — owner policy decided; legacy-account audit needed | Credentials must use English/Latin characters; legacy non-Latin usernames need review before enforcement. |
-| R-06 | Medium | Open — reproduced in review | Empty contact settings erase static address and hours on the website. |
-| R-07 | Medium | Open — reproduced in review | Invalid public quote requests can raise an unhandled 500. |
-| R-08 | Medium | Open — Iran-only scope decided; canonicalization and duplicate audit needed | Equivalent spellings of the same Iranian mobile number must map to one identity. |
-| R-09 | Medium | Open — pricing policy decided; shared configuration needed | Pricing stays flexible, but the same service/period must cost the same online and at the cashier. |
-| R-10 | Low | Open — ordering-window policy decided; configuration alignment needed | Online ordering runs from 30 minutes before café opening until 30 minutes before café closing. |
-| R-11 | Low | Open — code-path finding from review | Global manager's floor order may be saved without the session's branch. |
-| R-12 | Low | Open — no-verification policy decided; reservation-scope verification needed | Guest reservations must not require phone ownership proof or expose unrelated account data. |
-| R-13 | Low | Open — documentation consistency | `STATUS.md` contains stale/conflicting statements about the current `main` SHA and historical CI evidence. |
+| R-01 | High | **Resolved in integration code** | Customer/reservation throttle keys now canonicalize equivalent username and phone spellings before counting failures. |
+| R-02 | High | **Open — implementation missing** | Signed-in reservation creation still needs to persist the phone entered on that reservation, independently of the optional account phone. |
+| R-03 | High | **Partially resolved — staff walk-in path remains open** | The public table/spot picker exists; the staff present-guests form still does not select and pass the numbered chair(s). |
+| R-04 | Medium | **Resolved for the reported stale expectations and missing coverage** | The reported browser/API expectations are corrected and the full Python/Chromium suite is now in the PR gate; a separate browser failure was observed in one push-triggered run and is recorded below. |
+| R-05 | Medium | **Open — credential policy not implemented** | Username/password input still needs the agreed English/Latin restriction and a safe audit/compatibility plan for legacy usernames. |
+| R-06 | Medium | **Resolved in integration code** | Empty optional contact settings preserve the static address, opening hours and visit fallback. |
+| R-07 | Medium | **Resolved in integration code** | Invalid minimum-notice and single-chair quotes return the documented `valid=false` response rather than an unhandled 500. |
+| R-08 | Medium | **Open — phone canonicalization not implemented** | Iranian domestic and `+98` representations are not yet unified; non-Iranian numbers and existing duplicates need handling. |
+| R-09 | Medium | **Open — parity not demonstrated** | Pricing remains configurable, but a single authoritative tariff mapping between equivalent online and cashier middle-table services is not yet demonstrated. |
+| R-10 | Low | **Open — ordering window not aligned** | Online food ordering still uses its own `food_open_time` / `food_close_time` values instead of the café-hours offset policy. |
+| R-11 | Low | **Resolved in integration code** | Floor orders and menu-item validation now use the validated seat-session branch. |
+| R-12 | Low | **Resolved in software; production rollout pending** | Guest access remains reservation-scoped and each reservation now has its own hotspot principal and credit/usage scope. Migration 0038 has not been applied to a live database or router. |
+| R-13 | Low | **Resolved in current-facing documentation** | README and STATUS now distinguish the current `main` baseline from dated historical snapshots and the unmerged integration branch. |
 
-**No R-01–R-13 implementation fix is recorded as completed in this register.** The owner decisions below settle policy for R-02, R-03, R-05, R-08, R-09, R-10 and R-12; implementation and focused verification remain separate. The active Alpha 9 PRs are separate workstreams and must not be assumed to resolve these findings. At creation time, PRs [#36](https://github.com/alwaysseezar-dot/WiFiYar/pull/36), [#37](https://github.com/alwaysseezar-dot/WiFiYar/pull/37), and [#38](https://github.com/alwaysseezar-dot/WiFiYar/pull/38) were open and unmerged. The reservation phone path and the two stale browser-test expectations were also checked on the heads of PRs #36 and #37 and were still present there. Other findings have not all been independently re-audited on every open PR head.
+The finding narratives below preserve the original review evidence and cause descriptions; the **Current register status** column and disposition record below are authoritative for today's state. The original owner decisions for R-02, R-03, R-05, R-08, R-09, R-10 and R-12 remain the policy baseline. Integration work is on [PR #41](https://github.com/alwaysseezar-dot/WiFiYar/pull/41), based on `main` at `f40dc4191c7dcb0350deb3a8f1112583f0cc23fc`; none of these integration fixes has been merged to `main` or deployed.
 
 ---
+
+## Verified disposition and evidence — 2026-12-28
+
+The implementation review below is against integration code head `6a0bdb5282fcba14220d544c312a059c9774e62c`, before this documentation-only follow-up. PR #41 is still a draft; these are code/integration findings, not claims of merge to `main`, production migration or deployment.
+
+| Finding | Verified implementation status | Focused evidence |
+|---|---|---|
+| R-01 | Customer and reservation login throttle identifiers now use NFKC/casefold username normalization and the existing phone normalization before constructing the pair-scoped throttle key. The NAT-safe policy is retained; no global hard lock was added. | [Run 52174839697](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174839697) passed the 12 login-throttling tests on `6bd97af65cebd926e542114e4361997f2926e8e8`; the same exact integration head also passed the full PR gate (see CI note below). |
+| R-04 | Both reported stale browser expectations and the wrong-type registration response assertion were corrected. The main PR full gate now runs complete unittest discovery, including Chromium, rather than only compiling the browser file. | [Run 52174839697](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174839697) passed the corrected focused browser/API tests. The complete Python/Chromium job passed in [PR run 52182685049](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685049) on exact head `6a0bdb5282fcba14220d544c312a059c9774e62c`. |
+| R-06 | Blank optional contact values no longer erase the static contact fallback; configured optional links update only their own elements. | [Run 52174209868](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174209868) passed the contact browser regression and mobile/desktop screenshots on `fd251ef1f86cf4b98ee525653b7ceee8deacdbc1`. |
+| R-07 | Minimum-notice and single-chair quote refusals are caught by the quote service and returned as `valid=false` with a reason. | The public-quote regressions are in `tests/test_input_hardening.py`; [run 52174839697](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174839697) passed the 17 input-hardening tests. |
+| R-11 | The floor order branch is taken from the validated seat session, and menu-item selection is checked against that same branch. | [Run 52174464470](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174464470) passed 21 floor tests on `fa9028706ff01fe1d96304e8deeb7e7cf83f765d`. |
+| R-12 | Reservation-code access stays tied to one booking; the added data-plane creates a random hotspot principal per reservation, separates reservation grants from account-wallet grants, and scopes counter/usage/reconciliation/device-limit handling to that reservation. | [Run 52175378348](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52175378348) passed the reservation-session scope regression. On the current integration head, [run 52182685047](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685047) passed the reservation identity/grant isolation workflow. Migration 0038 remains unapplied to live infrastructure. |
+
+### CI qualification
+
+On exact code head `6a0bdb5282fcba14220d544c312a059c9774e62c`, the PR-triggered [full-gate run 52182685049](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685049) passed all four jobs: complete Python/Chromium, style/compile/website JavaScript, dependency audit and Bandit. The Alpha 8 focused workflow including the strict historical ZIP scan passed in [run 52182685024](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685024); reservation isolation passed in run 52182685047; public terms/Chromium passed in run 52182685133.
+
+A separate push-triggered full-gate run, [52182677524](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182677524), tested the **same SHA** and failed only its complete Python/Chromium job after 1,161 tests. The error was `tests.test_site_browser.TestSiteInBrowser.test_late_wallet_payment_response_after_account_switch_is_not_shown`: the browser helper could not find the expected `s4` 14:00 slot. The push run's style/compile, dependency audit and Bandit jobs passed. This is a separate full-suite/browser reliability follow-up; it does not reinstate the original R-04 stale selectors/assertions, which were corrected. Do not describe the overall CI result as uniformly green until this discrepancy is resolved.
+
+R-03 remains partial because the staff present-guests form at `/admin/seats` still submits a resource and people count without wiring its numbered chair selection into `seats.start(..., chairs=...)`. The customer-facing table/spot popup is present, but that does not prove the implicated staff walk-in route is fixed.
+
+R-02, R-05, R-08, R-09 and R-10 remain open as shown in the status table. No code change or focused acceptance evidence was found for those requirements on the reviewed integration head.
 
 ## Findings
 
@@ -221,7 +244,7 @@ This register is a tracking record of the supplied review, not a complete securi
 
 ## Owner decisions recorded (2026-12-28)
 
-The owner decisions for **R-02, R-03, R-05, R-08, R-09, R-10 and R-12** were recorded on 2026-12-28 in the relevant finding sections above. No further owner choice is currently needed for these items. They remain open until the required code, migration (where applicable), configuration and focused validation are complete.
+The owner decisions for **R-02, R-03, R-05, R-08, R-09, R-10 and R-12** were recorded on 2026-12-28. Their implementation status is now separated: R-12 is implemented in the integration code but awaits live migration/rollout; R-03 is only partially implemented; R-02, R-05, R-08, R-09 and R-10 remain open. R-01, R-04, R-06, R-07 and R-11 are resolved against the original review findings. R-13 is resolved in current-facing documentation; historical status snapshots remain dated and preserved.
 
 ## Resolution log
 
@@ -229,5 +252,12 @@ Add a dated entry below for every finding changed. Include the branch/PR, exact 
 
 | Date | Finding | Decision/change | Branch / PR / commit | Focused validation | State |
 |---|---|---|---|---|---|
-| 2026-12-28 | R-01–R-13 | Register created from the owner-provided review; no product fixes made. | `docs/open_issues_register_2026_12_28` / PR #39 | Documentation content review only; product tests not run. | Tracking file added; findings remain open. |
-| 2026-12-28 | R-02, R-03, R-05, R-08, R-09, R-10, R-12 | Owner policies recorded: no phone verification; reuse existing spot picker; English/Latin credentials; Iran-only numbers; flexible but equal pricing; online orders offset by 30 minutes; clerk checks guest reservations while guest access remains reservation-scoped. | `docs/open_issues_register_2026_12_28` / PR #39 / commit `5e8b1ce395c87dd42b4224ad426ce97cd3ce4319` | Documentation-only review; no product tests run and no product behavior changed. | Owner decisions recorded; implementation remains open. |
+| 2026-12-28 | R-01–R-13 | Original review register created; this row remains the historical record of its initial state. | `docs/open_issues_register_2026_12_28` / PR #39 | Documentation review only; product tests not run. | Historical creation record; superseded by the entries below. |
+| 2026-12-28 | R-02, R-03, R-05, R-08, R-09, R-10, R-12 | Owner policies recorded: no phone verification; reuse the current spot picker; English/Latin credentials; Iran-only numbers; flexible but equal pricing; online orders offset by 30 minutes; clerk checks guest reservations while access remains reservation-scoped. | PR #39 / commit `5e8b1ce395c87dd42b4224ad426ce97cd3ce4319` | Documentation-only review; no product tests run and no product behavior changed. | Policy decision record; implementation state is updated below. |
+| 2026-12-28 | R-01 | Canonical customer/reservation throttle identifiers implemented; pair-scoped hard limit and NAT-safe delay preserved. | PR #40 source line; integrated by PR #41 merge commit `b8700cc2b60ebf64b73e98365818973629eecd19` | 12 login-throttling tests passed in [52174839697](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174839697); full PR-gate suite also passed at integration head `6a0bdb5...`. | Resolved in integration code; not merged to `main`. |
+| 2026-12-28 | R-04 | Correct the two stale browser expectations and require the exact `422 invalid_input` contract; add full Python/Chromium PR gate. | PR #40 / integration branch / PR #41 | Corrected focused browser/API tests passed in [52174839697](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174839697); full PR-triggered gate passed in [52182685049](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685049). A separate push-triggered run on the same SHA exposed one different browser error; see CI qualification above. | Original R-04 findings resolved; separate full-suite browser follow-up remains. |
+| 2026-12-28 | R-06 | Preserve the static address/hours/visit fallback when optional contact settings are blank. | PR #40 / integration branch | Contact browser regression and mobile/desktop evidence passed in [52174209868](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174209868). | Resolved in integration code; not deployed. |
+| 2026-12-28 | R-07 | Catch minimum-notice and single-chair domain validation errors in the quote service and return `valid=false`. | PR #40 / integration branch | 17 input-hardening tests passed in [52174839697](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174839697). | Resolved in integration code; not deployed. |
+| 2026-12-28 | R-11 | Route floor orders and validate menu items using the validated seat-session branch. | PR #40 / integration branch | 21 floor tests passed in [52174464470](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174464470). | Resolved in integration code; not deployed. |
+| 2026-12-28 | R-12 | Add reservation-scoped hotspot principal, reservation-only grants, session/usage attribution and reconciliation/device-limit isolation. | PR #37 / integration merge commit `e3c8d51865107180d4d95d9617075a770d57cbd3` | Reservation scope regression passed in [52175378348](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52175378348); current-head reservation isolation passed in [52182685047](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685047). | Resolved in software; migration 0038 and RouterOS rollout remain pending. |
+| 2026-12-28 | R-13 | Clarify the current `main` baseline, identify PR #41 as an unmerged integration branch, and label earlier `main` SHAs as dated historical snapshots. | PR #41 documentation follow-up, starting from `6a0bdb5282fcba14220d544c312a059c9774e62c` | Markdown/link review only; no product tests run. | Resolved in current-facing documentation. |
