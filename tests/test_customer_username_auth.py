@@ -105,7 +105,10 @@ class CustomerUsernameAuth(unittest.TestCase):
             )
 
         second = self.e.customer("09129999999")
-        self.e.conn.execute("UPDATE accounts SET phone=? WHERE id=?", ("09121234567", second))
+        self.e.conn.execute(
+            "UPDATE accounts SET phone=?,username=? WHERE id=?",
+            ("09121234567", "other-existing-user", second)
+        )
         with self.assertRaises(accounts.AccountError):
             accounts.find_by_phone(self.e.conn, "09121234567", registered_only=True)
         self.assertEqual(
