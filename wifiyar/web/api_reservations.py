@@ -113,6 +113,14 @@ def public_reserve():
             (scope, key)
         ).fetchone()
 
+    if previous:
+        if not security.rate_limits(g.conn, [(f"gr:ip:{client_ip()}", 300, 3600)]):
+            return err(429, "rate_limited", "تعداد درخواست‌ها زیاد است؛ کمی بعد تلاش کنید.")
+    elif nat_limited("gr", (10, 3600)):
+        # Apply the per-IP flood ceiling even to invalid phone submissions.
+        # Invalid submissions do not consume per-phone/open-booking budgets.
+        return err(429, "rate_limited", "تعداد درخواست‌ها زیاد است؛ کمی بعد تلاش کنید.")
+
     phone = util.norm_phone(str(b.get("phone", "")))
     name = str(b.get("name", "")).strip()
     if not util.valid_phone(phone) or not name or len(name) > 100:
@@ -123,15 +131,11 @@ def public_reserve():
             return err(
                 409, "idempotency_conflict", "این کلید درخواست قبلاً برای شمارهٔ دیگری استفاده شده است."
             )
-        # A replay is not a new reservation: do not spend the per-device budget or
-        # apply the open/hourly booking caps again. Retain the generous IP flood guard.
-        if not security.rate_limits(g.conn, [(f"gr:ip:{client_ip()}", 300, 3600)]):
-            return err(429, "rate_limited", "تعداد درخواست‌ها زیاد است؛ کمی بعد تلاش کنید.")
+        # A replay is not a new reservation: do not spend the per-device budget
+        # or apply the open/hourly booking caps again.
         aid = previous["account_id"]
     else:
-        # A genuinely new request still pays the full per-device, per-phone and IP budgets.
-        if nat_limited("gr", (10, 3600)):
-            return err(429, "rate_limited", "تعداد درخواست‌ها زیاد است؛ کمی بعد تلاش کنید.")
+        # A genuinely new request also pays the per-device and per-phone budgets.
         cutoff = util.iso(util.now() - __import__("datetime").timedelta(hours=1))
         recent_rows = g.conn.execute(
             """SELECT r.contact_phone,a.phone FROM reservations r
@@ -198,7 +202,7 @@ def public_reservation_status(public_id):
     due = prepay.remaining_due(g.conn, wy().cfg, wy().gateway, r)
     return ok(
         {k: d[k] for k in ("public_id", "status", "resource", "starts_at", "ends_at", "people", "seat_numbers",
-                           "amount",
+                           "phone", "amount",
                            "paid_amount", "awaiting_payment", "pay_by", "unpaid_amount")}
         | {"status_label": ("منتظر پرداخت" if r["awaiting_payment"] and r["status"] == "pending"
                             else resv.LABEL[r["status"]]),
