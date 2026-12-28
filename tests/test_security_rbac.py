@@ -101,11 +101,16 @@ class RBAC(unittest.TestCase):
                     self.assertEqual(code, 403)
 
     def test_developer_is_not_forced_to_use_2fa_by_default(self):
-        self.e.app.extensions["wy"].cfg.REQUIRE_2FA_ROLES = ["owner", "manager"]
-        developer = self.clients["developer"]
-        self.assertEqual(developer.get("/admin/staff").status_code, 200)
-        self.assertEqual(developer.get("/api/v1/me").status_code, 200)
-        self.assertIn("توسعه‌دهنده", developer.get("/admin/staff").get_data(as_text=True))
+        cfg = self.e.app.extensions["wy"].cfg
+        original_required_roles = cfg.REQUIRE_2FA_ROLES
+        try:
+            cfg.REQUIRE_2FA_ROLES = ["owner", "manager"]
+            developer = self.clients["developer"]
+            self.assertEqual(developer.get("/admin/staff").status_code, 200)
+            self.assertEqual(developer.get("/api/v1/me").status_code, 200)
+            self.assertIn("توسعه‌دهنده", developer.get("/admin/staff").get_data(as_text=True))
+        finally:
+            cfg.REQUIRE_2FA_ROLES = original_required_roles
 
     def test_write_actions_by_role(self):
         pid = self.e.conn.execute("SELECT id FROM plans").fetchone()["id"]

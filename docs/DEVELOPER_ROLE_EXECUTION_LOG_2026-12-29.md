@@ -32,6 +32,8 @@ Add a distinct `developer` staff role with exactly the full current `owner` perm
 
 ## Validation ledger
 
+- On `bdcf522`, Alpha 8 focused regressions found test isolation: the new Developer no-forced-TOTP test changed shared `REQUIRE_2FA_ROLES` state and did not restore it, so a later manager permission test redirected to 2FA before reaching the permission guard. The test now restores the original setting in `finally`; no production auth behavior was changed.
+
 | Commit | Check | Result |
 |---|---|---|
 | `a3f214e` | Alpha 7.2 branch guard | Passed |
