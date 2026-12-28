@@ -2,6 +2,133 @@
 
 ## [Unreleased]
 
+### Browser regression synchronization fix — 2026-12-28
+
+- Updated `test_late_wallet_payment_response_after_account_switch_is_not_shown` to reselect the intended booking day after page reload and wait for the corresponding `s4` 14:00 slot before interacting.
+- Kept the wallet debit, account-switch, late-response and no-double-debit assertions unchanged. Focused and final CI validation for this remediation is pending on the resulting integration commit.
+
+### Alpha 9 final integration stack and exact-head gate — 2026-12-28
+
+- Integrated owner-finding fixes from PR #43 into PR #42 (merge commit 7b6551ee87231ee633737b2b51cbe5eaa9cd5ff7), secure CHR API-SSL hardening from PR #44 into PR #42 (merge commit bace9e80873bd22d1bf33e8ae98eac1600a38571), then PR #42 into the PR #41 integration branch (merge commit 1198bf4c524f723307bc1981207147ecb969b78b). Original source branches remain preserved.
+- PR #41 contains the complete stack at exact code head ff9b8248e5fa59ea3a6dfdf7332d5a2031600e09, based on unchanged main SHA f40dc4191c7dcb0350deb3a8f1112583f0cc23fc. PR #41 is still open and Draft; no merge to main, release or deployment is claimed.
+- Secure CHR acceptance passed on the hardening branch in [run 52340286070](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52340286070), then again on PR #42 head in [run 52340775852](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52340775852). The latter verified disposable SQLite migrations 0038/0039 and RouterOS CHR 7.25.3 API-SSL with SHA-256 certificate pinning.
+- On the exact PR #41 head, push full-gate [52342895806](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342895806) passed all four jobs, including 1,174 Python/Chromium tests with 2 skipped. The matching PR-triggered run [52342904506](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342904506) passed the security, style/compile/JavaScript and dependency-audit jobs but failed the complete browser suite with one error and 2 skipped.
+- The PR-only failure is tests.test_site_browser.TestSiteInBrowser.test_late_wallet_payment_response_after_account_switch_is_not_shown: after reload the test attempts to select the s4 14:00 slot before the calendar grid is ready. The same test passed in the push run on the identical SHA, so a browser synchronization race is suspected but not yet proven. Keep PR #41 unmerged until this discrepancy is resolved and the final PR gate is green.
+- On that same candidate SHA, focused public-site, reservation-identity, Alpha 8 operational, self-test/recovery, branch-guard and simulated-hardware workflows all passed (runs 52342904460, 52342904467, 52342904474, 52342904475, 52342904490 and 52342904578).
+- Production migrations, live customer-data audit, VPS deployment, physical hAP ax³, live payment and physical printer acceptance remain outside this source-integration milestone.
+### Alpha 9 owner-finding focused acceptance — 2026-12-28
+- **PASS:** PR #43 workflow [52331481211](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52331481211) tested the PR merge commit `d78809db6da3035d3a9ec26160b0ad1947296d45` (source head `8871ba24fe85e4196ec6e8568e780157737b2fe6`, base PR #42 head `051a0913b1f040eeef2c35ab6c14b3e9c8df0d2e)).
+- The focused workflow passed **48 tests in 54.667 seconds**, covering customer credentials and Iranian phone normalization, reservation contact/migration 0039, legacy migration 0038, reservation-code access, staff numbered-chair walk-ins, shared online/cashier whole-table pricing, food-order windows and relevant portal/site browser flows.
+- Compilation, deterministic formatting, project reflow/style checks, website JavaScript syntax, and mobile/desktop browser evidence upload also passed. Evidence artifact: [18064772822](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52331481211).
+- Scope is focused acceptance, not the complete repository suite or production acceptance. The live customer database audit, production migration 0039 and operational rollout have not been performed.
+
+### Alpha 9 owner findings implemented on candidate branch — 2026-12-28
+
+- **R-02:** add migration 0039 for reservation-owned contact phones, backfill existing reservations from account phone, and use the booking contact for follow-up, customer history, reservation-code login, payment retry and staff views.
+- **R-03:** require explicit numbered chairs for staff mid-seat walk-ins, keep whole-table walk-ins separate, and remove public s7 from the generic staff walk-in resource list.
+- **R-05:** require ASCII/Latin input for new customer usernames and new/reset passwords while preserving authentication for legacy non-Latin usernames and existing Unicode password hashes. Add a count-only credential audit CLI command.
+- **R-08:** canonicalize Iranian mobile formats and make customer creation duplicate checks atomic; ambiguous legacy collisions fail closed without account auto-merging.
+- **R-09:** use public s7 as the shared editable whole-table tariff for online reservations and cashier mid-table sessions; retain but stop applying legacy mid-table-specific price rules.
+- **R-10:** derive online food-ordering hours from café opening/closing with 30-minute offsets and show the derived values as read-only.
+- Add focused regression tests and a dedicated Alpha 9 owner-findings GitHub Actions workflow. The exact-head focused acceptance later passed as recorded above. PR #43 remains a candidate stacked on PR #42 pending ordered integration and the final full gate; no merge to main, live migration, deployment or release is claimed at this checkpoint.
+
+
+### R-12 disposable GitHub database and RouterOS acceptance — 2026-12-28
+- Add an isolated GitHub-hosted acceptance path for reservation HotSpot identity: a disposable SQLite database is built through schema 37 and migration 0038 is applied and checked without touching any external database.
+- Extend the opt-in RouterOS CHR workflow to the Alpha 9 integration/acceptance branches. On exact commit `b9efecf4858586b7eddaa8adec2063baf7f50203`, run [52243768304](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52243768304) passed both jobs: migration 0038 acceptance and MikroTik CHR 7.25.3 / QEMU TCG integration.
+- The CHR tests verified RouterOS API profile/user lifecycle, two distinct reservation principals and their independent time/data limits, account-wallet isolation, and independent revocation. The disposable VM was stopped and removed successfully.
+- This is Level 1 disposable-database and Level 2 virtual RouterOS evidence. It does not validate physical hAP ax³ Wi-Fi/radio, live VPS/network behavior, production database migration, payment integration, or production rollout. No production service or secret was accessed.
+
+
+### Alpha 9 finding disposition and documentation synchronization — 2026-12-28
+- Reconcile `docs/OPEN_ISSUES_REGISTER.md` against the integrated implementation: R-01, R-04's original stale expectations/coverage gap, R-06, R-07 and R-11 are resolved in software; R-12's reservation-scoped isolation is implemented in integration code but its live migration/RouterOS rollout remains pending.
+- Record R-03 as partial because the public table/spot picker exists but the staff present-guests path still does not wire numbered chair selection into the seat-start service. Keep R-02, R-05, R-08, R-09 and R-10 open. Correct README/STATUS to distinguish current `main` base `f40dc419...` from dated historical SHA snapshots, resolving R-13's current-facing documentation conflict.
+- Evidence was checked on integration code head `6a0bdb5282fcba14220d544c312a059c9774e62c`. PR-triggered full gate [52182685049](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685049) passed all four jobs; Alpha 8/archive scan [52182685024](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685024), reservation isolation [52182685047](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685047), and public terms/Chromium [52182685133](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685133) also passed. A separate push-triggered full gate on the same SHA failed one additional browser regression; the exact test and failure are retained in `STATUS.md` and the open-issues register.
+- This update changes documentation only. No application version bump, product code, live migration, merge to `main`, release or deployment is included.
+
+### Historical archive scanner test-fixture handling — 2026-12-28
+- Treat URL credentials targeting reserved example/testing host suffixes as non-live fixtures; continue flagging credential-bearing URLs for non-reserved hosts.
+- Add focused regression cases for the reserved `.example` test host and a non-reserved synthetic host. Historical audit output remains redacted; known development-key filenames and credential-assignment review candidates remain separately reported.
+- The initial strict scan on `4b7706492c7d513fd93ca1518036fecb36aec09c` failed on the deliberately credential-bearing reserved-host test fixture after 130 focused tests passed. The scanner correction and regressions then passed in the Alpha 8 operational workflow on integration head `6a0bdb5282fcba14220d544c312a059c9774e62c`, run [52182685024](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685024).
+
+### Alpha 9 integration consolidation — 2026-12-28
+- Consolidate the accessibility/RBAC/security work (#36), Cafe Pi terms and payment links (#38), reservation-specific hotspot identity (#37), fixed-ZIP remediation (#40), and owner open-issues register (#39) on `integration/alpha9-consolidation-2026-12-28`.
+- Resolve overlapping source changes by preserving both sides' behavior in a two-parent integration tree; keep all original source branches intact. The integration branch remains separate from protected `main`.
+- Merge commits: #36 `5bfcb6f8e116bf93a84f8c6c20c0dd98736d0916`; #38 `c8a8fcef6f5beb1db0ddd376fee8095ceb06003d`; #37 `e3c8d51865107180d4d95d9617075a770d57cbd3`; #40 `b8700cc2b60ebf64b73e98365818973629eecd19`; #39 `deedfd5526720aae4963aec560fc125b803349e8`.
+- Public terms and contact site coverage passed Chromium on exact integration commit `b8700cc2b60ebf64b73e98365818973629eecd19` in run [52181262362](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52181262362). The earlier mobile-overflow failure was fixed and retained as historical evidence.
+
+### Main PR full-gate correction — 2026-12-28
+- Correct unittest discovery to `python -m unittest discover -v -s tests -t . -p "test_*.py"`, ensuring tests with relative imports load through the `tests` package.
+- Split static/style checks, the complete Python/Chromium suite, `pip-audit`, and Bandit into independent jobs so a test failure cannot suppress security checks.
+- Trigger the workflow on every PR to `main`, every push to `main` and the integration branch, plus manual dispatch; no path filters are used.
+- On exact integration code head `6a0bdb5282fcba14220d544c312a059c9774e62c`, PR-triggered run [52182685049](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685049) passed all four full-gate jobs, including complete Python/Chromium discovery.
+- The separate push-triggered run [52182677524](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182677524) on the same SHA failed the full browser suite after 1,161 tests on `test_late_wallet_payment_response_after_account_switch_is_not_shown` (missing `s4` 14:00 slot). Its style/compile, dependency and Bandit jobs passed. This independent browser failure remains a follow-up; do not report the combined CI state as uniformly green.
+
+### Reservation hotspot identity isolation — integrated into Alpha 9 work branch 2026-12-28
+- Integrate PR #37's reservation-scoped RouterOS principal, migration 0038, reservation-only credit grant selection, session/usage attribution, reconciliation and device-limit behavior into `integration/alpha9-consolidation-2026-12-28`.
+- Preserve the original PR #37 source branch and its exact head `cbaa68dda9caa8786ddec7f896f38761f69ed0e9`; shared-file conflicts were resolved in the integration tree without overwriting the accessibility/site work from PRs #36 and #38.
+- Retain the existing Alpha 9 simulated-hardware workflow's additional PR #36 regression while keeping PR #37's guest-internet and reservation-internet regression coverage.
+- The reservation identity and grant-isolation workflow passed on the exact integration code head `6a0bdb5282fcba14220d544c312a059c9774e62c` in run [52182685047](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685047). Alpha 8 focused regressions including the corrected historical archive scan also passed in [52182685024](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52182685024).
+- Migration 0038 has not been applied to a live database or production router. This is integration-branch work only; no merge to `main`, release or deployment is implied.
+
+### Login throttling canonicalization
+- Customer and reservation login throttle keys now use the same NFKC/casefold username normalization and Iranian phone normalization as account lookup, preventing equivalent Unicode or phone spellings from splitting the pair-scoped failed-login budget.
+- Added focused regression tests for full-width username variants and alternate Iranian phone spellings. No global or shared-IP hard lock was introduced.
+
+### Contact information fallback (R-06) — 2026-12-28
+- Fixed the reservation site's footer so blank optional contact settings no longer erase the static café address, published hours or visit link.
+- Configured address, phone, Instagram and HTTPS map settings update only their own contact elements. Clearing values removes only those optional links and restores the static address fallback.
+- Added a browser regression covering blank, configured and cleared settings. Run [52174209868](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174209868) passed the new test, both corrected ZIP browser tests, and mobile/desktop visual-acceptance screenshots on exact commit `fd251ef1f86cf4b98ee525653b7ceee8deacdbc1`. The same run passed 12 login-throttling and 17 input-hardening tests. A small test-harness file/socket cleanup is being separately validated.
+
+### Browser test expectation cleanup (2026-12-28)
+- Kept the portal browser test aligned with the actual sign-in form's `username` field.
+- Reworked the site browser source check to allow exactly one legitimate sign-up label (`نام نمایشی`) while still scanning the remaining source for accidental demo text; it no longer strips that phrase globally before testing.
+- Added both specifically corrected Chromium browser tests to the fixed-ZIP focused Actions workflow. Run [52173910772](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52173910772) passed both browser tests on commit `9a888e03a3f4ac386b9002e1e736235e49335300`; it also passed the 12 login-throttling tests and 17 imported input-hardening tests. A non-fatal existing `ResourceWarning` for an unclosed socket remains visible in the log. This is focused validation, not a full-suite result.
+
+### Floor order branch routing (R-11) — 2026-12-28
+- Floor orders now derive their branch from the validated seat session, not the current staff member. A global manager's order is therefore routed to the kitchen for the floor's branch.
+- Menu item validation uses that same session branch; a manager cannot add an item belonging to a different branch to the session's order.
+- Added a regression for the global-manager case. Focused run [52174464470](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174464470) passed on commit `fa9028706ff01fe1d96304e8deeb7e7cf83f765d`, including 21 floor tests and 7 project style tests; 12 login, 17 input-hardening and 4 browser tests also passed.
+
+### R-04 contract assertion and browser harness cleanup — 2026-12-28
+- Strengthened the third stale registration test so a wrong-typed public-registration payload must return exactly `422 invalid_input`; the previous conditional assertion could silently pass on any other status.
+- Browser test teardown now closes its underlying HTTP server sockets, and static source files are read with context managers to avoid ResourceWarnings.
+- Validation passed: run [52174839697](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174839697) on exact commit `6bd97af65cebd926e542114e4361997f2926e8e8` passed 12 login, 17 input-hardening, 17 legacy contract, 21 floor and 7 style tests plus 4 Chromium browser tests. No ResourceWarnings were present after cleanup. Screenshot artifact [18002775195](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52174839697/artifacts/18002775195) uploaded successfully.
+
+### Main PR CI gate
+- Added `.github/workflows/main-pr-full-gate.yml`, triggered for every pull request targeting `main` and every push to `main`, with no branch-level or path-level skip filters.
+- It runs Python 3.12 compilation, Node syntax checks, complete unittest discovery with pinned Chromium, `pip-audit` for the lock file and Bandit at the repository's existing `-ll` threshold.
+- It keeps Android CI and optional CHR/virtual-hardware acceptance separate. It has not yet been exercised by a PR to `main`; no branch-protection required-check setting was changed.
+
+### R-12 reservation session isolation regression
+- Added `test_guest_phone_matching_an_account_stays_reservation_scoped` to verify that an unverified external booking may associate to an existing account but the issued reservation session can only view that booking; customer wallet/reservation APIs return `403 reservation_scope`. Run [52175378348](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52175378348) passed on exact commit `9d98c435745b07afe7a883925571053d575cdeda`; the reservation-internet suite passed 12 tests, including the new isolation regression.
+
+### Input hardening (2026-12-27)
+- `GET /public/quote` and `/price-preview`: the minimum-notice and single-chair refusals now answer 200 with `valid=false` and a reason (were 500).
+- `POST /customer/logout` with a cookie session now ends that session and removes the cookie.
+- Unparsable `Origin`/`Referer` are refused (403); unparsable hotspot `link-login-only`/`link-orig` are ignored.
+- JSON API: an object or list in a text field is `422 invalid_input`; null/unknown values in required sale, staff, router, discount and plan fields are 422 instead of 500.
+- API keys: name, scopes, `per_minute` (>= 1) and `expires_at` (ISO 8601 with a zone, stored as UTC) are validated; an old key with an unreadable expiry is refused (401). **Stricter than before.**
+- Settings: wrong types are refused instead of converted (objects, null, fractions, unknown switch words). **Stricter than before.**
+- Public registration: every non-text field, including a numeric phone, is `invalid_input`.
+- Staff forms: unreadable plan / menu-id values show a message; an unreadable tab quantity records nothing (before, that line was silently dropped).
+- Superscript digits no longer pass as ids (`isdecimal`).
+- Tests: `tests/test_input_hardening.py`. Application version unchanged.
+- Two outdated browser tests updated: the portal sign-in field is `username`; the sign-up label «نام نمایشی» is not leftover demo text.
+
+### Alpha 9 follow-up hardening — work in progress 2026-12-27
+- Add skip links, main landmarks, labelled forms, polite/assertive live regions, accessible dialog titles, focus trapping/restoration, Jalali date grouping and responsive keyboard regressions for the reservation site, customer portal and staff login.
+- Add a WCAG AA contrast guard for the public site's primary text tokens and improve the error token used on the dark site surface.
+- Lock the current full staff role permission matrix with independent regression tests; no role grant is changed pending owner decisions on cashier financial actions and support account/session powers.
+- Reject development-prefixed \`SECRET_KEY\` values when \`APP_ENV=production\`; add a redacted scanner for ZIP archives reachable through Git history, including text and SQLite members. The scanner never prints matched secret values.
+- Expand simulated CI coverage for guest internet, RouterOS reconnect/waiting behavior, ambiguous payment initiation/reconciliation, infrastructure failures, backup/restore and browser-printer lifecycle.
+- Document the reservation-specific hotspot identity data-plane, then integrate its per-reservation principal/grant/session/reconciliation implementation through PR #37 into the Alpha 9 integration branch. Live migration and RouterOS rollout remain pending.
+- Document production credential triage/rotation steps and the exact owner inputs needed for genuine gallery photographs, a public phone number and approved café rules. No production credential is rotated and no website content is invented.
+- Add an Enamad/payment-acceptance readiness checklist for the Cafe Pi site: identity/domain/address/bank/provider inputs, public legal-page requirements, official badge-only display, and an online-payment go-live gate. The supplied terms file is not publication-ready while seller/contact/date placeholders remain; no online-payment, badge, or production setting is changed.
+- Publish the owner-supplied Cafe Pi terms as a separate public RTL page at `site/pi-cafe-reservation/terms.html`, preserve the exact original Markdown at `site/pi-cafe-reservation/cafe-pi-terms-final-FA.md`, and link it from the reservation site, About page, local previews, live `/order` and order-status pages. The applicant/contact placeholders remain visible and require owner completion.
+- This is an unmerged working branch; no application version bump, tag, release, deployment or physical Beta acceptance is implied.
+
+
 ### Documentation synchronization after PR #33 — merged 2026-12-27
 - PR #34 was a documentation-only squash merge into protected `main`; resulting `main` commit and pre-merge base SHA for PR #35: `f5d3bc945c804d93503e3ec7d75714d0c68bf914`. The code integration itself remains PR #33 merge commit `5f6d07f37aea41363d29b06b33c51a6771513da8`.
 - Updated the current-facing status, readme, Alpha 8 changelog, release index and consolidation execution record to distinguish the PR #33 code merge from the later documentation merge.

@@ -94,8 +94,8 @@ class TestWrongTypes(SiteBase):
         r = self.site.jpost(
             "/api/v1/public/register", {"name": True, "phone": 5.5, "password": 1}, csrf=False
         )
-        if r.status_code == 422:
-            self.assertEqual(r.get_json()["error"]["code"], "invalid_input")
+        self.assertEqual(r.status_code, 422, r.get_data(as_text=True)[:300])
+        self.assertEqual(r.get_json()["error"]["code"], "invalid_input")
 
     def test_a_real_bug_is_not_hidden_as_a_422(self):
         def broken():

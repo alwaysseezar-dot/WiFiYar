@@ -72,13 +72,21 @@ def ascii_digits(s):
     """Turn Persian and Arabic digits into ASCII digits."""
     return (s or "").translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789"))
 def norm_phone(p):
-    """Strip spaces, brackets and dashes and turn Persian and Arabic digits into ASCII digits."""
+    """Canonical Iranian mobile format: 09xxxxxxxxx, including +98 / 0098 and local variants."""
     p = re.sub(r"[\s()\-]", "", (p or "").strip())
     p = ascii_digits(p)
+    if p.startswith("+98"):
+        p = "0" + p[3:]
+    elif p.startswith("0098"):
+        p = "0" + p[4:]
+    elif re.fullmatch(r"98[0-9]{10}", p):
+        p = "0" + p[2:]
+    elif re.fullmatch(r"9[0-9]{9}", p):
+        p = "0" + p
     return p
 def valid_phone(p):
-    """True for 7 to 15 digits with an optional leading '+'."""
-    return bool(re.fullmatch(r"\+?[0-9]{7,15}", p))
+    """True only for a canonical Iranian mobile number (11 digits beginning with 09)."""
+    return bool(re.fullmatch(r"09[0-9]{9}", p))
 
 def public_id(prefix=""):
     """Random unguessable public identifier with an optional prefix."""

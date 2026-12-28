@@ -75,7 +75,9 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         cls.browser.close()
         cls.pw.stop()
         cls.static.shutdown()
+        cls.static.server_close()
         cls.api.shutdown()
+        cls.api.server_close()
         cls.e.close()
         cls.tg.close()
     def setUp(self):
@@ -387,6 +389,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
 
     def test_register_login_my_reservations_and_cancel(self):
         d = self.tomorrow()
+        booking_phone = "09125550124"
         self.e.conn.execute("DELETE FROM accounts WHERE phone='09125550123'")
         self.e.conn.execute(
             "INSERT OR REPLACE INTO settings(key,value,updated_at) VALUES('prepay_mode','0','t')"
@@ -404,15 +407,27 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p.click("#sumGo")
         self.assertEqual(p.input_value("#customer"), "مریم")
         self.assertEqual(p.input_value("#phone"), "09125550123")
+        # A booking can use a separate contact number without mutating the account profile.
+        p.fill("#phone", booking_phone)
         self.assertEqual(p.inner_text("#submitBtn"), "ثبت رزرو")
         p.wait_for_function("document.getElementById('total').textContent.includes('٬')")
         p.click("#submitBtn")
         p.wait_for_function("document.getElementById('toast').textContent.includes('rsv_')")
         r = self.row()
         self.assertEqual((r["status"], r["source"], r["awaiting_payment"]), ("pending", "site", 0))
+        self.assertEqual(r["contact_phone"], booking_phone)
+        profile = self.e.conn.execute(
+            "SELECT phone FROM accounts WHERE id=?", (r["account_id"],)
+        ).fetchone()
+        self.assertEqual(profile["phone"], "09125550123")
         p.reload()
         p.wait_for_selector("#mine .badge")
         self.assertIn("حساب شما", p.inner_text("#mine"))
+        self.assertEqual(
+            p.locator("#mine button[data-cancel]").get_attribute("data-phone"),
+            booking_phone,
+            "customer booking history actions must use the reservation's saved contact phone"
+        )
         p.click("#mine [data-cancel]")
         p.wait_for_selector("#mine .badge.s-cancelled")
         self.assertEqual(self.row()["status"], "cancelled")
@@ -543,6 +558,15 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         """)
         p.reload(wait_until="domcontentloaded")
         p.wait_for_function("document.getElementById('whoName').textContent === 'Ali'")
+
+        # A reload initializes the calendar to today; explicitly restore the intended
+        # booking day and wait for its asynchronous slot grid before selecting a slot.
+        booking_day = self.tomorrow()
+        p.wait_for_selector(f'.dchip[data-date="{booking_day}"]')
+        p.click(f'.dchip[data-date="{booking_day}"]')
+        p.wait_for_selector(
+            f'#grid[data-date="{booking_day}"] {self.slot("s4", "14:00")}'
+        )
         self.pick(p, "s4", "14:00", "14:30")
         p.click("#sumGo")
         p.wait_for_function("document.getElementById('total').textContent.includes('٬')")
@@ -1183,6 +1207,60 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 "UPDATE resources SET name='اتاق ۳ · بالا راست', description='' WHERE code='s4'"
             )
 
+    def test_contact_defaults_survive_blank_and_configured_settings(self):
+        p = self.open(self.tomorrow())
+        fallback = p.inner_text("#contact")
+        self.assertIn("فودکورت برج بلور", fallback)
+        self.assertIn("۱۰:۰۰ تا ۲۲:۳۰", fallback)
+        self.assertEqual(p.locator("[data-contact-phone]").count(), 0)
+        self.assertEqual(p.locator("[data-contact-instagram]").count(), 0)
+        self.assertEqual(p.locator("[data-contact-map]").count(), 0)
+
+        from wifiyar import settings as settings_module
+        settings_module.set_many(
+            self.e.conn,
+            {
+                "site_address": "نشانی آزمایشی کافه",
+                "support_phone": "09125550123",
+                "site_instagram": "@cafe.pi",
+                "site_map_url": "https://maps.example/cafe"
+            },
+            who="browser-test"
+        )
+        p.reload()
+        p.wait_for_function(
+            "document.querySelector('[data-contact-address]').textContent.includes('نشانی آزمایشی کافه')"
+        )
+        configured = p.inner_text("#contact")
+        self.assertIn("نشانی آزمایشی کافه", configured)
+        self.assertNotIn("فودکورت برج بلور", configured)
+        self.assertIn("۱۰:۰۰ تا ۲۲:۳۰", configured)
+        self.assertEqual(
+            p.get_attribute("[data-contact-phone]", "href"), "tel:09125550123"
+        )
+        self.assertEqual(
+            p.get_attribute("[data-contact-instagram]", "href"), "https://instagram.com/cafe.pi"
+        )
+        self.assertEqual(
+            p.get_attribute("[data-contact-map]", "href"), "https://maps.example/cafe"
+        )
+
+        settings_module.set_many(
+            self.e.conn,
+            {"site_address": "", "support_phone": "", "site_instagram": "", "site_map_url": ""},
+            who="browser-test"
+        )
+        p.reload()
+        p.wait_for_function(
+            "document.querySelector('[data-contact-address]').textContent.includes('فودکورت برج بلور')"
+        )
+        restored = p.inner_text("#contact")
+        self.assertIn("فودکورت برج بلور", restored)
+        self.assertIn("۱۰:۰۰ تا ۲۲:۳۰", restored)
+        self.assertEqual(p.locator("[data-contact-phone]").count(), 0)
+        self.assertEqual(p.locator("[data-contact-instagram]").count(), 0)
+        self.assertEqual(p.locator("[data-contact-map]").count(), 0)
+
     def test_unreachable_café_server_shows_a_clear_message_and_no_inline_handlers(self):
         page = self.browser.new_page()
         page.route(
@@ -1196,11 +1274,18 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         page.wait_for_selector("#apiError:not([hidden])")
         self.assertIn("ارتباط با سرور", page.inner_text("#apiError"))
         page.close()
-        html = open(
-            os.path.join(SITE, "index.html"), encoding="utf-8"
-        ).read() + open(os.path.join(SITE, "app.js"), encoding="utf-8").read()
+        with open(os.path.join(SITE, "index.html"), encoding="utf-8") as index_file:
+            index_html = index_file.read()
+        with open(os.path.join(SITE, "app.js"), encoding="utf-8") as app_file:
+            app_js = app_file.read()
+        html = index_html + app_js
+        # The display-name label is legitimate; allow exactly that field and scan all other
+        # source text for accidental demo remnants.
+        display_name_label = '<label for="aName">نام نمایشی</label>'
+        self.assertEqual(html.count(display_name_label), 1, "the sign-up display-name label remains")
+        without_expected_label = html.replace(display_name_label, "", 1)
         for bad in ("piCafePrices", "نمایشی", "toggleAdmin", "onclick="):
-            self.assertNotIn(bad, html)
+            self.assertNotIn(bad, without_expected_label)
 
     def test_visual_acceptance_screenshots_for_mobile_and_desktop(self):
         """Capture the customer reservation site at 360px and desktop width; reject document-level horizontal overflow."""
@@ -1243,6 +1328,75 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             "(()=>{const b=document.getElementById('submitBtn').getBoundingClientRect();const e=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);return e&&e.closest('#submitBtn')?'button':(e?(e.id||e.className||e.tagName):'none')})()"
         )
         self.assertEqual(top, "button", "nothing may sit on top of the submit button")
+
+    def test_skip_link_jalali_group_and_booking_dialog_keyboard_focus(self):
+        p = self.page
+        p.goto(self.origin + "/index.html")
+        p.wait_for_selector("#grid .slot")
+        self.assertEqual(p.locator(".skip-link").get_attribute("href"), "#main-content")
+        p.keyboard.press("Tab")
+        self.assertEqual(p.evaluate("document.activeElement.className"), "skip-link")
+        p.keyboard.press("Enter")
+        self.assertEqual(p.evaluate("document.activeElement.id"), "main-content")
+
+        p = self.open(self.tomorrow())
+        picker = p.locator("#otherDate + span.jd")
+        self.assertEqual(picker.get_attribute("role"), "group")
+        self.assertEqual(picker.get_attribute("aria-label"), "انتخاب تاریخ شمسی")
+        self.assertEqual(
+            [picker.locator("select").nth(i).get_attribute("aria-label") for i in range(3)],
+            ["روز", "ماه", "سال"]
+        )
+
+        self.pick(p, "s6", "10:00", "10:30")
+        p.click("#sumGo")
+        p.wait_for_function("document.getElementById('total').textContent.includes('٬')")
+        self.assertEqual(p.locator("#modal").get_attribute("role"), "dialog")
+        self.assertEqual(p.locator("#modal").get_attribute("aria-labelledby"), "modalTitle")
+        self.assertEqual(p.evaluate("document.activeElement.id"), "customer")
+        p.keyboard.press("Shift+Tab")
+        self.assertEqual(p.evaluate("document.activeElement.id"), "closeBtn")
+        p.keyboard.press("Shift+Tab")
+        self.assertEqual(p.evaluate("document.activeElement.id"), "submitBtn")
+        p.keyboard.press("Tab")
+        self.assertEqual(p.evaluate("document.activeElement.id"), "closeBtn")
+        p.click("#closeBtn")
+        self.assertEqual(p.evaluate("document.activeElement.id"), "sumGo")
+
+    def test_public_terms_page_is_reachable_and_responsive(self):
+        p = self.page
+        p.goto(self.origin + "/index.html")
+        p.locator('header.top nav a[href="terms.html"]').click()
+        p.wait_for_url(self.origin + "/terms.html")
+        self.assertIn("قوانین خرید، لغو و بازپرداخت کافه پای", p.locator("h1").inner_text())
+        self.assertIn("۷ روز کاری حق انصراف", p.locator("main").inner_text())
+        self.assertIn("[نام و نام خانوادگی]", p.locator("main").inner_text())
+        self.assertEqual(p.locator(".skip-link").get_attribute("href"), "#main-content")
+        for label, width in (("mobile-360", 360), ("desktop-1440", 1440)):
+            p.set_viewport_size({"width": width, "height": 900})
+            metrics = self.capture_visual(p, f"site-terms-{label}.png")
+            self.assertLessEqual(
+                metrics["scroll_width"],
+                metrics["client_width"] + 1,
+                f"terms page must not overflow horizontally at {width}px: {metrics}"
+            )
+        p.goto(self.api_base + "/order")
+        terms_link = p.locator('a[href="' + self.origin + '/terms.html"]')
+        terms_link.click()
+        p.wait_for_url(self.origin + "/terms.html")
+        self.assertIn("قوانین خرید، لغو و بازپرداخت کافه پای", p.locator("h1").inner_text())
+
+    def test_public_layout_stays_within_phone_tablet_and_desktop_widths(self):
+        p = self.open(self.tomorrow())
+        for width in (320, 375, 768, 1024, 1440):
+            p.set_viewport_size({"width": width, "height": 900})
+            metrics = p.evaluate(
+                "() => ({scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth})"
+            )
+            self.assertLessEqual(
+                metrics["scroll"], metrics["client"] + 1,
+                f"public site overflows at {width}px: {metrics}"
+            )
 
 if __name__ == "__main__":
     unittest.main()

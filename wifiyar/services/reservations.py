@@ -40,10 +40,10 @@ def _t(s):
 def resolve_resource(conn, ident, active=True):
     """Resource by numeric id or by its stable code (the website's map pins use codes like 'r1' / 'event')."""
     s = str(ident or "").strip()
-    q = "SELECT * FROM resources WHERE " + ("id=?" if s.isdigit() else "code=?") + (
+    q = "SELECT * FROM resources WHERE " + ("id=?" if s.isdecimal() else "code=?") + (
         " AND active=1 AND walkin_only=0" if active else ""
     )
-    r = conn.execute(q, (int(s) if s.isdigit() else s,)).fetchone()
+    r = conn.execute(q, (int(s) if s.isdecimal() else s,)).fetchone()
     if not r:
         raise ResError("منبع پیدا نشد.")
     return r
@@ -52,7 +52,7 @@ def price(conn, cfg, r, start_utc, minutes, people, slot):
     """Price of a booking. Chairs of the middle table (s7) cost the `mid-seat` hourly rate each and
     never more than the whole table; all 13 chairs are charged as the table."""
     whole = _space_price(conn, cfg, r, start_utc, minutes, people, slot)
-    if r["code"] != "s7" or int(people) >= r["capacity"]:
+    if r["code"] != "s7" or int(people) >= int(r["capacity"]):
         return whole
     chair = conn.execute("SELECT * FROM resources WHERE code='mid-seat' AND active=1").fetchone()
     if not chair:
@@ -266,10 +266,10 @@ def quote(conn, cfg, ident, start, minutes=None, hours=None, people=1, seat_numb
         people = check_rules(conn, cfg, pol, r, s, minutes, people)
         selected = _normalize_seat_numbers(r, seat_numbers, people, required=(r["code"] == "s7"))
         amount, peak, breakdown = price(conn, cfg, r, s, minutes, people, pol["slot_minutes"])
+        _check_chair_mode(pol, selected)
+        _check_notice(pol, s)
     except (ResError, ValueError, TypeError) as e:
         return {"valid": False, "reason": str(e) if isinstance(e, ResError) else "ورودی نامعتبر است."}
-    _check_chair_mode(pol, selected)
-    _check_notice(pol, s)
     free = is_free(conn, r, s, s + timedelta(minutes=minutes), people, pol["slot_minutes"])
     chairs_free = _seat_selection_free(conn, r, s, s + timedelta(minutes=minutes), selected)
     available = free and chairs_free
@@ -487,7 +487,8 @@ def create(
     force_pending=False,
     awaiting_payment=False,
     required_amount=0,
-    seat_numbers=None
+    seat_numbers=None,
+    contact_phone=None
 ):
     """Returns (row, created). Raises ResError with a customer-readable Persian message. `resource_id` may be the numeric id or the code.
     force_pending: unauthenticated guest requests always wait for a human, whatever the auto-confirm policy says."""
@@ -501,8 +502,21 @@ def create(
     selected_seats = _normalize_seat_numbers(
         r0, seat_numbers, people, required=(source == "site" and r0["code"] == "s7")
     )
+    contact_phone = util.norm_phone(str(contact_phone or "")) or None
+    if contact_phone and not util.valid_phone(contact_phone):
+        raise ResError("شمارهٔ تماس رزرو معتبر نیست.")
     h = json.dumps(
-        [account_id, r0["id"], util.iso(s), minutes, people, source, selected_seats], sort_keys=True
+        [
+            account_id,
+            r0["id"],
+            util.iso(s),
+            minutes,
+            people,
+            source,
+            selected_seats,
+            contact_phone,
+        ],
+        sort_keys=True,
     )
     with tx(conn):
         # Policies are read again under the write lock. A request may have waited while
@@ -524,10 +538,13 @@ def create(
         # re-read inside the lock
         r = resolve_resource(conn, r0["id"])
         acc = conn.execute(
-            "SELECT status,branch_id FROM accounts WHERE id=?", (account_id,)
+            "SELECT status,branch_id,phone FROM accounts WHERE id=?", (account_id,)
         ).fetchone()
         if not acc:
             raise ResError("مشتری پیدا نشد.")
+        effective_contact_phone = contact_phone or util.norm_phone(acc["phone"] or "") or None
+        if effective_contact_phone and not util.valid_phone(effective_contact_phone):
+            effective_contact_phone = None
         if (
             r["branch_id"] is not None and acc["branch_id"] is not None
             and r["branch_id"] != acc["branch_id"]
@@ -567,15 +584,15 @@ def create(
         pay_by = util.iso(
             util.now() + timedelta(minutes=pol["pay_hold_minutes"])
         ) if awaiting_payment else None
-        cur = conn.execute("""INSERT INTO reservations(public_id,resource_id,account_id,starts_at,ends_at,people,status,source,amount,note,decided_via,decided_by,decided_at,idem_scope,idem_key,idem_hash,created_at,awaiting_payment,pay_by,required_amount)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        cur = conn.execute("""INSERT INTO reservations(public_id,resource_id,account_id,starts_at,ends_at,people,status,source,amount,note,decided_via,decided_by,decided_at,idem_scope,idem_key,idem_hash,created_at,awaiting_payment,pay_by,required_amount,contact_phone)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (util.public_id("rsv_"), r["id"], account_id, util.iso(s), util.iso(e), people, status, source,
              amount, (note or "")[:300],
              "auto" if status == "confirmed" and source != "cashier" else ("panel" if status == "confirmed" else None),
              staff["id"] if staff and status == "confirmed" else None,
              util.iso() if status == "confirmed" else None, idem_scope, idem_key, h if idem_key else None,
              util.iso(), 1 if awaiting_payment else 0, pay_by,
-             int(required_amount) if awaiting_payment else 0))
+             int(required_amount) if awaiting_payment else 0, effective_contact_phone))
         if selected_seats:
             conn.executemany(
                 "INSERT INTO reservation_seats(reservation_id,seat_no,created_at) VALUES(?,?,?)",
@@ -611,7 +628,8 @@ def _payload(conn, cfg, r):
     ).fetchall()]
     return {"reservation_id": r["id"], "public_id": r["public_id"], "status": r["status"],
         "resource": res["name"] if res else None, "account_id": r["account_id"],
-        "customer": a["name"] if a else None, "phone": a["phone"] if a else None,
+        "customer": a["name"] if a else None,
+        "phone": (r["contact_phone"] or a["phone"]) if a else r["contact_phone"],
             "starts_at": r["starts_at"], "ends_at": r["ends_at"], "people": r["people"],
             "seat_numbers": chairs, "amount": r["amount"], "source": r["source"]}
 

@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "wifiyar/web/**"
+      - "wifiyar/config.py"
       - "wifiyar/health.py"
       - "wifiyar/backup.py"
       - "wifiyar/util.py"
@@ -21,6 +22,12 @@ on:
       - "tests/test_backup_restore.py"
       - "tests/test_dashboard_worker_alert.py"
       - "tests/test_portal_browser.py"
+      - "tests/test_site_browser.py"
+      - "tests/test_security_rbac.py"
+      - "tests/test_accessibility_audit.py"
+      - "tests/test_historical_secret_scan.py"
+      - "site/pi-cafe-reservation/**"
+      - "tools/audit_historical_archives.py"
       - "tests/test_food_orders.py"
       - "tools/benchmark_portal.py"
       - "docs/ALPHA_SIMULATION_ACCEPTANCE_FA.md"
@@ -38,6 +45,7 @@ on:
       - main
     paths:
       - "wifiyar/web/**"
+      - "wifiyar/config.py"
       - "wifiyar/health.py"
       - "wifiyar/backup.py"
       - "wifiyar/util.py"
@@ -53,6 +61,12 @@ on:
       - "tests/test_backup_restore.py"
       - "tests/test_dashboard_worker_alert.py"
       - "tests/test_portal_browser.py"
+      - "tests/test_site_browser.py"
+      - "tests/test_security_rbac.py"
+      - "tests/test_accessibility_audit.py"
+      - "tests/test_historical_secret_scan.py"
+      - "site/pi-cafe-reservation/**"
+      - "tools/audit_historical_archives.py"
       - "tests/test_food_orders.py"
       - "tools/benchmark_portal.py"
       - "docs/ALPHA_SIMULATION_ACCEPTANCE_FA.md"
@@ -83,6 +97,7 @@ jobs:
       - name: Check out exact commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Python
@@ -99,12 +114,15 @@ jobs:
 
       - name: Compile changed modules
         run: |
-          python -m py_compile wifiyar/web/helpers.py wifiyar/web/portal.py wifiyar/web/order.py wifiyar/health.py wifiyar/web/admin_home.py wifiyar/web/admin_common.py wifiyar/web/seats.py wifiyar/util.py wifiyar/services/food.py wifiyar/services/seats.py wifiyar/services/reservations.py
+          python -m py_compile wifiyar/config.py tools/audit_historical_archives.py tests/test_accessibility_audit.py tests/test_historical_secret_scan.py tests/test_security_rbac.py wifiyar/web/helpers.py wifiyar/web/portal.py wifiyar/web/order.py wifiyar/health.py wifiyar/web/admin_home.py wifiyar/web/admin_common.py wifiyar/web/seats.py wifiyar/util.py wifiyar/services/food.py wifiyar/services/seats.py wifiyar/services/reservations.py
           python -m py_compile tests/test_web_helpers.py tests/test_timezone_helpers.py tests/test_backup_restore.py tests/test_dashboard_worker_alert.py tests/test_benchmark_portal.py tests/test_portal_browser.py tools/benchmark_portal.py
 
       - name: Run focused Alpha 8 regressions
         run: |
-          python -m unittest -v             tests.test_web_helpers tests.test_timezone_helpers tests.test_seats tests.test_reservations             tests.test_backup_restore             tests.test_dashboard_worker_alert tests.test_benchmark_portal tests.test_food_orders             tests.test_web_watchdog             tests.test_web_liveness
+          python -m unittest -v             tests.test_web_helpers tests.test_timezone_helpers tests.test_seats tests.test_reservations             tests.test_backup_restore             tests.test_dashboard_worker_alert tests.test_benchmark_portal tests.test_food_orders             tests.test_web_watchdog             tests.test_web_liveness tests.test_accessibility_audit tests.test_historical_secret_scan tests.test_security_rbac
+
+      - name: Audit historical ZIP archives for credentials (redacted report only)
+        run: python tools/audit_historical_archives.py --strict --output "$RUNNER_TEMP/historical-credential-audit.json"
 
       - name: Check project style and module references
         run: |
@@ -126,6 +144,13 @@ jobs:
       - name: Verify POS focus shortcuts and opt-in seating sounds
         run: python -m unittest -v tests.test_portal_browser.TestPortalPagesInBrowser.test_pos_shortcuts_only_move_focus_and_never_submit tests.test_portal_browser.TestPortalPagesInBrowser.test_seat_entry_and_exit_sounds_are_opt_in
 
+      - name: Verify RTL accessibility, keyboard dialogs and responsive layouts
+        run: |
+          python -m unittest -v \
+            tests.test_site_browser.TestSiteInBrowser.test_skip_link_jalali_group_and_booking_dialog_keyboard_focus \
+            tests.test_site_browser.TestSiteInBrowser.test_public_layout_stays_within_phone_tablet_and_desktop_widths \
+            tests.test_portal_browser.TestPortalPagesInBrowser.test_portal_and_staff_shells_have_accessible_landmarks_and_labels
+
       - name: Upload cashier Worker warning screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -145,6 +170,7 @@ jobs:
             echo "### Alpha 8 operational acceptance"
             echo "- Focused tests: gateway CSP origin, two-database backup/restore, cashier Worker warning, order CSP, watchdog and web liveness."
             echo "- Browser evidence: Worker warning and POS shortcuts at 320px, 360px and 1440px; seating sounds at 320px, 360px and 1440px, including Worker recovery."
+            echo "- Accessibility browser checks: skip link, focus trap/restore, Jalali date labels and public/portal overflow at 320px, 375px, 768px, 1024px and 1440px."
             echo "- Shared-NAT scenario: 70 virtual clients through the local Gunicorn benchmark; all clients share the runner source IP."
             echo "- Not covered: SMS provider OTP, live VPS/offsite object storage, live payment, printer or physical RouterOS acceptance."
           } >> "$GITHUB_STEP_SUMMARY"

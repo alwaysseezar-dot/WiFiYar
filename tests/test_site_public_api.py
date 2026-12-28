@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 from tests.support.web import WebEnv
 from tests.support.fake_telegram import FakeTelegram
 from wifiyar import util, cli, settings, security
-from wifiyar.services import pricing, reservations as resv
+from wifiyar.services import pricing, reservations as resv, seats as seat_svc
 
 ORIGIN = "https://cafepi.example"
 class Base(unittest.TestCase):
@@ -278,7 +278,13 @@ class TestMiddleTableChairReservations(Base):
         q = self.quote("s7", self.at(18), 3, people=2, seats=[1, 2])      # two chairs at the chair rate
         self.assertEqual((q["amount"], q["needs_approval"], q["seat_numbers"]), (2 * 3 * 60000, True, [1, 2]))
         every = self.quote("s7", self.at(18), 3, people=13, seats=range(1, 14))
-        self.assertEqual(every["amount"], 3 * 2200000, "all 13 chairs cost the table")
+        table = self.e.conn.execute("SELECT * FROM resources WHERE code='mid-table'").fetchone()
+        cashier_start = resv.parse_start(self.e.cfg, self.at(18))
+        cashier_amount, _ = seat_svc._price(self.e.conn, self.e.cfg, table, cashier_start, 180, 13)
+        self.assertEqual(
+            every["amount"], cashier_amount,
+            "the online whole-table quote must use the exact same tariff calculation as the cashier"
+        )
         self.assertTrue(q["available"])
         self.assertFalse(self.quote("s7", self.at(18), 3, people=2, seats=[1])["valid"])
 
@@ -309,6 +315,25 @@ class TestMiddleTableChairReservations(Base):
         self.assertEqual(len(middle["chairs"]), 13)
         self.assertEqual(middle["chairs"][1]["slots"][(18 - 10) * 2], "taken")
         self.assertEqual(middle["chairs"][2]["slots"][(18 - 10) * 2], "free")
+
+    def test_mid_table_is_not_a_separate_pricing_rule_target(self):
+        mid = self.e.conn.execute("SELECT id FROM resources WHERE code='mid-table'").fetchone()
+        with self.assertRaises(pricing.PricingError):
+            pricing.save(
+                self.e.conn,
+                {
+                    "resource_id": mid["id"],
+                    "days": "0123456",
+                    "from_time": "00:00",
+                    "to_time": "24:00",
+                    "mode": "percent",
+                    "value": 25
+                }
+            )
+        resources_page = self.o.get("/admin/resources").get_data(as_text=True)
+        self.assertIn("تعرفهٔ متصل به s7", resources_page)
+        pricing_page = self.o.get("/admin/pricing").get_data(as_text=True)
+        self.assertIn("تعرفهٔ میز کامل وسط", pricing_page)
 
     def _acct(self, phone="09121110000"):
         return self.site.jpost(
@@ -394,6 +419,20 @@ class TestGuestRequests(Base):
             200
         )
         self.assertEqual(self.rows()[0]["status"], "cancelled")
+
+    def test_guest_reservation_fails_closed_for_ambiguous_legacy_phones(self):
+        first = self.e.customer("09120000011")
+        second = self.e.customer("09120000012")
+        self.e.conn.execute("UPDATE accounts SET phone=? WHERE id=?", ("09121234567", first))
+        self.e.conn.execute("UPDATE accounts SET phone=? WHERE id=?", ("+989121234567", second))
+        response = self.guest(phone="09121234567")
+        self.assertEqual(response.status_code, 422, response.get_json())
+        self.assertEqual(len(self.rows()), 0)
+        self.assertEqual(
+            self.e.conn.execute("SELECT COUNT(*) FROM accounts").fetchone()[0],
+            2,
+            "ambiguous accounts are retained and never auto-merged"
+        )
 
     def test_guest_requests_never_auto_confirm_and_validate_input(self):
         self.o.jpost("/api/v1/settings", {"auto_confirm": 1}, method="put")
@@ -823,6 +862,73 @@ class TestSiteAccounts(Base):
                 headers={"Origin": ORIGIN}
             ).status_code,
             422
+        )
+
+
+    def test_signed_in_reservation_uses_its_own_contact_phone(self):
+        headers = {"Origin": ORIGIN}
+        profile_phone = "09120000021"
+        booking_phone = "09120000022"
+        registered = self.site.c.post(
+            "/api/v1/public/register",
+            json={
+                "username": "contact-phone-owner", "name": "Customer",
+                "phone": profile_phone, "password": "customer-pass-1"
+            },
+            headers=headers
+        )
+        self.assertEqual(registered.status_code, 201, registered.get_json())
+        token = registered.get_json()["data"]["access_token"]
+        account_id = self.e.conn.execute(
+            "SELECT id FROM accounts WHERE username='contact-phone-owner'"
+        ).fetchone()["id"]
+        booking_headers = {
+            "Authorization": "Bearer " + token,
+            "Idempotency-Key": "reservation-contact-number-01",
+            "Origin": ORIGIN
+        }
+        body = {
+            "phone": booking_phone, "resource": "s6",
+            "start": self.at(10), "hours": 1, "people": 1
+        }
+        created = self.site.c.post(
+            "/api/v1/customer/reservations", json=body, headers=booking_headers
+        )
+        self.assertEqual(created.status_code, 201, created.get_json())
+        data = created.get_json()["data"]
+        reservation = self.e.conn.execute(
+            "SELECT * FROM reservations WHERE public_id=?", (data["public_id"],)
+        ).fetchone()
+        account = self.e.conn.execute(
+            "SELECT phone FROM accounts WHERE id=?", (account_id,)
+        ).fetchone()
+        self.assertEqual(reservation["contact_phone"], booking_phone)
+        self.assertEqual(account["phone"], profile_phone)
+        self.assertEqual(data["phone"], booking_phone)
+
+        followed = self.site.get(
+            f"/api/v1/public/reservations/{data['public_id']}?phone={booking_phone}"
+        )
+        wrong = self.site.get(
+            f"/api/v1/public/reservations/{data['public_id']}?phone={profile_phone}"
+        )
+        self.assertEqual(followed.status_code, 200, followed.get_data(as_text=True))
+        self.assertEqual(followed.get_json()["data"]["phone"], booking_phone)
+        self.assertEqual(wrong.status_code, 404)
+        staff_reservations = self.o.get("/admin/reservations").get_data(as_text=True)
+        self.assertIn(booking_phone, staff_reservations)
+
+        changed_replay = self.site.c.post(
+            "/api/v1/customer/reservations",
+            json=body | {"phone": profile_phone},
+            headers=booking_headers
+        )
+        self.assertEqual(changed_replay.status_code, 422, changed_replay.get_json())
+        self.assertEqual(
+            self.e.conn.execute(
+                "SELECT COUNT(*) FROM reservations WHERE account_id=?", (account_id,)
+            ).fetchone()[0],
+            1
         )
 
 

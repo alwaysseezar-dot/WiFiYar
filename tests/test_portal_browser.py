@@ -55,7 +55,7 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
             cls.e.add_staff(u, r)
         # the browser uses the real clock: open all day
         from wifiyar import settings as S
-        S.set_many(cls.e.conn, {"food_open_time": "00:00", "food_close_time": "23:59"}, "test")
+        S.set_many(cls.e.conn, {"open_time": "00:00", "close_time": "24:00"}, "test")
         cls.e.router.add_host(MAC, IP)
         cls.pid = cls.e.plan(sell_online=1, price=20000, name="یک ساعته", devices=1)
         now = util.iso()
@@ -82,6 +82,7 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
         cls.browser.close()
         cls.pw.stop()
         cls.srv.shutdown()
+        cls.srv.server_close()
         cls.e.close()
     def setUp(self):
         for t in (
@@ -198,6 +199,39 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
         p.reload()
         self.assertEqual(p.locator('[role="alert"]').count(), 0)
 
+
+
+    def test_portal_and_staff_shells_have_accessible_landmarks_and_labels(self):
+        p = self.page
+        p.goto(f"{self.base}/portal/")
+        self.assertEqual(p.locator("#main-content").count(), 1)
+        self.assertEqual(p.locator(".skip-link").get_attribute("href"), "#main-content")
+        self.assertEqual(p.locator('label[for="tokenCode"]').count(), 1)
+        p.keyboard.press("Tab")
+        self.assertEqual(p.evaluate("document.activeElement.className"), "skip-link")
+        p.keyboard.press("Enter")
+        self.assertEqual(p.evaluate("document.activeElement.id"), "main-content")
+
+        for width in (320, 375, 768, 1024, 1440):
+            p.set_viewport_size({"width": width, "height": 900})
+            metrics = p.evaluate(
+                "() => ({scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth})"
+            )
+            self.assertLessEqual(
+                metrics["scroll"], metrics["client"] + 1,
+                f"portal overflows at {width}px: {metrics}"
+            )
+
+        context = self.browser.new_context()
+        try:
+            guest = context.new_page()
+            guest.goto(f"{self.base}/admin/login")
+            self.assertEqual(guest.locator("#main-content").count(), 1)
+            for field in ("staffUsername", "staffPassword", "staffTotp"):
+                self.assertEqual(guest.locator(f'label[for="{field}"]').count(), 1, field)
+            self.assertEqual(guest.locator(".skip-link").get_attribute("href"), "#main-content")
+        finally:
+            context.close()
 
     def test_codes_the_clerk_reads_keep_latin_digits_and_redeem(self):
         """The Persian-digit pass must not touch codes: sale, correction message, two-step key."""
@@ -607,7 +641,7 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
         p.goto(f"{self.base}/portal/r/r1?mac={MAC}&ip={IP}&link-login-only=http://10.5.0.1/login")
         p.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
         form = p.locator('form[action="/portal/login"]')
-        form.locator("input[name=phone]").fill("09125550101")
+        form.locator("input[name=username]").fill("09125550101")
         form.locator("input[name=password]").fill("Browser2026-pass")
         form.locator("button").click()
         p.goto(f"{self.base}/portal/account")

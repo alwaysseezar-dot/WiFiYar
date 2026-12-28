@@ -1,5 +1,18 @@
 # وضعیت WiFiYar — Alpha 8 operational reliability
 
+## پیگیری‌های Alpha 9 آغاز شده‌اند — ۲۰۲۶-۱۲-۲۷
+
+شاخهٔ کاری \`alpha_9_accessibility_rbac_edgecases_2026_12_27\` از main در SHA \`f40dc4191c7dcb0350deb3a8f1112583f0cc23fc\` ساخته شده است. این کار هنوز merge نشده است.
+
+- کد دسترس‌پذیری/RTL و regressionهای keyboard، Jalali، contrast و responsive به شاخه افزوده شده‌اند؛ CI و آزمون screen reader واقعی هنوز نهایی نشده‌اند.
+- ماتریس roleها با آزمون مستقل قفل می‌شود؛ دسترسی cashier/support تغییر نکرده و منتظر تأیید مالک است.
+- RouterOS/guest internet، payment edge cases، network/recovery، backup/restore و browser printer coverage در workflow simulation گسترده‌تر شده‌اند.
+- محدودیت reservation identity در data-plane همچنان باز است؛ طراحی کامل migration در \`docs/ALPHA_9_RESERVATION_HOTSPOT_IDENTITY_DESIGN_FA.md\` آمده است.
+- full-history credential scanner و guard کلید توسعه در production به شاخه افزوده شده‌اند؛ اسکن CI و rotation/revoke محیط عملیاتی هنوز تأیید نشده‌اند.
+- عکس واقعی، تلفن عمومی و متن نهایی قوانین همچنان از مالک درخواست می‌شوند.
+
+برای وضعیت دقیق و مرزهای بسته‌نشده، \`STATUS.md\` و \`docs/ALPHA_9_REMEDIATION_EXECUTION_LOG_2026-12-27.md\` را ببینید.
+
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۷
 
 ## وضعیت ادغام، شاخه و پذیرش

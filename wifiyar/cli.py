@@ -24,6 +24,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="wifiyar")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("migrate")
+    sub.add_parser(
+        "audit-customer-credentials",
+        help="report counts of legacy non-Latin usernames and canonical Iranian phone collisions without exposing personal data"
+    )
     sub.add_parser("check")
     sub.add_parser("verify-audit")
     sub.add_parser("worker")
@@ -112,6 +116,15 @@ def main(argv=None):
         try:
             print("worker:", watchdog.check(conn, cfg))
             print("web:", watchdog.check_web(conn, cfg))
+        finally:
+            conn.close()
+        return
+    if a.cmd == "audit-customer-credentials":
+        # Deliberately do not call _conn(): it runs pending migrations first.
+        # This audit must be safe to run on the pre-0039 production schema before rollout.
+        conn = db.connect(cfg.DB_PATH)
+        try:
+            print(json.dumps(accounts.audit_customer_credentials(conn), indent=2))
         finally:
             conn.close()
         return
@@ -292,9 +305,11 @@ def import_legacy(c, cfg, path):
                         util.iso()
                     )
                 )
-                row = c.execute(
-                    "SELECT id FROM accounts WHERE phone=?", (util.norm_phone(u["phone"]),)
-                ).fetchone()
+                row = accounts.find_by_phone(c, u["phone"], registered_only=True)
+                if not row:
+                    raise accounts.AccountError(
+                        f"legacy customer {u['id']} could not be resolved after canonical phone normalization"
+                    )
                 um[u["id"]] = row["id"]
                 stats["customers"] += 1
         for e in o.execute(

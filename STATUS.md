@@ -1,7 +1,76 @@
 # وضعیت WiFiYar — Alpha 7.2.0
 
-آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۷
+آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۸
 
+> مرجع وضعیت جاری: این بخش بالاترین اولویت را دارد. بخش‌های بعدی snapshotهای تاریخی‌اند و وضعیت‌های قدیمی stack یا CI را به‌عنوان وضعیت امروز تفسیر نکنید.
+
+## آخرین وضعیت یکپارچه‌سازی Alpha 9 — ۲۰۲۶-۱۲-۲۸
+
+### شاخه و دامنه
+- `main` پایه و محافظت‌شده: `f40dc4191c7dcb0350deb3a8f1112583f0cc23fc`.
+- شاخهٔ integration: `integration/alpha9-consolidation-2026-12-28`.
+- PR نهایی: [#41](https://github.com/alwaysseezar-dot/WiFiYar/pull/41)، base=`main`؛ تا پذیرش گیت نهایی open و Draft می‌ماند.
+- PRهای #42/#43/#44 روی شاخهٔ integration ادغام شده‌اند؛ شامل اصلاح‌های owner finding، migrationهای 0038/0039، هویت رزرو و secure CHR API-SSL هستند. شاخه‌های منبع حفظ شده‌اند.
+
+### اصلاح آزمون مرورگر
+- علت ثبت‌شده: پس از reload، صفحهٔ رزرو تاریخ پیش‌فرض را دوباره انتخاب می‌کند؛ آزمون پرداخت کیف پول پیش از انتخاب مجدد روز هدف و آماده‌شدن grid سراغ slot `s4` ساعت 14:00 می‌رفت.
+- اصلاح: آزمون پس از احراز بازگشت حساب، روز رزرو فردا را دوباره انتخاب می‌کند و تا وجود slot متناظر در grid همان روز صبر می‌کند. assertionهای امنیتی و مالی تغییر نکرده‌اند.
+- وضعیت پذیرش این اصلاح: **pending** تا اجرای تست متمرکز و full gate روی commit جدید. نتایج قبلی 1,174 تست PASS در push و یک خطای مرورگر در PR روی SHA یکسان، سابقه‌اند و برای commit جدید قابل تعمیم نیستند.
+
+### پذیرش‌های قبلی معتبر در محدودهٔ خود
+- 48 تست متمرکز owner findings موفق شدند.
+- migrationهای 0038/0039 روی SQLite آزمایشی و RouterOS CHR 7.25.3 با API-SSL و SHA-256 certificate pin موفق شدند؛ این سطح 2 مجازی است.
+- روی SHA کد قبلی `ff9b8248e5fa59ea3a6dfdf7332d5a2031600e09`، push full gate شامل 1,174 تست با 2 skip موفق شد؛ PR full gate روی همان SHA به‌خاطر همان خطای مرورگر fail شد. این اختلاف باز نگه داشته شد تا با اصلاح جدید دوباره بررسی شود.
+
+### مرز ادغام و Beta
+- هیچ commit مستقیمی روی `main`، migration زنده، Release یا deployment در این مرحله انجام نشده است.
+- بعد از پذیرش نهایی و merge PR #41، Beta همچنان به ممیزی دادهٔ مشتری، migration زنده، VPS، hAP ax³/Wi-Fi، captive portal گوشی‌ها، پرداخت زنده، چاپگر و restore مستقل offsite نیاز دارد.
+- بررسی دستی screen reader و ورودی نهایی مالک برای محتوای عمومی سایت نیز جداگانه باقی می‌ماند.
+
+---
+> یادداشت خواندن وضعیت: بخش «وضعیت نامزد اصلاح یافته‌های مالک» نتیجهٔ پذیرش متمرکز PR #43 و محدودیت‌های rollout را در بالا ثبت می‌کند. بخش بعدی snapshot تاریخی integration پیش از ادغام PRهای #42 و #43 است؛ وضعیت‌های قدیمی آن دربارهٔ یافته‌های مالک جاری نیستند. snapshotهای قدیمی PRهای #33 و #34 و SHAهای `5f6d07f...` و `f5d3bc9...` تاریخی‌اند و نباید SHA فعلی `main` تلقی شوند.
+
+## snapshot تاریخی وضعیت نامزد اصلاح یافته‌های مالک — ۲۰۲۶-۱۲-۲۸
+
+### نتیجهٔ پذیرش متمرکز — ۲۰۲۶-۱۲-۲۸
+
+- **PASS — PR #43:** workflow [52331481211](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52331481211) روی commit ادغام موقت PR با SHA دقیق `d78809db6da3035d3a9ec26160b0ad1947296d45` اجرا شد؛ این commit، source head شاخهٔ `8871ba24fe85e4196ec6e8568e780157737b2fe6` را روی base دقیق PR #42 یعنی `051a0913b1f040eeef2c35ab6c14b3e9c8df0d2e` آزمایش کرد.
+- **۴۸ تست متمرکز موفق** در ۵۴٫۶۶۷ ثانیه؛ شامل credential/phone، reservation-code، migrationهای 0038/0039، walk-in و chair allocation، تعرفهٔ مشترک سایت/صندوق، ساعات سفارش، portal/site browser. compile، formatter، reflow/style، بررسی JavaScript و شواهد بصری mobile/desktop نیز موفق شدند. artifact مرورگر: [18064772822](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52331481211).
+- **محدوده:** این پذیرش focused است، نه full-suite. PR #43 هنوز پیش از ادغام است؛ migration 0039 روی دیتابیس زنده اجرا نشده و audit داده‌های مشتری برای شماره‌های تکراری/نامعتبر و سازگاری اعتبارنامه‌های قدیمی همچنان پیش از rollout لازم است.
+- **R-02، R-03، R-05، R-08، R-09 و R-10:** پیاده‌سازی و regressionهای متمرکز قبول شده‌اند؛ R-03 در مسیر staff walk-in نیز شمارهٔ صندلی‌ها را به سرویس وصل می‌کند. موارد مربوط به دادهٔ قدیمی در مرحلهٔ rollout باقی می‌مانند.
+- **PR #42 — R-12:** روی head دقیق `051a0913b1f040eeef2c35ab6c14b3e9c8df0d2e`، run [52244218378](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52244218378) هر دو job پذیرش disposable SQLite و RouterOS CHR 7.25.3 را PASS کرد؛ دو تست CHR موفق و VM آزمایشی متوقف/حذف شد.
+- **PR #41 full gate تاریخی:** روی head پیشین `8f9e2a60859bb62a1f5950d2572e6bb3450972f8`، run [52239346673](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52239346673) هر چهار job، از جمله ۱۱۶۱ تست Python/Chromium، را PASS کرد. چون PRهای #42 و #43 بعد از این snapshot هستند، full gate باید روی head نهایی پس از ادغام stack دوباره اجرا شود.
+- **ادغام:** PRهای #41/#42/#43 در این checkpoint هنوز Draft و open هستند؛ هیچ‌یک به main ادغام نشده‌اند. SHA فعلی main همان `f40dc4191c7dcb0350deb3a8f1112583f0cc23fc` است. این کار هیچ deployment، release، migration زنده یا تغییر روتر انجام نداده است.
+
+
+- **شاخهٔ کاری فعلی برای شش اصلاح:** `alpha_9_owner_findings_fixes_2026_12_28`، بر پایهٔ SHA دقیق شاخهٔ پذیرش PR #42 یعنی `051a0913b1f040eeef2c35ab6c14b3e9c8df0d2e`.
+- **موارد پیاده‌سازی‌شده روی این شاخه:** R-02 شمارهٔ تماس مستقل هر رزرو و migration 0039؛ R-03 انتخاب صندلی شماره‌دار در ورود حضوری؛ R-05 محدودیت اعتبارنامه‌های جدید به لاتین با حفظ ورود حساب‌های قدیمی؛ R-08 یکسان‌سازی شمارهٔ موبایل ایران و رد امن برخوردهای قدیمی؛ R-09 تعرفهٔ واحد s7 برای سایت و صندوق؛ R-10 ساعات سفارش مشتق‌شده از ساعات کافه با offset سی‌دقیقه‌ای.
+- **آزمون‌ها:** regressionهای هدفمند برای migration 0039، حساب‌های قدیمی، شماره‌های تکراری، چرخهٔ کامل شمارهٔ رزرو، walk-in صندلی‌ها، تعرفهٔ مشترک و مرزهای ساعات سفارش اضافه شده‌اند. workflow مستقل `.github/workflows/alpha9-owner-findings-fixes.yml` برای اجرای focused acceptance روی PR به شاخهٔ پذیرش #42 تنظیم شده است.
+- **وضعیت پذیرش:** اجرای دقیق workflow متمرکز PR #43 در run [52331481211](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52331481211) موفق شد: ۴۸ تست در ۵۴٫۶۶۷ ثانیه روی commit ادغام موقت PR با SHA `d78809db6da3035d3a9ec26160b0ad1947296d45`؛ شواهد بصری mobile/desktop نیز بارگذاری شد. این نتیجه پذیرش focused است، نه full-suite یا پذیرش production.
+- **حفاظت شاخه‌ها:** `main`، شاخهٔ یکپارچه‌سازی PR #41 و شاخهٔ منبع PR #42 تغییر نکرده‌اند. PR جدید فقط برای بازبینی به شاخهٔ پذیرش PR #42 هدف‌گذاری می‌شود؛ هیچ merge به main، deployment، release یا migration روی دیتابیس زنده انجام نشده است.
+- **محدودیت rollout:** migration 0039 هنوز روی دیتابیس عملیاتی اجرا نشده است. فرمان `python -m wifiyar.cli audit-customer-credentials` باید پیش از rollout روی دادهٔ مقصد اجرا و تعداد نام‌های کاربری غیرلاتین، شماره‌های نامعتبر و گروه‌های شمارهٔ تکراری بازبینی شود؛ هیچ حسابی به‌صورت خودکار ادغام یا تغییرنام داده نمی‌شود.
+
+---
+
+## وضعیت تاریخی یکپارچه‌سازی Alpha 9 پیش از ادغام PRهای #42 و #43
+
+> این snapshot وضعیت integration پیش از ورود R-12 و شش اصلاح owner findings را نگه می‌دارد. وضعیت جاری پذیرش و stack در بخش بالای سند ثبت شده است؛ وضعیت‌های قدیمی R-02/R-03/R-05/R-08/R-09/R-10 در این snapshot دیگر وضعیت جاری نیستند.
+
+- **main canonical و محافظت‌شده:** `f40dc4191c7dcb0350deb3a8f1112583f0cc23fc`. در این فرایند هیچ commit یا تغییر تنظیماتی روی `main` انجام نشده است.
+- **شاخهٔ کاری تجمیع:** `integration/alpha9-consolidation-2026-12-28`، ساخته‌شده از SHA دقیق بالا. پنج workstream و PRهای #36، #38، #37، #40 و #39 در همین شاخه ادغام شده‌اند؛ تمام شاخه‌های اصلی منبع حفظ شده‌اند.
+- **PR #36:** accessibility، RBAC و security baseline، merge commit `5bfcb6f8e116bf93a84f8c6c20c0dd98736d0916`.
+- **PR #38:** صفحهٔ عمومی قوانین کافه پای و لینک‌های پرداخت، merge commit `c8a8fcef6f5beb1db0ddd376fee8095ceb06003d`. صفحه در Chromium بررسی شد؛ run `52180819750` روی commit دقیق `60bf7bede0d63eaab3e6b571e24ddd402fa507d1` و run `52181262362` روی commit ادغام #40 هر دو PASS شدند. اجرای اول `52180249585` overflow در عرض ۳۶۰ پیکسل را پیدا کرد؛ CSS اصلاح شد و آزمون بدون تضعیف assertion موفق شد.
+- **PR #37:** جداسازی هویت hotspot و اعتبار هر رزرو، migration `0038`، merge دووالدی `e3c8d51865107180d4d95d9617075a770d57cbd3`. در head کد integration یعنی `6a0bdb5282fcba14220d544c312a059c9774e62c`، workflow جداسازی reservation identity/grant در run `52182685047` موفق شد. migration `0038` هنوز روی دیتابیس زنده یا روتر واقعی اجرا نشده است.
+- **PR #40:** fixed-ZIP remediation و hardening، merge دووالدی `b8700cc2b60ebf64b73e98365818973629eecd19`. contact fallback، login throttling canonicalization، floor branch routing، input/API validation و cleanup آزمون مرورگر وارد شدند.
+- **PR #39:** issue register و تصمیم‌های مالک، merge commit `deedfd5526720aae4963aec560fc125b803349e8`. این تغییر مستنداتی بود و product tests جداگانه اجرا نشدند.
+- **Historical archive audit:** خطای false positive برای URL fixture روی میزبان رزروشدهٔ `.example` اصلاح شد. در head کد `6a0bdb5282fcba14220d544c312a059c9774e62c`، مرحلهٔ strict archive scan در run `52182685024` موفق شد؛ دو regression برای نادیده‌گرفتن hostهای رزروشده و همچنان flag شدن credential URL روی host غیررزروشده نیز اجرا شدند. گزارش همچنان redacted است و نام فایل کلید توسعه و candidateهای قدیمی برای بررسی را بدون نمایش مقدار secret جداگانه ثبت می‌کند.
+- **Full CI gate روی head کد `6a0bdb5282fcba14220d544c312a059c9774e62c`:** دستور discovery اصلاح‌شده `python -m unittest discover -v -s tests -t . -p "test_*.py"` اکنون در workflow اجرا می‌شود. در رویداد PR، run `52182685049` هر چهار job را PASS کرد: Python/Chromium کامل، style/compile/JavaScript، pip-audit و Bandit. اما run مجزای push یعنی `52182677524` روی همان SHA در job کامل Python/Chromium پس از ۱۱۶۱ تست با یک error شکست خورد: `tests.test_site_browser.TestSiteInBrowser.test_late_wallet_payment_response_after_account_switch_is_not_shown` نتوانست slot `s4` ساعت `14:00` را پیدا کند؛ یک تست skip شده بود. jobهای style/compile، pip-audit و Bandit همان push موفق شدند. این discrepancy و browser failure جداگانه باز است؛ بنابراین نتیجهٔ کل CI هنوز uniformly green نیست.
+- **تصمیم‌های مالک و وضعیت پیاده‌سازی:** R-02 بدون تلفن‌سنجی؛ R-03 حفظ layout/popup فعلی؛ R-05 اعتبارنامهٔ انگلیسی/لاتین؛ R-08 فقط شمارهٔ ایرانی و canonicalization؛ R-09 قیمت منعطف با برابری آنلاین/صندوق؛ R-10 بازهٔ سفارش با offset سی‌دقیقه‌ای؛ R-12 بررسی حضوری رزرو توسط متصدی بدون احراز مالکیت تلفن. وضعیت فعلی: R-01، R-04 (یافته‌های اصلی)، R-06، R-07 و R-11 در کد integration اصلاح شده‌اند؛ R-12 در کد integration پیاده شده و پذیرش disposable SQLite و RouterOS CHR در GitHub Actions روی SHA `b9efecf4858586b7eddaa8adec2063baf7f50203` موفق شده است؛ migration دیتابیس عملیاتی و rollout روتر فیزیکی هنوز انجام نشده‌اند؛ R-03 جزئی است؛ R-02، R-05، R-08، R-09 و R-10 باز هستند؛ ناسازگاری مستندات R-13 نیز در این به‌روزرسانی اصلاح می‌شود. جزئیات/test evidence در `docs/OPEN_ISSUES_REGISTER.md` آمده است.
+- **Disposition خلاصهٔ R-01–R-13:** R-01 resolved؛ R-02 open؛ R-03 partial (مسیر staff هنوز chair selection را به سرویس وصل نمی‌کند)؛ R-04 resolved برای stale expectations و full-suite coverage، با یک browser failure جدا در push-run؛ R-05 open؛ R-06 resolved؛ R-07 resolved؛ R-08 open؛ R-09 open؛ R-10 open؛ R-11 resolved؛ R-12 software + GitHub disposable Level 1/Level 2 acceptance passed; production migration/physical rollout pending؛ R-13 current-docs resolved. مرجع تفصیلی و شواهد: `docs/OPEN_ISSUES_REGISTER.md`.
+- **CIهای متمرکز روی head دقیق integration:** Alpha 7.2 branch guard `52182685036`، public terms/Chromium `52182685133`، reservation identity `52182685047`، self-test/recovery `52182685048`، Alpha 8 operational و archive scan `52182685024` و simulated acceptance `52182685060` همگی موفق شدند. این‌ها Level 1 software/simulator evidence هستند و جای پذیرش فیزیکی را نمی‌گیرند.
+- **R-12 — پذیرش GitHub روی SHA دقیق `b9efecf4858586b7eddaa8adec2063baf7f50203`:** run [52243768304](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52243768304) موفق شد. job پایگاه‌داده migration 0038 را روی SQLite disposable از schema 37 به 38 اعمال کرد، legacy session/usage را با `reservation_id=NULL` نگه داشت و foreign-key integrity را بررسی کرد. job CHR، RouterOS 7.25.3 را با QEMU TCG روی runner میزبانی‌شده بالا آورد؛ هر دو تست RouterOS adapter و reservation principal موفق شدند، دو هویت رزرو و limitها را روی RouterOS بررسی کردند و حذف مستقل یکی بدون حذف دیگری تأیید شد. CHR پس از تست متوقف و حذف شد. این Level 1/2 است، نه پذیرش hAP ax³ یا production.
+- **مرز عملیاتی:** migration 0038 روی دیتابیس زنده اجرا نشده؛ هیچ روتر/سرویس production تغییر نکرده؛ نه release، نه deployment و نه merge به `main` انجام نشده است. پذیرش واقعی VPS، hAP ax³، گوشی/captive portal، پرداخت زنده، چاپگر و restore مستقل همچنان جداست.
+---
 ## ادغام یکپارچه‌سازی Alpha 8 و Android به `main`
 
 - PR [#33](https://github.com/alwaysseezar-dot/WiFiYar/pull/33) در ۲۰۲۶-۱۲-۲۷ با روش **squash merge** ادغام شد؛ SHA ادغام کد این PR `5f6d07f37aea41363d29b06b33c51a6771513da8` است. head دقیق PR پیش از merge برابر `2ab488f084bf27230952a88f360d0bc568161141` بود.
@@ -10,7 +79,7 @@
 - CI پس از merge روی SHA دقیق `5f6d07f...` نیز تکمیل شد: Alpha 8 focused regressions، focused self-test/recovery، branch guard، Chromium label printing، Zarinpal simulator، infrastructure/backup recovery و RouterOS API/hotspot simulator همگی PASS شدند.
 - PR #33 قابلیت‌های Alpha 8 عملیاتی/صندوق (PR #19)، محدودسازی نشست کد رزرو (PR #32)، زیرساخت مجازی MikroTik CHR/QEMU (PR #17)، راهنمای کار مخزن (PR #16) و کلاینت Android Alpha 0.3 (انتقال انتخابی PR #14) را یکپارچه کرد.
 
-## وضعیت کنونی main و CI پس از PR #34
+## Snapshot تاریخی main و CI پس از PR #34 — ۲۰۲۶-۱۲-۲۷
 
 - PR [#34](https://github.com/alwaysseezar-dot/WiFiYar/pull/34) در ۲۰۲۶-۱۲-۲۷ به‌صورت squash merge و صرفاً برای همگام‌سازی مستندات ادغام شد؛ commit حاصل از PR #34 و SHA پایهٔ PR #35 پیش از ادغام: `f5d3bc945c804d93503e3ec7d75714d0c68bf914`. این commit مستندات را روی commit ادغام کد PR #33 یعنی `5f6d07f37aea41363d29b06b33c51a6771513da8` به‌روز کرد و کد اجرایی را تغییر نداد.
 - روی SHA دقیق فعلی `main`، branch guard run `52107080800` و focused self-test/recovery run `52107080801` موفق شدند. شبیه‌سازی سخت‌افزار run `52107080792` نیز با هر پنج job موفق کامل شد.
@@ -105,4 +174,4 @@
 - پایش بیرونی برای خاموشی کامل VPS؛ timer محلی هنگام خاموشی قادر به ارسال هشدار نیست.
 - تکمیل محتوای سایت فقط پس از دریافت عکس واقعی، تلفن عمومی و متن نهایی قوانین از مالک.
 
-**وضعیت کلی در ۲۰۲۶-۱۲-۲۷:** `main` شاخهٔ canonical و محافظت‌شده است؛ SHA پایهٔ آن پیش از ادغام PR #35 برابر `f5d3bc945c804d93503e3ec7d75714d0c68bf914` بود. کد Alpha 8/رزرو/CHR/Android از PR #33 با SHA `5f6d07f37aea41363d29b06b33c51a6771513da8` ادغام شد و PR #34 فقط مستندات را به‌روز کرد. روی SHA پایهٔ PR #35، branch guard، focused self-test/recovery، پنج job شبیه‌سازی سخت‌افزار و Alpha 8 focused regressions (با retry هدفمند attempt 2) همگی PASS هستند. benchmark هفتاد دستگاه در attempt 1 با p95=۲٫۵۵s FAIL شد؛ retry همان job در attempt 2 با p95=۱٫۴۰s PASS شد. شناسهٔ برنامه همچنان `alpha-7.2.0` است؛ Git tag، GitHub Release یا deployment ایجاد نشده است. پذیرش واقعی VPS، restore مستقل offsite، hAP ax³/Wi-Fi، پرداخت زنده، چاپگر و پایلوت محل همچنان به Beta منتقل شده‌اند؛ محدودیت هویت hotspot در سطح حساب برای رزرو نیز باقی است.
+**Snapshot تاریخی در ۲۰۲۶-۱۲-۲۷ (پیش از تجمیع Alpha 9):** `main` شاخهٔ canonical و محافظت‌شده بود؛ SHA پایهٔ آن پیش از ادغام PR #35 برابر `f5d3bc945c804d93503e3ec7d75714d0c68bf914` بود. کد Alpha 8/رزرو/CHR/Android از PR #33 با SHA `5f6d07f37aea41363d29b06b33c51a6771513da8` ادغام شد و PR #34 فقط مستندات را به‌روز کرد. روی SHA پایهٔ PR #35، branch guard، focused self-test/recovery، پنج job شبیه‌سازی سخت‌افزار و Alpha 8 focused regressions (با retry هدفمند attempt 2) همگی PASS هستند. benchmark هفتاد دستگاه در attempt 1 با p95=۲٫۵۵s FAIL شد؛ retry همان job در attempt 2 با p95=۱٫۴۰s PASS شد. شناسهٔ برنامه همچنان `alpha-7.2.0` است؛ Git tag، GitHub Release یا deployment ایجاد نشده است. پذیرش واقعی VPS، restore مستقل offsite، hAP ax³/Wi-Fi، پرداخت زنده، چاپگر و پایلوت محل همچنان به Beta منتقل شده‌اند؛ محدودیت هویت hotspot در سطح حساب برای رزرو نیز باقی است.

@@ -45,6 +45,7 @@ jobs:
           python tools/reflow.py --check
           python -m compileall -q wifiyar tests tools
           node --check site/pi-cafe-reservation/app.js
+          node --check site/pi-cafe-reservation/jdate.js
           node --check site/pi-cafe-reservation/pie.js
           python tools/check_code.py
 

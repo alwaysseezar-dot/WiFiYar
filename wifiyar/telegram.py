@@ -385,7 +385,7 @@ def _manager_message(conn, cfg, msg, staff, uid):
         elif cmd in ("/sell","/token"):
             if not cfg.TELEGRAM_ALLOW_SALES or not rbac.can(staff['role'],"sales.create"):
                 raise PermissionError()
-            if len(parts)<2 or not parts[1].isdigit():
+            if len(parts)<2 or not parts[1].isdecimal():
                 _send_user(
                     cfg,
                     chat_id,
@@ -398,7 +398,7 @@ def _manager_message(conn, cfg, msg, staff, uid):
             aid=0
             qty=1
             if kind=="sell":
-                if len(parts)<3 or not parts[2].isdigit():
+                if len(parts)<3 or not parts[2].isdecimal():
                     _send_user(
                         cfg,
                         chat_id,
@@ -407,9 +407,9 @@ def _manager_message(conn, cfg, msg, staff, uid):
                     )
                     return
                 aid=int(parts[2])
-                qty=int(parts[3]) if len(parts)>3 and parts[3].isdigit() else 1
+                qty=int(parts[3]) if len(parts)>3 and parts[3].isdecimal() else 1
             else:
-                qty=int(parts[2]) if len(parts)>2 and parts[2].isdigit() else 1
+                qty=int(parts[2]) if len(parts)>2 and parts[2].isdecimal() else 1
             if not 1<=qty<=20:
                 _send_user(cfg,chat_id,"تعداد باید بین ۱ تا ۲۰ باشد.",_main_keyboard())
                 return

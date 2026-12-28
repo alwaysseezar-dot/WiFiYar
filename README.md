@@ -4,15 +4,14 @@ WiFiYar is a Python/Flask application for managing MikroTik hotspot access, cust
 
 ## Version and project status
 
-- **Application version identifier:** `alpha-7.2.0` (unchanged; no new version tag was created).
-- **Canonical branch:** protected `main` remains the canonical branch. PR #35 was prepared against base SHA `f5d3bc945c804d93503e3ec7d75714d0c68bf914`.
-- **Code integration:** PR [#33](https://github.com/alwaysseezar-dot/WiFiYar/pull/33) was squash-merged at `5f6d07f37aea41363d29b06b33c51a6771513da8`. It brings Alpha 8 operational/POS work, reservation-code session scoping, the opt-in RouterOS CHR/QEMU harness, repository working guidance, and the selectively imported Android Alpha 0.3 client into `main`. All nine PR-head check runs passed.
-- **Documentation follow-up:** PR [#34](https://github.com/alwaysseezar-dot/WiFiYar/pull/34) was a documentation-only squash merge; it moved `main` to `f5d3bc945c804d93503e3ec7d75714d0c68bf914` (the base SHA for PR #35) and did not change application code.
-- **Post-PR #34 checks on PR #35's base `main` SHA:** branch guard, focused self-test/recovery, all five simulated-hardware jobs, and Alpha 8 focused regressions all passed (the benchmark job succeeded on attempt 2). The shared-IP benchmark first failed at aggregate p95 2.55s, then passed on retry at 1.40s; both attempts had zero 5xx/network errors and zero 429s. See `STATUS.md` for endpoint metrics and the separate attempt records.
-- **Preserved history and acceptance boundary:** integration and source branches remain available; Android files are under `android/` and old Android backend/auth/installer changes were excluded. CHR/QEMU is virtual RouterOS control-plane evidence only; physical hAP ax³/Wi-Fi, phones, VPS, live payment, printer mechanics, remote backup/restore, and production pilot remain Beta work.
-- **Release status:** no Git tag, GitHub Release, deployment, or go-live was created by these merges.
+- **Application version identifier:** `alpha-7.2.0` remains unchanged; no version tag or GitHub Release is implied by the Alpha 9 integration.
+- **Protected baseline:** `main` remains at `f40dc4191c7dcb0350deb3a8f1112583f0cc23fc` until PR [#41](https://github.com/alwaysseezar-dot/WiFiYar/pull/41) is accepted and merged.
+- **Alpha 9 integration:** PR #41 consolidates accessibility/RBAC/security, Cafe Pi terms and payment-readiness links, reservation-scoped hotspot identity, fixed-ZIP remediation, the owner findings, migrations 0038/0039 and secure RouterOS CHR API-SSL acceptance. The source branches remain preserved.
+- **Current browser-gate remediation:** the wallet/account-switch browser regression now explicitly reselects its intended booking date after reload and waits for the matching calendar slot before proceeding. The assertions remain unchanged. Focused and final CI validation on the resulting commit are pending; see `STATUS.md`, `docs/OPEN_ISSUES_REGISTER.md` and the [Alpha 9 execution log](docs/ALPHA9_CONSOLIDATION_EXECUTION_LOG_2026-12-28.md).
+- **Acceptance boundary:** CI and CHR/QEMU provide software and virtual RouterOS control-plane evidence only. Physical hAP ax³/Wi-Fi, real phone captive portal, VPS, live payment, printer, independent offsite restore and production data migration remain separate Beta/rollout gates.
+- **Release status:** no Git tag, GitHub Release, production deployment, live migration or go-live is created by this integration.
 
-Merging code into `main` does not by itself create a version tag, GitHub Release, production deployment, or claim of production readiness. See the branch-specific status and acceptance documents for the exact software, virtual-hardware, and physical-hardware evidence.
+Merging code into `main` does not itself create a version tag, GitHub Release, production deployment, or claim of production readiness. See the branch-specific status and acceptance documents for the exact software, virtual-hardware, and physical-hardware evidence.
 
 ## Documentation and development
 

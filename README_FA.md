@@ -11,7 +11,13 @@ Backend پایتون (Flask + SQLite WAL) که از طریق **RouterOS API وا
    shared-users
 ```
 
-> **شناسهٔ نسخهٔ برنامه: `alpha-7.2.0` (بدون تغییر).** شاخهٔ canonical و محافظت‌شدهٔ `main` است؛ PR #35 بر پایهٔ commit `f5d3bc945c804d93503e3ec7d75714d0c68bf914` آماده شد. PR #33 در ۲۰۲۶-۱۲-۲۷ با روش squash، کد Alpha 8 عملیاتی/صندوق، اصلاح نشست کد رزرو، زیرساخت مجازی CHR/QEMU، راهنمای مخزن و کلاینت Android Alpha 0.3 را به `main` منتقل کرد؛ SHA ادغام کد آن `5f6d07f37aea41363d29b06b33c51a6771513da8` بود. PR #34 فقط مستندات را همگام کرد و SHA پایهٔ PR #35 را ایجاد کرد؛ کد اجرایی را تغییر نداد. همهٔ ۹ check run مربوط به head دقیق PR #33 موفق شدند. پس‌آزمون روی SHA پایهٔ PR #35: branch guard، focused self-test/recovery، پنج job شبیه‌سازی سخت‌افزار و Alpha 8 focused regressions (پس از retry هدفمند) PASS شدند. benchmark هفتاد دستگاه در attempt 1 با p95 تجمیعی ۲٫۵۵ ثانیه FAIL و در attempt 2 با p95=۱٫۴۰ ثانیه PASS شد؛ در هر دو اجرا 5xx/network error و 429 صفر بود (جزئیات در `STATUS.md`). تغییرات قدیمی backend/auth/installer شاخهٔ Android وارد نشدند؛ شاخه‌های یکپارچه‌سازی و منبع حفظ شده‌اند. هیچ tag، GitHub Release، deployment یا go-live ایجاد نشده است. CHR/QEMU فقط شواهد کنترل‌پلین مجازی است؛ پذیرش فیزیکی hAP ax³/Wi-Fi، گوشی، VPS، پرداخت زنده، چاپگر و restore remote به Beta منتقل شده است. محدودیت باقی‌ماندهٔ نشست رزرو: RouterOS identity و grantها همچنان در سطح حساب مشتری تجمیع می‌شوند. وضعیت جاری: `STATUS.md`، `STATUS_ALPHA_8_FA.md` و `docs/RELEASES_INDEX_FA.md`.
+> **شناسهٔ نسخهٔ برنامه: `alpha-7.2.0` (بدون تغییر).** شاخهٔ canonical و محافظت‌شدهٔ `main` تا زمان پذیرش و ادغام PR [#41](https://github.com/alwaysseezar-dot/WiFiYar/pull/41) روی SHA پایهٔ `f40dc4191c7dcb0350deb3a8f1112583f0cc23fc` باقی می‌ماند.
+>
+> **یکپارچه‌سازی Alpha 9:** PR #41 کارهای دسترس‌پذیری، RBAC و امنیت، قوانین و پیوندهای پرداخت Cafe Pi، هویت مستقل نشست اینترنت رزرو، اصلاح ZIP، یافته‌های مالک، migrationهای 0038/0039 و پذیرش امن RouterOS CHR با API-SSL و pin گواهی را یکجا جمع می‌کند؛ شاخه‌های منبع حفظ شده‌اند.
+>
+> **اصلاح گیت مرورگر:** آزمون دیررس پاسخ پرداخت کیف پول پس از بارگذاری مجدد صفحه اکنون روز رزرو موردنظر را دوباره انتخاب می‌کند و تا نمایش slot متناظر در تقویم صبر می‌کند. assertionهای آزمون تغییر نکرده‌اند؛ پذیرش متمرکز و full CI روی commit حاصل هنوز در انتظار نتیجه است. وضعیت و شواهد: `STATUS.md`، `docs/OPEN_ISSUES_REGISTER.md` و `docs/ALPHA9_CONSOLIDATION_EXECUTION_LOG_2026-12-28.md`.
+>
+> **مرز پذیرش:** CI و CHR/QEMU فقط شواهد نرم‌افزاری و کنترل‌پلین مجازی RouterOS هستند. روتر hAP ax³ و Wi-Fi واقعی، captive portal گوشی‌ها، VPS، پرداخت زنده، چاپگر، restore مستقل offsite و migration دادهٔ عملیاتی در gate جداگانهٔ Beta/راه‌اندازی باقی می‌مانند. این ادغام به‌تنهایی tag، Release، deployment یا go-live ایجاد نمی‌کند.
 
 ## امکانات اصلی (از ۵.۸) در یک نگاه
 علاوه بر هستهٔ بالا (هات‌اسپات، بسته‌ها، پرداخت، حسابداری)، این نسخه برای **کافه‌ای در فود کورت** این‌ها را دارد (جزئیات و دستور ارتقا: **`CHANGELOG_V5_8_FA.md`**):

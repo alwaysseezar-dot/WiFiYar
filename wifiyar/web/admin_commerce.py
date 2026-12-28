@@ -170,19 +170,23 @@ def plans_page():
             audit.log(g.conn, "access.denied", "route", "admin.plans_page", {"method": "POST"})
             abort(403)
         f = request.form
-        down = int(f.get("down_kbps") or 2048)
-        d = {"code": f.get("code") or "p" + __import__("secrets").token_hex(3), "name": f.get("name"),
-            "description": f.get("description", ""), "price": f.get("price"),
-             "time_seconds": int(float(f.get("time_minutes") or 0) * 60),
-             "data_bytes": int(float(f.get("data_mb") or 0) * 1024 * 1024),
-             "validity_seconds": int(float(f.get("validity_hours") or 0) * 3600), "down_kbps": down,
-             "up_kbps": int(f.get("up_kbps") or max(1, down // 2)), "devices": f.get("devices") or 1,
-             "sell_online": 1 if f.get("sell_online") else 0, "sell_cashier": 1 if f.get("sell_cashier") else 0,
-             "time_mode": f.get("time_mode", "connected"), "start_mode": f.get("start_mode", "purchase")}
+        try:
+            down = int(f.get("down_kbps") or 2048)
+            d = {"code": f.get("code") or "p" + __import__("secrets").token_hex(3), "name": f.get("name"),
+                "description": f.get("description", ""), "price": f.get("price"),
+                 "time_seconds": int(float(f.get("time_minutes") or 0) * 60),
+                 "data_bytes": int(float(f.get("data_mb") or 0) * 1024 * 1024),
+                 "validity_seconds": int(float(f.get("validity_hours") or 0) * 3600), "down_kbps": down,
+                 "up_kbps": int(f.get("up_kbps") or max(1, down // 2)), "devices": f.get("devices") or 1,
+                 "sell_online": 1 if f.get("sell_online") else 0, "sell_cashier": 1 if f.get("sell_cashier") else 0,
+                 "time_mode": f.get("time_mode", "connected"), "start_mode": f.get("start_mode", "purchase")}
+            plan_id = int(f["id"]) if f.get("id") else None
+        except (ValueError, OverflowError):
+            flash("در فرم بسته فقط عدد معتبر وارد کنید.", "error")
+            return redirect(url_for("admin.plans_page"))
         try:
             with tx(g.conn):
-                if f.get("id"):
-                    plan_id = int(f["id"])
+                if plan_id is not None:
                     existing = g.conn.execute(
                         "SELECT branch_id FROM plans WHERE id=?", (plan_id,)
                     ).fetchone()

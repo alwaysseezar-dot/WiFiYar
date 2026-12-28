@@ -15,7 +15,6 @@ def _spaces():
     tz = util.cafe_timezone(cfg)
     rows = g.conn.execute("SELECT * FROM resources WHERE active=1 ORDER BY sort_order,id").fetchall()
     rows = [r for r in rows if _bs() is None or r["branch_id"] in (None, _bs())]
-    chairs_on = settings.get(g.conn, "chair_booking_enabled")
     live = seats.active(g.conn, _bs())
     warn = settings.get(g.conn, "reservation_warn_minutes")
     out = []
@@ -24,7 +23,8 @@ def _spaces():
             continue
         options = [r]
         if r["code"] == "s7":
-            codes = ("mid-table", "mid-seat") if chairs_on else ("mid-table",)
+            # This is an admin walk-in selector, so public online chair-sale settings do not hide seats.
+            codes = ("mid-table", "mid-seat")
             options = [x for code in codes for x in rows if x["code"] == code]
         ids = {
             r["id"], *[x["id"] for x in rows if r["code"] == "s7" and x["code"] in ("mid-seat", "mid-table")]
@@ -120,7 +120,7 @@ def floor_start():
         code = picked["code"] if picked else ""
         people = f.get("people")
         if code == "mid-seat":
-            if not chairs or not settings.get(g.conn, "chair_booking_enabled"):
+            if not chairs:
                 raise seats.SeatError("شمارهٔ صندلی‌ها را انتخاب کنید.")
             people = len(chairs)
         elif code == "mid-table":
@@ -165,18 +165,23 @@ def floor_stop(sid):
 @staff_page("seats.manage")
 def floor_order(sid):
     """A menu order for a seated customer: to the kitchen now, paid with the bill at exit."""
-    if _mine(sid)["status"] != "active":
+    seat_session = _mine(sid)
+    if seat_session["status"] != "active":
         abort(409)
+    # The seated session owns the order's branch. A global manager may place orders
+    # for any floor, but the kitchen routing must follow that floor session, not the
+    # manager's own (possibly NULL) staff branch.
+    order_branch_id = seat_session["branch_id"]
     f = request.form
     try:
         items = [
             {"menu_id": k[2:], "qty": v} for k, v in f.items() if k.startswith("q_") and v not in ("", "0")
         ]
-        lines, total, count = food._lines(g.conn, items, branch_id=g.staff["branch_id"])
+        lines, total, count = food._lines(g.conn, items, branch_id=order_branch_id)
         with tx(g.conn):
             who = (f.get("name") or "سالن")[:30]
             fo, created = food._insert(g.conn, name=who, note="", lines=lines, total=total,
-                                       n_items=count, branch_id=g.staff["branch_id"], idem_key=f.get("idem"),
+                                       n_items=count, branch_id=order_branch_id, idem_key=f.get("idem"),
                                        channel="counter", sold_by=g.staff["id"])
             if created:
                 food.serve_open(g.conn, wy().cfg, fo)

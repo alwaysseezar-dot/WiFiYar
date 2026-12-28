@@ -40,6 +40,115 @@ class TestFloor(unittest.TestCase):
         c.post(f"/admin/floor/{sid}/pay", {"method": "cash"})
         self.assertEqual(db.execute("SELECT paid_with FROM food_orders").fetchone()[0], "cash")
 
+    def test_staff_walkin_midseat_claims_only_selected_numbered_chairs(self):
+        from wifiyar import settings as setting_svc
+        setting_svc.set_many(self.e.conn, {"chair_booking_enabled": False}, "test")
+        c = self.e.client()
+        c.staff_login("cash")
+        present_guests = c.get("/admin/seats").get_data(as_text=True)
+        self.assertIn('href="/admin/floor"', present_guests)
+        resource_id = self.e.conn.execute(
+            "SELECT id FROM resources WHERE code='mid-seat'"
+        ).fetchone()["id"]
+        public_table_id = self.e.conn.execute(
+            "SELECT id FROM resources WHERE code='s7'"
+        ).fetchone()["id"]
+        self.assertNotIn(f'value="{resource_id}"', present_guests)
+        self.assertNotIn(f'value="{public_table_id}"', present_guests)
+
+        floor_page = c.get("/admin/floor").get_data(as_text=True)
+        self.assertIn(f'<option value="{resource_id}">', floor_page)
+        self.assertIn('name="chair" value="5"', floor_page)
+        self.assertIn('name="chair" value="6"', floor_page)
+
+        for chair, idem in (("5", "walkin-chair-5"), ("6", "walkin-chair-6")):
+            c.post(
+                "/admin/floor/start",
+                {"resource": resource_id, "people": "1", "chair": [chair], "planned": "60", "idem": idem}
+            )
+        sessions = self.e.conn.execute(
+            "SELECT people,chairs FROM seat_sessions WHERE resource_id=? AND status='active' ORDER BY id",
+            (resource_id,)
+        ).fetchall()
+        self.assertEqual([(row["people"], row["chairs"]) for row in sessions], [(1, "5"), (1, "6")])
+
+        # An entry with no numbered chair must fail closed; an already occupied chair cannot be reused.
+        c.post(
+            "/admin/floor/start",
+            {"resource": resource_id, "people": "1", "planned": "60", "idem": "walkin-no-chair"}
+        )
+        c.post(
+            "/admin/floor/start",
+            {"resource": resource_id, "people": "1", "chair": ["5"], "planned": "60", "idem": "walkin-duplicate-chair"}
+        )
+        self.assertEqual(
+            self.e.conn.execute(
+                "SELECT COUNT(*) FROM seat_sessions WHERE resource_id=? AND status='active'", (resource_id,)
+            ).fetchone()[0],
+            2
+        )
+
+
+    def test_global_manager_floor_order_uses_session_branch_and_rejects_other_branch_items(self):
+        c, db = self.e.client(), self.e.conn
+        now = util.iso()
+        branch2 = db.execute(
+            "INSERT INTO branches(code,name,created_at) VALUES('floor-b2','شعبهٔ دوم',?)", (now,)
+        ).lastrowid
+        branch1 = db.execute(
+            "SELECT id FROM branches WHERE id<>? ORDER BY id LIMIT 1", (branch2,)
+        ).fetchone()["id"]
+        rid = db.execute("SELECT id FROM resources WHERE code='s1'").fetchone()["id"]
+        db.execute("UPDATE resources SET branch_id=? WHERE id=?", (branch2, rid))
+        self.e.add_staff("branch2-cashier", "cashier", branch_id=branch2)
+        self.e.add_staff("own", "owner")
+        branch_cashier = db.execute(
+            "SELECT * FROM staff WHERE username='branch2-cashier'"
+        ).fetchone()
+        session, _ = seats.start(
+            db, self.e.cfg, resource_id=rid, people=1, name="شعبهٔ دوم",
+            phone="", note="", staff=branch_cashier
+        )
+        self.assertEqual(session["branch_id"], branch2)
+
+        item_b2 = db.execute(
+            "INSERT INTO menu_items(name,category,price,branch_id,active,created_at,updated_at) "
+            "VALUES('قهوهٔ شعبهٔ دوم','نوشیدنی',50000,?,1,?,?)",
+            (branch2, now, now)
+        ).lastrowid
+        item_b1 = db.execute(
+            "INSERT INTO menu_items(name,category,price,branch_id,active,created_at,updated_at) "
+            "VALUES('چای شعبهٔ اول','نوشیدنی',30000,?,1,?,?)",
+            (branch1, now, now)
+        ).lastrowid
+
+        c.staff_login("own")
+        c.post(
+            f"/admin/floor/{session['id']}/order",
+            {f"q_{item_b2}": "1", "idem": "global-manager-branch2"},
+            page="/admin/"
+        )
+        order = db.execute("SELECT * FROM food_orders").fetchone()
+        self.assertIsNotNone(order)
+        self.assertEqual(order["branch_id"], branch2)
+        session_branch = db.execute(
+            "SELECT branch_id FROM seat_sessions WHERE id=?", (session["id"],)
+        ).fetchone()[0]
+        self.assertEqual(session_branch, branch2)
+        self.assertEqual(
+            db.execute("SELECT COUNT(*) FROM seat_orders WHERE order_id=?", (order["id"],)).fetchone()[0],
+            1
+        )
+
+        # A global manager must still respect the menu ownership of the session's branch.
+        c.post(
+            f"/admin/floor/{session['id']}/order",
+            {f"q_{item_b1}": "1", "idem": "global-manager-wrong-branch"},
+            page="/admin/"
+        )
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM food_orders").fetchone()[0], 1)
+        self.assertEqual(order["branch_id"], branch2)
+
     def test_settle_page_total_includes_open_menu_orders(self):
         c, db = self.e.client(), self.e.conn
         c.staff_login("cash")

@@ -12,7 +12,7 @@
   function fa(n){return String(n).replace(/[0-9]/g,function(d){return "۰۱۲۳۴۵۶۷۸۹"[d]})}
   var proto=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value");
   document.querySelectorAll('input[type="date"]').forEach(function(input){
-    var box=document.createElement("span");box.className="jd";
+    var box=document.createElement("span");box.className="jd";box.setAttribute("role","group");box.setAttribute("aria-label","انتخاب تاریخ شمسی");
     var now=toJ(Date.now())[0];
     function select(label,items){var s=document.createElement("select");s.setAttribute("aria-label",label);s.add(new Option(label,""));items.forEach(function(i){s.add(new Option(i[1],i[0]))});box.appendChild(s);return s}
     var days=[],years=[],i;

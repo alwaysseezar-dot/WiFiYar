@@ -2,6 +2,7 @@
 import re, sqlite3
 from functools import wraps
 from flask import g, redirect, url_for, request, abort, render_template, jsonify, current_app
+from flask import has_request_context
 from .. import rbac, audit, security, util
 from . import wy
 
@@ -44,6 +45,20 @@ _TYPE_ERROR = re.compile(
     r"not supported between instances of|unsupported operand type|must be str, not|object is not (iterable|subscriptable)|object cannot be interpreted"
 )
 
+# JSON fields that hold one piece of text. An object or a list there is never meant: without this check it
+# either crashes (a slice, a dict lookup) or str() silently stores "{'a': 1}" as a name or a password.
+_TEXT_FIELDS = (
+    "name", "username", "identifier", "phone", "password", "totp", "role", "note", "reason", "description",
+    "code", "category", "kind", "method", "payment_method", "discount_code", "status", "mac", "system", "ref",
+    "ext_ref", "url", "host", "secret_ref", "tls_fingerprint", "hotspot_server", "login_mode", "channel",
+    "return_url", "pay_with", "events", "expires_at", "mode", "time_mode", "start_mode",
+)
+
+def _container_in_text_field():
+    """True when the JSON body puts an object or a list where one piece of text belongs."""
+    d = request.get_json(silent=True) if has_request_context() else None
+    return isinstance(d, dict) and any(isinstance(d.get(k), (dict, list)) for k in _TEXT_FIELDS)
+
 def _guard(fn):
     """A JSON field of the wrong TYPE (a number or a boolean where text is expected, an object where a number is) is the caller's mistake: 422, not a 500.
     Only errors that are plainly about a builtin value's type are turned into 422 (and logged with the traceback); any other exception still surfaces as a real server error."""
@@ -51,6 +66,8 @@ def _guard(fn):
     def inner(*a, **kw):
         """Run the view; a plain type error caused by a wrongly typed JSON field becomes a 422 answer, any
         other exception is re-raised."""
+        if _container_in_text_field():
+            return current_app.json_err(422, "invalid_input", "A field has the wrong type")
         try:
             return fn(*a, **kw)
         except (AttributeError, TypeError, sqlite3.ProgrammingError, sqlite3.InterfaceError) as e:

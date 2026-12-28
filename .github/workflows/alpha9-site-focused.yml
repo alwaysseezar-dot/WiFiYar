@@ -1,0 +1,79 @@
+name: WiFiYar Alpha 9 focused public-site regressions
+
+on:
+  push:
+    branches:
+      - integration/alpha9-consolidation-2026-12-28
+    paths:
+      - "site/pi-cafe-reservation/terms.html"
+      - "site/pi-cafe-reservation/cafe-pi-terms-final-FA.md"
+      - "site/pi-cafe-reservation/index.html"
+      - "site/pi-cafe-reservation/about.html"
+      - "site/pi-cafe-reservation/local-preview/**"
+      - "wifiyar/web/templates/portal/order.html"
+      - "wifiyar/web/templates/portal/order_status.html"
+      - "tests/test_site_content.py"
+      - "tests/test_site_browser.py"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "site/pi-cafe-reservation/terms.html"
+      - "site/pi-cafe-reservation/cafe-pi-terms-final-FA.md"
+      - "site/pi-cafe-reservation/index.html"
+      - "site/pi-cafe-reservation/about.html"
+      - "site/pi-cafe-reservation/local-preview/**"
+      - "wifiyar/web/templates/portal/order.html"
+      - "wifiyar/web/templates/portal/order_status.html"
+      - "tests/test_site_content.py"
+      - "tests/test_site_browser.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wifiyar-alpha9-site-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  public-site-regressions:
+    name: Public terms content and Chromium browser coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out exact pull request merge commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+
+      - name: Install locked runtime and pinned browser dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+          python -m pip install "playwright==1.66.1"
+          python -m playwright install --with-deps chromium
+
+      - name: Prepare browser evidence directory
+        run: echo "WIFIYAR_BROWSER_ARTIFACTS=$RUNNER_TEMP/alpha9-site-browser-evidence" >> "$GITHUB_ENV"
+
+      - name: Verify public terms, owner wording, navigation and portal links
+        run: python -m unittest -v tests.test_site_content
+
+      - name: Verify public terms page in Chromium at mobile and desktop widths
+        run: python -m unittest -v tests.test_site_browser.TestSiteInBrowser.test_public_terms_page_is_reachable_and_responsive
+
+      - name: Upload site browser screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wifiyar-alpha9-site-terms-evidence-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/alpha9-site-browser-evidence/
+          if-no-files-found: ignore
+          retention-days: 14

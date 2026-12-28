@@ -90,13 +90,32 @@ def seats_fragment():
 @bp.post("/seats/start")
 @staff_page("seats.manage")
 def seats_start():
-    """Register a customer's arrival (optionally with an earlier start time); repeating the same idem key
-    creates nothing twice."""
+    """Register a customer's arrival; individual middle-table walk-ins must identify the exact chairs."""
     f = request.form
     try:
-        s, created = seats.start(g.conn, wy().cfg, resource_id=f.get("resource"), people=f.get("people"),
+        resource_id = f.get("resource")
+        resource = g.conn.execute(
+            "SELECT code FROM resources WHERE id=? AND active=1", (resource_id,)
+        ).fetchone()
+        if not resource:
+            raise seats.SeatError("جای نشستن پیدا نشد.")
+        chairs = []
+        people = f.get("people")
+        if resource["code"] == "mid-seat":
+            try:
+                raw_chairs = [int(value) for value in f.getlist("chair")]
+            except (TypeError, ValueError):
+                raise seats.SeatError("شمارهٔ صندلی نامعتبر است.")
+            chairs = sorted(set(raw_chairs))
+            if not chairs or len(chairs) != len(raw_chairs):
+                raise seats.SeatError("صندلی‌های مورد نظر را از نقشه انتخاب کنید.")
+            people = len(chairs)
+        s, created = seats.start(
+            g.conn, wy().cfg, resource_id=resource_id, people=people,
             name=f.get("name"), phone=f.get("phone"), note=f.get("note"), staff=g.staff,
-                                 started_hm=f.get("started"), idem_key=f.get("idem"), force=f.get("force") == "1")
+            started_hm=f.get("started"), idem_key=f.get("idem"),
+            force=f.get("force") == "1", chairs=chairs
+        )
         flash(
             f"ثبت شد: ساعت شروع {seats.local_hm(wy().cfg, s['started_at'])}" if created else "این ورود قبلاً ثبت شده بود.",
             "success"

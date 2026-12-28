@@ -60,13 +60,13 @@ def _hotspot_login_url(u, router):
     u = _http_url(u)
     if not u:
         return None
-    pu = urlparse(u)
-    host = (pu.hostname or "").lower()
-    if not host:
-        return None
     try:
+        pu = urlparse(u)
+        host = (pu.hostname or "").lower()
         port = pu.port
     except ValueError:
+        return None
+    if not host:
         return None
     allow = _login_allow(router)
     if port is not None and f"{host}:{port}" in allow:
@@ -77,7 +77,10 @@ def _hotspot_login_url(u, router):
 
 def _http_url(u):
     """Return `u` only when it is a plain http(s) URL without credentials, otherwise None."""
-    p = urlparse(u or "")
+    try:
+        p = urlparse(u or "")
+    except ValueError:
+        return None
     return u if p.scheme in ("http", "https") and p.netloc and "@" not in p.netloc else None
 
 GUEST_COOKIE = "wy_gk"
@@ -145,15 +148,21 @@ def _reservation_internet_ready(reservation, router=None):
 
 
 def _reservation_connect_or(reservation, fallback="portal.account"):
-    """Connect only while the reservation bound to this session has its own live internet grant."""
+    """Connect only through the independent RouterOS user and grant belonging to this booking."""
     router = _ctx_router()
     if not (router and g.portal.get("mac") and _reservation_internet_ready(reservation, router)):
         return redirect(url_for(fallback))
-    st, result = _do_connect(g.customer)
-    if st == "ok":
-        return _connected_response(*result)
-    flash(result.message, "error")
-    return redirect(url_for(fallback))
+    try:
+        result = network.connect_reservation_device(
+            g.conn, wy().cfg, wy().pool.get(router), router, g.customer, reservation,
+            g.portal.get("mac"), g.portal.get("ip")
+        )
+        return _connected_response(result, router)
+    except network.ConnectError as e:
+        if e.code == "router_down":
+            wy().pool.drop(router)
+        flash(e.message, "error")
+        return redirect(url_for(fallback))
 
 
 @bp.get("/portal/r/<code>")
@@ -294,12 +303,15 @@ def reservation_login():
     if blocked:
         abort(429)
     code = util.ascii_digits(request.form.get("code", "")).strip()[:40]
-    row = g.conn.execute("""SELECT a.*,r.id AS reservation_id,r.public_id AS reservation_public_id,
+    row = g.conn.execute("""SELECT a.*,r.contact_phone AS reservation_contact_phone,
+                                   r.id AS reservation_id,r.public_id AS reservation_public_id,
                                    r.ends_at AS reservation_ends_at
                             FROM reservations r JOIN accounts a ON a.id=r.account_id
-                            WHERE r.public_id=? AND a.phone=? AND a.status='active'
+                            WHERE r.public_id=? AND a.status='active'
                             AND r.status IN ('confirmed','checked_in') AND r.ends_at>?""",
-                         (code, phone, util.iso())).fetchone() if phone and code else None
+                         (code, util.iso())).fetchone() if phone and code else None
+    if row and util.norm_phone(row["reservation_contact_phone"] or row["phone"] or "") != phone:
+        row = None
     if not row:
         security.login_failed(g.conn, cfg, client_ip(), phone, "reservation")
         security.login_delay(delay)

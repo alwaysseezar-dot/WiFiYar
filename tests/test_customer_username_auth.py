@@ -1,8 +1,11 @@
 """Customer username-first registration, legacy migration and password policy regressions."""
-import unittest
+import io, unittest
+from contextlib import redirect_stdout
+from types import SimpleNamespace
+from unittest import mock
 
 from tests.support.web import WebEnv
-from wifiyar import security
+from wifiyar import cli, security
 from wifiyar.services import accounts
 
 
@@ -12,6 +15,23 @@ class CustomerUsernameAuth(unittest.TestCase):
 
     def tearDown(self):
         self.e.close()
+
+    def test_credential_audit_cli_does_not_apply_pending_migrations(self):
+        connection = mock.Mock()
+        output = io.StringIO()
+        with (
+            mock.patch.object(cli, "Config", return_value=SimpleNamespace(DB_PATH="audit-test.sqlite3")),
+            mock.patch.object(cli.db, "connect", return_value=connection) as connect,
+            mock.patch.object(cli.db, "migrate") as migrate,
+            mock.patch.object(cli.accounts, "audit_customer_credentials", return_value={"canonical_phone_collision_groups": 2}) as audit,
+            redirect_stdout(output),
+        ):
+            cli.main(["audit-customer-credentials"])
+        connect.assert_called_once_with("audit-test.sqlite3")
+        migrate.assert_not_called()
+        audit.assert_called_once_with(connection)
+        connection.close.assert_called_once_with()
+        self.assertIn('"canonical_phone_collision_groups": 2', output.getvalue())
 
     def test_self_registration_requires_username_but_not_phone(self):
         w = self.e.client()
@@ -63,12 +83,83 @@ class CustomerUsernameAuth(unittest.TestCase):
                 self.e.conn, self.e.cfg, "Second", None, "correct-horse-battery", username="CAFEUSER"
             )
 
-    def test_persian_username_and_allowed_separators_are_supported(self):
-        username = accounts.normalize_customer_username("کافه_پای-2")
-        self.assertEqual(username, "کافه_پای-2")
-        for invalid in ("ab", "!!invalid", "user name", "user/name", "۱۲۳۴۵۶"):
+    def test_new_usernames_are_latin_but_existing_non_latin_username_login_is_preserved(self):
+        for invalid in ("کافه_پای-2", "كيان", "۱۲۳۴۵۶", "ab", "!!invalid", "user name", "user/name"):
             with self.subTest(username=invalid), self.assertRaises(accounts.AccountError):
                 accounts.normalize_customer_username(invalid)
+        self.assertEqual(accounts.normalize_customer_username("Cafe_Pi-2"), "cafe_pi-2")
+
+        phone = "09123456789"
+        account_id = self.e.customer(phone)
+        self.e.conn.execute("UPDATE accounts SET username=? WHERE id=?", ("کافه_پای-2", account_id))
+        # Existing Unicode usernames remain usable; the new restriction applies only
+        # to new/changed credentials.
+        self.assertEqual(
+            accounts.customer_login(self.e.conn, self.e.cfg, "کافه_پای-2", "customer-pass-1")[0],
+            "ok"
+        )
+        with self.assertRaises(accounts.AccountError):
+            accounts.set_customer_username(self.e.conn, account_id, "کافه_پای-3", "customer-pass-1")
+        accounts.set_customer_username(self.e.conn, account_id, "cafe-pi-2", "customer-pass-1")
+        self.assertEqual(
+            accounts.customer_login(self.e.conn, self.e.cfg, "cafe-pi-2", "customer-pass-1")[0],
+            "ok"
+        )
+
+    def test_iranian_phone_formats_are_canonical_and_legacy_duplicates_fail_closed(self):
+        from wifiyar import util
+        for entered in (
+            "09121234567", "+989121234567", "00989121234567", "989121234567", "9121234567", "۰۹۱۲۱۲۳۴۵۶۷"
+        ):
+            self.assertEqual(util.norm_phone(entered), "09121234567")
+            self.assertTrue(util.valid_phone(util.norm_phone(entered)))
+        for invalid in ("+14155550123", "1234567", "0912123456", "091212345678"):
+            self.assertFalse(util.valid_phone(util.norm_phone(invalid)))
+
+        first = self.e.customer("09121234567")
+        self.e.conn.execute("UPDATE accounts SET phone=? WHERE id=?", ("+989121234567", first))
+        self.assertEqual(accounts.customer_login(
+            self.e.conn, self.e.cfg, "09121234567", "customer-pass-1"
+        )[0], "ok")
+        with self.assertRaises(accounts.AccountError):
+            accounts.register_customer(
+                self.e.conn, self.e.cfg, "Duplicate", "09121234567",
+                "customer-pass-1", username="duplicate-phone"
+            )
+
+        second = self.e.customer("09129999999")
+        self.e.conn.execute(
+            "UPDATE accounts SET phone=?,username=? WHERE id=?",
+            ("09121234567", "other-existing-user", second)
+        )
+        with self.assertRaises(accounts.AccountError):
+            accounts.find_by_phone(self.e.conn, "09121234567", registered_only=True)
+        self.assertEqual(
+            accounts.customer_login(self.e.conn, self.e.cfg, "09121234567", "customer-pass-1")[0],
+            "bad"
+        )
+        audit = accounts.audit_customer_credentials(self.e.conn)
+        self.assertEqual(audit["canonical_phone_collision_groups"], 1)
+        self.assertEqual(audit["accounts_in_canonical_phone_collisions"], 2)
+
+    def test_new_customer_passwords_must_be_ascii_but_existing_unicode_passwords_still_login(self):
+        cfg = self.e.cfg
+        account_id = self.e.customer("09123334444")
+        legacy_password = "رمز قدیمی قابل قبول"
+        self.e.conn.execute(
+            "UPDATE accounts SET password_hash=? WHERE id=?",
+            (security.hash_password(legacy_password), account_id)
+        )
+        self.assertEqual(
+            accounts.customer_login(self.e.conn, cfg, "09123334444", legacy_password)[0],
+            "ok"
+        )
+        self.assertIsNotNone(accounts.customer_password_problem("رمز جدید انگلیسی نیست", cfg))
+        with self.assertRaises(accounts.AccountError):
+            accounts.change_customer_password(
+                self.e.conn, cfg, account_id, legacy_password, "رمز جدید انگلیسی نیست"
+            )
+        self.assertIsNone(accounts.customer_password_problem("correct horse battery", cfg))
 
     def test_existing_phone_password_accounts_keep_login_until_username_is_chosen(self):
         phone = "09123456789"

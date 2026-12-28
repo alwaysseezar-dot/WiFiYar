@@ -11,17 +11,27 @@ def _int(lo, hi):
     """Validator factory: an integer between `lo` and `hi`."""
     def f(v):
         """Parse and range-check the value; SettingsError otherwise."""
+        if isinstance(v, bool) or not isinstance(v, (int, float, str)) or (
+            isinstance(v, float) and not v.is_integer()
+        ):
+            raise SettingsError("باید عدد صحیح باشد")
         try:
             v = int(v)
-        except (TypeError, ValueError):
+        except (ValueError, OverflowError):
             raise SettingsError("باید عدد باشد")
         if not lo <= v <= hi:
             raise SettingsError(f"باید بین {lo} و {hi} باشد")
         return v
     return f
 def _bool(v):
-    """1 for true-like text (1, true, yes, on), otherwise 0."""
-    return 1 if str(v).lower() in ("1", "true", "yes", "on") else 0
+    """1 or 0 from a boolean, 0/1 or their usual spellings; anything else is refused, never read as "off"."""
+    if isinstance(v, (bool, int, str)):
+        t = str(v).strip().lower()
+        if t in ("1", "true", "yes", "on"):
+            return 1
+        if t in ("0", "false", "no", "off", ""):
+            return 0
+    raise SettingsError("باید روشن یا خاموش (true / false) باشد")
 def _time(v):
     """Validate an 'HH:MM' time."""
     if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(v)):
@@ -30,9 +40,31 @@ def _time(v):
 def _time_close(v):
     """The closing time may be 24:00 (the café is open until midnight; a booking may end exactly then)."""
     return "24:00" if str(v) == "24:00" else _time(v)
+
+def _shift_time(value, minutes):
+    """Shift a validated café HH:MM clock value, wrapping across midnight."""
+    if value == "24:00":
+        total = 24 * 60
+    else:
+        hour, minute = map(int, value.split(":"))
+        total = hour * 60 + minute
+    total = (total + int(minutes)) % (24 * 60)
+    return f"{total // 60:02d}:{total % 60:02d}"
+
+
+def _derived_food_times(open_time, close_time):
+    """Food ordering starts and ends 30 minutes before the configured café hours."""
+    if open_time == "00:00" and close_time == "24:00":
+        return "00:00", "24:00"
+    return _shift_time(open_time, -30), _shift_time(close_time, -30)
 def _text(n):
-    """Validator factory: stripped text cut to `n` characters."""
-    return lambda v: str(v).strip()[:n]
+    """Validator factory: stripped text cut to `n` characters; anything but text is refused."""
+    def f(v):
+        """Return the cleaned text; SettingsError for numbers, objects, lists and null."""
+        if not isinstance(v, str):
+            raise SettingsError("باید متن باشد")
+        return v.strip()[:n]
+    return f
 
 # key: (default, validator, public?, group, label)
 SPEC = {
@@ -111,6 +143,11 @@ def get_all(conn):
             # a bad stored value never breaks the app: fall back to the default
             except SettingsError:
                 pass
+    # These retained keys are display-only for old installations. Their stored values
+    # are ignored so every channel derives the ordering window from the café hours.
+    out["food_open_time"], out["food_close_time"] = _derived_food_times(
+        out["open_time"], out["close_time"]
+    )
     return out
 def get(conn, key):
     """One setting's value."""
@@ -124,6 +161,8 @@ def set_many(conn, changes, who="system"):
     """Validate everything first, then write atomically. Returns {key: (old, new)} for keys that actually changed."""
     clean = {}
     for k, v in changes.items():
+        if k in ("food_open_time", "food_close_time"):
+            raise SettingsError("ساعات سفارش آنلاین به‌صورت خودکار از ساعات کاری کافه محاسبه می‌شوند.")
         if k not in SPEC:
             raise SettingsError(f"تنظیم ناشناخته: {k}")
         try:

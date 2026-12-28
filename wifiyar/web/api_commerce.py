@@ -41,6 +41,8 @@ def sales_create():
         return err(409, "idempotency_conflict", str(e))
     except (orders.OrderError, ValueError) as e:
         return err(422, "invalid_sale", str(e))
+    except TypeError:
+        return err(422, "invalid_sale", "plan_id, quantity and redeem_days must be whole numbers")
     if aid and kind == "credit":
         queue.enqueue_account_sync(g.conn, aid)
     out = order_dict(o)
@@ -96,7 +98,7 @@ def orders_correct(oid):
     if new_plan is not None:
         if (
             isinstance(new_plan, bool)
-            or not (isinstance(new_plan, int) or (isinstance(new_plan, str) and new_plan.strip().isdigit()))
+            or not (isinstance(new_plan, int) or (isinstance(new_plan, str) and new_plan.strip().isdecimal()))
         ):
             return err(422, "invalid", "new_plan_id must be a whole number")
         new_plan = int(new_plan)
