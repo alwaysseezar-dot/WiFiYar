@@ -252,7 +252,7 @@ def reset_staff_password(conn, cfg, staff_id, new_password):
 
 # ---------- customers ----------
 def register_customer(conn, cfg, name, phone, password, branch_id=None, username=None):
-    """Create a registered customer; phone is optional contact data, username is the login identifier.
+    """Create a registered customer using an atomic canonical-phone duplicate check.
 
     username=None is retained for trusted internal/legacy account creation; public self-registration
     routes require an explicitly chosen username.
@@ -266,18 +266,21 @@ def register_customer(conn, cfg, name, phone, password, branch_id=None, username
     phone = util.norm_phone(raw_phone) if raw_phone else None
     if phone and not util.valid_phone(phone):
         raise AccountError("شماره تلفن معتبر نیست.")
-    if phone and find_by_phone(conn, phone):
-        raise AccountError("این شماره تلفن قبلاً ثبت شده است.")
     username = normalize_customer_username(username) if username not in (None, "") else None
-    p = customer_password_problem(password, cfg)
-    if p:
-        raise AccountError(p)
+    password_error = customer_password_problem(password, cfg)
+    if password_error:
+        raise AccountError(password_error)
     try:
-        cur = conn.execute(
-            "INSERT INTO accounts(kind,username,phone,name,password_hash,branch_id,created_at) "
-            "VALUES('registered',?,?,?,?,?,?)",
-            (username, phone, name, security.hash_password(password), branch_id, util.iso())
-        )
+        with tx(conn):
+            # BEGIN IMMEDIATE serializes the check+insert across concurrent registrations.
+            if phone and find_by_phone(conn, phone):
+                raise AccountError("این شماره تلفن قبلاً ثبت شده است.")
+            cur = conn.execute(
+                "INSERT INTO accounts(kind,username,phone,name,password_hash,branch_id,created_at) "
+                "VALUES('registered',?,?,?,?,?,?)",
+                (username, phone, name, security.hash_password(password), branch_id, util.iso())
+            )
+        return cur.lastrowid
     except sqlite3.IntegrityError:
         if username and conn.execute(
             "SELECT 1 FROM accounts WHERE username=? COLLATE NOCASE", (username,)
@@ -286,22 +289,22 @@ def register_customer(conn, cfg, name, phone, password, branch_id=None, username
         if phone and find_by_phone(conn, phone):
             raise AccountError("این شماره تلفن قبلاً ثبت شده است.")
         raise
-    return cur.lastrowid
 
 
 def create_walkin(conn, name, phone, branch_id=None):
-    """Cashier-created customer without a password (customer can set one later via 'forgot password' at the cashier)."""
+    """Create or find a cashier customer under the same atomic Iranian-phone policy."""
     phone = util.norm_phone(phone)
     if not util.valid_phone(phone):
         raise AccountError("شماره تلفن معتبر نیست.")
-    ex = find_by_phone(conn, phone)
-    if ex:
-        return ex["id"], False
-    cur = conn.execute(
-        "INSERT INTO accounts(kind,phone,name,branch_id,created_at) VALUES('registered',?,?,?,?)",
-        (phone, (name or phone)[:100], branch_id, util.iso())
-    )
-    return cur.lastrowid, True
+    with tx(conn):
+        existing = find_by_phone(conn, phone)
+        if existing:
+            return existing["id"], False
+        cur = conn.execute(
+            "INSERT INTO accounts(kind,phone,name,branch_id,created_at) VALUES('registered',?,?,?,?)",
+            (phone, (name or phone)[:100], branch_id, util.iso())
+        )
+        return cur.lastrowid, True
 
 
 def customer_login(conn, cfg, identifier, password):
@@ -463,26 +466,26 @@ def adjust_credit(conn, account_id, snap, note, staff_id=None, branch_id=None):
     return gid
 
 def upsert_external(conn, cfg, name, phone, password=None, source="site", branch_id=None, ext_ref=None):
-    """Create (or find by phone) a customer on behalf of the website / mobile app / another system.
-    Existing accounts are returned untouched; canonical duplicate phone matches fail closed."""
+    """Create or find an external customer with an atomic canonical-phone duplicate check."""
     from . import events
     phone = util.norm_phone(phone)
     if not util.valid_phone(phone):
         raise AccountError("شماره تلفن معتبر نیست.")
-    ex = find_by_phone(conn, phone)
-    if ex:
-        return ex["id"], False
-    ph = None
+    password_hash = None
     if password:
-        p = customer_password_problem(password, cfg)
-        if p:
-            raise AccountError(p)
-        ph = security.hash_password(password)
+        password_error = customer_password_problem(password, cfg)
+        if password_error:
+            raise AccountError(password_error)
+        password_hash = security.hash_password(password)
     try:
         with tx(conn):
+            existing = find_by_phone(conn, phone)
+            if existing:
+                return existing["id"], False
             cur = conn.execute(
-                "INSERT INTO accounts(kind,phone,name,password_hash,branch_id,source,ext_ref,created_at) VALUES('registered',?,?,?,?,?,?,?)",
-                (phone, (name or phone).strip()[:100], ph, branch_id, source, ext_ref, util.iso())
+                "INSERT INTO accounts(kind,phone,name,password_hash,branch_id,source,ext_ref,created_at) "
+                "VALUES('registered',?,?,?,?,?,?,?)",
+                (phone, (name or phone).strip()[:100], password_hash, branch_id, source, ext_ref, util.iso())
             )
             audit.log(conn, "customer.created", "account", cur.lastrowid, {"source": source})
             events.emit(
@@ -493,44 +496,6 @@ def upsert_external(conn, cfg, name, phone, password=None, source="site", branch
         return cur.lastrowid, True
     except sqlite3.IntegrityError:
         existing = find_by_phone(conn, phone)
-        if existing:
-            return existing["id"], False
-        raise
-conn, cfg, name, phone, password=None, source="site", branch_id=None, ext_ref=None):
-    """Create (or find by phone) a customer on behalf of the website / mobile app / another system. One person = one account everywhere.
-    An existing account is returned untouched (its password is never overwritten by an external system). Returns (id, created)."""
-    from . import events
-    phone = util.norm_phone(phone)
-    if not util.valid_phone(phone):
-        raise AccountError("شماره تلفن معتبر نیست.")
-    ex = conn.execute("SELECT id FROM accounts WHERE phone=?", (phone,)).fetchone()
-    if ex:
-        return ex["id"], False
-    ph = None
-    if password:
-        p = security.password_problem(
-            password, cfg.CUSTOMER_MIN_PASSWORD, getattr(cfg, "CUSTOMER_MAX_PASSWORD", 128)
-        )
-        if p:
-            raise AccountError(p)
-        ph = security.hash_password(password)
-    try:
-        with tx(conn):
-            cur = conn.execute(
-                "INSERT INTO accounts(kind,phone,name,password_hash,branch_id,source,ext_ref,created_at) VALUES('registered',?,?,?,?,?,?,?)",
-                (phone, (name or phone).strip()[:100], ph, branch_id, source, ext_ref, util.iso())
-            )
-            audit.log(conn, "customer.created", "account", cur.lastrowid, {"source": source})
-            events.emit(
-                conn,
-                "customer.created",
-                {"account_id": cur.lastrowid, "phone": phone, "name": name, "source": source}
-            )
-        return cur.lastrowid, True
-    except sqlite3.IntegrityError:
-        # A concurrent request may have inserted the same normalized phone after our first SELECT.
-        # Resolve the unique-key race as an ordinary "existing account" result.
-        existing = conn.execute("SELECT id FROM accounts WHERE phone=?", (phone,)).fetchone()
         if existing:
             return existing["id"], False
         raise
