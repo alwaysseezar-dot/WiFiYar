@@ -52,9 +52,9 @@ Workflow: `.github/workflows/routeros-chr-integration.yml` — push در شاخ�
 مراحل workflow:
 1. نصب QEMU و ابزار image؛ نصب نسخه‌های pin شدهٔ Bun و QuickCHR.
 2. دریافت تصویر رسمی CHR 7.25.3 از منبع MikroTik و boot با TCG.
-3. ساخت و امضای گواهی موقت server، غیرفعال‌کردن سرویس plain API، فعال‌کردن API-SSL، استخراج fingerprint SHA-256 از TLS handshake و ساخت کاربر موقت با مجوزهای حداقلی read,write,api.
-4. بررسی اینکه دستگاه واقعاً CHR است و نسخهٔ RouterOS همان نسخهٔ مورد انتظار است.
-5. اجرای تست یکپارچه با RouterOSAdapter: خواندن resource/HotSpot، ساخت و اصلاح profile/user، بررسی محدودیت زمان/حجم و حذف منابع آزمایشی.
+3. پیش از هر تغییر، از کنسول فقط `/system/resource/print` خوانده می‌شود و board-name=CHR و نسخهٔ دقیق مورد انتظار بررسی می‌شود؛ در صورت عدم تطابق، workflow بدون تغییر router متوقف می‌شود.
+4. ساخت و امضای گواهی موقت server، غیرفعال‌کردن سرویس plain API، فعال‌کردن API-SSL، استخراج fingerprint SHA-256 از TLS handshake و ساخت کاربر موقت با مجوزهای حداقلی read,write,api.
+5. RouterOSAdapter دوباره هویت CHR و نسخه را از راه API-SSL با pin بررسی می‌کند؛ سپس خواندن resource/HotSpot، ساخت و اصلاح profile/user، بررسی محدودیت زمان/حجم و حذف منابع آزمایشی انجام می‌شود.
 6. در شاخه‌های Alpha 9، اجرای migrationهای 0038 و 0039 روی SQLite disposable؛ بررسی عدم انتساب حدسی session/usage قدیمی، backfill شمارهٔ تماس رزرو و foreign-key integrity.
 7. اجرای تست R-12 روی CHR: ایجاد دو reservation principal مستقل، بررسی user و time/data limits روی RouterOS، wallet isolation و revoke مستقل رزرو؛ سپس خاموش‌کردن و حذف VM حتی در صورت شکست.
 
