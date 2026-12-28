@@ -4,7 +4,7 @@ from datetime import timedelta
 from zoneinfo import ZoneInfo
 from tests.support.web import WebEnv
 from wifiyar import util
-from wifiyar.services import credits
+from wifiyar.services import credits, accounts, reservations
 
 MAC, IP = "aa:bb:cc:00:00:07", "10.5.0.77"
 PHONE = "09121234567"
@@ -329,6 +329,37 @@ class TestCodeLogin(Base):
         self.to(self.rsv()["ends_at"], 60)
         w, _ = self.login(d["public_id"])
         self.assertEqual(w.get("/portal/account").status_code, 302, "ended booking cannot sign in")
+    def test_reservation_code_uses_booking_contact_phone_not_account_phone(self):
+        profile_phone = "09121230001"
+        booking_phone = "09121230002"
+        account_id = accounts.register_customer(
+            self.e.conn, self.e.cfg, "Reservation contact", profile_phone,
+            "customer-pass-1", username="reservation-contact-owner"
+        )
+        row, created = reservations.create(
+            self.e.conn, self.e.cfg, account_id=account_id, resource_id=self.room,
+            start=self.at(18), hours=1, people=1, source="site",
+            contact_phone=booking_phone
+        )
+        self.assertTrue(created)
+        self.e.conn.execute(
+            "UPDATE reservations SET status='confirmed' WHERE id=?", (row["id"],)
+        )
+        account = self.e.conn.execute(
+            "SELECT phone FROM accounts WHERE id=?", (account_id,)
+        ).fetchone()
+        saved = self.e.conn.execute(
+            "SELECT contact_phone FROM reservations WHERE id=?", (row["id"],)
+        ).fetchone()
+        self.assertEqual(account["phone"], profile_phone)
+        self.assertEqual(saved["contact_phone"], booking_phone)
+
+        wrong, _ = self.login(row["public_id"], profile_phone)
+        self.assertEqual(wrong.get("/portal/account").status_code, 302)
+        right, response = self.login(row["public_id"], booking_phone)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("دسترسی محدود رزرو", right.get("/portal/account").get_data(as_text=True))
+
     def test_guest_phone_matching_an_account_stays_reservation_scoped(self):
         # The guest supplied this existing account's phone, but has not proved account ownership.
         account_id = self.e.customer(PHONE)
