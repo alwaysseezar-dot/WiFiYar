@@ -41,8 +41,6 @@ class TestFloor(unittest.TestCase):
         self.assertEqual(db.execute("SELECT paid_with FROM food_orders").fetchone()[0], "cash")
 
     def test_staff_walkin_midseat_claims_only_selected_numbered_chairs(self):
-        from wifiyar import settings as setting_svc
-        setting_svc.set_many(self.e.conn, {"chair_booking_enabled": True}, "test")
         c = self.e.client()
         c.staff_login("cash")
         page = c.get("/admin/seats").get_data(as_text=True)
