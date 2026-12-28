@@ -224,8 +224,8 @@ def start(
                 _check_branch(conn, ex, staff)        # a key from another branch reveals nothing
                 return ex, False                      # and a replay changes nothing
         if r["code"] == "mid-seat":
-            if not settings.get(conn, "chair_booking_enabled"):
-                raise SeatError("رزرو و ورود تک‌صندلی میز وسط غیرفعال است.")
+            # The online single-chair policy does not disable cashier walk-ins.
+            # Staff must still name each physical chair to preserve table occupancy.
             try:
                 raw_chairs = [int(value) for value in (chairs or ())]
             except (TypeError, ValueError):
