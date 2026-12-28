@@ -51,14 +51,11 @@ def resolve_resource(conn, ident, active=True):
 def price(conn, cfg, r, start_utc, minutes, people, slot):
     """Price of a booking. Chairs of the middle table (s7) cost the `mid-seat` hourly rate each and
     never more than the whole table; all 13 chairs are charged as the table."""
-    if r["code"] != "s7":
-        return _space_price(conn, cfg, r, start_utc, minutes, people, slot)
+    whole = _space_price(conn, cfg, r, start_utc, minutes, people, slot)
+    if r["code"] != "s7" or int(people) >= int(r["capacity"]):
+        return whole
     chair = conn.execute("SELECT * FROM resources WHERE code='mid-seat' AND active=1").fetchone()
-    table = conn.execute("SELECT * FROM resources WHERE code='mid-table' AND active=1").fetchone()
-    if not chair or not table:
-        return _space_price(conn, cfg, r, start_utc, minutes, people, slot)
-    whole = _space_price(conn, cfg, table, start_utc, minutes, 1, slot)
-    if int(people) >= int(r["capacity"]):
+    if not chair:
         return whole
     chairs = _space_price(conn, cfg, chair, start_utc, minutes, people, slot)
     return chairs if chairs[0] < whole[0] else whole
