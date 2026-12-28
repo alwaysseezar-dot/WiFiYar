@@ -5,10 +5,15 @@ on:
     branches:
       - alpha_7_2_fail_safe
       - alpha_8_consolidated_integration_2026-12-27
+      - integration/alpha9-consolidation-2026-12-28
+      - alpha_9_r12_github_acceptance_2026_12_28
     paths:
       - ".github/workflows/routeros-chr-integration.yml"
       - "wifiyar/routeros/**"
+      - "wifiyar/migrations/**"
+      - "wifiyar/db.py"
       - "tests/chr_integration/**"
+      - "tests/test_r12_migration_acceptance.py"
       - "docs/CHR_GITHUB_TEST_STRATEGY_FA.md"
   workflow_dispatch:
 
@@ -25,19 +30,49 @@ env:
   CHR_PORT_BASE: "18000"
 
 jobs:
+  r12-migration-acceptance:
+    name: R-12 migration 0038 / disposable SQLite
+    if: github.ref == 'refs/heads/integration/alpha9-consolidation-2026-12-28' || github.ref == 'refs/heads/alpha_9_r12_github_acceptance_2026_12_28'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Apply migration 0038 to a disposable schema-37 database
+        run: python -m unittest -v tests.test_r12_migration_acceptance
+
+      - name: Summarize database acceptance
+        if: always()
+        run: |
+          {
+            echo "### R-12 database migration evidence"
+            echo "- Acceptance level: Level 1 — disposable SQLite database on GitHub-hosted runner"
+            echo "- Starting schema: 37; target schema: 38"
+            echo "- Checks: legacy session/usage preservation, reservation-scoped rows, foreign-key integrity"
+            echo "- No production or externally hosted database is accessed"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   # Push events can be created while this workflow is introduced on a feature
   # branch. Keep unsupported branch runs explicitly green and never boot CHR outside an approved target.
   skip-non-target-branch:
     name: Skip CHR integration outside approved branches
-    if: github.ref != 'refs/heads/alpha_7_2_fail_safe' && github.ref != 'refs/heads/alpha_8_consolidated_integration_2026-12-27'
+    if: github.ref != 'refs/heads/alpha_7_2_fail_safe' && github.ref != 'refs/heads/alpha_8_consolidated_integration_2026-12-27' && github.ref != 'refs/heads/integration/alpha9-consolidation-2026-12-28' && github.ref != 'refs/heads/alpha_9_r12_github_acceptance_2026_12_28'
     runs-on: ubuntu-24.04
     steps:
       - name: Explain the scope
-        run: echo "CHR integration is restricted to the Alpha 7.2 or consolidated integration branches; no virtual router was started."
+        run: echo "CHR integration is restricted to the Alpha 7.2, Alpha 8, or explicitly authorized Alpha 9 acceptance branches; no virtual router was started."
 
   chr-integration:
     name: RouterOS CHR / QEMU TCG / API integration
-    if: github.ref == 'refs/heads/alpha_7_2_fail_safe' || github.ref == 'refs/heads/alpha_8_consolidated_integration_2026-12-27'
+    if: github.ref == 'refs/heads/alpha_7_2_fail_safe' || github.ref == 'refs/heads/alpha_8_consolidated_integration_2026-12-27' || github.ref == 'refs/heads/integration/alpha9-consolidation-2026-12-28' || github.ref == 'refs/heads/alpha_9_r12_github_acceptance_2026_12_28'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -108,8 +143,11 @@ jobs:
             echo "WIFIYAR_CHR_USE_TLS=false"
           } >> "$GITHUB_ENV"
 
-      - name: Run real RouterOS API adapter integration
-        run: python -m unittest -v tests.chr_integration.test_chr_adapter
+      - name: Run RouterOS API and R-12 reservation-principal integration
+        run: |
+          python -m unittest -v \\
+            tests.chr_integration.test_chr_adapter \\
+            tests.chr_integration.test_chr_r12_reservation
 
       - name: Stop and remove disposable CHR
         if: always()
@@ -125,6 +163,6 @@ jobs:
             echo "- Acceptance level: Level 2 — virtual hardware (MikroTik CHR)"
             echo "- RouterOS version: $ROUTEROS_CHR_VERSION (pinned Stable baseline)"
             echo "- Hypervisor: QEMU TCG (software emulation; no KVM assumption)"
-            echo "- Scope: RouterOS API, HotSpot profile/user CRUD and limits"
+            echo "- Scope: RouterOS API, HotSpot profile/user CRUD and limits; Alpha 9 reservation-principal creation, isolation and independent revocation"
             echo "- Not covered: physical Wi-Fi/radio, hAP ax³-specific hardware, throughput, live payment or production acceptance"
           } >> "$GITHUB_STEP_SUMMARY"
