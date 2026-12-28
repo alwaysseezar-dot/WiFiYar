@@ -30,7 +30,7 @@ CHR نسخهٔ مجازی RouterOS است و بخش عمدهٔ قابلیت‌ه
 
 - مجوز رایگان CHR دائمی است، اما ترافیک ارسالی هر رابط را به ۱ مگابیت‌برثانیه محدود می‌کند. این محیط برای API، مدیریت و آزمون کنترل‌پلین مناسب است؛ معیار throughput یا performance محسوب نمی‌شود.
 - CHR روی x86_64 اجرا می‌شود؛ جایگزین hAP ax³ نیست و رادیو، پوشش، تداخل، درایور Wi-Fi، سوئیچ‌چیپ، hardware offload، رفتار برق و پایداری فیزیکی را آزمایش نمی‌کند.
-- تمام آزمون‌های CHR باید از API-SSL روی port-forward محدود به `127.0.0.1` استفاده کنند؛ سرویس plain API در VM آزمایشی غیرفعال می‌شود. گواهی موقت RouterOS ساخته و امضا می‌شود و fingerprint واقعی SHA-256 که از TLS handshake دریافت شده به adapter داده می‌شود. هیچ API یا credential به اینترنت عمومی باز نمی‌شود.
+- تمام آزمون‌های CHR باید از API-SSL روی port-forward محدود به `127.0.0.1` استفاده کنند؛ سرویس plain API در VM آزمایشی غیرفعال می‌شود. یک CA موقت و self-signed در RouterOS ساخته می‌شود؛ پس از آماده‌شدن CA، گواهی کوتاه‌عمر TLS-server برای API-SSL از آن صادر می‌شود و fingerprint واقعی SHA-256 گواهی سرور که از TLS handshake دریافت شده به adapter داده می‌شود. هیچ API یا credential به اینترنت عمومی باز نمی‌شود.
 - اجرای CHR در QEMU TCG برای آزمون منطق و سازگاری API است؛ نتایج آن برای سرعت، تأخیر یا ظرفیت واقعی روتر قابل تعمیم نیست.
 
 ## مرحلهٔ اول — CHR روی GitHub-hosted runner
@@ -53,7 +53,7 @@ Workflow: `.github/workflows/routeros-chr-integration.yml` — push در شاخ�
 1. نصب QEMU و ابزار image؛ نصب نسخه‌های pin شدهٔ Bun و QuickCHR.
 2. دریافت تصویر رسمی CHR 7.25.3 از منبع MikroTik و boot با TCG.
 3. پیش از هر تغییر، از کنسول فقط `/system/resource/print` خوانده می‌شود و board-name=CHR و نسخهٔ دقیق مورد انتظار بررسی می‌شود؛ در صورت عدم تطابق، workflow بدون تغییر router متوقف می‌شود.
-4. ساخت و امضای گواهی موقت server، غیرفعال‌کردن سرویس plain API، فعال‌کردن API-SSL، استخراج fingerprint SHA-256 از TLS handshake و ساخت کاربر موقت با مجوزهای حداقلی read,write,api.
+4. ساخت و self-sign کردن CA موقت، انتظار تا آماده‌شدن authority، صدور گواهی کوتاه‌عمر tls-server از آن، غیرفعال‌کردن plain API، فعال‌کردن API-SSL، استخراج fingerprint SHA-256 گواهی سرور از TLS handshake و ساخت کاربر موقت با مجوزهای حداقلی read,write,api.
 5. RouterOSAdapter دوباره هویت CHR و نسخه را از راه API-SSL با pin بررسی می‌کند؛ سپس خواندن resource/HotSpot، ساخت و اصلاح profile/user، بررسی محدودیت زمان/حجم و حذف منابع آزمایشی انجام می‌شود.
 6. در شاخه‌های Alpha 9، اجرای migrationهای 0038 و 0039 روی SQLite disposable؛ بررسی عدم انتساب حدسی session/usage قدیمی، backfill شمارهٔ تماس رزرو و foreign-key integrity.
 7. اجرای تست R-12 روی CHR: ایجاد دو reservation principal مستقل، بررسی user و time/data limits روی RouterOS، wallet isolation و revoke مستقل رزرو؛ سپس خاموش‌کردن و حذف VM حتی در صورت شکست.
@@ -76,7 +76,7 @@ Workflow: `.github/workflows/routeros-chr-integration.yml` — push در شاخ�
 
 ### اصلاح امنیتی CHR — 2026-12-28
 
-اجرای پیشین CHR روی `7b6551ee87231ee633737b2b51cbe5eaa9cd5ff7` با موفقیت فنی انجام شد، اما از plain API روی port `+3` استفاده کرده بود و با الزام TLS در `AGENTS.md` سازگار نبود. این نتیجه به‌عنوان پذیرش امن معتبر نیست. شاخهٔ `alpha_9_chr_tls_hardening_2026_12_28` مسیر را اصلاح می‌کند: گواهی self-signed موقت RouterOS، فعال‌سازی API-SSL روی port `+4`، غیرفعال‌کردن API plain، استخراج pin از certificate واقعی ارائه‌شده در handshake و الزام استفادهٔ TLS در هر دو تست CHR. پذیرش secure فقط پس از PASS شدن workflow روی commit دقیق hardening ثبت می‌شود.
+اجرای پیشین CHR روی `7b6551ee87231ee633737b2b51cbe5eaa9cd5ff7` با موفقیت فنی انجام شد، اما از plain API روی port `+3` استفاده کرده بود و با الزام TLS در `AGENTS.md` سازگار نبود. این نتیجه به‌عنوان پذیرش امن معتبر نیست. شاخهٔ `alpha_9_chr_tls_hardening_2026_12_28` مسیر را اصلاح می‌کند: CA موقت self-signed و گواهی TLS-server صادرشده از آن، فعال‌سازی API-SSL روی port `+4`، غیرفعال‌کردن API plain، استخراج pin از گواهی سرور واقعی ارائه‌شده در handshake و الزام استفادهٔ TLS در هر دو تست CHR. پذیرش secure فقط پس از PASS شدن workflow روی commit دقیق hardening ثبت می‌شود.
 
 ## مرحلهٔ دوم — پوشش عمیق‌تر RouterOS
 
