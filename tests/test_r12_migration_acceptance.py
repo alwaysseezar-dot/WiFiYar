@@ -11,7 +11,6 @@ import sqlite3
 import tempfile
 import unittest
 from datetime import timedelta
-from pathlib import Path
 
 from wifiyar import db, util
 
