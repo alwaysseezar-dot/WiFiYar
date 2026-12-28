@@ -4,7 +4,7 @@
 
 ### Full-access Developer role — 2026-12-29
 
-- Add a distinct `developer` staff role with the same complete permission set as `owner`.
+- Add a distinct `developer` staff role with the same complete permission set as `owner`, including Owner-level unrestricted sale correction and tab-limit override paths.
 - Keep the installed default `REQUIRE_2FA_ROLES=owner,manager`; Developer accounts are not forced to enroll TOTP by default.
 - Cover Developer's full HTML/API access, staff creation and default no-2FA behavior with focused RBAC regressions. Validation is pending on this branch.
 

@@ -10,6 +10,7 @@ class Base(unittest.TestCase):
         self.e.add_staff("cash", "cashier")
         self.e.add_staff("mgr", "manager")
         self.e.add_staff("own", "owner")
+        self.e.add_staff("dev", "developer")
         self.e.add_staff("sup", "support")
         self.tea = self.menu("چای", 20000)
         self.cake = self.menu("کیک", 45000)
@@ -203,6 +204,24 @@ class TestTabPanelAndApi(Base):
             ).status_code,
             302
         )
+
+    def test_developer_can_override_tab_limit_through_api(self):
+        self.e.conn.execute("INSERT INTO settings VALUES('tab_limit','100000',?, 't')", (util.iso(),))
+        dev = self.login("dev")
+        path = f"/api/v1/customers/{self.aid}/charges"
+        first = dev.jpost(
+            path,
+            {"amount": 80000, "description": "first charge"},
+            headers={"Idempotency-Key": "developer-limit-1"},
+        )
+        self.assertEqual(first.status_code, 201, first.get_data(as_text=True))
+        second = dev.jpost(
+            path,
+            {"amount": 30000, "description": "approved over-limit charge", "allow_over_limit": True},
+            headers={"Idempotency-Key": "developer-limit-2"},
+        )
+        self.assertEqual(second.status_code, 201, second.get_data(as_text=True))
+        self.assertEqual(tab.balance(self.e.conn, self.aid), 110000)
 
     def test_api_key_and_customer_views(self):
         o = self.login("own")

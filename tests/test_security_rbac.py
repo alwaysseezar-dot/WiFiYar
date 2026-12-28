@@ -122,6 +122,13 @@ class RBAC(unittest.TestCase):
         self.assertEqual(
             k("support").jpost(f"/api/v1/orders/{o['id']}/correct", {"reason": "x"}).status_code, 403
         )
+        # Developer has the same unrestricted sale-correction authority as owner/manager.
+        self.assertEqual(
+            k("developer").jpost(
+                f"/api/v1/orders/{o['id']}/correct", {"reason": "developer correction"}
+            ).status_code,
+            201,
+        )
         for r in ("cashier", "support"):
             self.assertEqual(k(r).jpost(f"/api/v1/orders/{o['id']}/refund", {"reason": "x"}).status_code, 404)
         # plans, routers, staff, api keys, backups
