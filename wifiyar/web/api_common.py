@@ -347,7 +347,8 @@ def _return_url(u):
     ) else None
 
 def _create_with_payment(
-    account_id, b, source, scope, key, staff=None, force_pending=False, mobile=None, skip_gateway=False
+    account_id, b, source, scope, key, staff=None, force_pending=False, mobile=None, skip_gateway=False,
+    contact_phone=None
 ):
     """Create a reservation and, when online payment applies, the gateway transaction. Returns (row, created, payment_dict|None)."""
     cfg, gw = wy().cfg, wy().gateway
@@ -371,7 +372,7 @@ def _create_with_payment(
                                note=str(b.get("note", ""))[:300], idem_scope=scope, idem_key=key,
                                force_pending=force_pending, awaiting_payment=plan["required"],
                                required_amount=plan["due"] if plan["required"] else 0,
-                               seat_numbers=b.get("seat_numbers"))
+                               seat_numbers=b.get("seat_numbers"), contact_phone=contact_phone)
     pay = None
     ret = _return_url(b.get("return_url"))
     if plan["mode"] and (created or row["awaiting_payment"]) and row["status"] in prepay.ACTIVE:
@@ -417,14 +418,20 @@ def _pay_link(r, b, mobile=None):
     return ok({"payment": {"url": url, "amount": due}})
 
 def _guest_row(public_id, phone):
-    """Find a reservation by public id and the phone it was booked with; None when either value is missing or
-    wrong. Public reservation codes accept Persian, Arabic or ASCII digits."""
+    """Find a reservation by its own contact phone; account profile phones are only legacy fallbacks."""
     public_id = util.ascii_digits(str(public_id or ""))
     phone = util.norm_phone(str(phone or ""))
-    return g.conn.execute(
-        "SELECT r.*,a.phone FROM reservations r JOIN accounts a ON a.id=r.account_id WHERE r.public_id=? AND a.phone=?",
-        (public_id, phone)
-    ).fetchone() if phone else None
+    if not phone or not util.valid_phone(phone):
+        return None
+    row = g.conn.execute(
+        """SELECT r.*,a.phone AS account_phone,
+                  COALESCE(NULLIF(r.contact_phone,''),a.phone) AS phone
+           FROM reservations r JOIN accounts a ON a.id=r.account_id
+           WHERE r.public_id=?""",
+        (public_id,)
+    ).fetchone()
+    return row if row and util.norm_phone(row["phone"] or "") == phone else None
+
 
 _INT_MIN = {"price": 0, "price_per_hour": 0, "capacity": 1, "sort_order": None}     # smallest allowed value
 _FLAG_FIELDS = ("active", "per_person", "whole_only", "needs_approval", "walkin_only")

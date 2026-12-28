@@ -96,7 +96,7 @@ def _guest_phone(raw):
 @bp.post("/public/reservations")
 @api(public=True)
 def public_reserve():
-    """Guest reservation request. Exact idempotent replays are resolved before new-request limits."""
+    """Guest reservation request. The reservation owns its contact phone independently of the account."""
     b = body()
     cfg = wy().cfg
     if b.get("website"):
@@ -107,50 +107,63 @@ def public_reserve():
     previous = None
     if key:
         previous = g.conn.execute(
-            "SELECT r.account_id,a.phone FROM reservations r "
-            "JOIN accounts a ON a.id=r.account_id "
-            "WHERE r.idem_scope=? AND r.idem_key=? AND r.source='site'",
+            """SELECT r.account_id,COALESCE(NULLIF(r.contact_phone,''),a.phone) AS phone
+               FROM reservations r JOIN accounts a ON a.id=r.account_id
+               WHERE r.idem_scope=? AND r.idem_key=? AND r.source='site'""",
             (scope, key)
         ).fetchone()
 
     if previous:
-        phone = util.norm_phone(str(b.get("phone", "")))
-        name = str(b.get("name", "")).strip()
-        if not util.valid_phone(phone) or not name or len(name) > 100:
-            return err(422, "invalid_customer", "نام و شمارهٔ تماس معتبر لازم است.")
-        if phone != previous["phone"]:
+        if not security.rate_limits(g.conn, [(f"gr:ip:{client_ip()}", 300, 3600)]):
+            return err(429, "rate_limited", "تعداد درخواست‌ها زیاد است؛ کمی بعد تلاش کنید.")
+    elif nat_limited("gr", (10, 3600)):
+        # Apply the per-IP flood ceiling even to invalid phone submissions.
+        # Invalid submissions do not consume per-phone/open-booking budgets.
+        return err(429, "rate_limited", "تعداد درخواست‌ها زیاد است؛ کمی بعد تلاش کنید.")
+
+    phone = util.norm_phone(str(b.get("phone", "")))
+    name = str(b.get("name", "")).strip()
+    if not util.valid_phone(phone) or not name or len(name) > 100:
+        return err(422, "invalid_customer", "نام و شمارهٔ تماس معتبر لازم است.")
+
+    if previous:
+        if phone != util.norm_phone(previous["phone"] or ""):
             return err(
                 409, "idempotency_conflict", "این کلید درخواست قبلاً برای شمارهٔ دیگری استفاده شده است."
             )
-        # A replay is not a new reservation: do not spend the per-device budget or
-        # apply the open/hourly booking caps again. Retain the generous IP flood guard.
-        if not security.rate_limits(g.conn, [(f"gr:ip:{client_ip()}", 300, 3600)]):
-            return err(429, "rate_limited", "تعداد درخواست‌ها زیاد است؛ کمی بعد تلاش کنید.")
+        # A replay is not a new reservation: do not spend the per-device budget
+        # or apply the open/hourly booking caps again.
         aid = previous["account_id"]
     else:
-        # A genuinely new request still pays the full per-device, per-phone and IP budgets.
-        if nat_limited("gr", (10, 3600)):
-            return err(429, "rate_limited", "تعداد درخواست‌ها زیاد است؛ کمی بعد تلاش کنید.")
-        phone = util.norm_phone(str(b.get("phone", "")))
-        name = str(b.get("name", "")).strip()
-        if not util.valid_phone(phone) or not name or len(name) > 100:
-            return err(422, "invalid_customer", "نام و شمارهٔ تماس معتبر لازم است.")
-        recent = g.conn.execute(
-            "SELECT COUNT(*) n FROM reservations r JOIN accounts a ON a.id=r.account_id "
-            "WHERE a.phone=? AND r.source='site' AND r.created_at>?",
-            (phone, util.iso(util.now() - __import__("datetime").timedelta(hours=1)))
-        ).fetchone()["n"]
+        # A genuinely new request also pays the per-device and per-phone budgets.
+        cutoff = util.iso(util.now() - __import__("datetime").timedelta(hours=1))
+        recent_rows = g.conn.execute(
+            """SELECT r.contact_phone,a.phone FROM reservations r
+               JOIN accounts a ON a.id=r.account_id
+               WHERE r.source='site' AND r.created_at>?""",
+            (cutoff,)
+        ).fetchall()
+        recent = sum(
+            1 for row in recent_rows
+            if util.norm_phone(row["contact_phone"] or row["phone"] or "") == phone
+        )
         # Only successful requests count; honest typos never lock anyone out.
         if recent >= 4:
             return err(429, "rate_limited", "برای این شماره در یک ساعت گذشته درخواست‌های زیادی ثبت شده است.")
-        open_n = g.conn.execute(
-            "SELECT COUNT(*) n FROM reservations r JOIN accounts a ON a.id=r.account_id "
-            "WHERE a.phone=? AND r.status='pending'",
-            (phone,)
-        ).fetchone()["n"]
+        open_rows = g.conn.execute(
+            """SELECT r.contact_phone,a.phone FROM reservations r
+               JOIN accounts a ON a.id=r.account_id WHERE r.status='pending'"""
+        ).fetchall()
+        open_n = sum(
+            1 for row in open_rows
+            if util.norm_phone(row["contact_phone"] or row["phone"] or "") == phone
+        )
         if open_n >= 3:
             return err(429, "too_many_open", "شما چند درخواست در انتظار تأیید دارید؛ منتظر تأیید کافه باشید.")
-        aid, _ = accounts.upsert_external(g.conn, cfg, name, phone, None, source="site")
+        try:
+            aid, _ = accounts.upsert_external(g.conn, cfg, name, phone, None, source="site")
+        except accounts.AccountError as e:
+            return err(422, "invalid_customer", str(e))
 
     try:
         row, created, pay = _create_with_payment(
@@ -161,7 +174,8 @@ def public_reserve():
             key,
             force_pending=True,
             mobile=phone,
-            skip_gateway=bool(previous)
+            skip_gateway=bool(previous),
+            contact_phone=phone
         )
     except prepay.PrepayBusy as e:
         return err(409, "payment_starting", str(e))
@@ -174,8 +188,9 @@ def public_reserve():
         msg += " اینترنت در ساعت رزرو: به وای‌فای کافه وصل شوید و با شمارهٔ موبایل و کد رزرو وارد پورتال شوید."
     return ok({"public_id": row["public_id"], "status": row["status"], "amount": row["amount"],
         "starts_at": row["starts_at"], "ends_at": row["ends_at"], "replayed": not created, "payment": pay,
-               "people": row["people"], "seat_numbers": res_dict(row)["seat_numbers"],      # shown on the ticket
+               "people": row["people"], "seat_numbers": res_dict(row)["seat_numbers"],
                "awaiting_payment": bool(row["awaiting_payment"]), "message": msg}, 201 if created else 200)
+
 
 @bp.get("/public/reservations/<public_id>")
 @api(public=True)
@@ -190,7 +205,7 @@ def public_reservation_status(public_id):
     due = prepay.remaining_due(g.conn, wy().cfg, wy().gateway, r)
     return ok(
         {k: d[k] for k in ("public_id", "status", "resource", "starts_at", "ends_at", "people", "seat_numbers",
-                           "amount",
+                           "phone", "amount",
                            "paid_amount", "awaiting_payment", "pay_by", "unpaid_amount")}
         | {"status_label": ("منتظر پرداخت" if r["awaiting_payment"] and r["status"] == "pending"
                             else resv.LABEL[r["status"]]),
@@ -359,10 +374,14 @@ def c_res_list():
 @bp.post("/customer/reservations")
 @api(customer=True)
 def c_res_create():
-    """The logged-in customer books a slot; rate-limited, idempotent, and starts the online payment when one is required."""
+    """The logged-in customer books a slot; the submitted reservation phone is stored on the booking."""
     if not g.customer:
         return err(403, "forbidden", "customer token required")
     b = body()
+    raw_phone = str(b.get("phone") or "").strip()
+    phone = util.norm_phone(raw_phone or (g.customer["phone"] or ""))
+    if not util.valid_phone(phone):
+        return err(422, "invalid_customer", "شمارهٔ تماس معتبر برای این رزرو لازم است.")
     scope, key = _idem("rv:")
     previous = None
     if key:
@@ -387,7 +406,8 @@ def c_res_create():
             "site",
             scope,
             key,
-            mobile=g.customer["phone"],
+            mobile=phone,
+            contact_phone=phone,
             skip_gateway=bool(previous) or (
                 b.get("pay_with") == "wallet" and wallet_svc.enabled(g.conn)
             )
@@ -397,6 +417,7 @@ def c_res_create():
     except (resv.ResError, ValueError, TypeError) as e:
         return err(422, "reservation_failed", str(e))
     return ok(res_dict(row) | {"replayed": not created, "payment": pay}, 201 if created else 200)
+
 
 @bp.get("/customer/wallet")
 @api(customer=True)
@@ -436,7 +457,7 @@ def c_res_pay(public_id):
     r = g.conn.execute(
         "SELECT * FROM reservations WHERE public_id=? AND account_id=?", (public_id, g.customer["id"])
     ).fetchone()
-    return _pay_link(r, body(), g.customer["phone"]) if r else err(404, "not_found", "رزرو پیدا نشد.")
+    return _pay_link(r, body(), r["contact_phone"] or g.customer["phone"]) if r else err(404, "not_found", "رزرو پیدا نشد.")
 
 @bp.post("/customer/reservations/<public_id>/cancel")
 @api(customer=True)

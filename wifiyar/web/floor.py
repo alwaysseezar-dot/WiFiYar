@@ -15,7 +15,6 @@ def _spaces():
     tz = util.cafe_timezone(cfg)
     rows = g.conn.execute("SELECT * FROM resources WHERE active=1 ORDER BY sort_order,id").fetchall()
     rows = [r for r in rows if _bs() is None or r["branch_id"] in (None, _bs())]
-    chairs_on = settings.get(g.conn, "chair_booking_enabled")
     live = seats.active(g.conn, _bs())
     warn = settings.get(g.conn, "reservation_warn_minutes")
     out = []
@@ -24,7 +23,8 @@ def _spaces():
             continue
         options = [r]
         if r["code"] == "s7":
-            codes = ("mid-table", "mid-seat") if chairs_on else ("mid-table",)
+            # This is an admin walk-in selector, so public online chair-sale settings do not hide seats.
+            codes = ("mid-table", "mid-seat")
             options = [x for code in codes for x in rows if x["code"] == code]
         ids = {
             r["id"], *[x["id"] for x in rows if r["code"] == "s7" and x["code"] in ("mid-seat", "mid-table")]
@@ -120,7 +120,7 @@ def floor_start():
         code = picked["code"] if picked else ""
         people = f.get("people")
         if code == "mid-seat":
-            if not chairs or not settings.get(g.conn, "chair_booking_enabled"):
+            if not chairs:
                 raise seats.SeatError("شمارهٔ صندلی‌ها را انتخاب کنید.")
             people = len(chairs)
         elif code == "mid-table":

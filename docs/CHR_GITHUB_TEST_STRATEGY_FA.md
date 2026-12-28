@@ -1,6 +1,6 @@
 # راهبرد پذیرش مجازی RouterOS با GitHub Actions
 
-**وضعیت:** زیرساخت CHR در PR #17 به شاخهٔ `alpha_8_consolidated_integration_2026-12-27` ادغام شد. workflow روی commit `e61bf0d7eb7840f09b688a0fac755a43b13c8e06` با run `52100697023` موفق شد: ایجاد CHR 7.25.3، اجرای `tests.chr_integration.test_chr_adapter`، و توقف/حذف VM همگی PASS شدند. این اجرا شبیه‌سازی نرم‌افزاری RouterOS با CHR/QEMU TCG است، نه پذیرش فیزیکی hAP ax³.
+**وضعیت:** زیرساخت CHR ابتدا در PR #17 به شاخهٔ `alpha_8_consolidated_integration_2026-12-27` اضافه شد. در 2026-12-28 workflow برای Alpha 9 گسترش یافت. اجرای پیشین [52336657957](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52336657957) روی SHA `7b6551ee87231ee633737b2b51cbe5eaa9cd5ff7` موفق بود، اما از API بدون TLS روی loopback استفاده کرد؛ بنابراین فقط شواهد تاریخی است و معیار جاری امنیتی محسوب نمی‌شود. الزام جدید repository برای تمام CHR acceptance، API-SSL با SHA-256 certificate pin است؛ پذیرش امن جدید پس از اجرای workflow روی شاخهٔ hardening ثبت خواهد شد. اجرای موفق CHR همچنان پذیرش مجازی RouterOS است، نه پذیرش فیزیکی hAP ax³ یا production.
 **تاریخ مبنا:** ۲۰۲۶-۱۲-۲۶
 **نسخهٔ پایهٔ RouterOS:** 7.25.3 — کانال Stable در تاریخ بالا.
 
@@ -30,12 +30,12 @@ CHR نسخهٔ مجازی RouterOS است و بخش عمدهٔ قابلیت‌ه
 
 - مجوز رایگان CHR دائمی است، اما ترافیک ارسالی هر رابط را به ۱ مگابیت‌برثانیه محدود می‌کند. این محیط برای API، مدیریت و آزمون کنترل‌پلین مناسب است؛ معیار throughput یا performance محسوب نمی‌شود.
 - CHR روی x86_64 اجرا می‌شود؛ جایگزین hAP ax³ نیست و رادیو، پوشش، تداخل، درایور Wi-Fi، سوئیچ‌چیپ، hardware offload، رفتار برق و پایداری فیزیکی را آزمایش نمی‌کند.
-- API بدون TLS فقط در این VM موقت و از طریق port-forward محلی روی 127.0.0.1 استفاده می‌شود. هیچ API یا credential به اینترنت عمومی باز نمی‌شود. آزمون TLS و fingerprint در تست‌های مستقل موجود می‌ماند و برای روتر واقعی اجباری است.
+- تمام آزمون‌های CHR باید از API-SSL روی port-forward محدود به `127.0.0.1` استفاده کنند؛ سرویس plain API در VM آزمایشی غیرفعال می‌شود. یک CA موقت و self-signed در RouterOS ساخته می‌شود؛ پس از آماده‌شدن CA، گواهی کوتاه‌عمر TLS-server برای API-SSL از آن صادر می‌شود و fingerprint واقعی SHA-256 گواهی سرور که از TLS handshake دریافت شده به adapter داده می‌شود. هیچ API یا credential به اینترنت عمومی باز نمی‌شود.
 - اجرای CHR در QEMU TCG برای آزمون منطق و سازگاری API است؛ نتایج آن برای سرعت، تأخیر یا ظرفیت واقعی روتر قابل تعمیم نیست.
 
 ## مرحلهٔ اول — CHR روی GitHub-hosted runner
 
-Workflow: .github/workflows/routeros-chr-integration.yml
+Workflow: `.github/workflows/routeros-chr-integration.yml` — push در شاخه‌های مجاز Alpha 7.2، Alpha 8 و Alpha 9، به‌علاوهٔ اجرای دستی `workflow_dispatch`.
 
 مقادیر pin شده:
 
@@ -47,17 +47,36 @@ Workflow: .github/workflows/routeros-chr-integration.yml
 | حافظهٔ VM | 512 MiB |
 | QuickCHR | 0.10.0 |
 | Bun | 1.4.3 |
-| API آزمایشی | TCP 18003 به guest port 8728، فقط loopback |
+| API-SSL آزمایشی | TCP 18004 (`port-base +4`) به guest port 8729، فقط loopback؛ SHA-256 certificate pin |
 
 مراحل workflow:
 1. نصب QEMU و ابزار image؛ نصب نسخه‌های pin شدهٔ Bun و QuickCHR.
 2. دریافت تصویر رسمی CHR 7.25.3 از منبع MikroTik و boot با TCG.
-3. فعال‌کردن RouterOS API فقط در شبکهٔ محلی QEMU و ساخت کاربر موقت با مجوزهای حداقلی read,write,api.
-4. بررسی اینکه دستگاه واقعاً CHR است و نسخهٔ RouterOS همان نسخهٔ مورد انتظار است.
-5. اجرای تست یکپارچهٔ واقعی با RouterOSAdapter: خواندن resource/HotSpot، ساخت و اصلاح profile، ساخت و اصلاح user، بررسی محدودیت زمان/حجم، فهرست‌کردن userها و حذف منابع آزمایشی.
-6. خاموش‌کردن و حذف VM حتی در صورت شکست تست.
+3. پیش از هر تغییر، از کنسول فقط `/system/resource/print` خوانده می‌شود و board-name=CHR و نسخهٔ دقیق مورد انتظار بررسی می‌شود؛ در صورت عدم تطابق، workflow بدون تغییر router متوقف می‌شود.
+4. ساخت و self-sign کردن CA موقت، انتظار تا آماده‌شدن authority، صدور گواهی کوتاه‌عمر tls-server از آن، غیرفعال‌کردن plain API، فعال‌کردن API-SSL، استخراج fingerprint SHA-256 گواهی سرور از TLS handshake و ساخت کاربر موقت با مجوزهای حداقلی read,write,api.
+5. RouterOSAdapter دوباره هویت CHR و نسخه را از راه API-SSL با pin بررسی می‌کند؛ سپس خواندن resource/HotSpot، ساخت و اصلاح profile/user، بررسی محدودیت زمان/حجم و حذف منابع آزمایشی انجام می‌شود.
+6. در شاخه‌های Alpha 9، اجرای migrationهای 0038 و 0039 روی SQLite disposable؛ بررسی عدم انتساب حدسی session/usage قدیمی، backfill شمارهٔ تماس رزرو و foreign-key integrity.
+7. اجرای تست R-12 روی CHR: ایجاد دو reservation principal مستقل، بررسی user و time/data limits روی RouterOS، wallet isolation و revoke مستقل رزرو؛ سپس خاموش‌کردن و حذف VM حتی در صورت شکست.
+
 
 تست یکپارچه فقط در workflow اختصاصی اجرا می‌شود. در اجرای عادی تست‌ها، کلاس آن به‌صورت skip باقی می‌ماند تا CI معمولی به RouterOS خارجی وابسته نشود.
+
+
+
+### پذیرش افزوده‌شدهٔ Alpha 9 — R-12
+
+برای شاخه‌های `integration/alpha9-consolidation-2026-12-28` و `alpha_9_r12_github_acceptance_2026_12_28`، workflow دو job مجزا اجرا می‌کند:
+
+- **R-12/R-02 migration 0038/0039 / disposable SQLite:** بدون GitHub Environment secret یا database endpoint، فایل SQLite تازه می‌سازد، schema 37 را برای آزمون 0038 و schema 38 را برای آزمون 0039 بازسازی می‌کند؛ داده‌های قدیمی، booking contact phone و FKها را بررسی می‌کند.
+- **RouterOS CHR / QEMU TCG / API-SSL integration:** CHR 7.25.3 را در runner می‌سازد؛ target را به‌عنوان CHR و نسخه را verify می‌کند؛ فقط API-SSL را روی loopback در دسترس می‌گذارد و با fingerprint pin می‌کند؛ plain API را غیرفعال می‌کند؛ تست پایهٔ adapter و تست R-12 reservation principal را اجرا می‌کند؛ و در پایان VM را حذف می‌کند.
+
+شواهد run [52243768304](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52243768304) روی SHA `b9efecf4858586b7eddaa8adec2063baf7f50203`، هر دو job را PASS ثبت کرده است. تست CHR دو هویت رزرو مستقل را روی RouterOS ایجاد و لغو مستقل را بررسی کرد. این روش برای تکرار خودکار دیتابیس و RouterOS control-plane به سخت‌افزار، self-hosted runner یا production secret وابسته نیست.
+
+این workflow migration را فقط روی SQLite disposable اجرا می‌کند. هیچ migration به production اعمال نمی‌کند. CHR هم جایگزین hAP ax³ فیزیکی نیست؛ Wi-Fi/radio، offload، throughput، captive portal گوشی و اتصال واقعی ISP همچنان خارج از محدودهٔ آن هستند.
+
+### اصلاح امنیتی CHR — 2026-12-28
+
+اجرای پیشین CHR روی `7b6551ee87231ee633737b2b51cbe5eaa9cd5ff7` با موفقیت فنی انجام شد، اما از plain API روی port `+3` استفاده کرده بود و با الزام TLS در `AGENTS.md` سازگار نبود. این نتیجه به‌عنوان پذیرش امن معتبر نیست. شاخهٔ `alpha_9_chr_tls_hardening_2026_12_28` مسیر را اصلاح می‌کند: CA موقت self-signed و گواهی TLS-server صادرشده از آن، فعال‌سازی API-SSL روی port `+4`، غیرفعال‌کردن API plain، استخراج pin از گواهی سرور واقعی ارائه‌شده در handshake و الزام استفادهٔ TLS در هر دو تست CHR. پذیرش secure فقط پس از PASS شدن workflow روی commit دقیق hardening ثبت می‌شود.
 
 ## مرحلهٔ دوم — پوشش عمیق‌تر RouterOS
 
@@ -101,5 +120,8 @@ Workflow: .github/workflows/routeros-chr-integration.yml
 - [CHR licensing](https://manual.mikrotik.com/docs/getting-started/routeros-licensing/chr/chr-licensing/)
 - [MikroTik Stable changelog](https://mikrotik.com/download/changelogs?channelFilter=stable)
 - [RouterOS API](https://manual.mikrotik.com/docs/developer-guides/api/)
+- [RouterOS certificates](https://help.mikrotik.com/docs/spaces/ROS/pages/2555969/Certificates)
+- [RouterOS API-SSL service](https://help.mikrotik.com/docs/spaces/ROS/pages/103841820/Services)
+- [QuickCHR port layout](https://www.npmjs.com/package/@tikoci/quickchr#port-layout)
 - [GitHub-hosted runners](https://docs.github.com/en/actions/concepts/runners/github-hosted-runners)
 - [QuickCHR upstream](https://github.com/tikoci/quickchr) — pinned to release 0.10.0 (MIT).

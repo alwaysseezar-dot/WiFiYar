@@ -722,7 +722,7 @@
       call("/customer/reservations", { auth: true }).then(function (r) {
         if (generation !== mineGeneration || tokenSnapshot !== S.token) return;
         if (r.status === 401) { logout(); return; } if (!r.ok) { box.innerHTML = '<p class="err">' + esc(r.error) + "</p>"; return; }
-        box.innerHTML = r.data.length ? "<h3>رزروهای حساب شما</h3>" + r.data.map(function (d) { return oneRow(d, phoneSnapshot, true); }).join("") : "<p class='muted'>هنوز رزروی ندارید.</p>";
+        box.innerHTML = r.data.length ? "<h3>رزروهای حساب شما</h3>" + r.data.map(function (d) { return oneRow(d, d.phone || phoneSnapshot, true); }).join("") : "<p class='muted'>هنوز رزروی ندارید.</p>";
       }); return;
     }
     var l = mineLoad(); if (!l.length) { box.innerHTML = ""; return; } box.innerHTML = "<h3>درخواست‌های اخیر در این دستگاه</h3>" + l.map(function (x, i) { return '<div id="mine' + i + '"></div>'; }).join("");
@@ -767,7 +767,7 @@
       loadWallet();
       renderMine();
       loadDay();
-      showTicket(r.data, S.customer.phone, true);
+      showTicket(r.data, r.data.phone || S.customer.phone, true);
     });
   }
   function cancelRes(id, phone, acct) {

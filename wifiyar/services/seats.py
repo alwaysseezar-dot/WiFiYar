@@ -54,13 +54,22 @@ def _price(conn, cfg, r, start, minutes, people):
     """The exact price of `minutes` from `start`: every minute at the hourly rate that applies at that time of day (peak rules); per-person places multiply by the head count. The minutes are
     summed as hourly rates and divided once at the end, so there is no floating drift. Returns (amount, segments) - consecutive minutes at the same rate are one segment."""
     from . import pricing
-    rules = pricing.load(conn, r["id"])
+    # The website's public s7 tariff is the single source of truth for a whole-table
+    # cashier walk-in. mid-table remains the occupancy resource, not a second tariff.
+    price_resource = r
+    if r["code"] == "mid-table":
+        canonical = conn.execute(
+            "SELECT * FROM resources WHERE code='s7' AND active=1"
+        ).fetchone()
+        if canonical is not None:
+            price_resource = canonical
+    rules = pricing.load(conn, price_resource["id"])
     tz = util.cafe_timezone(cfg)
     acc = 0
     segs = []
     for t in range(minutes):
         local = (start + timedelta(minutes=t)).astimezone(tz)
-        rate, rule = pricing.rate_at(rules, r["price_per_hour"], local)
+        rate, rule = pricing.rate_at(rules, price_resource["price_per_hour"], local)
         name = rule["name"] if rule is not None else None
         # Every minute adds its hourly rate and the sum is divided by 60 once at the end: dividing each minute
         # would round 60 times and drift by a few tomans.
@@ -199,9 +208,10 @@ def start(
         raise SeatError("شمارهٔ موبایل درست نیست.")
     idem_key = (idem_key or "")[:64] or None
     with tx(conn):                                                            # one write transaction: the check and the row cannot be separated by another cash desk
-        acc = conn.execute(
-            "SELECT id,branch_id FROM accounts WHERE phone=?", (phone,)
-        ).fetchone() if phone else None
+        try:
+            acc = accounts.find_by_phone(conn, phone) if phone else None
+        except accounts.AccountError as e:
+            raise SeatError(str(e)) from e
         if (
             acc and r["branch_id"] is not None and acc["branch_id"] is not None
             and acc["branch_id"] != r["branch_id"]
@@ -222,9 +232,20 @@ def start(
             if ex:
                 _check_branch(conn, ex, staff)        # a key from another branch reveals nothing
                 return ex, False                      # and a replay changes nothing
-        if r["code"] == "mid-table":
-            chairs = range(1, 14)
-        chairs = sorted(set(chairs or ())) if r["code"] in MIDDLE else []
+        if r["code"] == "mid-seat":
+            # The online single-chair policy does not disable cashier walk-ins.
+            # Staff must still name each physical chair to preserve table occupancy.
+            try:
+                raw_chairs = [int(value) for value in (chairs or ())]
+            except (TypeError, ValueError):
+                raise SeatError("شمارهٔ صندلی نامعتبر است.")
+            chairs = sorted(set(raw_chairs))
+            if not chairs or len(chairs) != len(raw_chairs) or len(chairs) != people:
+                raise SeatError("برای هر نفر دقیقاً یک صندلی مشخص از میز وسط انتخاب کنید.")
+        elif r["code"] == "mid-table":
+            chairs = list(range(1, 14))
+        else:
+            chairs = []
         if chairs:
             _claim_chairs(conn, chairs, minutes)
             force = True                              # the exact chairs were just checked
@@ -527,6 +548,6 @@ def recent(conn, limit=12, branch=None):
 def spaces(conn, branch=None):
     """Active rooms and tables a branch can seat people in."""
     return conn.execute(
-        "SELECT id,name,capacity,price_per_hour,per_person,whole_only FROM resources WHERE active=1 AND (? IS NULL OR branch_id IS NULL OR branch_id=?) ORDER BY sort_order,id",
+        "SELECT id,code,name,capacity,price_per_hour,per_person,whole_only FROM resources WHERE active=1 AND (code IS NULL OR code NOT IN ('s7','mid-seat')) AND (? IS NULL OR branch_id IS NULL OR branch_id=?) ORDER BY sort_order,id",
         (branch, branch)
     ).fetchall()

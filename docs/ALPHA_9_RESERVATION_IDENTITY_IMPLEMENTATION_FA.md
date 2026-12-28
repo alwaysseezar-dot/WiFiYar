@@ -25,6 +25,17 @@ Migration `0038_reservation_hotspot_isolation.sql` فقط ستون‌ها، ای
 
 ## مرزهای آزمون
 
-آزمون خودکار fake RouterOS، جداسازی دو رزرو متعلق به یک account، یکتایی نام کاربری، ثبت نشست و مصرف تحت reservation_id، عدم ورود grant رزرو به summary عادی، عدم debit به رزرو دوم، عدم افزایش زمان رزرو در resume_clock و ادامهٔ اتصال رزرو دوم پس از لغو اول را پوشش می‌دهد. workflow اختصاصی فقط تست‌های رزرو/اینترنت مهمان/انتظار دستگاه/کیف پولِ مستقیماً مرتبط و بررسی style را اجرا می‌کند.
+آزمون‌های fake RouterOS، جداسازی دو رزرو متعلق به یک account، یکتایی نام کاربری، ثبت نشست و مصرف تحت reservation_id، عدم ورود grant رزرو به summary عادی، عدم debit به رزرو دوم، عدم افزایش زمان رزرو در resume_clock و ادامهٔ اتصال رزرو دوم پس از لغو اول را پوشش می‌دهند. علاوه بر آن، workflow اختصاصی GitHub مسیر disposable database و RouterOS CHR را برای R-12 اجرا می‌کند؛ شواهد دقیق در بخش بعد آمده است.
 
 این شبیه‌سازی، پذیرش MikroTik فیزیکی، Wi-Fi واقعی، چند AP، captive portal گوشی، router failover یا حداکثر بار تولیدی نیست. روتر واقعی hAP ax³ و RouterOS Stable زمان استقرار باید در برنامهٔ پذیرش Beta آزمایش شوند.
+
+
+## پذیرش مستقل GitHub برای R-12 — 2026-12-28
+
+روی شاخهٔ `alpha_9_r12_github_acceptance_2026_12_28`، workflow `.github/workflows/routeros-chr-integration.yml` دو job مستقل دارد و به دیتابیس/روتر خارجی یا self-hosted runner نیاز ندارد.
+
+- **Level 1 — disposable SQLite:** تست `tests.test_r12_migration_acceptance` ابتدا migrationهای 0001 تا 0037 را روی فایل موقت اعمال کرد، session و usage قدیمی را وارد کرد، سپس migration 0038 واقعی را اجرا کرد. نتیجه: schema 38، حفظ سطرهای قدیمی با `reservation_id=NULL`، درج سطرهای reservation-scoped و عبور `PRAGMA foreign_key_check`.
+- **Level 2 — disposable RouterOS CHR:** روی commit دقیق `b9efecf4858586b7eddaa8adec2063baf7f50203`، run [52243768304](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52243768304) موفق شد. RouterOS CHR 7.25.3 با QEMU TCG boot شد؛ تست API adapter و تست `tests.chr_integration.test_chr_r12_reservation` هر دو PASS شدند. تست R-12 دو رزرو برای یک حساب ساخت، دو نام کاربری و محدودیت زمان/حجم مستقل را روی RouterOS بررسی کرد، grantهای رزرو را از wallet عادی جدا نگه داشت و ثابت کرد revoke رزرو اول کاربر RouterOS رزرو دوم را حذف نمی‌کند.
+- **Cleanup:** هر دو تست موفق شدند و workflow ماشین CHR را متوقف و حذف کرد.
+
+این پذیرش واقعی RouterOS نرم‌افزاری در CHR است، نه شبیه‌سازی FakeRouterOS؛ اما physical hAP ax³، Wi-Fi/radio و رفتار سخت‌افزار، throughput، captive portal گوشی، دیتابیس production و rollout زنده را پوشش نمی‌دهد. Migration 0038 روی دیتابیس عملیاتی اجرا نشده و هیچ روتر/سرویس production تغییر نکرده است.
