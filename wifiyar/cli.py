@@ -119,11 +119,18 @@ def main(argv=None):
         finally:
             conn.close()
         return
+    if a.cmd == "audit-customer-credentials":
+        # Deliberately do not call _conn(): it runs pending migrations first.
+        # This audit must be safe to run on the pre-0039 production schema before rollout.
+        conn = db.connect(cfg.DB_PATH)
+        try:
+            print(json.dumps(accounts.audit_customer_credentials(conn), indent=2))
+        finally:
+            conn.close()
+        return
     c = _conn(cfg)
     if a.cmd == "migrate":
         print("schema version", db.schema_version(c))
-    elif a.cmd == "audit-customer-credentials":
-        print(json.dumps(accounts.audit_customer_credentials(c), indent=2))
     elif a.cmd == "init":
         c.execute(
             "INSERT OR IGNORE INTO branches(code,name,created_at) VALUES(?,?,?)",
