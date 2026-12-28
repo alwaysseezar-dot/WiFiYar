@@ -206,9 +206,20 @@ class TestReservationContactPhoneMigration0039(unittest.TestCase):
             (resource_id, 1, now, util.iso(util.parse(now) + timedelta(days=1)), now)
         )
 
-        db.MIGRATIONS_DIR = self.original_migrations_dir
+        # This test covers migration 0039 specifically. Keep later migrations out
+        # of its fixture so adding a newer schema migration does not change the
+        # expected migration list or turn this into an accidental multi-version test.
+        migration_0039_dir = os.path.join(self.temp_dir, "migration-0039-only")
+        os.makedirs(migration_0039_dir)
+        migration_0039 = next(
+            path for path in source_files
+            if os.path.basename(path).startswith("0039_")
+        )
+        shutil.copy2(migration_0039, migration_0039_dir)
+        db.MIGRATIONS_DIR = migration_0039_dir
         applied = db.migrate(self.conn)
-        self.assertEqual(applied, ["0039_reservation_contact_phone.sql"])
+        self.assertEqual(applied, [os.path.basename(migration_0039)])
+        db.MIGRATIONS_DIR = self.original_migrations_dir
         self.assertEqual(db.schema_version(self.conn), 39)
         reservation = self.conn.execute(
             "SELECT contact_phone FROM reservations WHERE public_id='legacy-contact-booking'"
