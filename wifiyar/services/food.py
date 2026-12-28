@@ -2,7 +2,7 @@
 gateway, and only then does the order enter the café's queue with a daily number. The café prepares it, prints a label (number + name) and puts it
 on the counter; the customer collects it by name/number. Cancelling a paid order creates a refund that a manager pays back IN PERSON."""
 import json, re
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from .. import util, audit, settings
 from ..db import tx, atomic
 from . import ledger, events, shifts
@@ -30,6 +30,28 @@ COUNTER_METHODS = ("cash", "pos", "transfer")
 def _local(cfg, dt=None):
     """A datetime (default: now) in the café's timezone."""
     return (dt or util.now()).astimezone(util.cafe_timezone(cfg))
+
+
+def _cafe_clock(day, value, tzinfo):
+    """Build a café-local boundary; 24:00 means midnight at the end of the given day."""
+    if value == "24:00":
+        return datetime.combine(day, time.min, tzinfo=tzinfo) + timedelta(days=1)
+    hour, minute = map(int, value.split(":"))
+    return datetime.combine(day, time(hour, minute), tzinfo=tzinfo)
+
+
+def _food_window_open(pol, now):
+    """Online ordering is open 30 minutes before café opening until 30 minutes before closing."""
+    if pol["open_time"] == "00:00" and pol["close_time"] == "24:00":
+        return True
+    # The opening offset may fall on the previous calendar date.
+    for offset in (-1, 0, 1):
+        day = now.date() + timedelta(days=offset)
+        opens = _cafe_clock(day, pol["open_time"], now.tzinfo) - timedelta(minutes=30)
+        closes = _cafe_clock(day, pol["close_time"], now.tzinfo) - timedelta(minutes=30)
+        if opens <= now < closes:
+            return True
+    return False
 def _clean(v, n):
     """Squash whitespace, drop control characters and < >, and cut to `n` characters."""
     return re.sub(r"[\x00-\x1f\x7f<>]", "", re.sub(r"\s+", " ", str(v or ""))).strip()[:n]
@@ -46,8 +68,8 @@ def availability(conn, cfg, gw):
     pol = settings.get_all(conn)
     if gw is None or not pol["food_orders_enabled"]:
         return False, "سفارش آنلاین فعلاً فعال نیست؛ لطفاً سفارش را در پیشخان ثبت کنید."
-    t = _local(cfg).strftime("%H:%M")
-    if not (pol["food_open_time"] <= t < pol["food_close_time"]):
+    now = _local(cfg)
+    if not _food_window_open(pol, now):
         return False, f"سفارش آنلاین از ساعت {pol['food_open_time']} تا {pol['food_close_time']} فعال است."
     unpaid = conn.execute(
         "SELECT COUNT(*) c FROM food_orders WHERE status='awaiting_payment' AND created_at>?",
