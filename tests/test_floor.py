@@ -40,6 +40,41 @@ class TestFloor(unittest.TestCase):
         c.post(f"/admin/floor/{sid}/pay", {"method": "cash"})
         self.assertEqual(db.execute("SELECT paid_with FROM food_orders").fetchone()[0], "cash")
 
+    def test_staff_walkin_midseat_claims_only_selected_numbered_chairs(self):
+        from wifiyar import settings as setting_svc
+        setting_svc.set_many(self.e.conn, {"chair_booking_enabled": True}, "test")
+        c = self.e.client()
+        c.staff_login("cash")
+        page = c.get("/admin/seats").get_data(as_text=True)
+        self.assertIn('id="seat-chair-picker"', page)
+        resource_id = self.e.conn.execute(
+            "SELECT id FROM resources WHERE code='mid-seat'"
+        ).fetchone()["id"]
+
+        for chair, idem in (("5", "walkin-chair-5"), ("6", "walkin-chair-6")):
+            c.post(
+                "/admin/seats/start",
+                {"resource": resource_id, "people": "1", "chair": [chair], "idem": idem}
+            )
+        sessions = self.e.conn.execute(
+            "SELECT people,chairs FROM seat_sessions WHERE resource_id=? AND status='active' ORDER BY id",
+            (resource_id,)
+        ).fetchall()
+        self.assertEqual([(row["people"], row["chairs"]) for row in sessions], [(1, "5"), (1, "6")])
+
+        # An entry with no numbered chair must fail closed; an already occupied chair cannot be reused.
+        c.post("/admin/seats/start", {"resource": resource_id, "people": "1", "idem": "walkin-no-chair"})
+        c.post(
+            "/admin/seats/start",
+            {"resource": resource_id, "people": "1", "chair": ["5"], "idem": "walkin-duplicate-chair"}
+        )
+        self.assertEqual(
+            self.e.conn.execute(
+                "SELECT COUNT(*) FROM seat_sessions WHERE resource_id=? AND status='active'", (resource_id,)
+            ).fetchone()[0],
+            2
+        )
+
     def test_global_manager_floor_order_uses_session_branch_and_rejects_other_branch_items(self):
         c, db = self.e.client(), self.e.conn
         now = util.iso()
