@@ -410,6 +410,20 @@ class TestGuestRequests(Base):
         )
         self.assertEqual(self.rows()[0]["status"], "cancelled")
 
+    def test_guest_reservation_fails_closed_for_ambiguous_legacy_phones(self):
+        first = self.e.customer("09120000011")
+        second = self.e.customer("09120000012")
+        self.e.conn.execute("UPDATE accounts SET phone=? WHERE id=?", ("09121234567", first))
+        self.e.conn.execute("UPDATE accounts SET phone=? WHERE id=?", ("+989121234567", second))
+        response = self.guest(phone="09121234567")
+        self.assertEqual(response.status_code, 422, response.get_json())
+        self.assertEqual(len(self.rows()), 0)
+        self.assertEqual(
+            self.e.conn.execute("SELECT COUNT(*) FROM accounts").fetchone()[0],
+            2,
+            "ambiguous accounts are retained and never auto-merged"
+        )
+
     def test_guest_requests_never_auto_confirm_and_validate_input(self):
         self.o.jpost("/api/v1/settings", {"auto_confirm": 1}, method="put")
         self.assertEqual(self.guest(resource="s5").get_json()["data"]["status"], "pending")
