@@ -30,22 +30,24 @@ def customer_password_problem(password, cfg):
 
 
 def find_by_phone(conn, phone, *, registered_only=False, username_null_only=False):
-    """Resolve phone formats canonically; refuse ambiguous legacy duplicates instead of choosing one."""
+    """Resolve phone formats canonically; refuse ambiguity across all eligible customer accounts."""
     canonical = util.norm_phone(phone)
     if not util.valid_phone(canonical):
         return None
     sql = "SELECT * FROM accounts WHERE phone IS NOT NULL"
     if registered_only:
         sql += " AND kind='registered'"
-    if username_null_only:
-        sql += " AND username IS NULL"
     matches = [
         row for row in conn.execute(sql).fetchall()
         if util.norm_phone(row["phone"]) == canonical
     ]
     if len(matches) > 1:
         raise AccountError("این شماره در حساب‌های قدیمی تکراری است؛ برای جلوگیری از ورود اشتباه با پشتیبانی تماس بگیرید.")
-    return matches[0] if matches else None
+    if not matches:
+        return None
+    if username_null_only and matches[0]["username"] is not None:
+        return None
+    return matches[0]
 
 
 def audit_customer_credentials(conn):
