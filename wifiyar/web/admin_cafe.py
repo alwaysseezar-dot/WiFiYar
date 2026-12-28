@@ -545,7 +545,7 @@ def reservations_page():
     cfg = wy().cfg
     now = util.iso()
     base = (
-        "SELECT r.*,s.name rname,a.name cname,a.phone "
+        "SELECT r.*,s.name rname,a.name cname,COALESCE(NULLIF(r.contact_phone,''),a.phone) phone "
         "FROM reservations r JOIN resources s ON s.id=r.resource_id "
         "JOIN accounts a ON a.id=r.account_id"
     )
@@ -603,7 +603,7 @@ def reservations_page():
         ).fetchone()[0]
     }
     refunds = g.conn.execute(
-        "SELECT f.*,r.public_id,a.name,a.phone FROM reservation_refunds f "
+        "SELECT f.*,r.public_id,a.name,COALESCE(NULLIF(r.contact_phone,''),a.phone) phone FROM reservation_refunds f "
         "JOIN reservations r ON r.id=f.reservation_id "
         "JOIN resources s ON s.id=r.resource_id JOIN accounts a ON a.id=r.account_id "
         "WHERE f.status='due'" + branch_sql + " ORDER BY f.id",
