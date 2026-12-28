@@ -10,6 +10,7 @@ import shutil
 import sqlite3
 import tempfile
 import unittest
+from datetime import timedelta
 from pathlib import Path
 
 from wifiyar import db, util
@@ -97,8 +98,8 @@ class TestReservationHotspotMigration0038(unittest.TestCase):
         reservation_id = self.conn.execute(
             """INSERT INTO reservations(
                    public_id,resource_id,account_id,starts_at,ends_at,people,status,source,created_at
-               ) VALUES('r12-migration-booking',1,1,?,?,1,'confirmed','site',?)""",
-            (now, util.iso(util.parse(now).replace(year=util.parse(now).year + 1)), now)
+               ) VALUES('r12-migration-booking',?,?,?, ?,1,'confirmed','site',?)""",
+            (resource_id, 1, now, util.iso(util.parse(now) + timedelta(days=1)), now)
         ).lastrowid
 
         self.conn.execute(
