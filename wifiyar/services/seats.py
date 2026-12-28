@@ -548,6 +548,6 @@ def recent(conn, limit=12, branch=None):
 def spaces(conn, branch=None):
     """Active rooms and tables a branch can seat people in."""
     return conn.execute(
-        "SELECT id,code,name,capacity,price_per_hour,per_person,whole_only FROM resources WHERE active=1 AND (code IS NULL OR code<>'s7') AND (? IS NULL OR branch_id IS NULL OR branch_id=?) ORDER BY sort_order,id",
+        "SELECT id,code,name,capacity,price_per_hour,per_person,whole_only FROM resources WHERE active=1 AND (code IS NULL OR code NOT IN ('s7','mid-seat')) AND (? IS NULL OR branch_id IS NULL OR branch_id=?) ORDER BY sort_order,id",
         (branch, branch)
     ).fetchall()
