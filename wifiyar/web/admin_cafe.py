@@ -310,6 +310,9 @@ def resources_page():
                         ).fetchone()
                         if not existing or (_bs() is not None and existing["branch_id"] != _bs()):
                             abort(404)
+                        if existing["code"] in ("s7", "mid-table"):
+                            # These resource codes define the website/cashier shared tariff contract.
+                            vals = vals[:7] + (existing["code"],) + vals[8:]
                         if existing["code"] == "mid-table":
                             # Keep the obsolete field stable; the cashier now reads the s7 tariff.
                             vals = vals[:3] + (existing["price_per_hour"], existing["per_person"]) + vals[5:8] + (
