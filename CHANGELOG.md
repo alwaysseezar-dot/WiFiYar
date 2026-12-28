@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### R-12 disposable GitHub database and RouterOS acceptance — 2026-12-28
+- Add an isolated GitHub-hosted acceptance path for reservation HotSpot identity: a disposable SQLite database is built through schema 37 and migration 0038 is applied and checked without touching any external database.
+- Extend the opt-in RouterOS CHR workflow to the Alpha 9 integration/acceptance branches. On exact commit `b9efecf4858586b7eddaa8adec2063baf7f50203`, run [52243768304](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52243768304) passed both jobs: migration 0038 acceptance and MikroTik CHR 7.25.3 / QEMU TCG integration.
+- The CHR tests verified RouterOS API profile/user lifecycle, two distinct reservation principals and their independent time/data limits, account-wallet isolation, and independent revocation. The disposable VM was stopped and removed successfully.
+- This is Level 1 disposable-database and Level 2 virtual RouterOS evidence. It does not validate physical hAP ax³ Wi-Fi/radio, live VPS/network behavior, production database migration, payment integration, or production rollout. No production service or secret was accessed.
+
+
 ### Alpha 9 finding disposition and documentation synchronization — 2026-12-28
 - Reconcile `docs/OPEN_ISSUES_REGISTER.md` against the integrated implementation: R-01, R-04's original stale expectations/coverage gap, R-06, R-07 and R-11 are resolved in software; R-12's reservation-scoped isolation is implemented in integration code but its live migration/RouterOS rollout remains pending.
 - Record R-03 as partial because the public table/spot picker exists but the staff present-guests path still does not wire numbered chair selection into the seat-start service. Keep R-02, R-05, R-08, R-09 and R-10 open. Correct README/STATUS to distinguish current `main` base `f40dc419...` from dated historical SHA snapshots, resolving R-13's current-facing documentation conflict.
