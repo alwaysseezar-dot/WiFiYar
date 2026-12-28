@@ -420,11 +420,16 @@ def pricing_page():
         edit=edit,
         days=pricing_svc.DAYS,
         resources=g.conn.execute(
-            "SELECT * FROM resources WHERE active=1 "
+            "SELECT * FROM resources WHERE active=1 AND (code IS NULL OR code<>'mid-table') "
             + ("AND (branch_id IS NULL OR branch_id=?) " if _bs() is not None else "")
             + "ORDER BY sort_order,id",
             (_bs(),) if _bs() is not None else ()
         ).fetchall(),
+        mid_table_id=g.conn.execute(
+            "SELECT id FROM resources WHERE code='mid-table' LIMIT 1"
+        ).fetchone()["id"] if g.conn.execute(
+            "SELECT 1 FROM resources WHERE code='mid-table' LIMIT 1"
+        ).fetchone() else None,
         presets=PRESETS
     )
 
