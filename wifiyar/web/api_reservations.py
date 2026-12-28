@@ -160,7 +160,10 @@ def public_reserve():
         )
         if open_n >= 3:
             return err(429, "too_many_open", "شما چند درخواست در انتظار تأیید دارید؛ منتظر تأیید کافه باشید.")
-        aid, _ = accounts.upsert_external(g.conn, cfg, name, phone, None, source="site")
+        try:
+            aid, _ = accounts.upsert_external(g.conn, cfg, name, phone, None, source="site")
+        except accounts.AccountError as e:
+            return err(422, "invalid_customer", str(e))
 
     try:
         row, created, pay = _create_with_payment(
