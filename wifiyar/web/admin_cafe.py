@@ -290,6 +290,10 @@ def resources_page():
             f.get("description", "")[:200],
                 code, 1 if f.get("whole_only") else 0, 1 if f.get("needs_approval") else 0, pct("map_x"),
                 pct("map_y"), 1 if f.get("walkin_only") else 0)
+        # s7 is the public, editable table tariff. Its booking semantics must remain
+        # chair-selectable; mid-table is only the cashier occupancy resource.
+        if code == "s7":
+            vals = vals[:4] + (0,) + vals[5:8] + (0,) + vals[9:12] + (0,)
         if not vals[0] or vals[3] < 0:
             flash("نام و قیمت معتبر لازم است.", "error")
         elif code and not __import__("re").fullmatch(r"[a-z0-9_\-]{1,30}", code):
@@ -301,10 +305,18 @@ def resources_page():
                     if f.get("id"):
                         iid = int(f["id"])
                         existing = g.conn.execute(
-                            "SELECT branch_id FROM resources WHERE id=?", (iid,)
+                            "SELECT branch_id,code,price_per_hour,per_person,whole_only,walkin_only "
+                            "FROM resources WHERE id=?", (iid,)
                         ).fetchone()
                         if not existing or (_bs() is not None and existing["branch_id"] != _bs()):
                             abort(404)
+                        if existing["code"] == "mid-table":
+                            # Keep the obsolete field stable; the cashier now reads the s7 tariff.
+                            vals = vals[:3] + (existing["price_per_hour"], existing["per_person"]) + vals[5:8] + (
+                                existing["whole_only"],
+                            ) + vals[9:12] + (existing["walkin_only"],)
+                        elif existing["code"] == "s7":
+                            vals = vals[:4] + (0,) + vals[5:8] + (0,) + vals[9:12] + (0,)
                         g.conn.execute(
                             f"UPDATE resources SET {cols},updated_at=? WHERE id=?",
                             (*vals, util.iso(), iid)
@@ -337,7 +349,10 @@ def resources_page():
         rows=g.conn.execute(
             resource_sql + " ORDER BY active DESC,sort_order,id", resource_params
         ).fetchall(),
-        edit=ed
+        edit=ed,
+        s7_tariff=g.conn.execute(
+            "SELECT price_per_hour FROM resources WHERE code='s7' AND active=1"
+        ).fetchone()
     )
 
 # ---------------- flexible pricing (weekday / hour / date range) ----------------
