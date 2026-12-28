@@ -56,3 +56,37 @@
 - عکس‌های اصلی، شمارهٔ تماس عمومی و متن مصوب لغو/بازپرداخت، تأخیر/عدم حضور و قوانین وب‌سایت باید از مالک دریافت شوند؛ اطلاعات فرضی منتشر نشده است.
 - screen reader واقعی، MikroTik/hAP ax³، گوشی و Wi-Fi واقعی، provider پرداخت زنده، چاپگر فیزیکی، VPS و offsite restore در آزمون Beta/عملیاتی انجام می‌شوند.
 - ادغام این کد فقط در شاخهٔ کاری integration انجام شده است؛ merge به `main`، release و deployment همچنان نیازمند دستور صریح مالک‌اند.
+
+
+## پذیرش GitHub بدون دیتابیس/روتر عملیاتی — 2026-12-28
+
+### محیط و شاخه
+- شاخهٔ مستقل پذیرش: `alpha_9_r12_github_acceptance_2026_12_28`
+- پایه: integration SHA `8f9e2a60859bb62a1f5950d2572e6bb3450972f8`
+- SHA دقیق پذیرش موفق: `b9efecf4858586b7eddaa8adec2063baf7f50203`
+- Workflow: [run 52243768304](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52243768304)
+- محیط: GitHub-hosted Ubuntu 24.04؛ Python 3.12؛ QEMU TCG؛ QuickCHR 0.10.0؛ MikroTik CHR 7.25.3.
+- هیچ self-hosted runner، GitHub Environment secret، production secret، دیتابیس بیرونی یا روتر فیزیکی استفاده نشد.
+
+### Level 1 — migration 0038 روی دیتابیس موقت
+- تست: `python -m unittest -v tests.test_r12_migration_acceptance`.
+- دیتابیس موقت از همهٔ migrationهای 0001 تا 0037 ساخته شد؛ سطرهای قدیمی session/usage پیش از اجرای migration 0038 اضافه شدند.
+- PASS: migration 0038 اجرا شد و schema به نسخهٔ 38 رسید؛ داده‌های قدیمی با `reservation_id=NULL` باقی ماندند؛ رکوردهای reservation-scoped جدید قابل درج بودند؛ foreign-key integrity بدون خطا بود.
+- نتیجهٔ job: PASS در run 52243768304.
+
+### Level 2 — RouterOS CHR واقعی در کنترل‌پلین
+- تست‌ها: `tests.chr_integration.test_chr_adapter` و `tests.chr_integration.test_chr_r12_reservation`.
+- CHR نسخهٔ 7.25.3 روی QEMU TCG ساخته شد. پیش از هر mutation، board و نسخهٔ RouterOS بررسی شدند؛ API فقط از loopback runner در دسترس بود و password تصادفی همان run استفاده شد.
+- PASS: هر دو تست اجرا شدند (2 tests, OK). تست دوم دو رزرو متعلق به یک حساب را روی RouterOS با دو HotSpot username مستقل و limits مستقل ایجاد/مقایسه کرد؛ grant رزروها وارد wallet عادی نشد؛ لغو رزرو اول فقط principal همان رزرو را حذف کرد و principal دوم باقی ماند.
+- Cleanup: QuickCHR VM را stop و remove کرد؛ هر دو step موفق شدند.
+- نتیجهٔ job: PASS در run 52243768304.
+
+### تلاش ناموفق اولیه و اصلاح harness
+- اولین اجرای database job در run 52243642373 به دلیل خطای خود تست harness شکست خورد: متغیر `db.MIGRATIONS_DIR` پس از ساخت schema 37 به مسیر موقت محدود مانده بود و اجرای migration 0038 واقعی را نمی‌دید.
+- harness اصلاح شد تا پیش از migration 0038 مسیر اصلی migrations را بازیابی کند. اجرای بعدی روی SHA دقیق `b9efecf...`، شامل هر دو Level 1 و Level 2، کامل PASS شد.
+- اجراهای میانی که با commit جدیدتر superseded شدند cancel شدند؛ آن‌ها به‌عنوان PASS شمرده نمی‌شوند.
+
+### مرز پذیرش
+- این نتایج، **Level 1 disposable database + Level 2 virtual RouterOS control-plane acceptance** هستند. CHR RouterOS واقعی را اجرا کرد، اما سخت‌افزار فیزیکی hAP ax³، Wi-Fi/radio، offload، throughput، captive portal گوشی، router failover و شبکه/ISP واقعی را تأیید نمی‌کند.
+- migration 0038 روی دیتابیس production/عملیاتی اجرا نشده است؛ no production router/service changed، no secrets were read/rotated, no deployment/release/main merge occurred.
+- این branch/PR فقط قابلیت تکرار آزمون acceptance را اضافه می‌کند؛ برای rollout عملیاتی همچنان لازم است backup قابل بازیابی، پنجرهٔ نگهداری، تخلیهٔ نشست‌های legacy، تغییر کنترل‌شدهٔ migration و پذیرش فیزیکی hAP ax³ جداگانه انجام شود.
