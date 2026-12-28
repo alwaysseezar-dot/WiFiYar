@@ -199,9 +199,10 @@ def start(
         raise SeatError("شمارهٔ موبایل درست نیست.")
     idem_key = (idem_key or "")[:64] or None
     with tx(conn):                                                            # one write transaction: the check and the row cannot be separated by another cash desk
-        acc = conn.execute(
-            "SELECT id,branch_id FROM accounts WHERE phone=?", (phone,)
-        ).fetchone() if phone else None
+        try:
+            acc = accounts.find_by_phone(conn, phone) if phone else None
+        except accounts.AccountError as e:
+            raise SeatError(str(e)) from e
         if (
             acc and r["branch_id"] is not None and acc["branch_id"] is not None
             and acc["branch_id"] != r["branch_id"]
@@ -222,9 +223,20 @@ def start(
             if ex:
                 _check_branch(conn, ex, staff)        # a key from another branch reveals nothing
                 return ex, False                      # and a replay changes nothing
-        if r["code"] == "mid-table":
-            chairs = range(1, 14)
-        chairs = sorted(set(chairs or ())) if r["code"] in MIDDLE else []
+        if r["code"] == "mid-seat":
+            if not settings.get(conn, "chair_booking_enabled"):
+                raise SeatError("رزرو و ورود تک‌صندلی میز وسط غیرفعال است.")
+            try:
+                raw_chairs = [int(value) for value in (chairs or ())]
+            except (TypeError, ValueError):
+                raise SeatError("شمارهٔ صندلی نامعتبر است.")
+            chairs = sorted(set(raw_chairs))
+            if not chairs or len(chairs) != len(raw_chairs) or len(chairs) != people:
+                raise SeatError("برای هر نفر دقیقاً یک صندلی مشخص از میز وسط انتخاب کنید.")
+        elif r["code"] == "mid-table":
+            chairs = list(range(1, 14))
+        else:
+            chairs = []
         if chairs:
             _claim_chairs(conn, chairs, minutes)
             force = True                              # the exact chairs were just checked
