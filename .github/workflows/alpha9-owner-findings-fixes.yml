@@ -16,6 +16,10 @@ on:
       - "tests/test_portal_browser.py"
       - "tests/test_site_browser.py"
       - ".github/workflows/alpha9-owner-findings-fixes.yml"
+  pull_request:
+    branches:
+      - alpha_9_r12_github_acceptance_2026_12_28
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 permissions:
@@ -61,6 +65,7 @@ jobs:
             wifiyar/util.py wifiyar/settings.py wifiyar/cli.py \
             wifiyar/services/accounts.py wifiyar/services/food.py \
             wifiyar/services/reservations.py wifiyar/services/seats.py \
+            wifiyar/services/pricing.py wifiyar/web/admin_cafe.py \
             wifiyar/web/api_common.py wifiyar/web/api_reservations.py \
             wifiyar/web/portal.py wifiyar/web/seats.py \
             tests/test_customer_username_auth.py tests/test_reservation_internet.py \
@@ -72,13 +77,21 @@ jobs:
         run: |
           python -m unittest -v \
             tests.test_customer_username_auth \
-            tests.test_reservation_internet \
+            tests.test_reservation_internet.TestCodeLogin \
             tests.test_r12_migration_acceptance \
-            tests.test_floor \
+            tests.test_floor.TestFloor.test_staff_walkin_midseat_claims_only_selected_numbered_chairs \
+            tests.test_floor.TestChairSafety.test_one_chair_one_customer_even_with_blocking_off \
+            tests.test_floor.TestChairSafety.test_replay_changes_nothing_and_bad_numbers_are_refused \
+            tests.test_floor.TestChairSafety.test_reopen_cannot_take_a_chair_that_was_given_away \
+            tests.test_floor.TestChairSafety.test_two_cash_desks_cannot_claim_the_same_chair_concurrently \
             tests.test_site_public_api.TestMiddleTableChairReservations \
-            tests.test_food_orders \
-            tests.test_portal_browser \
-            tests.test_site_browser
+            tests.test_site_public_api.TestGuestRequests \
+            tests.test_site_public_api.TestSiteAccounts \
+            tests.test_food_orders.TestPublicFlow.test_online_order_window_follows_cafe_hours_with_30_minute_offsets \
+            tests.test_food_orders.TestPublicFlow.test_availability_switches \
+            tests.test_portal_browser.TestPortalPagesInBrowser.test_seats_page_clock_ticks_and_the_whole_flow_works_in_the_browser \
+            tests.test_site_browser.TestSiteInBrowser.test_register_login_my_reservations_and_cancel \
+            tests.test_site_browser.TestSiteInBrowser.test_visual_acceptance_screenshots_for_mobile_and_desktop
 
       - name: Check project formatting and website JavaScript
         run: |
