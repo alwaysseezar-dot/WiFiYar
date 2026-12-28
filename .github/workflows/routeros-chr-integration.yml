@@ -7,6 +7,7 @@ on:
       - alpha_8_consolidated_integration_2026-12-27
       - integration/alpha9-consolidation-2026-12-28
       - alpha_9_r12_github_acceptance_2026_12_28
+      - alpha_9_chr_tls_hardening_2026_12_28
     paths:
       - ".github/workflows/routeros-chr-integration.yml"
       - "wifiyar/routeros/**"
@@ -31,8 +32,8 @@ env:
 
 jobs:
   r12-migration-acceptance:
-    name: R-12 migration 0038 / disposable SQLite
-    if: github.ref == 'refs/heads/integration/alpha9-consolidation-2026-12-28' || github.ref == 'refs/heads/alpha_9_r12_github_acceptance_2026_12_28'
+    name: R-12 and R-02 migrations 0038/0039 / disposable SQLite
+    if: github.ref == 'refs/heads/integration/alpha9-consolidation-2026-12-28' || github.ref == 'refs/heads/alpha_9_r12_github_acceptance_2026_12_28' || github.ref == 'refs/heads/alpha_9_chr_tls_hardening_2026_12_28'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -46,17 +47,17 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Apply migration 0038 to a disposable schema-37 database
+      - name: Apply migrations 0038 and 0039 to disposable schema-37/38 databases
         run: python -m unittest -v tests.test_r12_migration_acceptance
 
       - name: Summarize database acceptance
         if: always()
         run: |
           {
-            echo "### R-12 database migration evidence"
-            echo "- Acceptance level: Level 1 — disposable SQLite database on GitHub-hosted runner"
-            echo "- Starting schema: 37; target schema: 38"
-            echo "- Checks: legacy session/usage preservation, reservation-scoped rows, foreign-key integrity"
+            echo "### Alpha 9 database migration evidence"
+            echo "- Acceptance level: Level 1 — disposable SQLite databases on GitHub-hosted runner"
+            echo "- Migrations: 0038 (schema 37 → 38) and 0039 (schema 38 → 39)"
+            echo "- Checks: legacy session/usage preservation, reservation-scoped rows, booking-phone backfill, and foreign-key integrity"
             echo "- No production or externally hosted database is accessed"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -64,7 +65,7 @@ jobs:
   # branch. Keep unsupported branch runs explicitly green and never boot CHR outside an approved target.
   skip-non-target-branch:
     name: Skip CHR integration outside approved branches
-    if: github.ref != 'refs/heads/alpha_7_2_fail_safe' && github.ref != 'refs/heads/alpha_8_consolidated_integration_2026-12-27' && github.ref != 'refs/heads/integration/alpha9-consolidation-2026-12-28' && github.ref != 'refs/heads/alpha_9_r12_github_acceptance_2026_12_28'
+    if: github.ref != 'refs/heads/alpha_7_2_fail_safe' && github.ref != 'refs/heads/alpha_8_consolidated_integration_2026-12-27' && github.ref != 'refs/heads/integration/alpha9-consolidation-2026-12-28' && github.ref != 'refs/heads/alpha_9_r12_github_acceptance_2026_12_28' && github.ref != 'refs/heads/alpha_9_chr_tls_hardening_2026_12_28'
     runs-on: ubuntu-24.04
     steps:
       - name: Explain the scope
@@ -72,7 +73,7 @@ jobs:
 
   chr-integration:
     name: RouterOS CHR / QEMU TCG / API integration
-    if: github.ref == 'refs/heads/alpha_7_2_fail_safe' || github.ref == 'refs/heads/alpha_8_consolidated_integration_2026-12-27' || github.ref == 'refs/heads/integration/alpha9-consolidation-2026-12-28' || github.ref == 'refs/heads/alpha_9_r12_github_acceptance_2026_12_28'
+    if: github.ref == 'refs/heads/alpha_7_2_fail_safe' || github.ref == 'refs/heads/alpha_8_consolidated_integration_2026-12-27' || github.ref == 'refs/heads/integration/alpha9-consolidation-2026-12-28' || github.ref == 'refs/heads/alpha_9_r12_github_acceptance_2026_12_28' || github.ref == 'refs/heads/alpha_9_chr_tls_hardening_2026_12_28'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -121,10 +122,79 @@ jobs:
           quickchr start wifiyar-ci --version "$ROUTEROS_CHR_VERSION" \
             --arch x86 --accel tcg --no-secure-login --port-base "$CHR_PORT_BASE"
 
-          # API is enabled only on the disposable guest. QEMU forwards the port
-          # to this runner's loopback interface; it is not exposed to the internet.
+          # Read-only identity check first: use scalar get calls, never a paginated print.
+          echo "Checking disposable CHR board identity (read only)..."
+          BOARD="$(quickchr exec wifiyar-ci --via=console -- \
+            ":put [/system/resource/get board-name]" | tr -d '\\r\\n')"
+          if ! grep -Eiq 'CHR' <<< "$BOARD"; then
+            echo "Refusing CHR setup: the guest board does not identify itself as CHR (board='$BOARD')." >&2
+            exit 1
+          fi
+          echo "Checking disposable CHR RouterOS version (read only)..."
+          VERSION_OUTPUT="$(quickchr exec wifiyar-ci --via=console -- \
+            ":put [/system/resource/get version]")"
+          ACTUAL_VERSION="$(grep -Eo '[0-9]+[.][0-9]+[.][0-9]+' <<< "$VERSION_OUTPUT" | head -n1)"
+          if [[ "$ACTUAL_VERSION" != "$ROUTEROS_CHR_VERSION" ]]; then
+            echo "Refusing CHR setup: expected RouterOS $ROUTEROS_CHR_VERSION, received $ACTUAL_VERSION." >&2
+            exit 1
+          fi
+          echo "Disposable CHR identity and version verified."
+
+
+          # RouterOS needs a CA to issue a TLS server certificate. Create a
+          # disposable self-signed CA, wait until RouterOS marks it as an authority,
+          # then issue the short-lived API-SSL certificate from that CA.
           quickchr exec wifiyar-ci --via=console -- \
-            "/ip/service/set [find name=api] disabled=no"
+            "/certificate/add name=wifiyar-ci-ca common-name=wifiyar-ci-ca key-size=2048 days-valid=1 key-usage=key-cert-sign,crl-sign"
+
+          echo "Starting temporary CHR CA signing in RouterOS background..."
+          quickchr exec wifiyar-ci --via=console -- \
+            ":execute {/certificate/sign wifiyar-ci-ca}"
+
+          echo "Waiting for the signed CHR CA fingerprint..."
+          CA_FINGERPRINT=""
+          for attempt in $(seq 1 30); do
+            CA_FINGERPRINT="$(
+              quickchr exec wifiyar-ci --via=console -- \
+                ":put [/certificate/get [/certificate/find name=wifiyar-ci-ca] fingerprint]" \
+                2>/dev/null | tr -d '[:space:]' || true
+            )"
+            if [[ "$CA_FINGERPRINT" =~ ^[0-9A-Fa-f]{64}$ ]]; then break; fi
+            sleep 2
+          done
+          [[ "$CA_FINGERPRINT" =~ ^[0-9A-Fa-f]{64}$ ]] || {
+            echo "RouterOS did not finish signing the temporary CHR CA." >&2
+            exit 1
+          }
+
+          quickchr exec wifiyar-ci --via=console -- \
+            "/certificate/add name=wifiyar-ci-api common-name=127.0.0.1 subject-alt-name=IP:127.0.0.1 key-size=2048 days-valid=1 key-usage=tls-server"
+
+          echo "Starting API-SSL leaf certificate signing in RouterOS background..."
+          quickchr exec wifiyar-ci --via=console -- \
+            ":execute {/certificate/sign wifiyar-ci-api ca=wifiyar-ci-ca name=wifiyar-ci-api}"
+
+          echo "Waiting for the signed API-SSL leaf certificate..."
+          LEAF_FINGERPRINT=""
+          for attempt in $(seq 1 30); do
+            LEAF_FINGERPRINT="$(
+              quickchr exec wifiyar-ci --via=console -- \
+                ":put [/certificate/get [/certificate/find name=wifiyar-ci-api] fingerprint]" \
+                2>/dev/null | tr -d '[:space:]' || true
+            )"
+            if [[ "$LEAF_FINGERPRINT" =~ ^[0-9A-Fa-f]{64}$ ]]; then break; fi
+            sleep 2
+          done
+          [[ "$LEAF_FINGERPRINT" =~ ^[0-9A-Fa-f]{64}$ ]] || {
+            echo "RouterOS did not finish issuing the API-SSL leaf certificate." >&2
+            exit 1
+          }
+
+          quickchr exec wifiyar-ci --via=console -- \
+            "/ip/service/set [find name=api] disabled=yes"
+
+          quickchr exec wifiyar-ci --via=console -- \
+            "/ip/service/set [find name=api-ssl] disabled=no certificate=wifiyar-ci-api"
 
           quickchr exec wifiyar-ci --via=console -- \
             "/user/group/add name=wifiyar-ci policy=read,write,api"
@@ -132,15 +202,35 @@ jobs:
           quickchr exec wifiyar-ci --via=console -- \
             "/user/add name=wifiyar-ci group=wifiyar-ci password=$PASS"
 
+          # QuickCHR maps API-SSL to port-base +4. Derive the SHA-256 pin
+          # from the certificate actually presented on that loopback endpoint.
+          API_SSL_PORT=$((CHR_PORT_BASE + 4))
+          FINGERPRINT=""
+          for attempt in $(seq 1 30); do
+            FINGERPRINT="$(
+              timeout 10 openssl s_client -connect "127.0.0.1:$API_SSL_PORT" \
+                -servername 127.0.0.1 -showcerts </dev/null 2>/dev/null | \
+                openssl x509 -noout -fingerprint -sha256 2>/dev/null | \
+                sed 's/.*=//;s/://g' || true
+            )"
+            if [[ "$FINGERPRINT" =~ ^[0-9A-Fa-f]{64}$ ]]; then break; fi
+            sleep 2
+          done
+          [[ "$FINGERPRINT" =~ ^[0-9A-Fa-f]{64}$ ]] || {
+            echo "Could not obtain the API-SSL SHA-256 certificate fingerprint." >&2
+            exit 1
+          }
+
           {
             echo "WIFIYAR_CHR_TEST_APPROVED=YES"
             echo "WIFIYAR_CHR_HOST=127.0.0.1"
-            echo "WIFIYAR_CHR_PORT=$((CHR_PORT_BASE + 3))"
+            echo "WIFIYAR_CHR_PORT=$API_SSL_PORT"
             echo "WIFIYAR_CHR_USERNAME=wifiyar-ci"
             echo "WIFIYAR_CHR_PASSWORD=$PASS"
             echo "WIFIYAR_CHR_EXPECTED_VERSION=$ROUTEROS_CHR_VERSION"
             echo "WIFIYAR_CHR_HOTSPOT_SERVER=all"
-            echo "WIFIYAR_CHR_USE_TLS=false"
+            echo "WIFIYAR_CHR_USE_TLS=true"
+            echo "WIFIYAR_CHR_TLS_FINGERPRINT=$FINGERPRINT"
           } >> "$GITHUB_ENV"
 
       - name: Run RouterOS API and R-12 reservation-principal integration
@@ -160,6 +250,7 @@ jobs:
             echo "- Acceptance level: Level 2 — virtual hardware (MikroTik CHR)"
             echo "- RouterOS version: $ROUTEROS_CHR_VERSION (pinned Stable baseline)"
             echo "- Hypervisor: QEMU TCG (software emulation; no KVM assumption)"
+            echo "- Transport: API-SSL on loopback with SHA-256 certificate pin; plaintext API service disabled"
             echo "- Scope: RouterOS API, HotSpot profile/user CRUD and limits; Alpha 9 reservation-principal creation, isolation and independent revocation"
             echo "- Not covered: physical Wi-Fi/radio, hAP ax³-specific hardware, throughput, live payment or production acceptance"
           } >> "$GITHUB_STEP_SUMMARY"

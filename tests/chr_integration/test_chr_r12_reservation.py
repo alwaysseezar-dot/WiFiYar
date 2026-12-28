@@ -1,10 +1,11 @@
 """Reservation-principal reconciliation against the disposable GitHub CHR.
 
 The test uses the application's reservation reconciliation function and a real
-RouterOS API connection. It is intentionally opt-in and accepts loopback only
-for plaintext API credentials. The workflow destroys the CHR after the job.
+RouterOS API-SSL connection with a pinned SHA-256 certificate. It is opt-in,
+loopback-forwarded only, and the workflow destroys the CHR after the job.
 """
 import os
+import re
 import unittest
 from datetime import timedelta
 
@@ -30,6 +31,8 @@ class TestReservationIdentityOnCHR(unittest.TestCase):
             "WIFIYAR_CHR_USERNAME",
             "WIFIYAR_CHR_PASSWORD",
             "WIFIYAR_CHR_EXPECTED_VERSION",
+            "WIFIYAR_CHR_USE_TLS",
+            "WIFIYAR_CHR_TLS_FINGERPRINT",
         )
         missing = [key for key in required if not os.environ.get(key)]
         if missing:
@@ -41,11 +44,17 @@ class TestReservationIdentityOnCHR(unittest.TestCase):
         cls.password = os.environ["WIFIYAR_CHR_PASSWORD"]
         cls.expected_version = os.environ["WIFIYAR_CHR_EXPECTED_VERSION"]
         if cls.host not in {"127.0.0.1", "::1", "localhost"}:
-            raise RuntimeError("Plain RouterOS API credentials are permitted only on loopback")
+            raise RuntimeError("CHR API-SSL credentials are permitted only on loopback")
+        if os.environ["WIFIYAR_CHR_USE_TLS"].lower() not in {"1", "true", "yes"}:
+            raise RuntimeError("CHR reservation integration requires TLS")
+        cls.tls_fingerprint = os.environ["WIFIYAR_CHR_TLS_FINGERPRINT"]
+        if not re.fullmatch(r"[0-9a-fA-F:]{64,95}", cls.tls_fingerprint):
+            raise RuntimeError("Invalid CHR TLS fingerprint format")
 
         probe = RouterOSAdapter(
             cls.host, cls.port, cls.username, cls.password,
-            use_tls=False, timeout=10.0, hotspot_server="all"
+            use_tls=True, timeout=10.0, tls_fingerprint=cls.tls_fingerprint,
+            tls_verify=True, hotspot_server="all"
         )
         try:
             resource = probe.system_resource()
@@ -76,8 +85,9 @@ class TestReservationIdentityOnCHR(unittest.TestCase):
                 port=self.port,
                 username=self.username,
                 password=self.password,
-                use_tls=False,
-                tls_verify=False,
+                use_tls=True,
+                tls_verify=True,
+                tls_fingerprint=self.tls_fingerprint,
             )
             self.env.conn.execute(
                 "UPDATE routers SET hotspot_server='all' WHERE code='r1'"
