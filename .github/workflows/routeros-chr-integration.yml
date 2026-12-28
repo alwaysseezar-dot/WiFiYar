@@ -134,13 +134,35 @@ jobs:
             exit 1
           fi
 
-          # Create a short-lived self-signed server certificate, disable the
-          # plaintext API service, and enable only API-SSL on the disposable guest.
+          # RouterOS needs a CA to issue a TLS server certificate. Create a
+          # disposable self-signed CA, wait until RouterOS marks it as an authority,
+          # then issue the short-lived API-SSL certificate from that CA.
           quickchr exec wifiyar-ci --via=console -- \
-            "/certificate/add name=wifiyar-ci-api common-name=127.0.0.1 key-size=2048 days-valid=1 key-usage=tls-server"
+            "/certificate/add name=wifiyar-ci-ca common-name=wifiyar-ci-ca key-size=2048 days-valid=1 key-usage=key-cert-sign,crl-sign"
 
           quickchr exec wifiyar-ci --via=console -- \
-            "/certificate/sign wifiyar-ci-api"
+            "/certificate/sign wifiyar-ci-ca"
+
+          CA_READY=0
+          for attempt in $(seq 1 30); do
+            CA_STATE="$(quickchr exec wifiyar-ci --via=console -- \
+              "/certificate/print detail where name=wifiyar-ci-ca")"
+            if grep -Eq '^[[:space:]]*[0-9]+[[:space:]]+K(L)?AT([[:space:]]|$)' <<< "$CA_STATE"; then
+              CA_READY=1
+              break
+            fi
+            sleep 2
+          done
+          [[ "$CA_READY" -eq 1 ]] || {
+            echo "RouterOS did not finish signing the temporary CHR CA." >&2
+            exit 1
+          }
+
+          quickchr exec wifiyar-ci --via=console -- \
+            "/certificate/add name=wifiyar-ci-api common-name=127.0.0.1 subject-alt-name=IP:127.0.0.1 key-size=2048 days-valid=1 key-usage=tls-server"
+
+          quickchr exec wifiyar-ci --via=console -- \
+            "/certificate/sign wifiyar-ci-api ca=wifiyar-ci-ca name=wifiyar-ci-api"
 
           quickchr exec wifiyar-ci --via=console -- \
             "/ip/service/set [find name=api] disabled=yes"
