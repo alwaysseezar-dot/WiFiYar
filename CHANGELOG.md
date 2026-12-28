@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Browser regression synchronization fix — 2026-12-28
+
+- Updated `test_late_wallet_payment_response_after_account_switch_is_not_shown` to reselect the intended booking day after page reload and wait for the corresponding `s4` 14:00 slot before interacting.
+- Kept the wallet debit, account-switch, late-response and no-double-debit assertions unchanged. Focused and final CI validation for this remediation is pending on the resulting integration commit.
+
 ### Alpha 9 final integration stack and exact-head gate — 2026-12-28
 
 - Integrated owner-finding fixes from PR #43 into PR #42 (merge commit 7b6551ee87231ee633737b2b51cbe5eaa9cd5ff7), secure CHR API-SSL hardening from PR #44 into PR #42 (merge commit bace9e80873bd22d1bf33e8ae98eac1600a38571), then PR #42 into the PR #41 integration branch (merge commit 1198bf4c524f723307bc1981207147ecb969b78b). Original source branches remain preserved.

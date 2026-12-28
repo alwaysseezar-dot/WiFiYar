@@ -1,7 +1,16 @@
 # Alpha 9 Consolidation Execution Log
 
-**Status:** The Alpha 9 source stack, owner findings, R-12 migrations and secure CHR TLS hardening are integrated into PR #41's branch. Latest tested code head before this documentation update: ff9b8248e5fa59ea3a6dfdf7332d5a2031600e09. PR #41 remains open and Draft against unchanged main; the final PR-triggered full gate has one browser-test error while the push-triggered gate passed on the identical SHA. No merge to main, release, deployment or live migration has occurred.
+**Current checkpoint:** Browser-test synchronization remediation added on the integration branch. Focused and final CI validation are pending on the resulting commit. PR #41 remains the only final integration PR against protected `main`; no production migration, deployment or release is authorized by this change.
 **Last updated:** 2026-12-28
+
+## Browser regression remediation — 2026-12-28
+
+- Failing test: `tests.test_site_browser.TestSiteInBrowser.test_late_wallet_payment_response_after_account_switch_is_not_shown`.
+- Observed failure: Playwright could not find `.slot[data-code="s4"][title^="14:00 ·"]` immediately after reload.
+- Cause identified in test flow: `open(self.tomorrow())` selected tomorrow before login, but `page.reload()` reinitializes the public calendar to its default date. The test waited for account restoration, not for the intended date/slot.
+- Change: after reload, explicitly wait for and select `self.tomorrow()`, then wait for the `s4` 14:00 slot within that date's grid before continuing.
+- Wallet debit, account-switch, held-response, no-cross-account-display and no-double-debit assertions remain unchanged.
+- Validation state at this checkpoint: **pending**. Do not mark R-04 or the final PR gate passed until the targeted browser regression and final PR-triggered full gate pass on the exact new head.
 
 ## Latest integrated stack and final-gate checkpoint — 2026-12-28
 

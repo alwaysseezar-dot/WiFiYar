@@ -558,6 +558,15 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         """)
         p.reload(wait_until="domcontentloaded")
         p.wait_for_function("document.getElementById('whoName').textContent === 'Ali'")
+
+        # A reload initializes the calendar to today; explicitly restore the intended
+        # booking day and wait for its asynchronous slot grid before selecting a slot.
+        booking_day = self.tomorrow()
+        p.wait_for_selector(f'.dchip[data-date="{booking_day}"]')
+        p.click(f'.dchip[data-date="{booking_day}"]')
+        p.wait_for_selector(
+            f'#grid[data-date="{booking_day}"] {self.slot("s4", "14:00")}'
+        )
         self.pick(p, "s4", "14:00", "14:30")
         p.click("#sumGo")
         p.wait_for_function("document.getElementById('total').textContent.includes('٬')")

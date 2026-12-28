@@ -14,7 +14,7 @@
 | R-01 | High | **Resolved in integration code** | Customer/reservation throttle keys now canonicalize equivalent username and phone spellings before counting failures. |
 | R-02 | High | **Integrated in PR #41 stack; focused acceptance PASS; pre-rollout audit pending** | Reservation contact phone is stored independently and used for follow-up, payment retry, reservation-code login, customer history and staff views; migration 0039 adds/backfills the field. |
 | R-03 | High | **Integrated in PR #41 stack; focused acceptance PASS** | Staff mid-seat walk-ins require numbered chairs, one per person; the whole-table resource remains separate and public `s7` is excluded from generic walk-in choices. |
-| R-04 | Medium | **Original stale expectations fixed; latest PR full-gate discrepancy open** | On exact final-stack SHA ff9b8248e5fa59ea3a6dfdf7332d5a2031600e09, push full-gate passed 1,174 tests (2 skipped), while the PR full-gate had one browser error (2 skipped) in test_late_wallet_payment_response_after_account_switch_is_not_shown. See the latest gate note below; do not treat overall PR acceptance as green. |
+| R-04 | Medium | **Browser-test synchronization fix committed; validation pending** | The wallet/account-switch browser test now explicitly reselects its intended booking day after reload and waits for the matching `s4` 14:00 slot. Existing payment, account-isolation and no-double-debit assertions are unchanged. Keep open until the focused regression and final PR full gate pass on the exact remediation head. |
 | R-05 | Medium | **Integrated in PR #41 stack; focused acceptance PASS; legacy-data audit pending** | New customer usernames and new/reset passwords use ASCII Latin input; existing non-Latin usernames and Unicode password hashes remain usable for login. A count-only audit command is available. |
 | R-06 | Medium | **Resolved in integration code** | Empty optional contact settings preserve the static address, opening hours and visit fallback. |
 | R-07 | Medium | **Resolved in integration code** | Invalid minimum-notice and single-chair quotes return the documented `valid=false` response rather than an unhandled 500. |
@@ -24,6 +24,10 @@
 | R-11 | Low | **Resolved in integration code** | Floor orders and menu-item validation now use the validated seat-session branch. |
 | R-12 | Low | **Disposable migration and secure virtual RouterOS acceptance passed; production rollout pending** | Guest access remains reservation-scoped. Migrations 0038/0039 passed on disposable SQLite, and reservation principals passed against disposable RouterOS CHR 7.25.3 using API-SSL with a SHA-256 certificate pin. No production database or physical router was changed. |
 | R-13 | Low | **Resolved in current-facing documentation** | README and STATUS now distinguish the current `main` baseline from dated historical snapshots and the unmerged integration branch. |
+
+## Browser regression follow-up — 2026-12-28
+
+The previous PR full-gate failure on `ff9b8248e5fa59ea3a6dfdf7332d5a2031600e09` was in `test_late_wallet_payment_response_after_account_switch_is_not_shown`. The test selected tomorrow before a reload, while the page reload reset the calendar's selected day. It now reselects tomorrow and waits for the matching `s4` 14:00 slot before continuing. All security and financial assertions are retained. The change remains **pending focused and final CI acceptance** until evidence on the new exact head is recorded.
 
 ## Latest integrated stack checkpoint — 2026-12-28
 
