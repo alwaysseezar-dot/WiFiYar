@@ -146,7 +146,7 @@ jobs:
           CA_READY=0
           for attempt in $(seq 1 30); do
             CA_STATE="$(quickchr exec wifiyar-ci --via=console -- \
-              "/certificate/print detail where name=wifiyar-ci-ca")"
+              "/certificate/print detail without-paging where name=wifiyar-ci-ca")"
             if grep -Eq '^[[:space:]]*[0-9]+[[:space:]]+K(L)?AT([[:space:]]|$)' <<< "$CA_STATE"; then
               CA_READY=1
               break
