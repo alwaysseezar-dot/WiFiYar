@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Alpha 9 final integration stack and exact-head gate — 2026-12-28
+
+- Integrated owner-finding fixes from PR #43 into PR #42 (merge commit 7b6551ee87231ee633737b2b51cbe5eaa9cd5ff7), secure CHR API-SSL hardening from PR #44 into PR #42 (merge commit bace9e80873bd22d1bf33e8ae98eac1600a38571), then PR #42 into the PR #41 integration branch (merge commit 1198bf4c524f723307bc1981207147ecb969b78b). Original source branches remain preserved.
+- PR #41 contains the complete stack at exact code head ff9b8248e5fa59ea3a6dfdf7332d5a2031600e09, based on unchanged main SHA f40dc4191c7dcb0350deb3a8f1112583f0cc23fc. PR #41 is still open and Draft; no merge to main, release or deployment is claimed.
+- Secure CHR acceptance passed on the hardening branch in [run 52340286070](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52340286070), then again on PR #42 head in [run 52340775852](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52340775852). The latter verified disposable SQLite migrations 0038/0039 and RouterOS CHR 7.25.3 API-SSL with SHA-256 certificate pinning.
+- On the exact PR #41 head, push full-gate [52342895806](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342895806) passed all four jobs, including 1,174 Python/Chromium tests with 2 skipped. The matching PR-triggered run [52342904506](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342904506) passed the security, style/compile/JavaScript and dependency-audit jobs but failed the complete browser suite with one error and 2 skipped.
+- The PR-only failure is tests.test_site_browser.TestSiteInBrowser.test_late_wallet_payment_response_after_account_switch_is_not_shown: after reload the test attempts to select the s4 14:00 slot before the calendar grid is ready. The same test passed in the push run on the identical SHA, so a browser synchronization race is suspected but not yet proven. Keep PR #41 unmerged until this discrepancy is resolved and the final PR gate is green.
+- On that same candidate SHA, focused public-site, reservation-identity, Alpha 8 operational, self-test/recovery, branch-guard and simulated-hardware workflows all passed (runs 52342904460, 52342904467, 52342904474, 52342904475, 52342904490 and 52342904578).
+- Production migrations, live customer-data audit, VPS deployment, physical hAP ax³, live payment and physical printer acceptance remain outside this source-integration milestone.
 ### Alpha 9 owner-finding focused acceptance — 2026-12-28
 - **PASS:** PR #43 workflow [52331481211](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52331481211) tested the PR merge commit `d78809db6da3035d3a9ec26160b0ad1947296d45` (source head `8871ba24fe85e4196ec6e8568e780157737b2fe6`, base PR #42 head `051a0913b1f040eeef2c35ab6c14b3e9c8df0d2e)).
 - The focused workflow passed **48 tests in 54.667 seconds**, covering customer credentials and Iranian phone normalization, reservation contact/migration 0039, legacy migration 0038, reservation-code access, staff numbered-chair walk-ins, shared online/cashier whole-table pricing, food-order windows and relevant portal/site browser flows.

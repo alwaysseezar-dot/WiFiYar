@@ -1,6 +1,6 @@
 # راهبرد پذیرش مجازی RouterOS با GitHub Actions
 
-**وضعیت:** زیرساخت CHR ابتدا در PR #17 به شاخهٔ `alpha_8_consolidated_integration_2026-12-27` اضافه شد. در 2026-12-28 workflow برای Alpha 9 گسترش یافت. اجرای پیشین [52336657957](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52336657957) روی SHA `7b6551ee87231ee633737b2b51cbe5eaa9cd5ff7` موفق بود، اما از API بدون TLS روی loopback استفاده کرد؛ بنابراین فقط شواهد تاریخی است و معیار جاری امنیتی محسوب نمی‌شود. الزام جدید repository برای تمام CHR acceptance، API-SSL با SHA-256 certificate pin است؛ پذیرش امن جدید پس از اجرای workflow روی شاخهٔ hardening ثبت خواهد شد. اجرای موفق CHR همچنان پذیرش مجازی RouterOS است، نه پذیرش فیزیکی hAP ax³ یا production.
+**وضعیت:** زیرساخت CHR ابتدا در PR #17 به شاخهٔ `alpha_8_consolidated_integration_2026-12-27` اضافه شد و در 2026-12-28 برای Alpha 9 گسترش یافت. اجرای قدیمی [52336657957](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52336657957) روی SHA `7b6551ee87231ee633737b2b51cbe5eaa9cd5ff7` از plain API استفاده می‌کرد و فقط سابقهٔ تاریخی است؛ آن اجرا امنیت لازم را اثبات نمی‌کند. مسیر امن API-SSL با SHA-256 certificate pin اکنون در PR #44 پیاده و پذیرفته شده است: hardening-branch run [52340286070](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52340286070) و اجرای تازه روی PR #42 head در [52340775852](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52340775852) هر دو موفق شدند. اجرای CHR همچنان پذیرش مجازی RouterOS control-plane است، نه پذیرش فیزیکی hAP ax³، throughput یا production.
 **تاریخ مبنا:** ۲۰۲۶-۱۲-۲۶
 **نسخهٔ پایهٔ RouterOS:** 7.25.3 — کانال Stable در تاریخ بالا.
 
@@ -76,7 +76,15 @@ Workflow: `.github/workflows/routeros-chr-integration.yml` — push در شاخ�
 
 ### اصلاح امنیتی CHR — 2026-12-28
 
-اجرای پیشین CHR روی `7b6551ee87231ee633737b2b51cbe5eaa9cd5ff7` با موفقیت فنی انجام شد، اما از plain API روی port `+3` استفاده کرده بود و با الزام TLS در `AGENTS.md` سازگار نبود. این نتیجه به‌عنوان پذیرش امن معتبر نیست. شاخهٔ `alpha_9_chr_tls_hardening_2026_12_28` مسیر را اصلاح می‌کند: CA موقت self-signed و گواهی TLS-server صادرشده از آن، فعال‌سازی API-SSL روی port `+4`، غیرفعال‌کردن API plain، استخراج pin از گواهی سرور واقعی ارائه‌شده در handshake و الزام استفادهٔ TLS در هر دو تست CHR. پذیرش secure فقط پس از PASS شدن workflow روی commit دقیق hardening ثبت می‌شود.
+اجرای پیشین CHR روی `7b6551ee87231ee633737b2b51cbe5eaa9cd5ff7` با موفقیت فنی انجام شد، اما از plain API روی port `+3` استفاده می‌کرد و با الزام TLS در `AGENTS.md` سازگار نبود؛ بنابراین پذیرش امن محسوب نمی‌شود. PR #44 مسیر امن را پیاده کرد: CA موقت self-signed، گواهی TLS-server صادرشده از آن، فعال‌سازی API-SSL روی port `+4`، غیرفعال‌کردن plain API، استخراج pin از گواهی واقعی سرور در TLS handshake و الزام TLS در تست‌ها.
+
+
+### نتیجهٔ پذیرش امن پس از PR #44 — 2026-12-28
+
+- Hardening branch `alpha_9_chr_tls_hardening_2026_12_28`، SHA `769053c2987fe9f88f2a5d9f854c61d0c93ef0a9`: run [52340286070](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52340286070) با همهٔ jobهای CHR و cleanup موفق شد.
+- پس از ادغام PR #44، اجرای تازه روی PR #42 head یعنی SHA `bace9e80873bd22d1bf33e8ae98eac1600a38571` در run [52340775852](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52340775852) نیز موفق شد. این اجرا migrationهای 0038/0039 را روی SQLite disposable و RouterOS CHR 7.25.3 را با API-SSL و SHA-256 certificate pin اعتبارسنجی کرد.
+- اجرای plain API قدیمی [52336657957](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52336657957) فقط به‌عنوان سابقه نگه داشته می‌شود و جایگزین شواهد secure جدید نیست.
+- این نتیجه Level 2 virtual RouterOS control-plane acceptance است؛ پذیرش فیزیکی hAP ax³، Wi-Fi/radio، hardware offload، throughput، production router و دیتابیس عملیاتی از آن نتیجه نمی‌شود.
 
 ## مرحلهٔ دوم — پوشش عمیق‌تر RouterOS
 

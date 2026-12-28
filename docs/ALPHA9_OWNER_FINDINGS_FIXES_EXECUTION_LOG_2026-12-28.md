@@ -1,6 +1,25 @@
 # Alpha 9 Owner Findings Fixes — Execution Log
 
-## Acceptance update — 2026-12-28
+## Current integration update — 2026-12-28
+
+The owner-finding work recorded in this log is now part of the Alpha 9 integration stack. PR #43 was merged into PR #42 at 7b6551ee87231ee633737b2b51cbe5eaa9cd5ff7; secure CHR hardening PR #44 was merged into PR #42 at bace9e80873bd22d1bf33e8ae98eac1600a38571; PR #42 was then merged into PR #41 at 1198bf4c524f723307bc1981207147ecb969b78b. The current integration branch is integration/alpha9-consolidation-2026-12-28, exact code head ff9b8248e5fa59ea3a6dfdf7332d5a2031600e09; PR #41 remains open and Draft against unchanged main SHA f40dc4191c7dcb0350deb3a8f1112583f0cc23fc.
+
+- Owner-finding focused acceptance remains recorded: [run 52331481211](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52331481211), 48 focused tests passed on merge commit d78809db6da3035d3a9ec26160b0ad1947296d45.
+- Secure CHR/API-SSL and disposable migration acceptance passed on PR #42 head in [run 52340775852](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52340775852); the preceding hardening-branch acceptance is [run 52340286070](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52340286070).
+- Final full gate on PR #41 code head: push [52342895806](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342895806) passed all four jobs and 1,174 tests (2 skipped); PR event [52342904506](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342904506) on the same SHA passed style/static checks, dependency audit and Bandit but failed complete Python/Chromium with one error (2 skipped).
+- The failing PR-only browser test is tests.test_site_browser.TestSiteInBrowser.test_late_wallet_payment_response_after_account_switch_is_not_shown. Immediately after reload, the test queries the s4 14:00 slot before the asynchronous calendar grid is ready. The push run passed the same test on the identical SHA, so a synchronization race is suspected; this is unresolved and must not be hidden by the push result.
+- Other same-head PR workflows passed: 52342904460, 52342904467, 52342904474, 52342904475, 52342904490 and 52342904578. No live DB migration, live customer audit, VPS deployment, physical hAP ax³, live payment or printer acceptance has been performed.
+
+### Current next actions
+
+1. Inspect and narrowly stabilize the failing browser test without weakening its payment/account-switch coverage; retain the intended selected future date and wait for the requested slot to be rendered/enabled before clicking.
+2. Run the focused browser regression for that changed test, then let the final integration gate evaluate the exact new PR #41 head. Preserve and report both push and PR event outcomes if they differ.
+3. Recheck PR #41 head, base SHA, mergeability and required checks; keep the PR in Draft until the final gate is resolved.
+4. After the final PR gate is green and GitHub permits the merge, mark PR #41 ready and merge it to main using the exact reviewed head SHA. Verify the resulting main merge commit and record it in the status/changelog.
+5. Keep operational migration, count-only customer-data audit, VPS, physical hAP ax³, live payment and physical printer acceptance separate from source merge.
+
+---
+## Historical owner-finding focused acceptance — 2026-12-28
 
 - Source branch head: `alpha_9_owner_findings_fixes_2026_12_28` at `8871ba24fe85e4196ec6e8568e780157737b2fe6`.
 - PR #43 workflow [52331481211](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52331481211) checked out the synthetic PR merge commit `d78809db6da3035d3a9ec26160b0ad1947296d45`, merging that source head into PR #42 base `051a0913b1f040eeef2c35ab6c14b3e9c8df0d2e`.
@@ -75,11 +94,6 @@ It targets Python 3.12 and runs:
 6. After review and acceptance, request explicit owner authorization before integrating or deploying anything.
 
 
-## Current next actions
+## Superseded next actions from the pre-integration checkpoint
 
-1. Integrate PR #43 into PR #42 after confirming the current head and focused evidence; keep the source branch.
-2. Verify a fresh RouterOS CHR and migration acceptance run on the resulting PR #42 head.
-3. Integrate PR #42 into PR #41 in the existing stack order; keep the PR #42 source branch.
-4. Run the final full gate on the exact updated PR #41 head, covering full Python/Chromium discovery, static/style/JavaScript checks, dependency audit, Bandit and relevant integration workflows.
-5. Verify the resulting PR #41 checks and `main` branch policy, then merge PR #41 to `main` under the owner's authorization.
-6. Keep live migration, credential-data audit, VPS deployment, physical router, payment and printer acceptance separate; none is part of this source merge.
+The earlier actions to merge PR #43 into #42 and PR #42 into #41 have been completed. The current remaining actions are listed in the Current integration update at the top of this log.

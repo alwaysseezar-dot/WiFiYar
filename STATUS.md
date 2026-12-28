@@ -2,9 +2,42 @@
 
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۸
 
+> مرجع وضعیت جاری: این بخش بالاترین اولویت را دارد. بخش‌های بعدی snapshotهای تاریخی‌اند و وضعیت‌های قدیمی stack یا CI را به‌عنوان وضعیت امروز تفسیر نکنید.
+
+## آخرین وضعیت یکپارچه‌سازی Alpha 9 — ۲۰۲۶-۱۲-۲۸
+
+### شاخه و PR نهایی
+
+- main پایه و بدون تغییر: f40dc4191c7dcb0350deb3a8f1112583f0cc23fc.
+- شاخهٔ integration: integration/alpha9-consolidation-2026-12-28.
+- SHA دقیق head کد در زمان این ثبت: ff9b8248e5fa59ea3a6dfdf7332d5a2031600e09.
+- PR نهایی: [#41](https://github.com/alwaysseezar-dot/WiFiYar/pull/41)، base=main، همچنان open و Draft؛ هنوز به main merge نشده و review approval ثبت نشده است.
+
+### ادغام‌های stack در شاخهٔ integration
+
+- PR [#43](https://github.com/alwaysseezar-dot/WiFiYar/pull/43)، شامل اصلاح‌های owner finding یعنی R-02/R-03/R-05/R-08/R-09/R-10، در PR #42 ادغام شد؛ merge commit: 7b6551ee87231ee633737b2b51cbe5eaa9cd5ff7.
+- PR [#44](https://github.com/alwaysseezar-dot/WiFiYar/pull/44)، برای امن‌سازی CHR با API-SSL و SHA-256 certificate pin، در PR #42 ادغام شد؛ merge commit: bace9e80873bd22d1bf33e8ae98eac1600a38571.
+- PR [#42](https://github.com/alwaysseezar-dot/WiFiYar/pull/42)، شامل R-12، migrationهای 0038/0039 و پذیرش CHR امن، در PR #41 ادغام شد؛ merge commit: 1198bf4c524f723307bc1981207147ecb969b78b.
+- شاخه‌های اصلی منبع حفظ شده‌اند. هیچ‌یک از این ادغام‌ها مستقیماً روی main انجام نشده است.
+
+### شواهد پذیرش روی stack
+
+- Owner findings: PR #43 workflow [52331481211](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52331481211) روی merge SHA دقیق d78809db6da3035d3a9ec26160b0ad1947296d45 موفق شد؛ ۴۸ تست متمرکز و compile/style/JavaScript/browser evidence قبول شدند.
+- CHR امن و migrationها: run [52340286070](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52340286070) روی hardening SHA 769053c2987fe9f88f2a5d9f854c61d0c93ef0a9 موفق شد. پس از ادغام hardening، run [52340775852](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52340775852) روی PR #42 head یعنی bace9e80873bd22d1bf33e8ae98eac1600a38571 نیز موفق شد؛ migrationهای 0038/0039 روی SQLite disposable و آزمون RouterOS CHR 7.25.3 با API-SSL و pin گواهی انجام شدند.
+- Full gate روی SHA دقیق ff9b8248e5fa59ea3a6dfdf7332d5a2031600e09: push run [52342895806](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342895806) هر چهار job را PASS کرد؛ مجموعهٔ Python/Chromium شامل ۱۱۷۴ تست با ۲ مورد skip بود. PR run [52342904506](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342904506) روی همان SHA سه job امنیت، style/compile/JavaScript و dependency audit را PASS کرد، اما job کامل Python/Chromium با یک error و ۲ skip شکست خورد.
+- تست خطادار PR run: tests.test_site_browser.TestSiteInBrowser.test_late_wallet_payment_response_after_account_switch_is_not_shown. پس از reload، تست قبل از آماده‌شدن grid روز/slot مورد انتظار سراغ selector مربوط به صندلی s4 ساعت 14:00 می‌رود. چون push run روی همان SHA موفق شده، این اختلاف فعلاً به‌عنوان احتمال race در synchronization مرورگر ثبت می‌شود، نه defect اثبات‌شدهٔ محصول؛ بررسی/اصلاح تست هنوز باز است.
+- سایر workflowهای PR روی همان SHA موفق شدند: Alpha 8 operational [52342904460](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342904460)، branch guard [52342904467](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342904467)، public-site regressions [52342904474](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342904474)، reservation identity isolation [52342904490](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342904490)، self-test/recovery [52342904475](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342904475) و simulated-hardware [52342904578](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342904578).
+
+### موارد باقیمانده و مرز پذیرش
+
+- ادغام PR #41 به main تا رفع/تعیین تکلیف failure در PR full gate و بررسی merge policy متوقف است؛ نتیجهٔ موفق push به‌تنهایی failure رویداد PR را نادیده نمی‌گیرد.
+- migrationهای دیتابیس هنوز روی دیتابیس عملیاتی اجرا نشده‌اند. audit شمارشی اعتبارنامه/شمارهٔ تلفن باید روی دیتابیس مقصد، قبل از rollout، با python -m wifiyar.cli audit-customer-credentials و بازبینی مالک انجام شود.
+- هیچ VPS deployment، تغییر روتر production، پذیرش فیزیکی hAP ax³، پرداخت واقعی یا چاپگر فیزیکی در این مرحله انجام نشده است. CHR فقط پذیرش مجازی RouterOS control-plane است، نه پذیرش سخت‌افزار فیزیکی یا throughput.
+
+---
 > یادداشت خواندن وضعیت: بخش «وضعیت نامزد اصلاح یافته‌های مالک» نتیجهٔ پذیرش متمرکز PR #43 و محدودیت‌های rollout را در بالا ثبت می‌کند. بخش بعدی snapshot تاریخی integration پیش از ادغام PRهای #42 و #43 است؛ وضعیت‌های قدیمی آن دربارهٔ یافته‌های مالک جاری نیستند. snapshotهای قدیمی PRهای #33 و #34 و SHAهای `5f6d07f...` و `f5d3bc9...` تاریخی‌اند و نباید SHA فعلی `main` تلقی شوند.
 
-## وضعیت نامزد اصلاح یافته‌های مالک — ۲۰۲۶-۱۲-۲۸
+## snapshot تاریخی وضعیت نامزد اصلاح یافته‌های مالک — ۲۰۲۶-۱۲-۲۸
 
 ### نتیجهٔ پذیرش متمرکز — ۲۰۲۶-۱۲-۲۸
 

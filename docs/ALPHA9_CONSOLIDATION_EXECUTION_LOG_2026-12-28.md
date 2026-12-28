@@ -1,7 +1,38 @@
 # Alpha 9 Consolidation Execution Log
 
-**Status:** All five source PRs (#36, #38, #37, #40, #39) are integrated into the PR #41 work branch. On exact code head `6a0bdb5282fcba14220d544c312a059c9774e62c`, the PR-triggered full gate and focused workflows passed; a separate push-triggered full Python/Chromium job on the same SHA failed one additional browser regression. That failure remains open and is detailed below. Documentation reconciliation is being committed on this same branch; no merge to `main`, release, deployment or live migration has occurred.
+**Status:** The Alpha 9 source stack, owner findings, R-12 migrations and secure CHR TLS hardening are integrated into PR #41's branch. Latest tested code head before this documentation update: ff9b8248e5fa59ea3a6dfdf7332d5a2031600e09. PR #41 remains open and Draft against unchanged main; the final PR-triggered full gate has one browser-test error while the push-triggered gate passed on the identical SHA. No merge to main, release, deployment or live migration has occurred.
 **Last updated:** 2026-12-28
+
+## Latest integrated stack and final-gate checkpoint — 2026-12-28
+
+### Current branch and PR
+
+- Integration branch: integration/alpha9-consolidation-2026-12-28.
+- Tested integration code head: ff9b8248e5fa59ea3a6dfdf7332d5a2031600e09.
+- PR [#41](https://github.com/alwaysseezar-dot/WiFiYar/pull/41) targets main at f40dc4191c7dcb0350deb3a8f1112583f0cc23fc; PR #41 is open, Draft, and not merged. The current review list has no submitted approvals.
+- The original source branches remain preserved.
+
+### Completed stack merges
+
+| PR | Integration destination | Merge commit | Included work |
+|---|---|---|---|
+| #43 | PR #42 source branch | 7b6551ee87231ee633737b2b51cbe5eaa9cd5ff7 | Owner findings R-02/R-03/R-05/R-08/R-09/R-10 |
+| #44 | PR #42 source branch | bace9e80873bd22d1bf33e8ae98eac1600a38571 | RouterOS CHR API-SSL with SHA-256 certificate pinning |
+| #42 | PR #41 integration branch | 1198bf4c524f723307bc1981207147ecb969b78b | R-12 reservation isolation, migrations 0038/0039 and secure CHR acceptance |
+
+### Exact-head CI results
+
+- Push full gate [52342895806](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342895806), exact head ff9b8248e5fa59ea3a6dfdf7332d5a2031600e09: PASS, all four jobs. Complete Python/Chromium suite: 1,174 tests, 2 skipped. Static/style/compile/website JavaScript, dependency audit and Bandit also passed.
+- PR full gate [52342904506](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342904506), same exact head: FAIL in complete Python/Chromium, with one error and 2 skipped. The other three jobs (static security, style/compile/JavaScript and dependency audit) passed.
+- The sole error is tests.test_site_browser.TestSiteInBrowser.test_late_wallet_payment_response_after_account_switch_is_not_shown. After a page reload and account restoration, the test immediately tries to locate .slot[data-code="s4"][title^="14:00 ·"] before the asynchronous calendar grid has necessarily rendered. The identical test passed in the push run on the same SHA; this points to a likely browser-test synchronization race but does not yet prove that diagnosis. Keep this failure open until the test is stabilized and the PR gate is green.
+- Same-head focused PR workflows all passed: Alpha 8 operational [52342904460](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342904460), branch guard [52342904467](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342904467), public-site regressions [52342904474](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342904474), reservation identity isolation [52342904490](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342904490), self-test/recovery [52342904475](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342904475), and simulated-hardware acceptance [52342904578](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52342904578).
+- Secure CHR/API-SSL and SQLite migration acceptance passed after PR #44 was integrated: [run 52340775852](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52340775852) on PR #42 head bace9e80873bd22d1bf33e8ae98eac1600a38571. The earlier hardening-branch run [52340286070](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52340286070) also passed. The older plain-API CHR run is historical and is not secure acceptance evidence.
+
+### Current disposition
+
+Do not merge PR #41 while the PR-triggered full gate remains failed. The remaining software action is to stabilize the browser test without weakening its assertions, then rerun the focused browser regression and final exact-head gate. Migration on a live customer database, live credential/phone audit, VPS deployment, physical hAP ax³, live payment and physical printer acceptance are not part of this source merge.
+
+---
 
 ## Approved integration boundary
 
