@@ -3,6 +3,33 @@
   var wrap = document.getElementById("seats-wrap");
   if (!wrap) return;
 
+  var entryForm = document.querySelector('form[action="/admin/seats/start"]');
+  if (entryForm) {
+    var resourceSelect = entryForm.querySelector('select[name="resource"]');
+    var chairPicker = entryForm.querySelector("#seat-chair-picker");
+    var peopleInput = entryForm.querySelector("#seat-people-count");
+    var chairInputs = chairPicker ? Array.prototype.slice.call(chairPicker.querySelectorAll('input[name="chair"]')) : [];
+    function syncChairPicker() {
+      var selected = resourceSelect && resourceSelect.options[resourceSelect.selectedIndex];
+      var active = !!(selected && selected.dataset.code === "mid-seat");
+      if (chairPicker) chairPicker.hidden = !active;
+      if (peopleInput) peopleInput.readOnly = active;
+      if (!active) chairInputs.forEach(function (input) { input.checked = false; });
+      if (active && peopleInput) {
+        peopleInput.value = String(chairInputs.filter(function (input) { return input.checked; }).length || 1);
+      } else if (peopleInput) {
+        peopleInput.value = peopleInput.value || "1";
+      }
+    }
+    chairInputs.forEach(function (input) {
+      input.addEventListener("change", function () {
+        if (peopleInput) peopleInput.value = String(chairInputs.filter(function (x) { return x.checked; }).length || 1);
+      });
+    });
+    if (resourceSelect) resourceSelect.addEventListener("change", syncChairPicker);
+    syncChairPicker();
+  }
+
   var soundButton = document.getElementById("seat-sound-toggle");
   var audio = null;
   // The choice and the known cards live in sessionStorage: entry, exit and payment are form posts that reload
