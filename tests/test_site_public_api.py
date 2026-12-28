@@ -323,7 +323,7 @@ class TestMiddleTableChairReservations(Base):
         resources_page = self.o.get("/admin/resources").get_data(as_text=True)
         self.assertIn("تعرفهٔ متصل به s7", resources_page)
         pricing_page = self.o.get("/admin/pricing").get_data(as_text=True)
-        self.assertIn("قانون قدیمی", pricing_page)
+        self.assertIn("تعرفهٔ میز کامل وسط", pricing_page)
 
     def _acct(self, phone="09121110000"):
         return self.site.jpost(
