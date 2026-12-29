@@ -12,6 +12,13 @@
 - Add regressions in `tests.test_site_public_api`, `tests.test_site_browser` and `tests.test_api_input_checks`. **CI PASS** on exact candidate SHA `2a8d8e968c20e18c2166371879ecf2dd42a22090`: [run 52560958226](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52560958226), all four required jobs passed; focused selector ran 25 modules / 324 tests with 0 failures, Chromium enabled, full suite skipped by design. A non-fatal ResourceWarning from the existing ICS-download browser test was emitted.
 - Final code-bearing head `d34a42aca0917946aa7978e20cad67fdca901600` passed all four required jobs in [run 52562938217](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52562938217): 25 focused modules / 324 tests / 0 failures with Chromium enabled; static/style/compile/JavaScript, Bandit and locked dependency audit passed. The follow-up status correction records that PR #59 is open for review, not draft. The documentation-only follow-up itself is subject to its new exact-head PR checks.
 
+### Cafe Pi mobile booking first-screen improvements — 2026-12-29
+
+- Keep the short welcome copy, booking CTA and menu CTA visible on narrow screens; present the header navigation as a dedicated horizontally scrollable second row.
+- Keep the alternate-date control immediately after the date chips and before the map/time selection; show the date-selection heading on mobile.
+- Add Playwright coverage at 320px and 360px for these controls and document-level horizontal overflow, while retaining the existing 360px/1440px screenshot test.
+- Candidate branch: `fix/cafe-pi-mobile-first-screen-2026-12-29`; exact head `e72f88aa3dd893e8567236b5c0f4e3cb8b528ba3` passed all four required PR jobs in [run 52570953061](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52570953061). The Chromium regression ran 95 tests with 0 failures and uploaded screenshot evidence [18166950776](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52570953061/artifacts/18166950776). Real deployed-site/mobile-device acceptance remains separate.
+
 ### Consolidated Cafe Pi booking, tariff and CLI fixes — 2026-12-29
 
 - Fix the real `python -m wifiyar.cli seed-pi-cafe` entry-point ordering and add a subprocess regression on a fresh temporary SQLite database, including idempotent rerun coverage.

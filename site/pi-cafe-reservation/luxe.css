@@ -82,3 +82,78 @@ footer{border-top:1px solid var(--lx-line);margin-top:40px;padding:28px 16px;tex
 .jd-src{position:absolute!important;opacity:0;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important;pointer-events:none}
 .jd select{background:#1d160c;color:#f8e3a8;border:1px solid #7a6330;border-radius:10px;padding:0 8px}
 :root{color-scheme:dark}
+
+/* Mobile customer journey: keep booking actions and date controls visible. */
+@media(max-width:720px){
+  header.top{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    gap:6px 10px;
+    align-items:center;
+    padding:8px 12px;
+  }
+  header.top .brand{grid-column:1;grid-row:1;min-width:0}
+  header.top .who{grid-column:2;grid-row:1;min-width:0;gap:5px}
+  header.top .who .nm{display:none}
+  header.top #accountBtn{min-height:40px;padding:6px 10px;white-space:nowrap;font-size:12px}
+  header.top nav{
+    grid-column:1/-1;
+    grid-row:2;
+    display:flex;
+    flex-wrap:nowrap;
+    gap:4px;
+    width:100%;
+    max-width:none;
+    min-width:0;
+    overflow-x:auto;
+    overscroll-behavior-inline:contain;
+    scroll-snap-type:x proximity;
+    scrollbar-width:thin;
+    scrollbar-color:var(--lx-gold) transparent;
+    padding:2px 0 5px;
+  }
+  header.top nav a{flex:0 0 auto;white-space:nowrap;scroll-snap-align:start;padding-inline:10px}
+}
+@media(max-width:640px){
+  .hero .tag,.hero-photo{display:none!important}
+  .hero h1{font-size:26px!important;margin:0}
+  .hero h1 br{display:none}
+  #welcome{
+    display:block!important;
+    max-width:42ch;
+    margin:6px auto 0;
+    font-size:13px;
+    line-height:1.7;
+  }
+  .hero .hero-actions{
+    display:flex!important;
+    gap:8px;
+    flex-wrap:wrap;
+    width:100%;
+    margin-top:10px;
+  }
+  .hero .hero-actions .btn{
+    flex:1 1 140px;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-height:48px;
+    padding-inline:12px;
+    text-align:center;
+  }
+  #book>.section-head{
+    display:flex!important;
+    align-items:center;
+    margin:12px 0 6px;
+  }
+  #book>.section-head .tag{display:block!important}
+  #book>.section-head h2{display:block;font-size:20px}
+  #book>.dother{
+    order:0!important;
+    justify-content:flex-start;
+    flex-wrap:wrap;
+    margin:0 0 10px;
+  }
+  #book>.dother label{font-size:12px}
+  #book>.dother input{min-height:44px;max-width:100%}
+}

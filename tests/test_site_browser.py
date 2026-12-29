@@ -1380,6 +1380,45 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             )
             self.assertGreater(p.locator("#grid .slot").count(), 0)
 
+    def test_mobile_first_screen_keeps_booking_and_date_controls_visible(self):
+        p = self.page
+        for width in (320, 360):
+            p.set_viewport_size({"width": width, "height": 800})
+            day = self.tomorrow()
+            p.goto(self.origin + "/index.html")
+            p.wait_for_selector(f'.dchip[data-date="{day}"]')
+            p.locator(f'.dchip[data-date="{day}"]').click()
+            p.wait_for_function(
+                "(day) => document.getElementById('grid').dataset.date === day",
+                arg=day
+            )
+            p.evaluate("window.scrollTo(0, 0)")
+
+            self.assertTrue(p.locator("#welcome").is_visible())
+            self.assertTrue(p.locator(".hero .hero-actions").is_visible())
+            self.assertTrue(p.locator("#heroMenuLink").is_visible())
+            self.assertTrue(p.locator("#book > .section-head h2").is_visible())
+            self.assertTrue(p.locator("#otherDate").is_visible())
+            self.assertTrue(p.locator("header.top nav").is_visible())
+
+            other_date = p.locator(".dother").bounding_box()
+            map_area = p.locator("#book .mapcol").bounding_box()
+            self.assertLess(
+                other_date["y"] + other_date["height"],
+                map_area["y"] + 1,
+                "the alternate-date control must remain before the map and time picker"
+            )
+            self.assertIn(
+                p.locator("header.top nav").evaluate("(el) => getComputedStyle(el).overflowX"),
+                ("auto", "scroll")
+            )
+            metrics = p.evaluate(
+                "() => ({client: document.documentElement.clientWidth, "
+                "scroll: document.documentElement.scrollWidth})"
+            )
+            self.assertLessEqual(metrics["scroll"], metrics["client"] + 1)
+
+
     def test_submit_button_is_never_covered_on_a_short_screen(self):
         """Regression: the sticky price bar once covered the booking dialog's submit button on short screens (the click was swallowed)."""
         self.page.set_viewport_size({"width": 800, "height": 520})
