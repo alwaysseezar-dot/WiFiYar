@@ -93,6 +93,38 @@ class TestResources(Base):
         self.assertEqual(self.rows("SELECT id FROM resources"), [], "the failed write was rolled back")
 
 
+class TestExternalLinks(Base):
+    def test_duplicate_external_reference_returns_a_fixed_conflict(self):
+        first = self.e.customer("09121234001")
+        second = self.e.customer("09121234002")
+        ok = self.c.jpost(f"/api/v1/links/erp/customer/{first}", {"ref": "customer-001"}, method="put")
+        self.assertEqual(ok.status_code, 200, ok.get_data(as_text=True))
+        duplicate = self.c.jpost(
+            f"/api/v1/links/erp/customer/{second}", {"ref": "customer-001"}, method="put"
+        )
+        self.assertEqual(duplicate.status_code, 409)
+        self.assertEqual(duplicate.get_json()["error"]["code"], "ref_in_use")
+        self.assertNotIn("UNIQUE", duplicate.get_data(as_text=True))
+
+    def test_unexpected_database_error_is_a_generic_server_failure(self):
+        from wifiyar import audit
+        account = self.e.customer("09121234003")
+        real_log = audit.log
+        def fail_audit(*args, **kwargs):
+            raise sqlite3.OperationalError("private database diagnostic")
+        audit.log = fail_audit
+        try:
+            response = self.c.jpost(
+                f"/api/v1/links/erp/customer/{account}", {"ref": "customer-003"}, method="put"
+            )
+        finally:
+            audit.log = real_log
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.get_json()["error"]["code"], "internal_error")
+        self.assertNotIn("private database diagnostic", response.get_data(as_text=True))
+        self.assertEqual(self.rows("SELECT id FROM external_refs"), [])
+
+
 class TestMenu(Base):
     def item(self, **kw):
         b = {"name": "Tea", "price": 1500}

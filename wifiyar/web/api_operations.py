@@ -258,10 +258,10 @@ def link_put(system, entity, eid):
                 (system, entity, eid, ref, util.iso())
             )
             audit.log(g.conn, "link.set", entity, eid, {"system": system, "ref": ref})
-    except Exception as e:
-        return err(
-            409, "ref_in_use", "this ref is already linked to another record"
-        ) if "UNIQUE" in str(e) else err(422, "invalid", str(e)[:100])
+    except sqlite3.IntegrityError as e:
+        if "UNIQUE constraint failed" in str(e):
+            return err(409, "ref_in_use", "this ref is already linked to another record")
+        raise
     return ok({"system": system, "entity": entity, "id": eid, "ref": ref})
 
 @bp.get("/links/<system>/<entity>")

@@ -273,6 +273,55 @@ class TestPricing(Base):
         )
 
 class TestMiddleTableChairReservations(Base):
+    def test_disabled_chair_mode_requires_all_thirteen_chairs_for_availability(self):
+        start = self.at(10)
+        booked = self.guest(resource="s7", start=start, hours=1, people=1,
+                            seat_numbers=[1], phone="09121239991")
+        self.assertEqual(booked.status_code, 201, booked.get_json())
+        settings.set_many(self.e.conn, {"chair_booking_enabled": 0}, "owner")
+
+        denied = self.quote("s7", start, 1, people=1, seats=[2])
+        self.assertFalse(denied["valid"])
+        day = start.split("T")[0]
+        summary = self.site.get(f"/api/v1/public/availability/summary?date={day}").get_json()["data"]
+        middle_summary = next(item for item in summary if item["code"] == "s7")
+        self.assertEqual((middle_summary["free_slots"], middle_summary["total_slots"]), (23, 25))
+        grid = self.site.get(f"/api/v1/public/day?date={day}").get_json()["data"]
+        middle = next(item for item in grid["resources"] if item["code"] == "s7")
+        self.assertEqual(middle["slots"][0]["state"], "taken")
+        self.assertFalse(grid["chair_booking"])
+
+    def test_cashier_reservation_form_uses_whole_table_when_chair_sales_are_disabled(self):
+        settings.set_many(self.e.conn, {"chair_booking_enabled": 0}, "owner")
+        page = self.o.get("/admin/reservations").get_data(as_text=True)
+        self.assertIn("adminWholeTableOnlyNote", page)
+        self.assertIn("فروش میز ۷ فقط به‌صورت کل میز", page)
+        self.assertNotIn('name="seat_numbers"', page)
+        rid = self.e.conn.execute("SELECT id FROM resources WHERE code='s7'").fetchone()["id"]
+        day = self.at(18).split("T")[0]
+        response = self.o.post("/admin/reservations/new", {
+            "resource_id": str(rid), "date": day, "time": "18:00", "hours": "1",
+            "people": "1", "phone": "09121239992", "name": "Cafe guest"
+        }, page="/admin/reservations")
+        self.assertEqual(response.status_code, 302)
+        row = self.e.conn.execute(
+            "SELECT id,people FROM reservations WHERE source='cashier' ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        self.assertEqual(row["people"], 13)
+        seats = [x["seat_no"] for x in self.e.conn.execute(
+            "SELECT seat_no FROM reservation_seats WHERE reservation_id=? ORDER BY seat_no", (row["id"],)
+        )]
+        self.assertEqual(seats, list(range(1, 14)))
+
+        rejected = self.o.post("/admin/reservations/new", {
+            "resource_id": str(rid), "date": day, "time": "20:00", "hours": "1",
+            "people": "1", "phone": "09121239993", "seat_numbers": ["1"]
+        }, page="/admin/reservations")
+        self.assertEqual(rejected.status_code, 302)
+        self.assertEqual(
+            self.e.conn.execute("SELECT COUNT(*) FROM reservations WHERE source='cashier'").fetchone()[0], 1
+        )
+
     def test_middle_table_allows_exact_numbered_chairs_and_prevents_double_booking(self):
         settings.set_many(self.e.conn, {"chair_booking_enabled": 1})      # off by default: whole table only
         q = self.quote("s7", self.at(18), 3, people=2, seats=[1, 2])      # two chairs at the chair rate
@@ -643,6 +692,12 @@ class TestCors(Base):
         )
 
 class TestSeed(Base):
+    def test_seed_enables_chairs_on_first_run_but_preserves_an_explicit_owner_choice(self):
+        self.assertEqual(settings.get(self.e.conn, "chair_booking_enabled"), 1)
+        settings.set_many(self.e.conn, {"chair_booking_enabled": 0}, "owner")
+        cli.seed_pi_cafe(self.e.conn)
+        self.assertEqual(settings.get(self.e.conn, "chair_booking_enabled"), 0)
+
     def test_seed_creates_the_seven_numbered_spaces_once_and_site_sees_them(self):
         cli.seed_pi_cafe(self.e.conn)
         d = self.site.get("/api/v1/public/config").get_json()["data"]["resources"]

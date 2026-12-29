@@ -201,6 +201,22 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p.wait_for_selector("#modal", state="visible")
         p.wait_for_function("document.getElementById('total').textContent.includes('۲٬۲۰۰٬۰۰۰')")
 
+    def test_middle_table_shows_only_whole_table_when_chair_sales_are_disabled(self):
+        settings.set_many(self.e.conn, {"chair_booking_enabled": 0})
+        d = self.tomorrow()
+        p = self.open(d)
+        p.click('.pin[data-code="s7"]')
+        p.wait_for_selector('#sheet [data-t="16"]')
+        p.click('#sheet [data-t="16"]')
+        p.wait_for_function(
+            "document.querySelector('#sheet [data-mode=whole]') && "
+            "document.getElementById('sheetWholePrice').textContent.includes('۲٬۲۰۰٬۰۰۰')"
+        )
+        self.assertEqual(p.locator('#sheet [data-mode="chairs"]').count(), 0)
+        p.click('#sheet [data-mode="whole"]')
+        p.wait_for_selector("#modal", state="visible")
+        self.assertIn("۱۳ نفر", p.inner_text("#payNote"))
+
     def test_pin_status_colours_and_pin_click_highlights_the_row(self):
         d = self.tomorrow()
         aid = self.e.customer(self.phone())

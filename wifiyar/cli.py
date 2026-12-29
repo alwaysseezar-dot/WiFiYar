@@ -1,6 +1,6 @@
 """Operations CLI:  python -m wifiyar.cli <command>   (run `--help`)."""
 import argparse, getpass, json, os, sqlite3, sys
-from . import db, util, audit, backup, routers, secrets_store, security
+from . import db, util, audit, backup, routers, secrets_store, security, settings as settings_svc
 from .config import Config
 from .services import accounts, plans
 
@@ -447,6 +447,10 @@ def seed_pi_cafe(c):
             (rid, peak, util.iso(), util.iso())
         )
         n += 1
+    # Cafe Pi's first-run experience offers individual numbered chairs. Persist this default
+    # only when the owner has never saved a preference; an explicit 0 remains an owner choice.
+    if not c.execute("SELECT 1 FROM settings WHERE key='chair_booking_enabled'").fetchone():
+        settings_svc.set_many(c, {"chair_booking_enabled": 1}, who="seed-pi-cafe")
     print(
         f"{n} spaces created, {retired} old sample spaces retired. Prices and rules: panel > قیمت‌گذاری شناور; positions: panel > اتاق‌ها و میزها."
     )

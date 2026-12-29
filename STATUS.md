@@ -11,6 +11,17 @@
 - This live result verifies the tested Cafe Pi origin/routes only. It is not a full API audit or a source change; `main` at base SHA `1a912e3a5f0dfe565c85a3e18002466b3556ee46` already contained the matching allowlist implementation and regression tests.
 - **Next reservation gate: BLOCKED pending an isolated test target.** Live HTTPS inspection confirmed the local preview shim is inactive (`CAFE_PREVIEW_MODE` falsy; preview notice hidden) and the site points to the portal API. The recorded VPS service uses `APP_ENV=production` and `/var/lib/wifiyar/wifiyar.db`; no separate staging/test database has been evidenced. Do not create a test reservation in the production database.
 
+## Owner-supplied findings remediation — candidate branch (2026-12-29)
+
+- **Base:** protected main at `1a912e3a5f0dfe565c85a3e18002466b3556ee46`. **Work branch:** `fix/cafe-pi-owner-findings-2026-12-29`; review PR [#59](https://github.com/alwaysseezar-dot/WiFiYar/pull/59) remains open for review and unmerged (GitHub state: open, not draft). Candidate code/test SHA: `2a8d8e968c20e18c2166371879ecf2dd42a22090`.
+- **Finding 1:** Cafe Pi's first seed now turns chair sales on only if no saved `chair_booking_enabled` value exists. An explicit owner choice to turn it off is preserved. The cashier form now presents/enforces whole-table mode in that case, and `day_summary`/`day_grid` require all 13 chairs for an available slot.
+- **Finding 2–5:** Telegram setup instructions now include `/myid` and `TELEGRAM_STAFF_MAP`; the obsolete private-webhook flag recommendation is superseded; `accounting:write` is included in the API scope list; the reservation-code security paragraph now describes the guard that is already in main.
+- **Finding 6:** `link_put` maps only SQLite uniqueness conflicts to a fixed 409; unexpected failures go through the existing generic 500 handler.
+- Added focused regressions for seeded policy preservation, disabled-mode day/map availability, cashier whole-table booking, disabled-mode browser UI, duplicate external references and generic internal-error responses.
+- **CI PASS — exact candidate SHA `2a8d8e968c20e18c2166371879ecf2dd42a22090`:** [run 52560958226](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52560958226), all four required PR jobs passed. Changed-path selection ran **25 focused modules, 324 tests, 0 failures** in 367.868 seconds; Chromium was enabled. The full-suite fallback was skipped by design. Static/style/compile/website JavaScript, Bandit and locked dependency audit passed.
+- The earlier run [52560614219](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52560614219) exposed only two formatter-required line wraps. The run's test job was cancelled by the subsequent correction push; it was not a regression-test failure. Reflow corrections are included in the candidate above.
+- **No migration required.** No live database, VPS, payment, router, deployment, release, merge, whole-table booking implementation or watchdog behavior was changed.
+
 ## Consolidated Cafe Pi and CI corrections — merged to protected main (2026-12-29)
 
 - **Merged:** PR [#55](https://github.com/alwaysseezar-dot/WiFiYar/pull/55), squash commit `36291f2becc90baa7504d019e5e1efc54aababc9`. Tested source head: `692e17669fbfbf177db7d22fa44fb55f68a28d55`. The current `main` ref was verified at the merge SHA.
