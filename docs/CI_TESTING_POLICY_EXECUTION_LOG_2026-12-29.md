@@ -44,10 +44,10 @@ The main PR workflow ran the complete Python/Chromium suite for every PR and als
 ## Validation checkpoint
 
 - Branch creation from exact base SHA: passed.
-- Final change set before PR: branch is 20 commits ahead of base and 0 behind; each GitHub write used the latest blob SHA. No force-push.
-- CI selector and its 12 unit tests: committed; execution pending the PR workflow.
-- Main fast-gate and manual full-suite workflow: committed; Actions validation pending.
-- Legacy Alpha workflow trigger scoping: committed; inspected all workflow triggers. No legacy Alpha workflow targets generic PRs to `main`; Android remains path-filtered to `android/**`.
+- Change set at PR creation: branch was 24 commits ahead of base and 0 behind; each GitHub write used the latest blob SHA. No force-push.
+- **PASS — CI selector tests:** 12 tests passed in 0.000s on exact PR head `032412dc0359cf9f788d9e668ce169dc67eb7a2d`; run [52463415459](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52463415459).
+- **PASS — main PR fast gate and manual full-suite workflow:** four jobs succeeded on exact PR head `032412dc0359cf9f788d9e668ce169dc67eb7a2d`; full-suite fallback and Chromium install were skipped. Run [52463415459](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52463415459).
+- **PASS — workflow trigger scope:** all workflow files inspected. For PR #50 only the main gate ran; no Alpha matrix ran. Android remains path-filtered to `android/**`.
 - Complete Python/Chromium suite: not run for this CI/documentation policy change; it remains a manual milestone gate.
 - VPS purchase and SSH access: ready per owner confirmation.
 - VPS baseline/configuration and live service acceptance: not verified as part of this repository change.

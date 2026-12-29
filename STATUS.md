@@ -9,7 +9,7 @@
 - full suite Python/Chromium به workflow دستی milestone منتقل شده؛ push به `main` دیگر full suite تکراری اجرا نمی‌کند.
 - workflowهای قدیمی Alpha از PRهای عمومی `main` جدا شده‌اند؛ پذیرش اختصاصی آن‌ها روی شاخهٔ کاری خود یا dispatch دستی باقی می‌ماند.
 - برنامهٔ اجرایی Beta: `docs/BETA_MILESTONES_FA.md`. خرید VPS و دسترسی SSH آماده است؛ baseline سیستم، استقرار تأییدشده، امنیت، هشدار، backup/restore مستقل، روتر واقعی، پرداخت sandbox، چاپگر و پایلوت هنوز با مدرک باید تأیید شوند.
-- وضعیت این شاخه: تغییرات commit شده‌اند؛ اجرای تست selector و اعتبارسنجی workflowها از طریق PR هنوز انجام نشده است. هیچ merge، deployment یا go-live ادعا نمی‌شود.
+- **PASS — PR #50 روی SHA دقیق `032412dc0359cf9f788d9e668ce169dc67eb7a2d`:** هر چهار job موفق شدند؛ ۱۲ تست `tests.test_ci_test_selection` در ۰٫۰۰۰ ثانیه اجرا شد. Full-suite fallback و نصب Chromium هر دو `skipped` بودند؛ static/style/compile/JavaScript، dependency audit و Bandit همگی PASS شدند. [run 52463415459](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52463415459). این نتیجه فقط head ثبت‌شده را پوشش می‌دهد.
 
 ## نقش Developer با دسترسی کامل — ۲۰۲۶-۱۲-۲۹
 
