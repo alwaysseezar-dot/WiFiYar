@@ -39,6 +39,12 @@ def main(argv=None):
     s.add_argument("username")
     s.add_argument("--name", default="Owner")
     s.add_argument("--password-env")
+    s = sub.add_parser(
+        "create-developer",
+        help="create a global Developer account locally on the VPS (requires an existing active Owner)"
+    )
+    s.add_argument("username")
+    s.add_argument("--name", default="Developer")
     s = sub.add_parser("reset-password")
     s.add_argument("username")
     s.add_argument("--password-env")
@@ -144,6 +150,25 @@ def main(argv=None):
         sid = accounts.create_staff(c, cfg, a.username, a.name, "owner", _pw(a), must_change=False)
         audit.log(c, "staff.created", "staff", sid, {"via": "cli", "role": "owner"})
         print("owner created")
+    elif a.cmd == "create-developer":
+        # Bootstrap locally over SSH; never expose a web route that bypasses the normal 2FA gate.
+        if not c.execute(
+            "SELECT 1 FROM staff WHERE role='owner' AND active=1 LIMIT 1"
+        ).fetchone():
+            sys.exit("refusing: create an active Owner account before creating a Developer")
+        password = _pw(a, "Temporary Developer password")
+        with db.tx(c):
+            # Recheck under the write lock so the prerequisite cannot disappear between check and insert.
+            if not c.execute(
+                "SELECT 1 FROM staff WHERE role='owner' AND active=1 LIMIT 1"
+            ).fetchone():
+                sys.exit("refusing: no active Owner account exists")
+            sid = accounts.create_staff(
+                c, cfg, a.username, a.name, "developer", password,
+                branch_id=None, must_change=True
+            )
+            audit.log(c, "staff.created", "staff", sid, {"via": "cli", "role": "developer"})
+        print("developer created; password change required at first login")
     elif a.cmd == "reset-password":
         r = c.execute(
             "SELECT id FROM staff WHERE username=?", (a.username,)
