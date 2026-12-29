@@ -85,7 +85,7 @@ SPEC = {
  "prepay_mode":             (2, _int(0, 2), True, "payment", "پرداخت آنلاین رزرو: ۰ = فقط در کافه، ۱ = اختیاری، ۲ = اجباری (فقط وقتی درگاه تنظیم باشد)"),
  "deposit_percent":         (100, _int(1, 100), True, "payment", "چند درصد مبلغ رزرو هنگام رزرو آنلاین پرداخت شود (۱۰۰ = پرداخت کامل)"),
  "pay_hold_minutes":        (15, _int(5, 120), True, "payment", "تا چند دقیقه جای رزرو برای پرداخت نگه داشته شود"),
- "cancel_late_fee_percent": (0, _int(0, 100), True, "cancel", "جریمهٔ لغو دیرهنگام (درصد مبلغ رزرو)"),
+ "cancel_late_fee_percent": (0, _int(0, 100), False, "cancel", "جریمهٔ لغو دیرهنگام (درصد مبلغ رزرو)"),
  "noshow_grace_minutes":    (20, _int(0, 240), True, "cancel", "مهلت تأخیر مشتری قبل از «عدم حضور» (دقیقه)"),
  "noshow_fee_percent":      (0, _int(0, 100), True, "cancel", "جریمهٔ عدم حضور (درصد مبلغ رزرو)"),
  "food_orders_enabled":     (1, _bool, False, "food", "سفارش آنلاین کافه (فود کورت) فعال باشد؛ فقط وقتی درگاه پرداخت تنظیم باشد"),
