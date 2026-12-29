@@ -33,3 +33,13 @@ The customer homepage had mobile CSS rules that hid the welcome explanation, bot
 ## Boundary
 
 No real-device test, production website change, VPS operation, database write, payment, router change, release, merge or deployment was performed by this source change.
+
+
+## Exact-head validation — 2026-12-29
+
+- **PASS:** PR [#61](https://github.com/alwaysseezar-dot/WiFiYar/pull/61), exact candidate head `e72f88aa3dd893e8567236b5c0f4e3cb8b528ba3`, workflow [52570953061](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52570953061).
+- All four required jobs passed: Python/style/compile/website JavaScript, Bandit static security, locked dependency audit, and focused Python/Chromium regressions.
+- The focused selector ran five affected modules; Chromium ran **95 tests, 0 failures**. The complete suite was skipped by design for this focused site change.
+- Browser evidence artifact: [18166950776](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52570953061/artifacts/18166950776).
+- The first attempt failed only because the new test waited for visible current-day slots before selecting tomorrow; the corrected test selects the future date before querying the grid.
+- This is CI/browser acceptance, not real Android/iOS device acceptance or production-site deployment.
