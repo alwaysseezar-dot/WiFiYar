@@ -2,6 +2,16 @@
 
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۹
 
+
+## Cafe Pi cancellation-policy alignment — candidate branch (2026-12-29)
+
+- **Base:** protected main at `1a912e3a5f0dfe565c85a3e18002466b3556ee46`. **Work branch:** `fix/cafe-pi-reservation-cancellation-window-2026-12-29`.
+- Server-side late-fee calculation now uses the persisted reservation-creation timestamp, not the scheduled visit start.
+- The obsolete public `cancel_free_minutes` and `refund_text` settings have been removed from the active settings contract. Existing stored rows are ignored by the SPEC-driven loader; no schema migration is required.
+- The customer-facing cancellation/refund notice remains exclusively in the legal Terms section. Booking/review/ticket screens and public settings do not expose it.
+- Service, payment, wallet, public-settings, legal-content and Chromium regressions are updated. **Validation pending** on the PR's exact candidate head; no production settings, database, VPS or customer records changed.
+- Execution record: [docs/CAFE_PI_CANCELLATION_EXECUTION_LOG_2026-12-29.md](docs/CAFE_PI_CANCELLATION_EXECUTION_LOG_2026-12-29.md).
+
 ## Consolidated Cafe Pi and CI corrections — merged to protected main (2026-12-29)
 
 - **Merged:** PR [#55](https://github.com/alwaysseezar-dot/WiFiYar/pull/55), squash commit `36291f2becc90baa7504d019e5e1efc54aababc9`. Tested source head: `692e17669fbfbf177db7d22fa44fb55f68a28d55`. The current `main` ref was verified at the merge SHA.
