@@ -4,7 +4,10 @@
 **Repository:** `alwaysseezar-dot/WiFiYar`  
 **Base branch:** `main`  
 **Base SHA:** `b4fe2fdf0f16d3cbaacd134b67cf78391af50626`  
-**Work branch:** `integration/cafe-pi-ci-consolidation-2026-12-29`
+**Work branch:** `integration/cafe-pi-ci-consolidation-2026-12-29`  
+**Consolidated PR:** [#55](https://github.com/alwaysseezar-dot/WiFiYar/pull/55)  
+**Merged main commit:** `36291f2becc90baa7504d019e5e1efc54aababc9`  
+**Tested candidate head:** `692e17669fbfbf177db7d22fa44fb55f68a28d55`
 
 ## Consolidated inputs
 
@@ -26,7 +29,7 @@
 
 - No legal-page content, cancellation cutoff, late fee, refund process, seller identity, contact value or tariff amount was invented or changed.
 - No CSS/branding redesign was included; that work remains outside this implementation scope.
-- No production API/config/database, payment, VPS deployment, RouterOS configuration, release or tag operation was performed.
+- No production API/config/database, payment, VPS deployment, RouterOS configuration, release or tag operation was performed. PR #55 is a source merge only.
 - Live Cafe Pi reservations/approval/cancellation, sandbox payments, real router/mobile captive portal, printer, offsite restore and admin-perimeter checks remain separate acceptance work.
 
 ## Component validation (not combined-tree validation)
@@ -35,9 +38,10 @@
 - PR #53: [run 52501039503](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52501039503), all four required checks passed; full Python/Chromium suite ran 1,196 tests with 2 skipped and no failures.
 - PR #54: [run 52520075794](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52520075794), all four required checks passed; focused five-module job ran 93 tests, all passed. A non-failing Playwright ResourceWarning was observed at `tests/test_site_browser.py:352`.
 
-## Combined candidate validation
+## Combined candidate validation and merge
 
-- Candidate commit and required GitHub Actions run: pending.
-- Because `wifiyar/settings.py` is a global runtime module, the main PR selector is expected to choose the full Python/Chromium regression suite. Confirm the selected scope from the run summary.
-- PR merge is permitted only after the combined candidate's required four checks pass on the exact current head and the final main base is reverified.
-- Merge to main does not deploy or establish live/physical acceptance.
+- **PASS — run [52523821529](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52523821529)** on exact candidate SHA `692e17669fbfbf177db7d22fa44fb55f68a28d55`. All four required checks passed: static/style/compile/JavaScript, Bandit application scan, locked dependency audit, and Python/Chromium regression suite.
+- The selector detected `wifiyar/settings.py` as a global runtime module and ran the **complete Python/Chromium suite: 1,199 tests, 2 skipped, 0 failures** in 1,025.280 seconds. The full-suite step itself concluded success. Browser tests were included; Chromium setup succeeded.
+- **MERGED:** PR #55 squash-merged on 2026-12-29. Resulting protected `main` commit: `36291f2becc90baa7504d019e5e1efc54aababc9`. The merged PR was re-fetched and GitHub reported `merged=true`; the `main` ref was verified at the same SHA.
+- Superseded PRs #47, #51, #53 and #54 were commented and closed. Source branches remain preserved; no branch deletion or force-push occurred.
+- Merge to main does not deploy or establish live/physical acceptance. No VPS, DB, migration, payment, router, release, tag or go-live action was performed.

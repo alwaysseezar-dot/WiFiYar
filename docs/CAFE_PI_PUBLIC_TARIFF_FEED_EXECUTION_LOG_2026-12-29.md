@@ -2,8 +2,10 @@
 
 **Date:** 2026-12-29  
 **Repository:** alwaysseezar-dot/WiFiYar  
-**Work branch:** fix/cafe-pi-public-tariff-feed-2026-12-29  
-**Base:** main at b4fe2fdf0f16d3cbaacd134b67cf78391af50626
+**Original work branch:** fix/cafe-pi-public-tariff-feed-2026-12-29  
+**Original base:** main at b4fe2fdf0f16d3cbaacd134b67cf78391af50626  
+**Consolidated PR:** [#55](https://github.com/alwaysseezar-dot/WiFiYar/pull/55)  
+**Main merge SHA:** 36291f2becc90baa7504d019e5e1efc54aababc9
 
 ## Scope
 
@@ -39,7 +41,8 @@ Two intentional boundaries must be preserved:
 - **Base full-suite result:** [run 52495462189](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52495462189), exact base SHA b4fe2fdf0f16d3cbaacd134b67cf78391af50626. Complete discovery ran 1,195 tests, 2 skipped, 7 failed. Six legacy installer tests omitted the newly required validate_admin_access_mode helper when extracting write_nginx; one source assertion still expected the renamed allow_lines variable. The newer tests.test_installer_https coverage passed.
 - **Test-harness corrections on this branch:** commit 66561c7cc82b3e905559244da00450c3a9f14abd makes the old Nginx harness source the current installer file and set restricted mode; commit 3ceb4eabb1154da9b335d2706bce4ad5399a3408 updates the source assertion to check the shared access_lines/proxy_conf template and deny rule. No installer implementation or production behavior changed.
 - **PASS — component PR validation on exact head `62d67a1d373887cd2b8bab2fec14417dd74a79d1`:** [run 52501039503](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52501039503) passed all four required jobs. The changed-path selector ran the full Python/Chromium suite because `wifiyar/settings.py` is a global runtime module: **1,196 tests, 2 skipped, 0 failures**. Static/style/compile/JavaScript, Bandit and locked dependency audit also passed. This validates the component PR head, not the combined tree.
-- Production API, cashier, VPS and customer records: not touched.
+- **Combined PR #55 validation PASS:** run [52523821529](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52523821529) on candidate `692e17669fbfbf177db7d22fa44fb55f68a28d55`; all four required checks passed. The full Python/Chromium suite ran 1,199 tests, 2 skipped, 0 failures.
+- PR #55 squash-merged to main at `36291f2becc90baa7504d019e5e1efc54aababc9`. No production API, cashier, VPS or customer records were touched.
 
 ## Owner decisions deliberately left unchanged
 

@@ -4,7 +4,9 @@
 **Repository:** `alwaysseezar-dot/WiFiYar`  
 **Original PR:** [#47](https://github.com/alwaysseezar-dot/WiFiYar/pull/47)  
 **Consolidated branch:** `integration/cafe-pi-ci-consolidation-2026-12-29`  
-**Base:** `main` at `b4fe2fdf0f16d3cbaacd134b67cf78391af50626`
+**Original base:** `main` at `b4fe2fdf0f16d3cbaacd134b67cf78391af50626`  
+**Merged via:** [PR #55](https://github.com/alwaysseezar-dot/WiFiYar/pull/55)  
+**Main merge SHA:** `36291f2becc90baa7504d019e5e1efc54aababc9`
 
 ## Finding and scope
 
@@ -28,3 +30,11 @@ PR #47 was based on `ccbe31e31bf84dc5a50fcf176f753d0148271ca9`, three commits be
 - PR #47's historical checks passed its original head, but do not validate this selected subset on the new base.
 - The consolidated PR's required checks validate the combined workflows. No Alpha 7/8/9 supplemental workflow was manually dispatched.
 - No production configuration, VPS, database, router, payment, release, or deployment operation was performed.
+
+
+## Merge checkpoint
+
+- The safe Alpha 8 path-filter subset described above was merged through PR #55 at main commit `36291f2becc90baa7504d019e5e1efc54aababc9`.
+- Combined candidate `692e17669fbfbf177db7d22fa44fb55f68a28d55` passed [run 52523821529](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52523821529): all four required jobs passed, including the full Python/Chromium suite (1,199 tests, 2 skipped, 0 failures).
+- Original PR #47 is closed as superseded. The PR's conflicting main/PR trigger additions were not imported; Alpha 7/8 branch boundaries and Alpha 9 manual-dispatch-only behavior remain intact.
+- This is a workflow-source merge, not a dispatch or live-system validation.

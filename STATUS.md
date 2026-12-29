@@ -2,28 +2,29 @@
 
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۹
 
-## Consolidated Cafe Pi and CI corrections — review branch (2026-12-29)
+## Consolidated Cafe Pi and CI corrections — merged to protected main (2026-12-29)
 
-- Consolidated source candidate is based on protected `main` SHA `b4fe2fdf0f16d3cbaacd134b67cf78391af50626`; work branch: `integration/cafe-pi-ci-consolidation-2026-12-29`.
-- Included the verified Cafe Pi seeder module-entry fix and its isolated SQLite subprocess regression (PR #51); public tariff-feed filtering that hides the cashier-only `mid-table` rule while retaining `mid-seat` chair pricing (PR #53); and Table 7's separate chair/whole-table booking choices, live chair count, server quote display, and whole-table price cap regression (PR #54).
-- Combined the public tariff and booking UI changes in the site guide and API regression module. Booking/ticket screens keep cancellation/refund wording out; no legal policy or legal-page copy was changed.
-- Incorporated only safe Alpha 8 workflow path-filter narrowing from PR #47. Current `main` Alpha 7/Alpha 8 branch filters remain intact; Alpha 9 remains manual-dispatch only. No PR trigger was added to the Alpha 8 workflows.
-- Individual PR checks were green on their recorded heads. The combined candidate's required checks are pending until the consolidated PR runs. Do not treat individual checks as validation of the combined tree.
-- No deployment, VPS configuration change, migration, production database operation, payment, release, or go-live was performed. Owner-approved tariffs, refund policy, and legal contact details remain outstanding.
+- **Merged:** PR [#55](https://github.com/alwaysseezar-dot/WiFiYar/pull/55), squash commit `36291f2becc90baa7504d019e5e1efc54aababc9`. Tested source head: `692e17669fbfbf177db7d22fa44fb55f68a28d55`. The current `main` ref was verified at the merge SHA.
+- Consolidated PR #51's CLI module-entry fix, isolated SQLite subprocess regression and fresh-session/acceptance documentation; PR #53's public tariff filtering and installer test-harness corrections; and PR #54's Table 7 chair/whole-table booking paths, live chair count, server quotes, price cap regression, and booking/ticket wording corrections.
+- Combined the two API test additions and the two site-guide additions without dropping either behavior. Table 7's existing server-side price cap is preserved and covered by quote plus booking regression.
+- Incorporated only safe Alpha 8 workflow path-filter narrowing from PR #47. Alpha 7 branch filters remain unchanged; Alpha 8 stays limited to its Alpha workstream push plus manual dispatch; Alpha 9 remains manual-dispatch-only. No new main/PR triggers were added.
+- **Combined CI PASS on exact candidate head `692e17669fbfbf177db7d22fa44fb55f68a28d55`:** [run 52523821529](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52523821529). All four required jobs passed. The full Python/Chromium suite ran **1,199 tests, 2 skipped, 0 failures** (1,025.280 seconds). Static/style/compile/JavaScript, Bandit and locked dependency audit also passed.
+- Superseded component PRs #47, #51, #53 and #54 are closed with comments explaining what was carried forward and which trigger changes were deliberately excluded. Their source branches are preserved.
+- **Not deployed:** no VPS code/config change, live migration, production database operation, payment activation, router change, release/tag or go-live was performed. Live reservation lifecycle, approved tariffs, legal/refund policy alignment, legal seller/contact details, payment sandbox and physical acceptance remain outstanding.
 
 
 ## نشست، خطای CLI و پذیرش زنده Cafe Pi — ۲۰۲۶-۱۲-۲۹
 
 - این checkpoint بر اساس ref زندهٔ GitHub در زمان بررسی است: `main` روی `b4fe2fdf0f16d3cbaacd134b67cf78391af50626` و PR #51 ابتدا روی `bb2398950b35dcd320b62f026c352e22434945d9` بود. این SHAها را پس از هر merge دوباره از GitHub بخوانید؛ به README یا حافظه تکیه نکنید.
 - **یافتهٔ قطعی در main:** در `wifiyar/cli.py` بلوک `if __name__ == "__main__": main()` پیش از تعریف `seed_pi_cafe()` قرار داشت؛ بنابراین اجرای واقعی `python -m wifiyar.cli seed-pi-cafe` به `NameError` می‌رسید. PR #51 این بلوک را به انتهای فایل منتقل کرد و تست subprocess روی دیتابیس موقت اضافه کرد.
-- **CI PASS — exact code head `09716b0c112cf4711b310177223a0fe395b01d19`:** [run 52487925370](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52487925370) passed all four required PR checks. The selector ran `tests.test_cli_developer` and `tests.test_documented_commands`: 4 tests passed in 1.347s, including the actual `python -m` seed command and idempotent rerun. Style/compile/JavaScript, Bandit and locked dependency audit passed. Full-suite fallback and Chromium were skipped by design. This confirms the branch candidate only; it is not yet merged into `main` or deployed.
+- **CI PASS — exact code head `09716b0c112cf4711b310177223a0fe395b01d19`:** [run 52487925370](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52487925370) passed all four required PR checks. The selector ran `tests.test_cli_developer` and `tests.test_documented_commands`: 4 tests passed in 1.347s, including the actual `python -m` seed command and idempotent rerun. Style/compile/JavaScript, Bandit and locked dependency audit passed. Full-suite fallback and Chromium were skipped by design. The CLI correction is now included in merged PR #55 at `36291f2becc90baa7504d019e5e1efc54aababc9`; this merge does not imply VPS deployment.
 - **تفکیک محیط:** تلاش اول از checkout موقت و بدون `APP_ENV/DB_PATH` سرویس اجرا شد و فقط به دیتابیس توسعهٔ همان checkout رسید؛ قبل از اجرای تابع seed شکست خورد و دیتابیس production را تغییر نداد. اجرای بعدی با محیط `/etc/wifiyar/wifiyar.env` از `/opt/wifiyar` انجام شد.
 - **وضعیت VPS گزارش‌شده:** سرویس در `/opt/wifiyar`، Python در `/opt/wifiyar/venv/bin/python` و دیتابیس در `/var/lib/wifiyar/wifiyar.db` است؛ محیط `APP_ENV=production` است. مالک بلوک main را روی فایل VPS جابه‌جا و `py_compile` را اجرا کرده است؛ SHA و dirty state فعلی checkout سرور پس از آن اصلاح هنوز جداگانه راستی‌آزمایی نشده است. این اصلاح محلی معادل merge یا deployment از GitHub نیست.
 - **نتیجهٔ seed زنده:** ۹ resource گزارش شد: ۷ فضای عمومی آنلاین `s1` تا `s7`، به‌علاوهٔ دو فضای فقط حضوری `mid-seat` و `mid-table`. قیمت‌های seed نمونه‌اند و هنوز قیمت نهایی مالک نیستند.
 - **Cafe Pi — PASS:** API عمومی ۷ فضای آنلاین، ۹ قانون قیمت و `chair_booking_enabled=1` نشان داد؛ صفحهٔ سایت ۷ پین/کارت و جدول بازه‌های نیم‌ساعته را نمایش داد؛ انتخاب صندلی میز ۷ هر ۱۳ صندلی را نشان داد؛ quote یک صندلی و کل میز هر دو معتبر و در دسترس بودند.
 - **Cafe Pi — NOT RUN:** ثبت واقعی رزرو، اعلان کارکنان، تأیید/رد، پیگیری، لغو، انقضا و آزادشدن ظرفیت هنوز آزمایش نشده‌اند. تا تکمیل این گردش، رزرو آنلاین را آمادهٔ استفادهٔ واقعی اعلام نکنید.
 - **Payments — BLOCKED:** `payments_enabled=false`. ابتدا sandbox لازم است؛ هیچ پرداخت زنده‌ای بدون تأیید جداگانهٔ مالک انجام نشود.
-- چک‌لیست شروع/ادامهٔ نشست: `docs/SESSION_STARTUP_CHECKLIST_2026-12-29.md`. جزئیات اثبات و آزمون‌های باقی‌مانده: `docs/CAFE_PI_ACCEPTANCE_EXECUTION_LOG_2026-12-29.md`. وضعیت CI و SHA آزموده‌شده فقط پس از بررسی اجرای مربوط به head نهایی PR ثبت شود.
+- چک‌لیست شروع/ادامهٔ نشست: `docs/SESSION_STARTUP_CHECKLIST_2026-12-29.md`. جزئیات اثبات و آزمون‌های باقی‌مانده: `docs/CAFE_PI_ACCEPTANCE_EXECUTION_LOG_2026-12-29.md`. آزمون یکپارچهٔ نهایی PR #55 روی SHA `692e17669fbfbf177db7d22fa44fb55f68a28d55` با run `52523821529` موفق شد؛ ادغام منبع در main به معنی deploy نیست.
 
 
 ## سیاست CI و برنامهٔ مرحله‌ای Beta — ۲۰۲۶-۱۲-۲۹
