@@ -35,9 +35,10 @@ Two intentional boundaries must be preserved:
 
 ## Validation
 
-- Focused local test: not run.
-- PR CI: not run yet.
-- Expected CI selection: complete Python/Chromium suite, because wifiyar/settings.py is conservatively classified as global runtime by tools/ci_select_tests.py.
+- Focused local test: not run locally; repository CI is the validation environment.
+- **Base full-suite result:** [run 52495462189](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52495462189), exact base SHA b4fe2fdf0f16d3cbaacd134b67cf78391af50626. Complete discovery ran 1,195 tests, 2 skipped, 7 failed. Six legacy installer tests omitted the newly required validate_admin_access_mode helper when extracting write_nginx; one source assertion still expected the renamed allow_lines variable. The newer tests.test_installer_https coverage passed.
+- **Test-harness corrections on this branch:** commit 66561c7cc82b3e905559244da00450c3a9f14abd makes the old Nginx harness source the current installer file and set restricted mode; commit 3ceb4eabb1154da9b335d2706bce4ad5399a3408 updates the source assertion to check the shared access_lines/proxy_conf template and deny rule. No installer implementation or production behavior changed.
+- Candidate PR CI is pending on the corrected head. The selector is expected to choose the complete Python/Chromium suite because wifiyar/settings.py is a global runtime module.
 - Production API, cashier, VPS and customer records: not touched.
 
 ## Owner decisions deliberately left unchanged
