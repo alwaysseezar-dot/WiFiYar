@@ -50,6 +50,8 @@ If documentation conflicts, do not erase history or guess. Follow the newest own
 - For documentation-only changes, validate the Markdown structure, internal links, and changed references. Do not run product test suites unless the documentation change also alters executable configuration or workflow behavior.
 - When a UI changes, use relevant browser coverage and capture before/after screenshots at the project's documented mobile and desktop widths. Do not manufacture screenshot evidence for a commit that was not actually tested.
 - Prefer GitHub Actions as the repeatable test environment. Inspect the selected workflow's triggers, branch filters, path filters, job scope, concurrency, and test commands before relying on or triggering it.
+- For PRs to `main`, use the PR-only fast gate and changed-path selector documented in `docs/CI_TESTING_POLICY.md`. The complete Python/Chromium suite is a manual milestone gate; dependencies, migrations, shared test fixtures, global runtime modules and unclassified product changes conservatively fall back to the full suite.
+- Use `docs/BETA_MILESTONES_FA.md` as the ordered execution tracker from the now-available VPS through operational acceptance and controlled go-live. Keep actual VPS/router/payment/printer evidence distinct from simulations.
 - A CI result counts only for the exact commit SHA it checked out. A queued, waiting, running, skipped, cancelled, or failed job is not a pass. Do not use an older green run as evidence for a newer commit.
 - Do not launch overlapping or duplicate full workflows just to create activity. Re-run only the failed or unavailable focused job when appropriate.
 - Report exactly what ran. A focused pass is not a full-suite pass; a simulation is not a live-system test.
