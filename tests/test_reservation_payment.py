@@ -369,10 +369,14 @@ class TestVisitAndMoney(Base):
         )
         self.assertEqual(m.jpost(f"/api/v1/reservation-refunds/{rf['id']}/done", {}).status_code, 409)
     def test_late_cancel_keeps_the_fee_and_refunds_the_rest(self):
-        self.settings(cancel_late_fee_percent=25, cancel_free_minutes=120)
+        self.settings(cancel_late_fee_percent=25)
         d = self.book().get_json()["data"]
         self.pay_at_gateway()
         self.e.clock.t = util.parse(self.row()["starts_at"]) - timedelta(minutes=30)
+        self.e.conn.execute(
+            "UPDATE reservations SET created_at=? WHERE id=?",
+            (util.iso(util.now() - timedelta(days=8)), self.row()["id"])
+        )
         self.site.jpost(
             f"/api/v1/public/reservations/{d['public_id']}/cancel", {"phone": "09121234567"}, csrf=False
         )
