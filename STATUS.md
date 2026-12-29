@@ -1,5 +1,14 @@
 # وضعیت WiFiYar — Alpha 7.2.0
 
+## Cafe Pi reservation entry/pricing work — candidate branch, 2026-12-29
+
+- Implemented as a separate candidate branch from `main` SHA `b4fe2fdf0f16d3cbaacd134b67cf78391af50626`; not merged or deployed.
+- Table 7 now offers separate chair and whole-table booking paths with server-returned prices for the selected time range. The chair-selection screen shows the live count.
+- The existing backend's whole-table price cap is now covered by a regression that makes the chair tariff deliberately higher and checks both quote and saved booking amounts.
+- Booking/ticket screens no longer repeat cancellation-window or refund instructions; those notices belong only in the legal section.
+- Focused Python and Chromium checks are pending exact-head CI. The seven-day cancellation/refund enforcement and legal-page wording remain separate follow-up work.
+
+
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۹
 
 ## سیاست CI و برنامهٔ مرحله‌ای Beta — ۲۰۲۶-۱۲-۲۹

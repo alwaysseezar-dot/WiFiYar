@@ -1,6 +1,15 @@
 # Changelog
 
 ## [Unreleased]
+
+### Cafe Pi reservation entry paths — 2026-12-29
+
+- Added distinct Table 7 paths for chair bookings and whole-table bookings. Each path displays a server-calculated price for the selected date, time, and duration.
+- The chair picker now displays its live selected-chair count. The final payable amount continues to be capped server-side at the full-table quote, with regression coverage for an intentionally higher chair tariff.
+- Removed cancellation-window and refund-instruction copy from booking and ticket screens; those terms are reserved for the legal section. Cancellation confirmation no longer speculates about fees.
+- Updated the local sample preview to show the documented sample chair and whole-table tariff calculations; production pricing remains API-only.
+- Focused validation is pending on this branch; no merge or deployment was performed.
+
 ### Sustainable CI and Beta milestone plan — 2026-12-29
 
 - Replace the every-PR full Python/Chromium suite with changed-path regression selection and a conservative full-suite fallback for global/dependency/migration/shared-fixture/unclassified source changes.
