@@ -7,7 +7,11 @@
 - Add a distinct `developer` staff role with the same complete permission set as `owner`, including Owner-level unrestricted sale correction and tab-limit override paths.
 - Add migration 0040 to permit `developer` in `staff.role` while preserving existing staff/TOTP data and rejecting newly introduced foreign-key violations without blocking on unrelated pre-existing legacy orphans.
 - Keep the installed default `REQUIRE_2FA_ROLES=owner,manager`; Developer accounts are not forced to enroll TOTP by default.
-- Cover Developer's full HTML/API access, staff creation and default no-2FA behavior with focused RBAC regressions; the 2FA test restores shared configuration so it cannot affect later role checks. Validation is pending on this branch.
+- Cover Developer's full HTML/API access, staff creation and default no-2FA behavior with focused RBAC regressions; the 2FA test restores shared configuration so it cannot affect later role checks.
+- **Validation PASS** on exact feature head `73d8e1ae1ff8b16bab7a4cc872cb537fb5c96bca`: main PR full gate [run 52404169636](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169636) passed all four jobs; Python/Chromium ran 1,177 tests with 2 skipped and 0 failures. Dependency audit, Bandit static security scan, Python/style/compile and website JavaScript checks all passed.
+- **Supporting workflow PASS** on the same SHA: Alpha 7.2 branch guard [52404169513](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169513), Alpha 7.x recovery [52404169519](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169519), Alpha 8 operational [52404169565](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169565), Alpha 9 reservation identity [52404169618](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169618), and simulated hardware [52404169604](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169604).
+- Alpha 8's 70-client shared-NAT benchmark passed: aggregate p95 1.45s, zero 5xx/network errors and zero 429 responses. The migration 0039 test fixture was isolated in commit `73d8e1ae` so it applies only 0039; the full gate then passed with migration 0040 acceptance coverage.
+- PR #46 remains Draft because it includes the open documentation PR #45 ancestry. No merge, release, production migration, deployment or Developer account creation has occurred.
 
 ### Alpha 9 merged to protected main — 2026-12-28
 
