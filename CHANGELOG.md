@@ -2,14 +2,25 @@
 
 ## [Unreleased]
 
-### GitHub Actions trigger scope correction — 2026-12-29
+### Developer first-account bootstrap correction — 2026-12-29
 
-- Restrict the Alpha 7.2 branch guard to pushes and pull requests for `alpha_7_2_fail_safe`; remove the redundant `main` trigger from the Alpha 7.x recovery workflow. The general main PR/full-gate workflow remains the validation gate for changes targeting `main`.
-- Narrow Alpha 8 operational checks to the modules and test files exercised by that suite. RBAC-only changes no longer launch the unrelated Alpha 8 browser/70-client benchmark workflow.
-- Replace the simulated-hardware workflow's broad `tests/**` and `wifiyar/web/**` filters with explicit RouterOS, payment, infrastructure, browser-printer test files and their directly exercised modules.
-- Limit Alpha 9 reservation-identity checks to the shared migration runner and reservation migrations 0038/0039 rather than every migration; preserve the reservation-related source/test filters.
-- Preserve manual `workflow_dispatch` entry points and the Alpha 8 post-merge `main` push checks for their scoped paths.
+- Fix the first-Developer bootstrap deadlock: the default Owner/Manager TOTP requirement prevented an Owner without TOTP from opening staff management, even though Developer itself is TOTP-optional by default.
+- Add a VPS-local `python -m wifiyar.cli create-developer` command. It requires an existing active Owner, prompts for the temporary password without placing it in shell arguments, creates a global Developer account with mandatory first-login password change, and records the creation in the audit chain.
+- Keep the web 2FA gate and `REQUIRE_2FA_ROLES=owner,manager` unchanged; no public bootstrap route or Manager account is needed.
+- Add two focused CLI bootstrap regressions for successful creation/no Developer TOTP and refusal without an active Owner.
+- **Validation:** not run yet. Only the focused `tests.test_cli_developer` file and directly relevant formatting/static checks are in scope; no full-suite or broad Alpha workflow run is planned.
 
+
+### Full-access Developer role — 2026-12-29
+
+- Add a distinct `developer` staff role with the same complete permission set as `owner`, including Owner-level unrestricted sale correction and tab-limit override paths.
+- Add migration 0040 to permit `developer` in `staff.role` while preserving existing staff/TOTP data and rejecting newly introduced foreign-key violations without blocking on unrelated pre-existing legacy orphans.
+- Keep the installed default `REQUIRE_2FA_ROLES=owner,manager`; Developer accounts are not forced to enroll TOTP by default.
+- Cover Developer's full HTML/API access, staff creation and default no-2FA behavior with focused RBAC regressions; the 2FA test restores shared configuration so it cannot affect later role checks.
+- **Validation PASS** on exact feature head `73d8e1ae1ff8b16bab7a4cc872cb537fb5c96bca`: main PR full gate [run 52404169636](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169636) passed all four jobs; Python/Chromium ran 1,177 tests with 2 skipped and 0 failures. Dependency audit, Bandit static security scan, Python/style/compile and website JavaScript checks all passed.
+- **Supporting workflow PASS** on the same SHA: Alpha 7.2 branch guard [52404169513](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169513), Alpha 7.x recovery [52404169519](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169519), Alpha 8 operational [52404169565](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169565), Alpha 9 reservation identity [52404169618](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169618), and simulated hardware [52404169604](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169604).
+- Alpha 8's 70-client shared-NAT benchmark passed: aggregate p95 1.45s, zero 5xx/network errors and zero 429 responses. The migration 0039 test fixture was isolated in commit `73d8e1ae` so it applies only 0039; the full gate then passed with migration 0040 acceptance coverage.
+- Documentation PR #45 was squash-merged into `main` at `ccbe31e31bf84dc5a50fcf176f753d0148271ca9`. The Developer branch was synchronized to that base through merge commit `21814e7c133ec37159e9459e06f473eb4629988e` without force-push; PR #46 now compares directly against current `main` and contains exactly 15 Developer-related files. Fresh Actions on synchronized head `8d861760501e1905e40ac079c171513a1e5804b9` all completed successfully: full gate [52444908150](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908150), Alpha 8 [52444908103](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908103), simulated hardware [52444908209](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908209), Alpha 9 isolation [52444908171](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908171), Alpha 7.x recovery [52444908120](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908120), and branch guard [52444908105](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908105). The full gate ran 1,177 Python/Chromium tests, 2 skipped, 0 failures; the 70-client benchmark passed at aggregate p95 1.98s with zero 5xx/network errors and zero 429s. PR #46 remains Draft; the Developer feature is not merged, released, migrated to production, deployed or provisioned as an account.
 
 ### Alpha 9 merged to protected main — 2026-12-28
 
