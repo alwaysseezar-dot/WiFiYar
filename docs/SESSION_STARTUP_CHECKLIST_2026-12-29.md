@@ -21,6 +21,8 @@ Before using a GitHub Actions job to inspect the VPS:
 - [ ] Confirm the controller repository is private and the self-hosted runner is registered to that repository only, not to public `WiFiYar`.
 - [ ] Confirm the selected workflow is manual-only, dispatches from controller `main`, uses the VPS runner label, and exposes only a fixed allow-list of operations.
 - [ ] Confirm the ChatGPT GitHub connection can read that private repository and its Actions runs before expecting to inspect results.
+- [ ] Verify the connected GitHub App installation is limited to the required selected repositories (`WiFiYar` and `WiFiYar-ops`); never assume all-repository scope is acceptable.
+- [ ] Confirm the private controller `main` branch protection in GitHub Settings before using the self-hosted runner.
 - [ ] Treat the first runner job as a read-only health check. Do not assume it authorizes deployment, migration, database reset, payment, router changes, or arbitrary shell commands.
 - [ ] Keep diagnostic output sanitized; never print environment files, secrets, database rows, customer details, or unrestricted service logs.
 
