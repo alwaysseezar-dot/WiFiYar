@@ -8,7 +8,14 @@
 - PR #59 six owner-finding remediations merged at `9b610a212c98e7f0f3f619c7a0a2745301f407d9`; refreshed exact head passed all four checks and 25 focused modules / 324 tests / 0 failures.
 - PR #61 mobile first-screen improvements merged at `91d41b50d19d52874acf60d7836924946112928c`; refreshed exact head passed all four required checks and uploaded browser evidence artifact `18173963270`.
 - PR #62 cancellation enforcement/Terms alignment merged at `fc8a8020391db958a64f091045f6cb32732bc42b`; refreshed exact head passed all four required checks; full Python/Chromium suite: 1,208 tests, 2 skipped, 0 failures; artifact `18177930083`.
-- The ordered source integration preserves Table 7 whole-table/chair-mode behavior and the mobile first-screen regression while adding the owner-approved cancellation window. PR #60 remains the final documentation-only audit/Beta-handoff snapshot.
+- The ordered source integration preserves Table 7 whole-table/chair-mode behavior and the mobile first-screen regression while adding the owner-approved cancellation window. PR #60 was subsequently squash-merged at `f299e49275ddbdbdda658b06405947dc0498d005` after all four exact-head required checks passed.
+
+### Same-host staging listener candidate — 2026-12-30
+
+- Implementation in progress on `fix/staging-web-bind-2026-12-30`: optional `WIFIYAR_WEB_BIND` selects a validated loopback listener; Gunicorn and the supervisor probe derive from the same value, and the watchdog uses that shared probe URL.
+- The unset/empty production default remains `127.0.0.1:8000`. Production Nginx routing and existing service units are unchanged.
+- Added focused regressions for default/custom/IPv6/invalid binds, supervisor listener/probe alignment, and watchdog alignment; CI evidence is pending.
+- Added `docs/STAGING_SAME_HOST_FA.md` with isolated same-host service/environment/data layout. This is a source/documentation candidate only; no VPS or staging changes were made.
 - Source merges do not imply VPS deployment, migration, live payment activation, RouterOS/printer acceptance, operational Beta acceptance or go-live.
 ### Owner-supplied six findings — 2026-12-29
 
