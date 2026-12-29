@@ -150,6 +150,11 @@ fix_env_perms() {   # root owns the keys file; the service user may only READ it
   chown "root:$SVC_USER" "$ENV_FILE"; chmod 640 "$ENV_FILE"
 }
 
+validate_admin_access_mode() {
+  [[ $ADMIN_ACCESS_MODE == restricted || $ADMIN_ACCESS_MODE == public-test ]] ||
+    die "ADMIN_ACCESS_MODE must be 'restricted' or 'public-test' (got '$ADMIN_ACCESS_MODE')"
+}
+
 write_env() {
   if [[ -f $ENV_FILE ]]; then note "Keeping the existing $ENV_FILE (keys are NOT regenerated)."; return; fi
   local sk mk
@@ -201,8 +206,7 @@ load_admin_access_mode() {
     ADMIN_ACCESS_MODE=$(awk -F= '$1 == "ADMIN_ACCESS_MODE" { value=$2 } END { print value }' "$ENV_FILE")
   fi
   ADMIN_ACCESS_MODE=${ADMIN_ACCESS_MODE:-restricted}
-  [[ $ADMIN_ACCESS_MODE == restricted || $ADMIN_ACCESS_MODE == public-test ]] ||
-    die "ADMIN_ACCESS_MODE must be 'restricted' or 'public-test' (got '$ADMIN_ACCESS_MODE')"
+  validate_admin_access_mode
   local tmp
   tmp=$(mktemp "${ENV_FILE}.XXXXXX")
   awk -v mode="$ADMIN_ACCESS_MODE" 'BEGIN { done=0 }
@@ -251,8 +255,7 @@ write_nginx() {
   local f="$NGINX_AVAIL/wifiyar"
   mkdir -p "$NGINX_AVAIL" "$NGINX_ENABLED" "$ACME_ROOT/.well-known/acme-challenge"
   valid_ipv4 "$SERVER_TUN_IP" || die "SERVER_TUN_IP='$SERVER_TUN_IP' is not an IPv4 address"
-  [[ $ADMIN_ACCESS_MODE == restricted || $ADMIN_ACCESS_MODE == public-test ]] ||
-    die "ADMIN_ACCESS_MODE must be 'restricted' or 'public-test' (got '$ADMIN_ACCESS_MODE')"
+  validate_admin_access_mode
   local access_lines=""
   if [[ $ADMIN_ACCESS_MODE == restricted ]]; then
     access_lines="    allow 127.0.0.1;"$'\n'
