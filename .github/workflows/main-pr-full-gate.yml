@@ -1,4 +1,4 @@
-name: WiFiYar Main PR fast gate
+name: WiFiYar Main PR full gate
 
 on:
   pull_request:
@@ -49,7 +49,7 @@ jobs:
           done
 
   python-test-suite:
-    name: Focused Python and Chromium regression tests
+    name: Complete Python and Chromium browser suite
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
