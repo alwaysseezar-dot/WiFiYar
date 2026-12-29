@@ -1,5 +1,15 @@
 # Developer role implementation — execution log
 
+## Latest exact-head review and acceptance — 2026-12-29
+
+- Reconfirmed the owner's prior security decision from the project conversation: retain optional Developer TOTP; the installed default remains `REQUIRE_2FA_ROLES=owner,manager`. No 2FA policy change was made.
+- Reviewed the full Developer PR diff (15 files), server-side HTML/API authorization, independent role matrices, migration 0040, staff/TOTP preservation, special Owner-level sale-correction and tab-limit paths, installer defaults, and the associated regression tests. No additional code defect requiring a patch was identified in this pass.
+- **PASS — exact feature head `8d861760501e1905e40ac079c171513a1e5804b9`:** main PR full gate [52444908150](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908150), all four jobs successful. Python/Chromium: 1,177 tests, 2 skipped, 0 failures. Formatting/style, Python compile, website JavaScript syntax, locked dependency audit and Bandit scan passed.
+- **PASS — supporting workflows on the same SHA:** Alpha 7.2 branch guard [52444908105](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908105), Alpha 7.x recovery [52444908120](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908120), Alpha 8 operational [52444908103](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908103), Alpha 9 reservation identity [52444908171](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908171), and simulated hardware [52444908209](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908209). All five completed successfully.
+- Alpha 8 70-client shared-NAT benchmark: aggregate p95 1.98s against the <2.00s target; 5xx/network errors 0 and 429 responses 0. Simulated hardware checks are not physical MikroTik, live payment, printer, or production acceptance.
+- No production migration, VPS deployment, secret/configuration change, staff account creation, merge, or release was performed. The role is still unavailable on the live VPS pending merge and an explicitly authorized deployment.
+- Documentation checkpoint updates `STATUS.md`, `CHANGELOG.md`, this execution log, and the role-permission review so the exact-head CI results and prior owner decisions are no longer described as pending. The docs-only checkpoint will trigger the repository's PR workflows automatically; its results must be read against its own new SHA.
+
 Date: 2026-12-29  
 Repository: `alwaysseezar-dot/WiFiYar`  
 Feature branch: `feat/developer-full-control-role-2026-12-29`  
