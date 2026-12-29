@@ -3,6 +3,10 @@
 **Status:** source implementation merged to protected `main` in PR #64 at `3dd7a49e8861e5557cc59427af9a3277b19689ff`; not yet deployed or provisioned on the VPS.  
 **Purpose:** run a second, isolated WiFiYar instance on the VPS without colliding with the production web listener or routing staging health checks to production.
 
+## Owner testing-phase decision
+
+The owner confirmed on 2026-12-30 that WiFiYar is still in testing/Beta preparation and the existing VPS deployment is disposable test state. This parallel-instance design is an option when keeping the existing test instance running is useful; it is not a requirement to preserve the current checkout or run two copies. For a straightforward test refresh, the existing test deployment may instead be replaced from a clean checkout at the exact approved GitHub commit. Its local modifications, caches, omitted test files and test-only artifacts do not need to be retained. Test-only records may be reset when needed after confirming no real customer/financial activity or live external transaction is present. APP_ENV=production is not itself evidence of public go-live. All public-access, secret-isolation and real-payment/router acceptance boundaries below still apply.
+
 ## Listener configuration
 
 The production default is unchanged:
