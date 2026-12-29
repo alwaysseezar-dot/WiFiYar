@@ -61,7 +61,7 @@
     return {
       date: date,
       weekday: new Intl.DateTimeFormat("fa-IR-u-ca-persian", { weekday: "long", timeZone: "Asia/Tehran" }).format(new Date(date + "T12:00:00+03:30")),
-      slot_minutes: 30, open_time: "10:00", close_time: "22:30", resources: rows
+      slot_minutes: 30, open_time: "10:00", close_time: "22:30", chair_booking: true, resources: rows
     };
   }
   function result(data, status) {
@@ -97,7 +97,21 @@
       if (!resource || !minutes || minutes < 60 || minutes > 480 || minutes % 30 || !validHours || !validSeats) {
         return result({ error: { code: "invalid_preview_quote", message: "زمان یا صندلی انتخاب‌شده معتبر نیست." } }, 422);
       }
-      var amount = Math.ceil(resource.price_per_hour * minutes / 60) * (resource.per_person ? people : 1);
+      var amount;
+      if (code === "s7") {
+        // Sample-only preview tariffs mirror the documented seed values; production always uses the server quote.
+        var startMinute = Number(startTime.slice(0, 2)) * 60 + Number(startTime.slice(3));
+        var chairTotal = 0, tableTotal = 0;
+        for (var offset = 0; offset < minutes; offset += 30) {
+          var hour = Math.floor((startMinute + offset) / 60);
+          var peak = hour >= 18 && hour < 22;
+          chairTotal += (peak ? 60000 : 40000) * people / 2;
+          tableTotal += (peak ? 2200000 : 1500000) / 2;
+        }
+        amount = people >= 13 ? Math.ceil(tableTotal) : Math.ceil(Math.min(chairTotal, tableTotal));
+      } else {
+        amount = Math.ceil(resource.price_per_hour * minutes / 60) * (resource.per_person ? people : 1);
+      }
       return result({ data: {
         valid: true, available: true, reason: null, amount: amount, currency: "IRR", minutes: minutes,
         peak_minutes: 0, adjusted_minutes: 0, breakdown: [], people: people,

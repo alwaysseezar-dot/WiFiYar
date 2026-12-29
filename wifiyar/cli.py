@@ -368,9 +368,6 @@ def import_legacy(c, cfg, path):
         audit.log(c, "legacy.imported", "system", None, stats)
     print(json.dumps(stats, indent=2))
 
-if __name__ == "__main__":
-    main()
-
 # code, name, capacity, base/hour, peak/hour, peak_from, peak_to, whole_only, needs_approval, kind, map_x%,
 # map_y%
 PI_CAFE = [
@@ -453,3 +450,6 @@ def seed_pi_cafe(c):
     print(
         f"{n} spaces created, {retired} old sample spaces retired. Prices and rules: panel > قیمت‌گذاری شناور; positions: panel > اتاق‌ها و میزها."
     )
+
+if __name__ == "__main__":
+    main()

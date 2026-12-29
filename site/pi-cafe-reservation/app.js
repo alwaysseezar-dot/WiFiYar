@@ -139,10 +139,9 @@
   function fmtTime(iso) { try { return new Date(iso).toLocaleTimeString("fa-IR", { timeZone: S.config ? S.config.timezone : "Asia/Tehran", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
   function dur(min) { if (min >= 1440 && min % 1440 === 0) return fa(min / 1440) + " روز"; if (min >= 60 && min % 60 === 0) return fa(min / 60) + " ساعت"; return fa(min) + " دقیقه"; }
   function rulesText() {
-    var p = policy(), t = [], free = p.cancel_free_minutes == null ? 120 : p.cancel_free_minutes;
-    t.push("لغو رایگان تا " + dur(free) + " قبل از شروع" + (p.cancel_late_fee_percent ? "؛ لغو دیرتر از آن " + fa(p.cancel_late_fee_percent) + "٪ مبلغ کسر می‌شود" : "") + ".");
+    // Cancellation and refund conditions belong only in the legal section, not booking screens or tickets.
+    var p = policy(), t = [];
     if (p.noshow_fee_percent) t.push("عدم حضور بیش از " + dur(p.noshow_grace_minutes || 30) + " بعد از شروع: " + fa(p.noshow_fee_percent) + "٪ مبلغ کسر می‌شود.");
-    if (p.refund_text) t.push(p.refund_text);
     return t.join(" ");
   }
   function addDays(ymd, n) { var d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
@@ -307,7 +306,7 @@
   function hhmm(r, i) { return r.slots[i].local; }
   function openSheet(code, start) {
     var r = resOf(code); if (!r) return;
-    K = { code: code, start: start == null ? null : start, len: policy().min_slots || 2, step: 1, seats: [], returnFocus: document.activeElement };
+    K = { code: code, start: start == null ? null : start, len: policy().min_slots || 2, step: 1, seats: [], priceSeq: 0, returnFocus: document.activeElement };
     drawSheet();
   }
   function closeSheet() { var prior = K && K.returnFocus; K = null; var el = $("sheet"); if (el) el.remove(); if (prior && prior.isConnected && typeof prior.focus === "function") prior.focus(); }
@@ -316,6 +315,46 @@
     if (!c) return false;
     for (var i = K.start; i < K.start + K.len; i++) if (c.slots[i] !== "free") return false;
     return true;
+  }
+  function sheetQuote(seats) {
+    var r = resOf("s7");
+    var minutes = K.len * S.day.slot_minutes;
+    var start = S.date + "T" + hhmm(r, K.start);
+    var url = "/public/quote?resource=s7&start=" + encodeURIComponent(start) +
+      "&minutes=" + minutes + "&people=" + seats.length +
+      "&seats=" + encodeURIComponent(seats.join(","));
+    return call(url).then(function (response) {
+      return response.ok ? response.data : { valid: false, reason: response.error };
+    });
+  }
+  function refreshSheetPrices() {
+    if (!K || K.code !== "s7" || K.step !== 1 || K.start == null) return;
+    var state = K, seq = ++state.priceSeq;
+    var chairPrice = $("sheetChairPrice"), wholePrice = $("sheetWholePrice");
+    var chairButton = document.querySelector('#sheet [data-mode="chairs"]');
+    var wholeButton = document.querySelector('#sheet [data-mode="whole"]');
+    if (chairPrice) chairPrice.textContent = "در حال محاسبه…";
+    if (wholePrice) wholePrice.textContent = "در حال محاسبه…";
+    if (chairButton) chairButton.disabled = true;
+    if (wholeButton) wholeButton.disabled = true;
+    var chairs = [1], all = [1,2,3,4,5,6,7,8,9,10,11,12,13];
+    var chairRequest = sheetQuote(chairs);
+    var wholeRequest = sheetQuote(all);
+    Promise.all([chairRequest, wholeRequest]).then(function (quotes) {
+      if (K !== state || state.step !== 1 || state.priceSeq !== seq) return;
+      var chair = quotes[0], whole = quotes[1];
+      if (chairPrice) chairPrice.textContent = chair && chair.valid ? money(chair.amount) : "قیمت در دسترس نیست";
+      if (wholePrice) wholePrice.textContent = whole && whole.valid ? money(whole.amount) : "قیمت در دسترس نیست";
+      if (chairButton) chairButton.disabled = !(S.day.chair_booking !== false && chair && chair.valid);
+      var allFree = all.every(function (number) { return chairFree(number); });
+      if (wholeButton) wholeButton.disabled = !(allFree && whole && whole.valid && whole.available);
+    }).catch(function () {
+      if (K !== state || state.step !== 1 || state.priceSeq !== seq) return;
+      if (chairPrice) chairPrice.textContent = "قیمت در دسترس نیست";
+      if (wholePrice) wholePrice.textContent = "قیمت در دسترس نیست";
+      if (chairButton) chairButton.disabled = true;
+      if (wholeButton) wholeButton.disabled = true;
+    });
   }
   function drawSheet(focusSelector) {
     var r = resOf(K.code), min = policy().min_slots || 2, max = Math.floor((policy().max_hours || 8) * 60 / S.day.slot_minutes);
@@ -326,14 +365,26 @@
       var lens = ""; for (var n = min; n <= max; n++) lens += '<option value="' + n + '"' + (n === K.len ? " selected" : "") + '>' + fa(n * S.day.slot_minutes / 60) + ' ساعت</option>';
       var times = r.slots.map(function (x, i) { return rangeOk(r, i, i + K.len - 1) ? '<button type="button" data-t="' + i + '" class="' + (i === K.start ? "on" : "") + '">' + x.local.replace(/\d/g, function (d) { return fa(d); }) + '</button>' : ""; }).join("");
       h = '<label>چه مدت؟ <select id="sheetLen">' + lens + '</select></label><p>از چه ساعتی؟</p><div class="times">' + (times || "برای این مدت ساعت آزادی نیست.") + '</div>';
+      if (K.code === "s7" && K.start != null) {
+        h += '<p class="muted">قیمت‌ها برای مدت و ساعت انتخاب‌شده محاسبه می‌شوند.</p><div class="tabs" role="group" aria-label="نوع رزرو میز وسط">';
+        if (chairsOn) {
+          h += '<button type="button" data-mode="chairs" disabled><b>رزرو صندلی</b><span id="sheetChairPrice">در حال محاسبه…</span><small>قیمت یک صندلی برای این بازه</small></button>';
+        }
+        h += '<button type="button" data-mode="whole" disabled><b>رزرو کل میز</b><span id="sheetWholePrice">در حال محاسبه…</span><small>قیمت کل میز برای این بازه</small></button></div>';
+      }
     } else {
-      var whole = true, btns = "";
-      for (var c = 1; c <= 13; c++) { var free = chairFree(c); whole = whole && free; btns += '<button type="button" data-c="' + c + '" class="c' + c + (K.seats.indexOf(c) >= 0 ? " on" : "") + '"' + (free ? "" : " disabled") + '>' + fa(c) + '</button>'; }
-      h = '<p>صندلی‌ها را انتخاب کنید (خاکستری = رزرو شده):</p><div class="chairs">' + btns + '<i>میز ۷</i></div><button type="button" data-whole class="alt"' + (whole ? "" : " disabled") + '>رزرو کل میز</button>';
+      var btns = "";
+      for (var c = 1; c <= 13; c++) { var free = chairFree(c); btns += '<button type="button" data-c="' + c + '" class="c' + c + (K.seats.indexOf(c) >= 0 ? " on" : "") + '"' + (free ? "" : " disabled") + '>' + fa(c) + '</button>'; }
+      h = '<p id="sheetChairCount" aria-live="polite">تعداد صندلی انتخاب‌شده: ' + fa(K.seats.length) + ' از ۱۳</p><p>صندلی‌های آزاد را انتخاب کنید (خاکستری = رزرو شده):</p><div class="chairs">' + btns + '<i>میز ۷</i></div>';
     }
-    var label = K.step === 1 && K.code === "s7" ? (chairsOn ? "انتخاب صندلی" : "رزرو کل میز") : "ادامه";
-    var ok = K.start != null && (K.step === 1 || K.seats.length);
-    el.innerHTML = '<div class="box"><header><b id="sheetTitle">' + esc(r.name) + '</b><button type="button" data-x aria-label="بستن">✕</button></header>' + h + '<footer>' + (K.step === 2 ? '<button type="button" data-back class="alt">بازگشت</button>' : "") + '<button type="button" data-next' + (ok ? "" : " disabled") + '>' + label + '</button></footer></div>';
+    var isTable = K.code === "s7";
+    var back = K.step === 2 ? '<button type="button" data-back class="alt">بازگشت</button>' : "";
+    var next = K.step === 2
+      ? '<button type="button" data-next' + (K.seats.length ? "" : " disabled") + '>ادامه با ' + fa(K.seats.length) + ' صندلی</button>'
+      : (!isTable
+        ? '<button type="button" data-next' + (K.start != null ? "" : " disabled") + '>ادامه</button>'
+        : (K.start == null ? '<button type="button" data-next disabled>ابتدا ساعت را انتخاب کنید</button>' : ""));
+    el.innerHTML = '<div class="box"><header><b id="sheetTitle">' + esc(r.name) + '</b><button type="button" data-x aria-label="بستن">✕</button></header>' + h + '<footer>' + back + next + '</footer></div>';
     var focusTarget = focusSelector ? el.querySelector(focusSelector) : null;
     if (!focusTarget || focusTarget.disabled) {
       focusTarget = K.step === 1
@@ -342,6 +393,7 @@
     }
     if (!focusTarget || focusTarget.disabled) focusTarget = el.querySelector("[data-x]");
     if (focusTarget) focusTarget.focus();
+    if (K.code === "s7" && K.step === 1 && K.start != null) refreshSheetPrices();
   }
   function finishSheet() {
     var k = K; closeSheet();
@@ -356,13 +408,11 @@
     if (b.hasAttribute("data-x")) return closeSheet();
     var focusSelector = null;
     if (b.hasAttribute("data-back")) { K.step = 1; K.seats = []; focusSelector = "#sheetLen"; }
-    else if (b.dataset.t) { K.start = +b.dataset.t; focusSelector = '[data-t="' + b.dataset.t + '"]'; }
+    else if (b.hasAttribute("data-t")) { K.start = +b.dataset.t; focusSelector = '[data-t="' + b.dataset.t + '"]'; }
     else if (b.dataset.c) { var at = K.seats.indexOf(+b.dataset.c); if (at >= 0) K.seats.splice(at, 1); else K.seats.push(+b.dataset.c); focusSelector = '[data-c="' + b.dataset.c + '"]'; }
-    else if (b.hasAttribute("data-whole")) { K.seats = all; return finishSheet(); }
-    else if (b.hasAttribute("data-next")) {
-      if (K.code === "s7" && K.step === 1 && S.day.chair_booking !== false) K.step = 2;
-      else { if (K.code === "s7" && K.step === 1) K.seats = all; return finishSheet(); }
-    }
+    else if (b.dataset.mode === "chairs") { K.step = 2; K.seats = []; }
+    else if (b.dataset.mode === "whole") { K.seats = all; return finishSheet(); }
+    else if (b.hasAttribute("data-next")) { return finishSheet(); }
     drawSheet(focusSelector);
   });
   document.addEventListener("change", function (e) { if (K && e.target.id === "sheetLen") { K.len = +e.target.value; drawSheet("#sheetLen"); } });
@@ -375,7 +425,9 @@
     var i = selInfo(), box = $("summary"); box.hidden = !i; if (!i) return;
     var chairLabel = i.r.code === "s7" ? (S.selectedSeats.length ? " · صندلی‌های " + S.selectedSeats.map(fa).join("، ") : " · روی میز ۷ بزنید و صندلی انتخاب کنید") : "";
     $("sumWhat").textContent = i.r.name + chairLabel + " · " + S.day.weekday + " " + persianDay(S.date, { day: "numeric", month: "long" }); $("sumSub").textContent = "از " + i.start.replace(/\d/g, function (d) { return fa(d); }) + " تا " + i.end.replace(/\d/g, function (d) { return fa(d); }) + " (" + fa(i.minutes / 60) + " ساعت)";
-    var q = S.quote; $("sumPrice").textContent = q && q.valid ? money(q.amount) : (i.r.code === "s7" && !S.selectedSeats.length ? "—" : money(i.estimate)); $("sumGo").disabled = !(q && q.valid && q.available && (i.r.code !== "s7" || S.selectedSeats.length));
+    var q = S.quote;
+    var sumPrice = q ? (q.valid ? money(q.amount) : "—") : (i.r.code === "s7" ? (S.selectedSeats.length ? "در حال محاسبه…" : "—") : money(i.estimate));
+    $("sumPrice").textContent = sumPrice; $("sumGo").disabled = !(q && q.valid && q.available && (i.r.code !== "s7" || S.selectedSeats.length));
     if (q && (!q.valid || !q.available)) $("sumSub").textContent += " — " + q.reason;
   }
   function quoteUrl(i) { var people = i.r.code === "s7" ? S.selectedSeats.length : ($("people").value || 1); var url = "/public/quote?resource=" + encodeURIComponent(i.r.code || i.r.id) + "&start=" + encodeURIComponent(S.date + "T" + i.start) + "&minutes=" + i.minutes + "&people=" + people; if (i.r.code === "s7") url += "&seats=" + encodeURIComponent(S.selectedSeats.join(",")); return url; }
@@ -396,7 +448,7 @@
     if (S.customer) { $("customer").value = S.customer.name || ""; $("phone").value = S.customer.phone || ""; }
     var pm = payMode(), note; if (pm && pm.mode === 2) note = "برای قطعی‌شدن رزرو " + (pm.pct >= 100 ? "کل مبلغ" : fa(pm.pct) + "٪ مبلغ") + " را آنلاین پرداخت می‌کنید؛ تا " + fa(policy().pay_hold_minutes || 15) + " دقیقه جای شما نگه داشته می‌شود."; else if (pm) note = "می‌توانید پیش‌پرداخت آنلاین کنید یا در کافه پرداخت کنید."; else note = "درخواست شما برای کافه ارسال می‌شود و پس از تأیید با شما تماس گرفته می‌شود. پرداخت هنگام حضور در کافه است.";
     if (i.r.code === "s7") note = "صندلی‌های انتخاب‌شده: " + S.selectedSeats.map(fa).join("، ") + " (" + fa(S.selectedSeats.length) + " نفر). " + note;
-    if (i.r.needs_approval) note += " این فضا پس از پرداخت هم باید توسط کافه تأیید شود (در صورت رد، پول برگردانده می‌شود).";
+    if (i.r.needs_approval) note += " این فضا پس از پرداخت هم باید توسط کافه تأیید شود.";
     $("payNote").textContent = note + " " + rulesText(); $("submitBtn").textContent = pm && pm.mode === 2 ? "پرداخت و رزرو" : "ثبت رزرو"; $("toast").style.display = "none"; $("website").value = "";
     S.idem = newIdem(); showAccessibleDialog("modal", "#customer"); if (S.token && S.wallet === undefined) loadWallet(); syncPayHow(); requestQuote(true);
   }
@@ -662,7 +714,7 @@
     var cancel = d.status === "pending" || d.status === "confirmed" ? '<button class="btn alt" type="button" data-cancel="' + esc(d.public_id) + '" data-phone="' + esc(phone) + '" data-acct="' + (acct ? 1 : 0) + '">لغو رزرو</button>' : "";
     return '<div class="ticketcard"><div class="tk-head"><span>' + esc(d.resource || "") + "</span>" + badge(d) + '</div><div class="tk-code" dir="ltr">' + esc(d.public_id) + '</div>'
       + '<div class="tk-row"><span>زمان</span><b>' + esc(fmtDate(d.starts_at)) + " تا " + esc(fmtTime(d.ends_at)) + '</b></div><div class="tk-row"><span>تعداد نفرات</span><b>' + fa(d.people || 1) + "</b></div>" + (d.seat_numbers && d.seat_numbers.length ? '<div class="tk-row"><span>شماره صندلی‌ها</span><b>' + d.seat_numbers.map(fa).join('، ') + '</b></div>' : "")
-      + '<div class="tk-row"><span>مبلغ</span><b>' + money(d.amount) + (d.paid_amount ? " · پرداخت‌شده " + money(d.paid_amount) + (d.paid_from === "wallet" ? " از اعتبار" : "") : "") + "</b></div>" + (d.paid_from === "wallet" ? '<p class="tk-net">💳 از اعتبار شما پرداخت شد. اگر لغو کنید، مبلغ برگشتی همان لحظه به اعتبارتان برمی‌گردد.</p>' : "") + net + '<p class="tk-rules">' + esc(rulesText()) + "</p>"
+      + '<div class="tk-row"><span>مبلغ</span><b>' + money(d.amount) + (d.paid_amount ? " · پرداخت‌شده " + money(d.paid_amount) + (d.paid_from === "wallet" ? " از اعتبار" : "") : "") + "</b></div>" + (d.paid_from === "wallet" ? '<p class="tk-net">💳 این رزرو از اعتبار شما پرداخت شد.</p>' : "") + net + '<p class="tk-rules">' + esc(rulesText()) + "</p>"
       + '<div class="tk-act"><button class="btn" type="button" data-ics="' + esc(d.public_id) + '">افزودن به تقویم</button><button class="btn alt" type="button" data-copy="' + esc(d.public_id) + '">کپی کد</button><button class="btn alt" type="button" data-print="1">چاپ / ذخیره</button>' + cancel + "</div></div>";
   }
   function showTicket(d, phone, acct) { TK[d.public_id] = d; var box = $("trackResult"); box.innerHTML = ticketHtml(d, phone, acct); box.scrollIntoView({ behavior: "smooth", block: "center" }); }
@@ -771,7 +823,7 @@
     });
   }
   function cancelRes(id, phone, acct) {
-    if (!window.confirm("این رزرو لغو شود؟ (طبق قوانین لغو ممکن است بخشی از مبلغ کسر شود.)")) return;
+    if (!window.confirm("این رزرو لغو شود؟")) return;
     call(acct ? "/customer/reservations/" + encodeURIComponent(id) + "/cancel" : "/public/reservations/" + encodeURIComponent(id) + "/cancel", { body: { phone: phone }, auth: !!acct }).then(function (r) { if (!r.ok) window.alert(r.error); $("trackResult").innerHTML = ""; renderMine(); loadDay(); });
   }
   function handleReturn() {

@@ -17,9 +17,12 @@ class TestDeployFiles(unittest.TestCase):
         s = read("deploy/nginx.conf")
         self.assertRegex(s, r"location /api/v1/auth/ \{[^}]*deny all;")
         self.assertRegex(s, r"location /admin \{[^}]*deny all;")
-        i = read("deploy/install-server.sh")        # the allow lines come from a shell variable here
-        self.assertIn("location /api/v1/auth/ {\n${allow_lines}    deny all;", i)
-        self.assertIn("location /admin {\n${allow_lines}    deny all;", i)
+        i = read("deploy/install-server.sh")
+        for location in ("location /api/v1/auth/ {", "location /admin {"):
+            block = i.split(location, 1)[1].split("\n  }", 1)[0]
+            self.assertIn("${access_lines}${proxy_conf}", block)
+        self.assertIn('access_lines+="    deny all;"', i)
+        self.assertNotIn("${allow_lines}", i)
     def test_new_installs_require_2fa_for_owner_and_manager(self):
         self.assertIn("REQUIRE_2FA_ROLES=owner,manager", read("deploy/install-server.sh"))
         self.assertIn("REQUIRE_2FA_ROLES=owner,manager", read("deploy/.env.example"))

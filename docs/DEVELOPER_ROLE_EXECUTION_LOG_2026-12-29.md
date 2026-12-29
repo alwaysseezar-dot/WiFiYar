@@ -12,7 +12,7 @@
 - **First focused CI attempt — failed on exact head `773bd3f6b24c7e04e68b2cfac28784ee4647b31a`:** 51 selected tests ran; `tests.test_windows_scripts.TestScriptStructure.test_no_duplicated_blocks` detected the same ADMIN_ACCESS_MODE validation block twice in the installer. No full-suite or Chromium run occurred.
 - **Correction:** centralized validation in one `validate_admin_access_mode()` helper used by both the persisted-mode loader and the Nginx renderer. This keeps invalid modes rejected while avoiding duplicated source lines.
 - **PASS — corrected exact head `4f041bd2fb30dd8bde1ff4c5947baa4e8ef4fb6c`:** [Actions run 52467286217](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52467286217), all four required jobs succeeded. The focused selector ran 51 tests across nine modules in 24.554 seconds; all four installer admin-mode regressions passed. Chromium and full-suite fallback were skipped.
-- **Production status:** the CLI correction is not merged or deployed yet; do not run the documented VPS command until the branch is reviewed, merged, and the new code is deployed. The Developer staff account remains pending confirmation.
+- **Production status at this historical checkpoint:** the CLI correction had not yet been merged or deployed. After merge, the documented VPS command must still wait until the updated code is deliberately deployed. The Developer staff account remains pending confirmation.
 - Current branch head at this checkpoint: `ffc572654a03b785018ee0b918d8f0585a2cb3b3`. The following commits belong to this correction: `9721809af13d299c7ba53fe235e69310e495f4d8` (CLI), `268d4c70928c59dced6a5d89de02df0daa000bfc` (focused tests), `87c9ba033958283274b74b5a7c6174bffcca9ada` (test assertion cleanup), `5814d8764a4093d410f088aabd29ae7ac972dc95` (VPS guide), `a40bb62e566b40c9dde6faa57acccb118c7c4948` (changelog), `c1e7e44ea14cef55ac803f17f07f31b5a5196329` (status), and `ffc572654a03b785018ee0b918d8f0585a2cb3b3` (test assertion decoupled from historical audit row count).
 
 ## Latest exact-head review and acceptance — 2026-12-29
@@ -107,3 +107,10 @@ The new role and migration are not present on the live VPS. No production databa
 - Added focused installer-render tests for public mode, restricted default, and invalid mode rejection.
 - This is repository code only. No VPS configuration was changed or deployed as part of this PR.
 - No Developer account has been created by this change; deployment and provisioning still await explicit owner action.
+
+## PR #49 merge checkpoint — 2026-12-29
+
+- **Merged:** PR [#49](https://github.com/alwaysseezar-dot/WiFiYar/pull/49) from `fix/developer-cli-bootstrap-2026-12-29` was merged into protected `main` at `b4fe2fdf0f16d3cbaacd134b67cf78391af50626`. Exact PR head: `db8375aac9c3c6a1eadec0e4a43760ba5c317520`; base before merge: `70863ce6fd63d33d90464a05be22d89c0efe6784`.
+- **CI evidence:** all four required jobs passed on the exact PR head in [run 52467584506](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52467584506). Focused selector: 51 tests across nine modules in 28.964 seconds. Full-suite fallback and Chromium were skipped. No workflow run was returned for the merge commit's `push` event.
+- **Not deployed:** the last owner-confirmed VPS code SHA remains `f852d7e535f66a6b20b47b50b4f04050fd4d3719`; no post-merge VPS deployment has been verified. This merge did not alter `/etc/wifiyar/wifiyar.env`, Nginx access mode, services, production database, router, DNS, firewall, or staff accounts.
+- **Still pending:** deploy the reviewed `main` commit through a controlled VPS procedure, verify backup and installed SHA/service health, then activate `ADMIN_ACCESS_MODE=public-test` only for the test window. Run `python -m wifiyar.cli create-developer` only after that deployment and after confirming an active Owner exists. Restore `ADMIN_ACCESS_MODE=restricted` when testing is finished.
