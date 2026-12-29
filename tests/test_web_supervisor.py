@@ -1,4 +1,5 @@
 """The Gunicorn supervisor must never claim readiness before HTTP is live."""
+import os
 import unittest
 from unittest import mock
 
@@ -8,6 +9,38 @@ from wifiyar import web_supervisor
 
 
 class WebSupervisorTests(unittest.TestCase):
+    def test_default_bind_and_liveness_url_preserve_the_production_listener(self):
+        with mock.patch.dict(os.environ, {"WIFIYAR_WEB_BIND": "127.0.0.1:8000"}):
+            self.assertEqual(web_supervisor.web_bind(), "127.0.0.1:8000")
+            self.assertEqual(web_supervisor.web_live_url(), "http://127.0.0.1:8000/live")
+            self.assertEqual(web_supervisor.HEALTH_URL, "http://127.0.0.1:8000/live")
+
+    def test_custom_loopback_port_controls_gunicorn_and_liveness_probe(self):
+        with mock.patch.dict(os.environ, {"WIFIYAR_WEB_BIND": "127.0.0.1:8001"}):
+            command = web_supervisor.gunicorn_command()
+            self.assertEqual(command[command.index("-b") + 1], "127.0.0.1:8001")
+            self.assertEqual(web_supervisor.web_live_url(), "http://127.0.0.1:8001/live")
+
+    def test_ipv6_loopback_bind_is_bracketed_for_gunicorn_and_probe(self):
+        with mock.patch.dict(os.environ, {"WIFIYAR_WEB_BIND": "[::1]:8002"}):
+            command = web_supervisor.gunicorn_command()
+            self.assertEqual(command[command.index("-b") + 1], "[::1]:8002")
+            self.assertEqual(web_supervisor.web_live_url(), "http://[::1]:8002/live")
+
+    def test_non_loopback_or_malformed_bind_is_rejected(self):
+        for value in (
+            "0.0.0.0:8001",
+            "192.168.1.10:8001",
+            "127.0.0.1",
+            "127.0.0.1:0",
+            "127.0.0.1:65536",
+            "127.0.0.1:8001/path",
+            "localhost:8001",
+        ):
+            with self.subTest(value=value), mock.patch.dict(os.environ, {"WIFIYAR_WEB_BIND": value}):
+                with self.assertRaises(ValueError):
+                    web_supervisor.web_bind()
+
     def test_liveness_requires_http_200(self):
         with mock.patch.object(web_supervisor.requests, "get") as get:
             get.return_value.status_code = 200
@@ -26,6 +59,20 @@ class WebSupervisorTests(unittest.TestCase):
         ):
             self.assertFalse(web_supervisor._is_live())
 
+    def test_run_uses_the_selected_bind_for_both_gunicorn_and_its_probe(self):
+        with mock.patch.dict(os.environ, {"WIFIYAR_WEB_BIND": "127.0.0.1:8003"}):
+            child = mock.Mock()
+            child.pid = 123
+            child.poll.side_effect = [None, 7]
+            with mock.patch.object(web_supervisor.subprocess, "Popen", return_value=child) as popen:
+                with mock.patch.object(web_supervisor, "_is_live", return_value=True) as probe:
+                    with mock.patch.object(web_supervisor, "notify"):
+                        with mock.patch.object(web_supervisor.time, "sleep"):
+                            self.assertEqual(web_supervisor.run(), 7)
+            command = popen.call_args.args[0]
+            self.assertEqual(command[command.index("-b") + 1], "127.0.0.1:8003")
+            probe.assert_called_once_with("http://127.0.0.1:8003/live")
+
     def test_gunicorn_exit_is_propagated_to_systemd(self):
         child = mock.Mock()
         child.poll.return_value = 7
@@ -41,7 +88,7 @@ class WebSupervisorTests(unittest.TestCase):
             with mock.patch.object(web_supervisor, "_is_live", return_value=True):
                 with mock.patch.object(web_supervisor, "notify") as notify:
                     self.assertEqual(web_supervisor.run(), 0)
-        notify.assert_any_call("READY=1\nWATCHDOG=1\nSTATUS=WifiYar web/API ready")
+        notify.assert_any_call("READY=1\\nWATCHDOG=1\\nSTATUS=WifiYar web/API ready")
 
 
 if __name__ == "__main__":
