@@ -10,8 +10,8 @@
 ## Current checkpoint — 2026-12-30
 
 - PR #60 was merged to protected main at `f299e49275ddbdbdda658b06405947dc0498d005`; its exact-head required CI passed before merge. The older issue/PR narratives below are retained as audit history and may describe earlier snapshots.
-- Issue [#63](https://github.com/alwaysseezar-dot/WiFiYar/issues/63) remains open. Its source correction is in [PR #64](https://github.com/alwaysseezar-dot/WiFiYar/pull/64), ready for review and not merged. All four required CI jobs passed on exact code SHA `7fcbe80101fca34a3f85abf9b75a6c48684521d0`; focused selection ran 12 modules / 69 tests / 0 failures in run `52611920110`.
-- The change keeps production at `127.0.0.1:8000`, makes a staging loopback port configurable, and makes the supervisor and watchdog probe that same port. See `docs/STAGING_SAME_HOST_FA.md`. Actual same-host staging provisioning and acceptance remain open.
+- PR [#64](https://github.com/alwaysseezar-dot/WiFiYar/pull/64) merged the source fix into protected `main` at `3dd7a49e8861e5557cc59427af9a3277b19689ff`. Final exact-head CI passed in run `52612335221`: four required jobs, 12 modules / 69 tests / 0 failures.
+- Issue [#63](https://github.com/alwaysseezar-dot/WiFiYar/issues/63) remains open for its operational portion only: no actual same-host staging service, synthetic DB, isolated credentials, worker, watchdog, or loopback health check has been provisioned/verified on the VPS. The merged implementation preserves production `127.0.0.1:8000` and lets staging use an independent loopback port. See `docs/STAGING_SAME_HOST_FA.md`.
 - No VPS or live system was changed. Creating a staging instance and proving its isolation remain separate operational acceptance steps.
 
 ## Status at a glance
