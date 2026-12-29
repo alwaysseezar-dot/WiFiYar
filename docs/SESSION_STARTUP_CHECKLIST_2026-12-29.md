@@ -56,6 +56,10 @@ Use the actual `EnvironmentFile` path shown by systemd if it differs. Never prin
 
 A command that fails before its handler runs may still have opened, created, or migrated its configured database. Record the exact target and determine what it touched; do not equate "handler failed" with "nothing happened."
 
+## Owner-confirmed testing-phase handling
+
+The owner has confirmed (2026-12-30) that WiFiYar is still in testing/Beta preparation and the current VPS application deployment is disposable test state. Do not spend time preserving its local checkout, untracked caches/history, local source modifications or test-only artifacts. When refreshing the test deployment, prefer replacing it from the exact approved GitHub commit rather than layering a pull over a dirty deployment tree. The owner also permits resetting test-only records when required; check that no real customer/financial activity or external live transaction is involved before destructive data operations. APP_ENV=production is an application runtime setting and does not by itself mean the service has gone live. This testing directive does not approve public go-live, live payments or uncontrolled changes to real routers.
+
 ## Repository and deployed-code separation
 
 - GitHub `main`, an active feature branch, the production deployment, and any manual server patch are four distinct facts.
