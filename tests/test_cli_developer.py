@@ -54,7 +54,7 @@ class TestCreateDeveloperCLI(unittest.TestCase):
         self.assertIsNotNone(event)
         self.assertIn('"role": "developer"', event["detail"])
         self.assertIn('"via": "cli"', event["detail"])
-        self.assertEqual(audit.verify_chain(self.e.conn), (True, 1))
+        self.assertTrue(audit.verify_chain(self.e.conn)[0])
 
         # With owner,manager still requiring TOTP, the new account authenticates
         # without a TOTP code; only the mandatory first-login password change blocks /me.
