@@ -4,8 +4,9 @@
 **Issue:** [#63 — Make the web listener configurable for isolated same-host staging](https://github.com/alwaysseezar-dot/WiFiYar/issues/63)  
 **Base:** `main` at `f299e49275ddbdbdda658b06405947dc0498d005` (PR #60 merge)  
 **Work branch:** `fix/staging-web-bind-2026-12-30`  
-**Candidate SHA at this checkpoint:** `da5fb4f42263ba161ce06fc721e5fc2398531a44`  
-**Status:** source changes prepared; pull-request CI not yet run.
+**Validated code SHA:** `7fcbe80101fca34a3f85abf9b75a6c48684521d0`  
+**Pull request:** [#64](https://github.com/alwaysseezar-dot/WiFiYar/pull/64), open and ready for review; not merged.  
+**Status:** all four required checks passed on the validated code SHA.
 
 ## Confirmed source finding
 
@@ -40,8 +41,11 @@ No dependency, database schema, migration, production Nginx, production systemd,
 ## Validation
 
 - GitHub compare confirms the branch is based directly on the latest main commit and is **0 commits behind**.
-- Manual local test execution: **not run**; repository validation is through the main PR fast gate.
-- Exact-head CI: **pending**. The PR must pass all four required jobs, including the changed-path Python regression selection. Expected selected coverage includes `tests.test_web_supervisor`, `tests.test_watchdog`, and the deployment/infra regression set.
+- Manual local test execution: **not run**; repository validation was performed by GitHub Actions.
+- **PASS — PR gate run 52611920110** on exact code SHA `7fcbe80101fca34a3f85abf9b75a6c48684521d0`: all four required jobs passed (static/style/compile/JavaScript, Bandit, dependency audit, focused Python regression).
+- The changed-path selector ran 12 modules, including `tests.test_web_supervisor`, `tests.test_watchdog`, installer, VPS self-test, systemd, backup, and worker infrastructure regressions. Result: **69 tests, 0 failures**.
+- Chromium installation and the full Python/Chromium suite were skipped by the workflow selector; this is a focused regression pass, not a full-suite pass.
+- The exact tested code SHA remains the validated source candidate; subsequent documentation-only status updates do not change application code.
 - No claim of VPS, browser, staging, physical router, payment or production acceptance is made.
 
 ## Operational safety boundary
@@ -52,8 +56,7 @@ A merge only makes the configuration capability available in source. It does not
 
 ## Next actions
 
-1. Open a reviewable PR to `main` and verify the exact PR head and all four required checks.
-2. Address any CI or review findings without relaxing tests or changing production defaults.
-3. Keep the PR unmerged until the owner explicitly approves its merge.
-4. After source approval/merge, perform a read-only VPS inventory before provisioning a separate synthetic staging instance; then record actual staging health, isolation and worker-lock evidence.
-5. Keep Beta B0/B1 and issue #63 operational acceptance open until the VPS evidence exists.
+1. Review PR #64 and its exact-head CI evidence; address any review findings without relaxing tests or changing production defaults.
+2. Keep the PR unmerged until the owner explicitly approves its merge.
+3. After source approval/merge, perform a read-only VPS inventory before provisioning a separate synthetic staging instance; then record actual staging health, isolation and worker-lock evidence.
+4. Keep Beta B0/B1 and issue #63 operational acceptance open until the VPS evidence exists.
