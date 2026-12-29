@@ -65,6 +65,25 @@ cat "$NGINX_AVAIL/wifiyar"
         with self.assertRaises(subprocess.CalledProcessError):
             self.render(1, "public")
 
+    def test_admin_access_mode_is_persisted_and_can_be_restored(self):
+        temp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, temp, True)
+        env = dict(os.environ, INSTALLER=INSTALLER, TMP=temp)
+        script = """
+source "$INSTALLER"
+ENV_FILE="$TMP/wifiyar.env"
+printf 'SECRET_KEY=keep-me\\n' > "$ENV_FILE"
+fix_env_perms() { :; }
+ADMIN_ACCESS_MODE=public-test
+load_admin_access_mode
+grep -qx 'ADMIN_ACCESS_MODE=public-test' "$ENV_FILE"
+ADMIN_ACCESS_MODE=restricted
+load_admin_access_mode
+grep -qx 'ADMIN_ACCESS_MODE=restricted' "$ENV_FILE"
+grep -qx 'SECRET_KEY=keep-me' "$ENV_FILE"
+"""
+        result = subprocess.run(["bash", "-c", script], cwd=ROOT, env=env, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
     def test_installer_shell_syntax_is_valid(self):
         result = subprocess.run(["bash", "-n", INSTALLER], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
