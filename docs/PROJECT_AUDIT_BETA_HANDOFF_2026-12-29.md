@@ -102,6 +102,9 @@ This audit session used GitHub repository access only; it did not have a remote 
 ### 2. Complete Beta B0 — baseline and safe test boundary
 
 - Select the intended Beta candidate from protected main after the reviewable PRs are resolved.
+- **Source-supported staging path (not created or VPS-verified):** `wifiyar/config.py` reads `DB_PATH` and `BACKUP_DIR` from the environment; `db.connect(path)` creates the parent directory and enables SQLite WAL. The deploy templates run separate web and worker systemd units from an `EnvironmentFile`; the worker must run exactly once for each independent environment.
+- A safe staging instance therefore needs its own checkout/venv, web and worker units, environment file, loopback/VPN-restricted listener, `DB_PATH` such as `/var/lib/wifiyar-staging/wifiyar.db`, and distinct `BACKUP_DIR` such as `/var/lib/wifiyar-staging/backups`. It must use newly generated, staging-only `SECRET_KEY` and `MASTER_KEY`, a fresh synthetic database, blank `PAYMENT_GATEWAY`, and no production router credentials, merchant ID, Telegram or webhook destinations. Do not copy the production database or point staging at production paths.
+- These are design requirements derived from the current source/templates, not facts about the purchased VPS. First perform the read-only VPS inventory, confirm available resources/paths and firewall, and capture a recoverable baseline. Only then create the isolated staging services under a separately approved change.
 - Record the exact application SHA, open migrations, active services, production/test domains, router, sandbox gateway and printer.
 - Identify or provision a separate test instance/database. Until this exists, reservation lifecycle and other write tests remain blocked; never use the live customer database for test records.
 - Identify the backup and confirm it is recoverable before a deployment or migration.
