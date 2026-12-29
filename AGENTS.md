@@ -52,6 +52,7 @@ If documentation conflicts, do not erase history or guess. Follow the newest own
 - Prefer GitHub Actions as the repeatable test environment. Inspect the selected workflow's triggers, branch filters, path filters, job scope, concurrency, and test commands before relying on or triggering it.
 - For PRs to `main`, use the PR-only fast gate and changed-path selector documented in `docs/CI_TESTING_POLICY.md`. The complete Python/Chromium suite is a manual milestone gate; dependencies, migrations, shared test fixtures, global runtime modules and unclassified product changes conservatively fall back to the full suite.
 - Use `docs/BETA_MILESTONES_FA.md` as the ordered execution tracker from the now-available VPS through operational acceptance and controlled go-live. Keep actual VPS/router/payment/printer evidence distinct from simulations.
+- Preserve the required `Alpha 7.2 branch guard` check on PRs to `main`; it is a short compile/style/version-smoke gate. Keep the expensive Alpha 7.x recovery and Alpha 8/9 acceptance workflows off generic `main` PRs unless separately required.
 - A CI result counts only for the exact commit SHA it checked out. A queued, waiting, running, skipped, cancelled, or failed job is not a pass. Do not use an older green run as evidence for a newer commit.
 - Do not launch overlapping or duplicate full workflows just to create activity. Re-run only the failed or unavailable focused job when appropriate.
 - Report exactly what ran. A focused pass is not a full-suite pass; a simulation is not a live-system test.

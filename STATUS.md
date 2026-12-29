@@ -7,9 +7,10 @@
 - شاخهٔ اصلاح CI: `fix/ci-targeted-pr-gates-2026-12-29`؛ پایهٔ `main` روی SHA `f852d7e535f66a6b20b47b50b4f04050fd4d3719`.
 - gate اصلی PR به `main` به انتخاب تست بر اساس فایل‌های تغییرکرده تبدیل شده است؛ وابستگی‌ها، migration/DB، fixture مشترک، runtime سراسری و کد طبقه‌بندی‌نشده همچنان به full suite محافظه‌کارانه fallback می‌کنند.
 - full suite Python/Chromium به workflow دستی milestone منتقل شده؛ push به `main` دیگر full suite تکراری اجرا نمی‌کند.
-- workflowهای قدیمی Alpha از PRهای عمومی `main` جدا شده‌اند؛ پذیرش اختصاصی آن‌ها روی شاخهٔ کاری خود یا dispatch دستی باقی می‌ماند.
+- از PRهای عمومی `main`، workflowهای سنگین Alpha 7.x recovery و Alpha 8/9 acceptance حذف شده‌اند. تنها استثنا، check کوتاه و اجباری `Alpha 7.2 branch guard` است که branch protection آن را الزامی می‌کند و فقط style/compile/version smoke را اجرا می‌کند.
 - برنامهٔ اجرایی Beta: `docs/BETA_MILESTONES_FA.md`. خرید VPS و دسترسی SSH آماده است؛ baseline سیستم، استقرار تأییدشده، امنیت، هشدار، backup/restore مستقل، روتر واقعی، پرداخت sandbox، چاپگر و پایلوت هنوز با مدرک باید تأیید شوند.
 - **PASS — PR #50 روی SHA دقیق `032412dc0359cf9f788d9e668ce169dc67eb7a2d`:** هر چهار job موفق شدند؛ ۱۲ تست `tests.test_ci_test_selection` در ۰٫۰۰۰ ثانیه اجرا شد. Full-suite fallback و نصب Chromium هر دو `skipped` بودند؛ static/style/compile/JavaScript، dependency audit و Bandit همگی PASS شدند. [run 52463415459](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52463415459). این نتیجه فقط head ثبت‌شده را پوشش می‌دهد.
+- **Merge blocker found:** GitHub required the `Alpha 7.2 branch guard` status check. Its `main` PR trigger was restored on the work branch; the new guard check must pass before squash merge.
 
 ## نقش Developer با دسترسی کامل — ۲۰۲۶-۱۲-۲۹
 

@@ -46,7 +46,7 @@ Before triggering any workflow:
 - Check path filters carefully. A documentation-only change may not trigger CI; state clearly when no CI run was triggered and why.
 - PRs to `main` use the PR-only fast gate: static/style/compile/JavaScript checks plus changed-path test selection. Unknown or cross-cutting source changes, dependency locks, migrations and shared test fixtures deliberately fall back to the full Python/Chromium suite. Install Chromium only when selected browser tests require it.
 - The complete Python/Chromium suite is a separate `workflow_dispatch` milestone gate (`main-full-regression.yml`). Do not trigger it on every PR update or `main` push. The PR validation workflow has no `push` trigger, so an ordinary merge does not repeat the full suite.
-- Legacy Alpha acceptance workflows remain limited to their owning Alpha workstream branches or manual dispatch; unrelated PRs to `main` must not start them.
+- Preserve the required `Alpha 7.2 branch guard` check on PRs to `main`; it performs style/compile checks and a version/package-import smoke test, not the complete test suite. Other legacy Alpha acceptance matrices remain limited to their owning workstream branches or manual dispatch and must not start on unrelated `main` PRs.
 - Use `docs/BETA_MILESTONES_FA.md` to sequence real VPS, router, payment, backup/restore, printer and pilot acceptance. CI simulations are not proof of those real-environment gates.
 - Treat packaging and deployment as separate operations from testing. Never trigger them as incidental steps.
 

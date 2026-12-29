@@ -6,10 +6,11 @@
 - Replace the every-PR full Python/Chromium suite with changed-path regression selection and a conservative full-suite fallback for global/dependency/migration/shared-fixture/unclassified source changes.
 - Keep static/style/compile/JavaScript checks, Bandit and locked dependency audit on the PR; install Chromium only when selected browser tests require it.
 - Move the complete Python/Chromium suite to a manual milestone workflow and remove the duplicate full-suite run after ordinary merges.
-- Restrict legacy Alpha validation workflows to their owning workstream branches or manual dispatch, not every PR to `main`.
+- Restrict expensive legacy Alpha acceptance matrices to their own workstream branches or manual dispatch; retain the required lightweight Alpha 7.2 branch-guard check on PRs to `main`.
 - Add `docs/BETA_MILESTONES_FA.md`, an ordered VPS-first Beta tracker covering server qualification, deployment, access security, recovery, offsite backup/restore, real RouterOS, customer journeys, payment, physical printing, pilot and go-live.
 - VPS procurement and SSH access are recorded as ready; operational acceptance remains pending until evidence is collected.
 - **Validation PASS** on PR head `032412dc0359cf9f788d9e668ce169dc67eb7a2d`: run [52463415459](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52463415459) passed all four jobs. The selector ran 12 tests; full-suite fallback and Chromium installation were skipped. Static/style/compile/JavaScript, dependency audit and Bandit passed. No full Python/Chromium suite, merge or deployment is claimed.
+- A squash merge attempt was **blocked** because branch protection requires `Alpha 7.2 branch guard`; restored its PR trigger without altering protection. The new required guard run is pending before merge.
 
 
 ### Full-access Developer role — 2026-12-29
