@@ -10,12 +10,12 @@
 - PR #62 cancellation enforcement/Terms alignment merged at `fc8a8020391db958a64f091045f6cb32732bc42b`; refreshed exact head passed all four required checks; full Python/Chromium suite: 1,208 tests, 2 skipped, 0 failures; artifact `18177930083`.
 - The ordered source integration preserves Table 7 whole-table/chair-mode behavior and the mobile first-screen regression while adding the owner-approved cancellation window. PR #60 was subsequently squash-merged at `f299e49275ddbdbdda658b06405947dc0498d005` after all four exact-head required checks passed.
 
-### Same-host staging listener candidate — 2026-12-30
+### Same-host staging listener fix — merged to main 2026-12-30
 
-- Implementation in progress on `fix/staging-web-bind-2026-12-30`: optional `WIFIYAR_WEB_BIND` selects a validated loopback listener; Gunicorn and the supervisor probe derive from the same value, and the watchdog uses that shared probe URL.
-- The unset/empty production default remains `127.0.0.1:8000`. Production Nginx routing and existing service units are unchanged.
-- Added focused regressions for default/custom/IPv6/invalid binds, supervisor listener/probe alignment, and watchdog alignment. **PASS** on exact code SHA `7fcbe80101fca34a3f85abf9b75a6c48684521d0` in [run 52611920110](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52611920110): all four required jobs passed; the selector ran 12 modules / 69 tests / 0 failures.
-- Added `docs/STAGING_SAME_HOST_FA.md` with isolated same-host service/environment/data layout. PR #64 remains open and unmerged; no VPS or staging changes were made.
+- Merged PR [#64](https://github.com/alwaysseezar-dot/WiFiYar/pull/64) to protected `main` at `3dd7a49e8861e5557cc59427af9a3277b19689ff`.
+- Optional `WIFIYAR_WEB_BIND` selects a validated loopback listener; Gunicorn and the supervisor probe derive from the same value, and the watchdog uses that shared probe URL. The unset/empty production default remains `127.0.0.1:8000`. Production Nginx routing and existing service units are unchanged.
+- Added focused regressions for default/empty/custom/IPv6/invalid binds, supervisor listener/probe alignment, and watchdog alignment. **PASS** on final PR head `be72c757732e49e628d9ffafcc45b0b134a2b3bc` in [run 52612335221](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52612335221): all four required jobs passed; 12 selected modules / 69 tests / 0 failures.
+- Added `docs/STAGING_SAME_HOST_FA.md` and the execution log with the isolated same-host service/environment/data layout. No VPS or staging changes were made; operational staging remains outstanding.
 - Source merges do not imply VPS deployment, migration, live payment activation, RouterOS/printer acceptance, operational Beta acceptance or go-live.
 ### Owner-supplied six findings — 2026-12-29
 
