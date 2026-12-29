@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### GitHub Actions trigger scope correction — 2026-12-29
+
+- Restrict the Alpha 7.2 branch guard to pushes and pull requests for `alpha_7_2_fail_safe`; remove the redundant `main` trigger from the Alpha 7.x recovery workflow. The general main PR/full-gate workflow remains the validation gate for changes targeting `main`.
+- Narrow Alpha 8 operational checks to the modules and test files exercised by that suite. RBAC-only changes no longer launch the unrelated Alpha 8 browser/70-client benchmark workflow.
+- Replace the simulated-hardware workflow's broad `tests/**` and `wifiyar/web/**` filters with explicit RouterOS, payment, infrastructure, browser-printer test files and their directly exercised modules.
+- Limit Alpha 9 reservation-identity checks to the shared migration runner and reservation migrations 0038/0039 rather than every migration; preserve the reservation-related source/test filters.
+- Preserve manual `workflow_dispatch` entry points and the Alpha 8 post-merge `main` push checks for their scoped paths.
+
+
 ### Alpha 9 merged to protected main — 2026-12-28
 
 - PR [#41](https://github.com/alwaysseezar-dot/WiFiYar/pull/41) was squash-merged into protected main. Merge commit and current main head: 36feeeed9554fd267fd97c357f790cfddb25e92d. Original source branches remain preserved.
