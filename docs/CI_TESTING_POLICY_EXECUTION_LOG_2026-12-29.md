@@ -31,7 +31,7 @@ The main PR workflow ran the complete Python/Chromium suite for every PR and als
 - `.github/workflows/alpha9-reservation-identity.yml`
 - `.github/workflows/alpha9-site-focused.yml`
 - `tools/ci_select_tests.py`
-- `tests/test_ci_test_selection.py`
+- `tests/test_ci_test_selection.py` (12 focused selector cases)
 - `docs/CI_TESTING_POLICY.md`
 - `docs/BETA_MILESTONES_FA.md`
 - `AGENTS.md`
@@ -39,13 +39,15 @@ The main PR workflow ran the complete Python/Chromium suite for every PR and als
 - `STATUS.md`
 - `CHANGELOG.md`
 - `docs/HARDWARE_ACCEPTANCE_FA.md`
+- `README_FA.md`
 
 ## Validation checkpoint
 
 - Branch creation from exact base SHA: passed.
-- CI selector and its 11 unit tests: committed; execution pending the PR workflow.
+- Final change set before PR: branch is 20 commits ahead of base and 0 behind; each GitHub write used the latest blob SHA. No force-push.
+- CI selector and its 12 unit tests: committed; execution pending the PR workflow.
 - Main fast-gate and manual full-suite workflow: committed; Actions validation pending.
-- Legacy Alpha workflow trigger scoping: committed; verify no unrelated workflow starts after PR creation.
+- Legacy Alpha workflow trigger scoping: committed; inspected all workflow triggers. No legacy Alpha workflow targets generic PRs to `main`; Android remains path-filtered to `android/**`.
 - Complete Python/Chromium suite: not run for this CI/documentation policy change; it remains a manual milestone gate.
 - VPS purchase and SSH access: ready per owner confirmation.
 - VPS baseline/configuration and live service acceptance: not verified as part of this repository change.
