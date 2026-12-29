@@ -9,7 +9,7 @@
 - Restrict all legacy Alpha workflows, including Alpha 7.2 branch guard, to their workstream branches or manual dispatch. Require the four current main PR checks instead of the obsolete Alpha context.
 - Add `docs/BETA_MILESTONES_FA.md`, an ordered VPS-first Beta tracker covering server qualification, deployment, access security, recovery, offsite backup/restore, real RouterOS, customer journeys, payment, physical printing, pilot and go-live.
 - VPS procurement and SSH access are recorded as ready; operational acceptance remains pending until evidence is collected.
-- **Validation PASS** on PR head `032412dc0359cf9f788d9e668ce169dc67eb7a2d`: run [52463415459](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52463415459) passed all four jobs. The selector ran 12 tests; full-suite fallback and Chromium installation were skipped. Static/style/compile/JavaScript, dependency audit and Bandit passed. No full Python/Chromium suite or deployment is claimed; current final-head validation is pending.
+- **Final validation PASS** on PR head `0d86bf014de8db599996cf04f866ae4b18ec554a`: run [52464798559](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52464798559) passed all four required checks after removing the obsolete Alpha guard from main PRs. The selector ran 12 tests; full-suite fallback and Chromium installation were skipped. No full Python/Chromium suite or deployment is claimed.
 - The first squash merge attempt exposed an obsolete required check, `Alpha 7.2 branch guard`. Updated `main` protection to require the four current PR gate checks while preserving admin enforcement, strict status checks, linear history, and conversation resolution.
 
 
