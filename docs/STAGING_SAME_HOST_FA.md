@@ -1,6 +1,6 @@
 # Same-host isolated staging for WiFiYar
 
-**Status:** implementation candidate in branch `fix/staging-web-bind-2026-12-30`; not yet merged or deployed.  
+**Status:** source implementation merged to protected `main` in PR #64 at `3dd7a49e8861e5557cc59427af9a3277b19689ff`; not yet deployed or provisioned on the VPS.  
 **Purpose:** run a second, isolated WiFiYar instance on the VPS without colliding with the production web listener or routing staging health checks to production.
 
 ## Listener configuration

@@ -4,9 +4,9 @@
 **Issue:** [#63 — Make the web listener configurable for isolated same-host staging](https://github.com/alwaysseezar-dot/WiFiYar/issues/63)  
 **Base:** `main` at `f299e49275ddbdbdda658b06405947dc0498d005` (PR #60 merge)  
 **Work branch:** `fix/staging-web-bind-2026-12-30`  
-**Validated code SHA:** `7fcbe80101fca34a3f85abf9b75a6c48684521d0`  
-**Pull request:** [#64](https://github.com/alwaysseezar-dot/WiFiYar/pull/64), open and ready for review; not merged.  
-**Status:** all four required checks passed on the validated code SHA.
+**Final validated PR head:** `be72c757732e49e628d9ffafcc45b0b134a2b3bc`  
+**Pull request:** [#64](https://github.com/alwaysseezar-dot/WiFiYar/pull/64), merged to `main` at `3dd7a49e8861e5557cc59427af9a3277b19689ff`.  
+**Status:** source implementation merged; operational staging is not provisioned or accepted.
 
 ## Confirmed source finding
 
@@ -42,7 +42,7 @@ No dependency, database schema, migration, production Nginx, production systemd,
 
 - GitHub compare confirms the branch is based directly on the latest main commit and is **0 commits behind**.
 - Manual local test execution: **not run**; repository validation was performed by GitHub Actions.
-- **PASS — PR gate run 52611920110** on exact code SHA `7fcbe80101fca34a3f85abf9b75a6c48684521d0`: all four required jobs passed (static/style/compile/JavaScript, Bandit, dependency audit, focused Python regression).
+- **PASS — final exact-head PR gate run 52612335221** on `be72c757732e49e628d9ffafcc45b0b134a2b3bc`: all four required jobs passed (static/style/compile/JavaScript, Bandit, dependency audit, focused Python regression).
 - The changed-path selector ran 12 modules, including `tests.test_web_supervisor`, `tests.test_watchdog`, installer, VPS self-test, systemd, backup, and worker infrastructure regressions. Result: **69 tests, 0 failures**.
 - Chromium installation and the full Python/Chromium suite were skipped by the workflow selector; this is a focused regression pass, not a full-suite pass.
 - The exact tested code SHA remains the validated source candidate; subsequent documentation-only status updates do not change application code.
@@ -56,7 +56,5 @@ A merge only makes the configuration capability available in source. It does not
 
 ## Next actions
 
-1. Review PR #64 and its exact-head CI evidence; address any review findings without relaxing tests or changing production defaults.
-2. Keep the PR unmerged until the owner explicitly approves its merge.
-3. After source approval/merge, perform a read-only VPS inventory before provisioning a separate synthetic staging instance; then record actual staging health, isolation and worker-lock evidence.
-4. Keep Beta B0/B1 and issue #63 operational acceptance open until the VPS evidence exists.
+1. Perform a read-only VPS inventory before provisioning a separate synthetic staging instance; then record actual staging health, isolation and worker-lock evidence.
+2. Keep Beta B0/B1 and issue #63 operational acceptance open until the VPS evidence exists.
