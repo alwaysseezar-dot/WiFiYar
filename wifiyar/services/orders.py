@@ -514,10 +514,10 @@ def wallet_account(conn, order):
 
 
 def _may_correct(conn, staff, order):
-    """Managers correct any sale; a cashier only their own sale made in the open shift."""
+    """Owner, developer and managers correct any sale; cashiers are limited to their own current-shift sales."""
     if not rbac.can(staff["role"], "sales.correct"):
         return False
-    if staff["role"] in ("owner", "manager"):
+    if staff["role"] in ("owner", "developer", "manager"):
         return True
     shift = shifts.get_open(conn, shifts.drawer_of(staff))
     return order["staff_id"] == staff["id"] and (not shift or (order["paid_at"] or "") >= shift["opened_at"])

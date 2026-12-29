@@ -13,6 +13,7 @@ PERMS = {
 }
 ROLES = {
  "owner": set(PERMS),
+ "developer": set(PERMS),
  "manager": {"dashboard.view", "plans.view", "plans.manage", "discounts.manage", "sales.create", "sales.view", "sales.view_all",
              "sales.refund", "sales.correct", "wallet.payout", "tokens.view", "tokens.revoke", "customers.view",
              "customers.manage",
@@ -30,7 +31,13 @@ ROLES = {
  "support": {"dashboard.view", "customers.view", "customers.reset_password", "sessions.view", "sessions.kick", "devices.manage",
              "tokens.view", "routers.view", "health.view", "reservations.view"},
 }
-ROLE_LABELS = {"owner": "مالک/مدیرکل", "manager": "مدیر", "cashier": "صندوقدار", "support": "پشتیبان"}
+ROLE_LABELS = {
+    "owner": "مالک/مدیرکل",
+    "developer": "توسعه‌دهنده",
+    "manager": "مدیر",
+    "cashier": "صندوقدار",
+    "support": "پشتیبان",
+}
 assert all(p <= PERMS for p in ROLES.values())
 def can(role, perm):
     """True when `role` has permission `perm`."""

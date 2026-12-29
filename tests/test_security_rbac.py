@@ -3,26 +3,45 @@ from tests.support.web import WebEnv
 from wifiyar import rbac, audit, security
 from wifiyar.services import orders
 
-ROLES = ("owner", "manager", "cashier", "support")
-# Hand-written policy (independent of rbac.py) : page -> roles that may open it
-PAGES = {"/admin/": ROLES, "/admin/pos": ("owner", "manager", "cashier"), "/admin/customers": ROLES,
-    "/admin/sessions": ("owner", "manager", "support"),
-         "/admin/orders": ("owner", "manager", "cashier"), "/admin/tokens": ROLES,
-         "/admin/plans": ("owner", "manager", "cashier"), "/admin/reports": ("owner", "manager"),
-         "/admin/routers": ("owner", "manager", "support"),
-         "/admin/health": ("owner", "manager", "support"), "/admin/audit": ("owner", "manager"),
-         "/admin/staff": ("owner",), "/admin/backups": ("owner",), "/admin/reports/export.csv": ("owner", "manager")}
-API_GET = {"/api/v1/plans": ("owner", "manager", "cashier"), "/api/v1/customers": ROLES,
-    "/api/v1/sessions": ("owner", "manager", "support"), "/api/v1/orders": ("owner", "manager", "cashier"),
-           "/api/v1/tokens": ROLES, "/api/v1/reports/sales": ("owner", "manager"),
-           "/api/v1/reports/usage": ("owner", "manager"), "/api/v1/reports/liability": ("owner", "manager"),
-           "/api/v1/accounting/journal": ("owner", "manager"),
-           "/api/v1/accounting/trial-balance": ("owner", "manager"),
-           "/api/v1/routers": ("owner", "manager", "support"),
-           "/api/v1/health": ("owner", "manager", "support"), "/api/v1/audit": ("owner", "manager"),
-           "/api/v1/audit/verify": ("owner", "manager"), "/api/v1/staff": ("owner",),
-           "/api/v1/api-keys": ("owner",), "/api/v1/backups": ("owner",), "/api/v1/webhooks": ("owner",), "/api/v1/me": ROLES}
-
+ROLES = ("owner", "developer", "manager", "cashier", "support")
+# Hand-written policy (independent of rbac.py): page -> roles that may open it.
+PAGES = {
+    "/admin/": ROLES,
+    "/admin/pos": ("owner", "developer", "manager", "cashier"),
+    "/admin/customers": ROLES,
+    "/admin/sessions": ("owner", "developer", "manager", "support"),
+    "/admin/orders": ("owner", "developer", "manager", "cashier"),
+    "/admin/tokens": ROLES,
+    "/admin/plans": ("owner", "developer", "manager", "cashier"),
+    "/admin/reports": ("owner", "developer", "manager"),
+    "/admin/routers": ("owner", "developer", "manager", "support"),
+    "/admin/health": ("owner", "developer", "manager", "support"),
+    "/admin/audit": ("owner", "developer", "manager"),
+    "/admin/staff": ("owner", "developer"),
+    "/admin/backups": ("owner", "developer"),
+    "/admin/reports/export.csv": ("owner", "developer", "manager"),
+}
+API_GET = {
+    "/api/v1/plans": ("owner", "developer", "manager", "cashier"),
+    "/api/v1/customers": ROLES,
+    "/api/v1/sessions": ("owner", "developer", "manager", "support"),
+    "/api/v1/orders": ("owner", "developer", "manager", "cashier"),
+    "/api/v1/tokens": ROLES,
+    "/api/v1/reports/sales": ("owner", "developer", "manager"),
+    "/api/v1/reports/usage": ("owner", "developer", "manager"),
+    "/api/v1/reports/liability": ("owner", "developer", "manager"),
+    "/api/v1/accounting/journal": ("owner", "developer", "manager"),
+    "/api/v1/accounting/trial-balance": ("owner", "developer", "manager"),
+    "/api/v1/routers": ("owner", "developer", "manager", "support"),
+    "/api/v1/health": ("owner", "developer", "manager", "support"),
+    "/api/v1/audit": ("owner", "developer", "manager"),
+    "/api/v1/audit/verify": ("owner", "developer", "manager"),
+    "/api/v1/staff": ("owner", "developer"),
+    "/api/v1/api-keys": ("owner", "developer"),
+    "/api/v1/backups": ("owner", "developer"),
+    "/api/v1/webhooks": ("owner", "developer"),
+    "/api/v1/me": ROLES,
+}
 class RBAC(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -81,6 +100,18 @@ class RBAC(unittest.TestCase):
                 if role not in allowed:
                     self.assertEqual(code, 403)
 
+    def test_developer_is_not_forced_to_use_2fa_by_default(self):
+        cfg = self.e.app.extensions["wy"].cfg
+        original_required_roles = cfg.REQUIRE_2FA_ROLES
+        try:
+            cfg.REQUIRE_2FA_ROLES = ["owner", "manager"]
+            developer = self.clients["developer"]
+            self.assertEqual(developer.get("/admin/staff").status_code, 200)
+            self.assertEqual(developer.get("/api/v1/me").status_code, 200)
+            self.assertIn("توسعه‌دهنده", developer.get("/admin/staff").get_data(as_text=True))
+        finally:
+            cfg.REQUIRE_2FA_ROLES = original_required_roles
+
     def test_write_actions_by_role(self):
         pid = self.e.conn.execute("SELECT id FROM plans").fetchone()["id"]
         o, _, _ = orders.sell_at_cashier(
@@ -95,6 +126,13 @@ class RBAC(unittest.TestCase):
         # correcting a sale needs sales.correct (not support); the old refund route is gone for everyone
         self.assertEqual(
             k("support").jpost(f"/api/v1/orders/{o['id']}/correct", {"reason": "x"}).status_code, 403
+        )
+        # Developer has the same unrestricted sale-correction authority as owner/manager.
+        self.assertEqual(
+            k("developer").jpost(
+                f"/api/v1/orders/{o['id']}/correct", {"reason": "developer correction"}
+            ).status_code,
+            201,
         )
         for r in ("cashier", "support"):
             self.assertEqual(k(r).jpost(f"/api/v1/orders/{o['id']}/refund", {"reason": "x"}).status_code, 404)
@@ -177,6 +215,27 @@ class RBAC(unittest.TestCase):
             ).status_code,
             403
         )
+        # Developer can create a separately auditable staff account.
+        staff_page = k("developer").get("/admin/staff")
+        self.assertEqual(staff_page.status_code, 200)
+        self.assertIn("value=\"developer\">توسعه‌دهنده", staff_page.get_data(as_text=True))
+        created = k("developer").post(
+            "/admin/staff",
+            {
+                "username": "created_by_dev",
+                "name": "Developer-created staff",
+                "role": "developer",
+                "password": "another-long-passphrase",
+            },
+            page="/admin/staff",
+        )
+        self.assertEqual(created.status_code, 302)
+        self.assertEqual(
+            self.e.conn.execute(
+                "SELECT role FROM staff WHERE username='created_by_dev'"
+            ).fetchone()["role"],
+            "developer",
+        )
         # cashier sees only own sales
         self.assertEqual(
             self.e.conn.execute(
@@ -224,10 +283,12 @@ class RBAC(unittest.TestCase):
         for role, grants in expected.items():
             self.assertEqual(rbac.ROLES[role], grants, f"reviewed permission drift for {role}")
         self.assertEqual(rbac.ROLES["owner"], rbac.PERMS)
+        self.assertEqual(rbac.ROLES["developer"], rbac.PERMS)
 
     def test_sensitive_role_boundaries_are_explicit(self):
         owner_only = {"staff.manage", "backup.manage", "api_keys.manage", "webhooks.manage", "routers.manage"}
         self.assertEqual(rbac.ROLES["owner"], rbac.PERMS)
+        self.assertEqual(rbac.ROLES["developer"], rbac.PERMS)
         for role in ("manager", "cashier", "support"):
             self.assertFalse(owner_only & rbac.ROLES[role], role)
 

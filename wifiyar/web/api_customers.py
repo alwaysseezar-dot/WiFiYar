@@ -354,7 +354,7 @@ def tab_charge(aid):
             amount=b.get("amount"), description=b.get("description", ""),
             staff=_staff_or_owner() if g.staff else None,
             idem_scope=scope, idem_key=key,
-            allow_over_limit=bool(g.staff and g.staff["role"] in ("owner", "manager")
+            allow_over_limit=bool(g.staff and g.staff["role"] in ("owner", "developer", "manager")
                                   and flag(b, "allow_over_limit", False)))
     except (tab_svc.TabError, ValueError, TypeError) as e:
         return err(422, "charge_failed", str(e))
