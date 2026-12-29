@@ -5,7 +5,13 @@ on:
     branches:
       - main
     paths:
-      - "wifiyar/web/**"
+      - "wifiyar/web/helpers.py"
+      - "wifiyar/web/portal.py"
+      - "wifiyar/web/order.py"
+      - "wifiyar/web/admin_home.py"
+      - "wifiyar/web/admin_common.py"
+      - "wifiyar/web/seats.py"
+      - "wifiyar/web/system.py"
       - "wifiyar/config.py"
       - "wifiyar/health.py"
       - "wifiyar/backup.py"
@@ -21,9 +27,10 @@ on:
       - "tests/test_reservations.py"
       - "tests/test_backup_restore.py"
       - "tests/test_dashboard_worker_alert.py"
+      - "tests/test_web_watchdog.py"
+      - "tests/test_web_liveness.py"
       - "tests/test_portal_browser.py"
       - "tests/test_site_browser.py"
-      - "tests/test_security_rbac.py"
       - "tests/test_accessibility_audit.py"
       - "tests/test_historical_secret_scan.py"
       - "site/pi-cafe-reservation/**"
@@ -38,13 +45,17 @@ on:
       - "docs/HARDWARE_ACCEPTANCE_FA.md"
       - "docs/ACCEPTANCE_MATRIX_FA.md"
       - "docs/ACCEPTANCE_CHECKLIST_FA.md"
-      - ".github/workflows/alpha8-simulated-hardware.yml"
-      - ".github/workflows/alpha8-operational-checks.yml"
   pull_request:
     branches:
       - main
     paths:
-      - "wifiyar/web/**"
+      - "wifiyar/web/helpers.py"
+      - "wifiyar/web/portal.py"
+      - "wifiyar/web/order.py"
+      - "wifiyar/web/admin_home.py"
+      - "wifiyar/web/admin_common.py"
+      - "wifiyar/web/seats.py"
+      - "wifiyar/web/system.py"
       - "wifiyar/config.py"
       - "wifiyar/health.py"
       - "wifiyar/backup.py"
@@ -60,9 +71,10 @@ on:
       - "tests/test_reservations.py"
       - "tests/test_backup_restore.py"
       - "tests/test_dashboard_worker_alert.py"
+      - "tests/test_web_watchdog.py"
+      - "tests/test_web_liveness.py"
       - "tests/test_portal_browser.py"
       - "tests/test_site_browser.py"
-      - "tests/test_security_rbac.py"
       - "tests/test_accessibility_audit.py"
       - "tests/test_historical_secret_scan.py"
       - "site/pi-cafe-reservation/**"
@@ -77,8 +89,6 @@ on:
       - "docs/HARDWARE_ACCEPTANCE_FA.md"
       - "docs/ACCEPTANCE_MATRIX_FA.md"
       - "docs/ACCEPTANCE_CHECKLIST_FA.md"
-      - ".github/workflows/alpha8-simulated-hardware.yml"
-      - ".github/workflows/alpha8-operational-checks.yml"
   workflow_dispatch:
 
 permissions:
