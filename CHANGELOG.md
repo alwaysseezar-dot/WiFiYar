@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Project-wide audit and Beta handoff — 2026-12-29
+
+- Record the current product architecture, exact protected-main checkpoint, open PRs #58/#59, live Cafe Pi evidence limits and the last owner-confirmed VPS deployment SHA in `docs/PROJECT_AUDIT_BETA_HANDOFF_2026-12-29.md`.
+- Classify the project as late Alpha software baseline / Beta preparation; VPS reconciliation, isolated test data, real-world acceptance, formal release and go-live remain incomplete.
+- Update `STATUS.md` and the Beta handoff context without marking unverified VPS, database, router, payment, printer or pilot work as complete.
+- Documentation-only checkpoint. No application behavior, production configuration, customer data, VPS, database, payment, router, release or deployment changed.
+
 ### Consolidated Cafe Pi booking, tariff and CLI fixes — 2026-12-29
 
 - Fix the real `python -m wifiyar.cli seed-pi-cafe` entry-point ordering and add a subprocess regression on a fresh temporary SQLite database, including idempotent rerun coverage.
