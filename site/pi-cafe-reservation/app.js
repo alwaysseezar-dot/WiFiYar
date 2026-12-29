@@ -381,7 +381,9 @@
     var back = K.step === 2 ? '<button type="button" data-back class="alt">بازگشت</button>' : "";
     var next = K.step === 2
       ? '<button type="button" data-next' + (K.seats.length ? "" : " disabled") + '>ادامه با ' + fa(K.seats.length) + ' صندلی</button>'
-      : (!isTable ? '<button type="button" data-next' + (K.start != null ? "" : " disabled") + '>ادامه</button>' : "");
+      : (!isTable
+        ? '<button type="button" data-next' + (K.start != null ? "" : " disabled") + '>ادامه</button>'
+        : (K.start == null ? '<button type="button" data-next disabled>ابتدا ساعت را انتخاب کنید</button>' : ""));
     el.innerHTML = '<div class="box"><header><b id="sheetTitle">' + esc(r.name) + '</b><button type="button" data-x aria-label="بستن">✕</button></header>' + h + '<footer>' + back + next + '</footer></div>';
     var focusTarget = focusSelector ? el.querySelector(focusSelector) : null;
     if (!focusTarget || focusTarget.disabled) {

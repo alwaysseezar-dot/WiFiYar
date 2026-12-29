@@ -313,7 +313,16 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertIn("هنوز رزروی ندارید", p.inner_text("#mine"))
         self.assertEqual(self.e.conn.execute("SELECT COUNT(*) n FROM reservations").fetchone()["n"], 1)
 
-    def test_cancellation_details_are_not_repeated_outside_the_legal_section(self):
+    def test_rules_notice_is_confined_to_legal_section_and_ticket_is_created(self):
+        legal_page = self.browser.new_page()
+        legal_page.goto(self.origin + "/terms.html")
+        legal_page.wait_for_selector(".terms-card")
+        legal_text = legal_page.locator(".terms-card").inner_text()
+        self.assertIn("۷ روز کاری", legal_text)
+        self.assertIn("لغو و بازپرداخت", legal_text)
+        self.assertIn("روش بازپرداخت", legal_text)
+        legal_page.close()
+
         d = self.tomorrow()
         p = self.open(d)
         self.pick(p, "s6", "18:00", "19:30")
