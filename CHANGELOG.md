@@ -1,6 +1,15 @@
 # Changelog
 
 ## [Unreleased]
+
+### Cafe Pi CLI startup and session recovery — 2026-12-29
+
+- Move the `__main__` dispatch to the end of `wifiyar/cli.py`, after all command handlers and Cafe Pi seed constants/functions are defined. This fixes the `seed-pi-cafe` NameError when executed through the real `python -m` entry point.
+- Add a subprocess regression that runs `python -m wifiyar.cli seed-pi-cafe` against a fresh temporary SQLite database, verifies the seven public plus two walk-in resources, and confirms a second run creates no duplicates.
+- Add a mandatory fresh-session/VPS-environment preflight and durable Cafe Pi live-acceptance tracker. The tracker keeps quote/UI checks separate from the still-unverified reservation submit/approval/cancel lifecycle.
+- Current acceptance boundary: chair selection and read-only quotes are verified; reservation lifecycle is not run; online payments remain blocked because the live config reports `payments_enabled=false`. Seeded prices remain samples.
+- The focused PR workflow result for the final candidate SHA must be checked before this correction is called CI-passed. No production deployment, migration, payment, or real reservation is implied by this changelog entry.
+
 ### Sustainable CI and Beta milestone plan — 2026-12-29
 
 - Replace the every-PR full Python/Chromium suite with changed-path regression selection and a conservative full-suite fallback for global/dependency/migration/shared-fixture/unclassified source changes.

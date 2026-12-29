@@ -11,7 +11,7 @@ Backend پایتون (Flask + SQLite WAL) که از طریق **RouterOS API وا
    shared-users
 ```
 
-> **شناسهٔ نسخهٔ برنامه: alpha-7.2.0 (بدون تغییر).** در ۲۰۲۶-۱۲-۲۸، PR [#41](https://github.com/alwaysseezar-dot/WiFiYar/pull/41) با روش squash در شاخهٔ محافظت‌شدهٔ main ادغام شد. SHA فعلی main: 36feeeed9554fd267fd97c357f790cfddb25e92d. این ادغام به‌تنهایی tag یا Release ایجاد نکرد.
+> **شناسهٔ نسخهٔ برنامه: alpha-7.2.0 (بدون تغییر).** در ۲۰۲۶-۱۲-۲۸، PR [#41](https://github.com/alwaysseezar-dot/WiFiYar/pull/41) با روش squash در شاخهٔ محافظت‌شدهٔ main ادغام شد. PR #49 نیز در ۲۰۲۶-۱۲-۲۹ ادغام شد. این README مرجع SHA زندهٔ main نیست؛ پیش از هر کار ref فعلی main را مستقیماً از GitHub بخوانید و `STATUS.md` را بررسی کنید. این ادغام به‌تنهایی tag یا Release ایجاد نکرد.
 >
 > **دامنهٔ ادغام Alpha 9:** دسترس‌پذیری، RBAC و امنیت؛ قوانین و پیوندهای پرداخت Cafe Pi؛ هویت مستقل اینترنت رزرو؛ اصلاح ZIP؛ یافته‌های مالک R-02/R-03/R-05/R-08/R-09/R-10/R-12؛ migrationهای 0038/0039 و پذیرش امن RouterOS CHR با API-SSL و pin گواهی SHA-256. شاخه‌های اصلی منبع حفظ شده‌اند.
 >
@@ -20,6 +20,11 @@ Backend پایتون (Flask + SQLite WAL) که از طریق **RouterOS API وا
 > **محدودیت benchmark:** دو تلاش benchmark روی candidate پیش از merge به p95های ۲٫۸۱ و ۲٫۰۱ ثانیه رسیدند و هدف کمتر از ۲ ثانیه را رد کردند؛ اما اجرای post-merge روی main با ۷۰ کلاینت و p95=۱٫۷۵ ثانیه PASS شد؛ 5xx/network error و 429 هر دو صفر بودند (run 52356395713).
 >
 > **مرز پذیرش:** CI و CHR/QEMU فقط شواهد نرم‌افزاری و کنترل‌پلین مجازی RouterOS هستند. روتر hAP ax³ و Wi-Fi واقعی، captive portal گوشی‌ها، VPS، پرداخت زنده، چاپگر، restore مستقل offsite و migration دیتابیس عملیاتی در gate جداگانهٔ Beta/راه‌اندازی باقی می‌مانند. هیچ Release، deployment یا go-live ایجاد نشده است.
+
+## شروع/ادامهٔ کار و پذیرش Cafe Pi
+
+- چک‌لیست اجباری شروع نشست و تشخیص محیط VPS: [docs/SESSION_STARTUP_CHECKLIST_2026-12-29.md](docs/SESSION_STARTUP_CHECKLIST_2026-12-29.md)
+- گزارش پذیرش زنده و آزمون‌های باقی‌ماندهٔ Cafe Pi: [docs/CAFE_PI_ACCEPTANCE_EXECUTION_LOG_2026-12-29.md](docs/CAFE_PI_ACCEPTANCE_EXECUTION_LOG_2026-12-29.md)
 
 ## امکانات اصلی (از ۵.۸) در یک نگاه
 علاوه بر هستهٔ بالا (هات‌اسپات، بسته‌ها، پرداخت، حسابداری)، این نسخه برای **کافه‌ای در فود کورت** این‌ها را دارد (جزئیات و دستور ارتقا: **`CHANGELOG_V5_8_FA.md`**):

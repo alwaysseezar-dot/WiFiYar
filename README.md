@@ -5,7 +5,7 @@ WiFiYar is a Python/Flask application for managing MikroTik hotspot access, cust
 ## Version and project status
 
 - **Application version identifier:** alpha-7.2.0 remains unchanged; the Alpha 9 merge did not create a version tag or GitHub Release.
-- **Protected canonical main:** PR [#41](https://github.com/alwaysseezar-dot/WiFiYar/pull/41) was squash-merged on 2026-12-28. Current main head: 36feeeed9554fd267fd97c357f790cfddb25e92d.
+- **Protected canonical main:** PR [#41](https://github.com/alwaysseezar-dot/WiFiYar/pull/41) was squash-merged on 2026-12-28 and PR [#49](https://github.com/alwaysseezar-dot/WiFiYar/pull/49) on 2026-12-29. Do not treat this README as a live branch pointer: fetch the current `main` ref and read `STATUS.md` before each task.
 - **Merged Alpha 9 scope:** accessibility/RBAC/security, Cafe Pi terms and payment-readiness links, reservation-specific hotspot identity, fixed-ZIP remediation, owner findings R-02/R-03/R-05/R-08/R-09/R-10/R-12, migrations 0038/0039 and secure RouterOS CHR API-SSL with SHA-256 certificate pinning. Original source branches remain preserved.
 - **Browser regression:** the wallet/account-switch browser regression now reselects its intended booking date after reload and waits for the matching calendar slot. Its wallet, account-isolation and no-double-debit assertions were unchanged.
 - **Exact pre-merge candidate CI:** on code head 6ecd284da4b7ca11c6ede59ea423ecd31f4f4a64, the PR full gate and push full gate both passed all four jobs. The complete Python/Chromium suite ran 1,174 tests with 2 skipped. See [PR run 52352409916](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352409916) and [push run 52352403730](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352403730).
@@ -22,5 +22,7 @@ Merging code into main does not itself create a version tag, GitHub Release, pro
 - Architecture and module boundaries: [docs/STRUCTURE_REFACTOR_ALPHA_2_8_FA.md](docs/STRUCTURE_REFACTOR_ALPHA_2_8_FA.md)
 - Consolidation and test evidence: [execution log](docs/CONSOLIDATION_EXECUTION_LOG_2026-12-27.md).
 - Repository working agreement: [AGENTS.md](AGENTS.md) and [AI_WORKFLOW_PROTOCOL.md](AI_WORKFLOW_PROTOCOL.md); use the [pull request template](.github/PULL_REQUEST_TEMPLATE.md).
+- Mandatory session startup/recovery: [session checklist](docs/SESSION_STARTUP_CHECKLIST_2026-12-29.md).
+- Cafe Pi live reservation and operational acceptance: [acceptance execution log](docs/CAFE_PI_ACCEPTANCE_EXECUTION_LOG_2026-12-29.md).
 - Runtime installation: use `requirements-lock.txt` for the tested, pinned dependency set. `requirements.txt` remains the compatibility-oriented dependency declaration.
 - Release packaging: run `python tools/make_release.py` only when a package is requested or a release-candidate milestone requires one. Generated archives are not committed as source files.

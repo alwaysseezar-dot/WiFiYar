@@ -17,6 +17,20 @@ Use the live GitHub repository and exact branch/commit as the authority for what
 
 If documentation conflicts, do not erase history or guess. Follow the newest owner instruction, identify the conflict, and correct the relevant current documentation as part of a scoped change when appropriate.
 
+### Mandatory fresh-session and resume gate
+
+Before the first repository or VPS action in every new or resumed WiFiYar session:
+
+- Read this file and `AI_WORKFLOW_PROTOCOL.md` from the live target branch, then read the current `STATUS.md`, the current section of `CHANGELOG.md`, the relevant execution/recovery log, and the relevant acceptance tracker.
+- Query GitHub for the live `main` SHA, the active work-branch SHA, and all open PRs with their base/head SHAs and latest checks. Do not infer any of these from memory, an old conversation, an embedded README hash, or an earlier tool result.
+- Read the first unfinished item in the relevant execution log and compare its recorded head with the live branch head. Resume there; do not recreate or skip work.
+- Before a VPS command that can read or mutate application state, identify the actual service working directory, interpreter and `EnvironmentFile` from systemd. An SSH shell does not automatically inherit a systemd `EnvironmentFile`. Explicitly load the intended environment and verify only safe identifiers such as `APP_ENV`, `DB_PATH` and `BACKUP_DIR`; never print the full environment file or secrets.
+- Do not run a database-changing CLI command from a temporary checkout or with an unverified default database path. Confirm the exact code checkout and database target first, and record them in the execution log.
+- Keep repository state, deployed VPS state, and manually edited working-copy state separate. A local VPS hotfix is not a GitHub fix, merge, or deployment record; create a reviewed PR for the permanent correction and identify any remaining source drift.
+- Use `docs/SESSION_STARTUP_CHECKLIST_2026-12-29.md` before operational work and the Cafe Pi tracker before declaring booking acceptance.
+
+This gate is a startup requirement, not a replacement for the detailed branch, test, backup, or deployment safeguards below.
+
 ## 2. Branch and pull-request discipline
 
 - **Never commit or push directly to `main`.** Work on a separate, task-specific branch.

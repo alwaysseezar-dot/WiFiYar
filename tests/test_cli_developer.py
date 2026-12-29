@@ -1,6 +1,11 @@
 """The VPS-local Developer bootstrap must work without changing the web 2FA policy."""
 import contextlib
 import io
+import os
+import sqlite3
+import subprocess
+import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -89,6 +94,76 @@ class TestCreateDeveloperCLI(unittest.TestCase):
                 "SELECT id FROM staff WHERE username='must_not_exist'"
             ).fetchone()
         )
+
+
+class TestCliModuleExecution(unittest.TestCase):
+    def test_seed_pi_cafe_runs_via_module_entrypoint_with_isolated_database(self):
+        project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database = os.path.join(temp_dir, "wifiyar.db")
+            env = os.environ.copy()
+            env.update(
+                {
+                    "APP_ENV": "test",
+                    "DB_PATH": database,
+                    "BACKUP_DIR": os.path.join(temp_dir, "backups"),
+                    "SECRET_KEY": "cli-module-test-secret-key-2026-unique",
+                    "INTERNET_PROBES": "",
+                }
+            )
+            for key in ("MASTER_KEY", "PAYMENT_GATEWAY", "ZARINPAL_MERCHANT_ID"):
+                env.pop(key, None)
+
+            command = [sys.executable, "-m", "wifiyar.cli", "seed-pi-cafe"]
+            first = subprocess.run(
+                command,
+                cwd=project_root,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            self.assertEqual(
+                first.returncode, 0, f"stdout={first.stdout}\\nstderr={first.stderr}"
+            )
+            self.assertIn("9 spaces created", first.stdout)
+
+            expected_public = {f"s{i}" for i in range(1, 8)}
+            expected_walkin = {"mid-seat", "mid-table"}
+            seeded_codes = (
+                "'s1','s2','s3','s4','s5','s6','s7','mid-seat','mid-table'"
+            )
+            with sqlite3.connect(database) as conn:
+                rows = conn.execute(
+                    "SELECT code, walkin_only FROM resources "
+                    f"WHERE code IN ({seeded_codes})"
+                ).fetchall()
+                self.assertEqual(len(rows), 9)
+                self.assertEqual(
+                    {code for code, walkin in rows if not walkin}, expected_public
+                )
+                self.assertEqual(
+                    {code for code, walkin in rows if walkin}, expected_walkin
+                )
+
+            second = subprocess.run(
+                command,
+                cwd=project_root,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            self.assertEqual(
+                second.returncode, 0, f"stdout={second.stdout}\\nstderr={second.stderr}"
+            )
+            self.assertIn("0 spaces created", second.stdout)
+            with sqlite3.connect(database) as conn:
+                total = conn.execute(
+                    "SELECT COUNT(*) FROM resources "
+                    f"WHERE code IN ({seeded_codes})"
+                ).fetchone()[0]
+                self.assertEqual(total, 9)
 
 
 if __name__ == "__main__":
