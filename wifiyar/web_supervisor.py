@@ -160,7 +160,7 @@ def run():
             if live:
                 failures = 0
                 if not ready:
-                    notify("READY=1\\nWATCHDOG=1\\nSTATUS=WifiYar web/API ready")
+                    notify("READY=1\nWATCHDOG=1\nSTATUS=WifiYar web/API ready")
                     ready = True
                     log.info("Gunicorn liveness probe passed; service is ready")
                 else:
