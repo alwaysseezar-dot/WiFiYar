@@ -16,7 +16,7 @@ except Exception:
 from tests.support.browser_helpers import BrowserHelpers
 from tests.support.web import WebEnv
 from tests.support.fake_telegram import FakeTelegram
-from wifiyar import cli, util
+from wifiyar import cli, settings, util
 
 SITE = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "site", "pi-cafe-reservation"
@@ -162,6 +162,45 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             "selection stays 10:00-11:00; it cannot stretch across the taken block"
         )
 
+    def test_middle_table_has_separate_price_paths_and_live_chair_count(self):
+        settings.set_many(self.e.conn, {"chair_booking_enabled": 1})
+        d = self.tomorrow()
+        p = self.open(d)
+        p.click('.pin[data-code="s7"]')
+        p.wait_for_selector('#sheet [data-t="16"]')
+        p.click('#sheet [data-t="16"]')  # 18:00 on the café clock
+        p.wait_for_function(
+            "document.getElementById('sheetChairPrice') && "
+            "document.getElementById('sheetChairPrice').textContent.includes('۶۰٬۰۰۰') && "
+            "document.getElementById('sheetWholePrice').textContent.includes('۲٬۲۰۰٬۰۰۰')"
+        )
+        self.assertIn("رزرو صندلی", p.inner_text("#sheet"))
+        self.assertIn("رزرو کل میز", p.inner_text("#sheet"))
+
+        p.click('#sheet [data-mode="chairs"]')
+        self.assertIn("۰ از ۱۳", p.inner_text("#sheetChairCount"))
+        p.click('#sheet [data-c="1"]')
+        p.click('#sheet [data-c="2"]')
+        self.assertIn("۲ از ۱۳", p.inner_text("#sheetChairCount"))
+        self.assertIn("ادامه با ۲ صندلی", p.inner_text('#sheet [data-next]'))
+        p.click('#sheet [data-next]')
+        p.wait_for_selector("#modal", state="visible")
+        p.wait_for_function("document.getElementById('total').textContent.includes('۱۲۰٬۰۰۰')")
+        self.assertIn("۲ نفر", p.inner_text("#payNote"))
+
+        p.click("#closeBtn")
+        p.click("#sumClear")
+        p.click('.pin[data-code="s7"]')
+        p.wait_for_selector('#sheet [data-t="16"]')
+        p.click('#sheet [data-t="16"]')
+        p.wait_for_function(
+            "document.getElementById('sheetWholePrice') && "
+            "document.getElementById('sheetWholePrice').textContent.includes('۲٬۲۰۰٬۰۰۰')"
+        )
+        p.click('#sheet [data-mode="whole"]')
+        p.wait_for_selector("#modal", state="visible")
+        p.wait_for_function("document.getElementById('total').textContent.includes('۲٬۲۰۰٬۰۰۰')")
+
     def test_pin_status_colours_and_pin_click_highlights_the_row(self):
         d = self.tomorrow()
         aid = self.e.customer(self.phone())
@@ -274,15 +313,25 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertIn("هنوز رزروی ندارید", p.inner_text("#mine"))
         self.assertEqual(self.e.conn.execute("SELECT COUNT(*) n FROM reservations").fetchone()["n"], 1)
 
-    def test_rules_are_shown_before_paying_and_a_paid_booking_becomes_a_ticket(self):
+    def test_rules_notice_is_confined_to_legal_section_and_ticket_is_created(self):
+        legal_page = self.browser.new_page()
+        legal_page.goto(self.origin + "/terms.html")
+        legal_page.wait_for_selector(".terms-card")
+        legal_text = legal_page.locator(".terms-card").inner_text()
+        self.assertIn("۷ روز کاری", legal_text)
+        self.assertIn("لغو و بازپرداخت", legal_text)
+        self.assertIn("روش بازپرداخت", legal_text)
+        legal_page.close()
+
         d = self.tomorrow()
         p = self.open(d)
         self.pick(p, "s6", "18:00", "19:30")
         p.click("#sumGo")
         p.wait_for_selector("#modal", state="visible")
         note = p.inner_text("#payNote")
-        self.assertIn("لغو رایگان", note)
-        self.assertIn("حضوری", note, "refund is in person: said BEFORE the customer pays")
+        self.assertNotIn("لغو رایگان", note)
+        self.assertNotIn("حضوری", note, "refund instructions are confined to the legal notice")
+        self.assertNotIn("برگردانده می‌شود", note)
         p.wait_for_function("document.getElementById('total').textContent.includes('٬')")
         p.fill("#customer", "سارا")
         p.fill("#phone", "09121234567")
@@ -294,7 +343,9 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         t = p.inner_text("#trackResult .ticketcard")
         self.assertIn(code, t)
         self.assertNotIn("اینترنت همراه رزرو", t, "seating and rooms sell no internet by default")
-        self.assertIn("لغو رایگان", t)
+        self.assertNotIn("لغو رایگان", t)
+        self.assertNotIn("حضوری", t, "tickets must not repeat legal cancellation/refund terms")
+        self.assertNotIn("برمی‌گردد", t)
         self.assertIn("پرداخت‌شده", t)
         with p.expect_download() as dl:
             p.click("#trackResult [data-ics]")

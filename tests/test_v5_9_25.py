@@ -257,11 +257,10 @@ class TestInstallerUnderStrictMode(unittest.TestCase):
     def run_write_nginx(self, env=""):
         script = textwrap.dedent(f'''
             set -Eeuo pipefail
-            dfn=$(sed -n '/^valid_ipv4()/,/^}}/p;/^detect_tun_ip()/,/^}}/p' deploy/install-server.sh); eval "$dfn"; WG_CONF=/nonexistent
-            src=$(sed -n '/^SERVER_TUN_IP=/p;/^ADMIN_ALLOW=/p' deploy/install-server.sh); eval "$src"
-            die() {{ echo "$*" >&2; exit 1; }}
+            WG_CONF=/nonexistent
+            ADMIN_ACCESS_MODE=restricted
+            source deploy/install-server.sh
             {env}
-            fn=$(sed -n '/^write_nginx()/,/^enable_nginx()/p' deploy/install-server.sh | sed '$d'); eval "$fn"
             T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
             NGINX_AVAIL=$T/a; NGINX_ENABLED=$T/e; ACME_ROOT=$T/acme
             CERT_OK=1

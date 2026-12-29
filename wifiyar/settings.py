@@ -243,10 +243,27 @@ def public_config(conn, cfg):
     ]
     from .services import pricing
     names = {r["id"]: r["name"] for r in conn.execute("SELECT id,name FROM resources")}
+    # Public booking prices include active rules for reservable resources.
+    # The cashier-only mid-seat resource is the one intentional exception:
+    # reservations for individual s7 chairs use its per-person tariff.
+    # Keep mid-table (walk-in occupancy only) out of the public tariff feed;
+    # the cashier prices that occupancy resource from canonical s7 instead.
     rules = [
         {
             "id": q["id"], "resource_id": q["resource_id"], "text": pricing.describe(q, names)
-        } for q in conn.execute("SELECT * FROM price_rules WHERE active=1 ORDER BY resource_id IS NOT NULL, id")
+        } for q in conn.execute(
+            """
+            SELECT pr.*
+            FROM price_rules pr
+            LEFT JOIN resources r ON r.id=pr.resource_id
+            WHERE pr.active=1
+              AND (
+                  pr.resource_id IS NULL
+                  OR (r.active=1 AND (r.walkin_only=0 OR r.code='mid-seat'))
+              )
+            ORDER BY pr.resource_id IS NOT NULL, pr.id
+            """
+        )
     ]
     return {
         "price_rules": rules,

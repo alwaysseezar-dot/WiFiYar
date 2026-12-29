@@ -2,6 +2,30 @@
 
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۹
 
+## Consolidated Cafe Pi and CI corrections — review branch (2026-12-29)
+
+- Consolidated source candidate is based on protected `main` SHA `b4fe2fdf0f16d3cbaacd134b67cf78391af50626`; work branch: `integration/cafe-pi-ci-consolidation-2026-12-29`.
+- Included the verified Cafe Pi seeder module-entry fix and its isolated SQLite subprocess regression (PR #51); public tariff-feed filtering that hides the cashier-only `mid-table` rule while retaining `mid-seat` chair pricing (PR #53); and Table 7's separate chair/whole-table booking choices, live chair count, server quote display, and whole-table price cap regression (PR #54).
+- Combined the public tariff and booking UI changes in the site guide and API regression module. Booking/ticket screens keep cancellation/refund wording out; no legal policy or legal-page copy was changed.
+- Incorporated only safe Alpha 8 workflow path-filter narrowing from PR #47. Current `main` Alpha 7/Alpha 8 branch filters remain intact; Alpha 9 remains manual-dispatch only. No PR trigger was added to the Alpha 8 workflows.
+- Individual PR checks were green on their recorded heads. The combined candidate's required checks are pending until the consolidated PR runs. Do not treat individual checks as validation of the combined tree.
+- No deployment, VPS configuration change, migration, production database operation, payment, release, or go-live was performed. Owner-approved tariffs, refund policy, and legal contact details remain outstanding.
+
+
+## نشست، خطای CLI و پذیرش زنده Cafe Pi — ۲۰۲۶-۱۲-۲۹
+
+- این checkpoint بر اساس ref زندهٔ GitHub در زمان بررسی است: `main` روی `b4fe2fdf0f16d3cbaacd134b67cf78391af50626` و PR #51 ابتدا روی `bb2398950b35dcd320b62f026c352e22434945d9` بود. این SHAها را پس از هر merge دوباره از GitHub بخوانید؛ به README یا حافظه تکیه نکنید.
+- **یافتهٔ قطعی در main:** در `wifiyar/cli.py` بلوک `if __name__ == "__main__": main()` پیش از تعریف `seed_pi_cafe()` قرار داشت؛ بنابراین اجرای واقعی `python -m wifiyar.cli seed-pi-cafe` به `NameError` می‌رسید. PR #51 این بلوک را به انتهای فایل منتقل کرد و تست subprocess روی دیتابیس موقت اضافه کرد.
+- **CI PASS — exact code head `09716b0c112cf4711b310177223a0fe395b01d19`:** [run 52487925370](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52487925370) passed all four required PR checks. The selector ran `tests.test_cli_developer` and `tests.test_documented_commands`: 4 tests passed in 1.347s, including the actual `python -m` seed command and idempotent rerun. Style/compile/JavaScript, Bandit and locked dependency audit passed. Full-suite fallback and Chromium were skipped by design. This confirms the branch candidate only; it is not yet merged into `main` or deployed.
+- **تفکیک محیط:** تلاش اول از checkout موقت و بدون `APP_ENV/DB_PATH` سرویس اجرا شد و فقط به دیتابیس توسعهٔ همان checkout رسید؛ قبل از اجرای تابع seed شکست خورد و دیتابیس production را تغییر نداد. اجرای بعدی با محیط `/etc/wifiyar/wifiyar.env` از `/opt/wifiyar` انجام شد.
+- **وضعیت VPS گزارش‌شده:** سرویس در `/opt/wifiyar`، Python در `/opt/wifiyar/venv/bin/python` و دیتابیس در `/var/lib/wifiyar/wifiyar.db` است؛ محیط `APP_ENV=production` است. مالک بلوک main را روی فایل VPS جابه‌جا و `py_compile` را اجرا کرده است؛ SHA و dirty state فعلی checkout سرور پس از آن اصلاح هنوز جداگانه راستی‌آزمایی نشده است. این اصلاح محلی معادل merge یا deployment از GitHub نیست.
+- **نتیجهٔ seed زنده:** ۹ resource گزارش شد: ۷ فضای عمومی آنلاین `s1` تا `s7`، به‌علاوهٔ دو فضای فقط حضوری `mid-seat` و `mid-table`. قیمت‌های seed نمونه‌اند و هنوز قیمت نهایی مالک نیستند.
+- **Cafe Pi — PASS:** API عمومی ۷ فضای آنلاین، ۹ قانون قیمت و `chair_booking_enabled=1` نشان داد؛ صفحهٔ سایت ۷ پین/کارت و جدول بازه‌های نیم‌ساعته را نمایش داد؛ انتخاب صندلی میز ۷ هر ۱۳ صندلی را نشان داد؛ quote یک صندلی و کل میز هر دو معتبر و در دسترس بودند.
+- **Cafe Pi — NOT RUN:** ثبت واقعی رزرو، اعلان کارکنان، تأیید/رد، پیگیری، لغو، انقضا و آزادشدن ظرفیت هنوز آزمایش نشده‌اند. تا تکمیل این گردش، رزرو آنلاین را آمادهٔ استفادهٔ واقعی اعلام نکنید.
+- **Payments — BLOCKED:** `payments_enabled=false`. ابتدا sandbox لازم است؛ هیچ پرداخت زنده‌ای بدون تأیید جداگانهٔ مالک انجام نشود.
+- چک‌لیست شروع/ادامهٔ نشست: `docs/SESSION_STARTUP_CHECKLIST_2026-12-29.md`. جزئیات اثبات و آزمون‌های باقی‌مانده: `docs/CAFE_PI_ACCEPTANCE_EXECUTION_LOG_2026-12-29.md`. وضعیت CI و SHA آزموده‌شده فقط پس از بررسی اجرای مربوط به head نهایی PR ثبت شود.
+
+
 ## سیاست CI و برنامهٔ مرحله‌ای Beta — ۲۰۲۶-۱۲-۲۹
 
 - شاخهٔ اصلاح CI: `fix/ci-targeted-pr-gates-2026-12-29`؛ پایهٔ `main` روی SHA `f852d7e535f66a6b20b47b50b4f04050fd4d3719`.
@@ -20,7 +44,7 @@
 - **Production backups reported by owner:** database `/var/lib/wifiyar/backups/wifiyar-20261229T050508Z-manual.db`; source `/var/backups/wifiyar/source-before-developer-20261229T050508Z.tar.gz`.
 - The `developer` role has the same application permissions as `owner`; it does not grant VPS/OS root, SSH, GitHub or VPS-provider access. Default `REQUIRE_2FA_ROLES=owner,manager` remains unchanged; Developer is not forced to enroll TOTP unless explicitly added to that list.
 - **Bootstrap issue found after deployment:** the Owner/Manager 2FA gate redirects an Owner without TOTP away from `/admin/staff`. Manager does not have `staff.manage`, so creating a first Developer through the web UI is not a viable bootstrap path without first setting up privileged-account TOTP.
-- **Correction prepared, not yet merged/deployed:** branch `fix/developer-cli-bootstrap-2026-12-29`, based on deployed main SHA `f852d7e535f66a6b20b47b50b4f04050fd4d3719`. Adds the VPS-local `python -m wifiyar.cli create-developer` command, which requires an existing active Owner, prompts securely for a temporary password, creates a global Developer with forced first-login password change, and audits the creation. It does not weaken the web 2FA gate or alter production configuration.
+- **Correction merged, not deployed — PR #49:** merged into protected `main` on 2026-12-29 at `b4fe2fdf0f16d3cbaacd134b67cf78391af50626` (reviewed PR head `db8375aac9c3c6a1eadec0e4a43760ba5c317520`, base `70863ce6fd63d33d90464a05be22d89c0efe6784`). Adds the VPS-local `python -m wifiyar.cli create-developer` command and the reversible `ADMIN_ACCESS_MODE=public-test` installer mode. The four required CI jobs passed on the PR head; 51 focused tests ran, while Chromium and full-suite fallback were skipped. This merge did not deploy code or change VPS configuration. The last owner-confirmed VPS code SHA remains `f852d7e535f66a6b20b47b50b4f04050fd4d3719`; no post-merge deployment has been verified.
 - **Temporary admin access:** `ADMIN_ACCESS_MODE=public-test` is an explicit test-only Nginx mode for `/admin` and `/api/v1/auth/`; it leaves HTTPS and application login/2FA intact. The default remains `restricted`; VPS configuration has not been changed.
 - **Account provisioning:** pending. The Developer account itself has not yet been confirmed created.
 - **PASS — latest PR head `4f041bd2fb30dd8bde1ff4c5947baa4e8ef4fb6c`:** all four required jobs passed in [run 52467286217](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52467286217). Focused selector ran 51 tests across nine selected modules in 24.554 seconds, including all four admin-mode installer regressions. Chromium installation and the full-suite fallback were skipped. The initial focused attempt exposed one duplicate validation block; that was centralized and the corrected head passed.

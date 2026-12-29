@@ -15,6 +15,20 @@ The governing rule is: **verify the exact repository state first, perform only t
 - Keep a record of the exact commit SHA tested and delivered. A branch name alone is not sufficient because its head can move.
 - Keep separate projects, repositories, branches, test results, and protocols isolated. In particular, never mix WiFiYar work with the owner's separate game project.
 
+### Mandatory fresh-session and resume preflight
+
+Complete this preflight before source edits, test runs that depend on branch state, or VPS commands:
+
+1. Fetch the live GitHub repository metadata, exact `main` ref, active branch ref, all open PRs, and relevant workflow/check states. Record the base/head SHA for the selected PR. Never rely on a README's embedded SHA or a conversation summary as current evidence.
+2. Read live `AGENTS.md`, this protocol, `STATUS.md`, the current `CHANGELOG.md` section, the relevant execution log, and the acceptance document for the requested subsystem.
+3. Compare the execution log's last confirmed branch SHA with the live branch ref. If they differ, inspect intervening commits and PR state before doing anything else. Resume from the first unfinished item.
+4. For a VPS task, establish the process actually serving traffic before selecting a shell command: inspect the systemd unit's `WorkingDirectory`, `ExecStart`, and `EnvironmentFile`. An interactive SSH shell does not automatically inherit a systemd `EnvironmentFile`. Load the exact service environment explicitly when needed, but print only non-secret target identifiers (for example `APP_ENV`, `DB_PATH`, and `BACKUP_DIR`). Never print the whole file.
+5. Confirm `pwd`, repository root, checkout SHA, dirty state, Python interpreter, `APP_ENV`, and `DB_PATH` before any command that can create or mutate application data. Stop if the target does not match the intended environment. Never assume a temporary checkout uses production settings.
+6. Keep the GitHub source SHA, deployed source SHA, and any local/manual VPS patch distinct in the record. A manual server edit must be treated as source drift and upstreamed through a reviewed branch/PR; do not silently call it merged or deployed.
+7. For module CLI defects, test the actual supported invocation (for example `python -m package.module command`) in a subprocess against a fresh temporary database. Importing the module and calling `main()` alone does not test top-level module execution order. Keep all command handlers and constants defined before the `if __name__ == "__main__"` dispatch block.
+
+Do not continue when any identity check is unresolved. Record the blocker rather than guessing.
+
 ## 2. Inspect before editing
 
 - Read the relevant source files, tests, configuration, workflows, documentation, and recent history before changing anything.

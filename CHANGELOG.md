@@ -1,6 +1,17 @@
 # Changelog
 
 ## [Unreleased]
+
+### Consolidated Cafe Pi booking, tariff and CLI fixes — 2026-12-29
+
+- Fix the real `python -m wifiyar.cli seed-pi-cafe` entry-point ordering and add a subprocess regression on a fresh temporary SQLite database, including idempotent rerun coverage.
+- Filter the public tariff feed to public-bookable resources plus the required `mid-seat` exception; keep walk-in-only `mid-table` pricing out of customer tariff text while retaining cashier occupancy and canonical `s7` pricing.
+- Add distinct Table 7 chair and whole-table booking paths, server-derived prices for the selected time range, live selected-chair count, and a regression proving chair totals cannot exceed the whole-table quote or saved booking amount.
+- Keep cancellation/refund wording in the legal section only; no cancellation cutoff, fee, refund rule, legal-page text, or owner contact detail is changed.
+- Add regression corrections for two legacy installer test harnesses; no installer behavior is changed.
+- Individual source PR gates passed on their own exact heads: PR #51 run [52488185601](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52488185601), PR #53 run [52501039503](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52501039503), and PR #54 run [52520075794](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52520075794). PR #54's focused job passed 93 tests across five selected modules. These are component-level results; combined-tree validation is pending.
+- Safely narrow Alpha 8 operational and simulated-hardware push path filters without changing the existing branch filters or adding PR triggers. Alpha 7 workflow filters and Alpha 9 manual-dispatch-only behavior are preserved.
+
 ### Sustainable CI and Beta milestone plan — 2026-12-29
 
 - Replace the every-PR full Python/Chromium suite with changed-path regression selection and a conservative full-suite fallback for global/dependency/migration/shared-fixture/unclassified source changes.
@@ -22,6 +33,7 @@
 - Add an explicit installer `ADMIN_ACCESS_MODE=public-test` for temporary testing: it removes only Nginx source-IP restrictions on `/admin` and staff login, while HTTPS and application authentication remain active. `restricted` remains the default and restores the tunnel/allowlist gate.
 - Add two focused CLI bootstrap regressions for successful creation/no Developer TOTP and refusal without an active Owner.
 - **Validation PASS** on exact head `4f041bd2fb30dd8bde1ff4c5947baa4e8ef4fb6c`: [run 52467286217](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52467286217) passed all four required jobs. The focused selector ran 51 tests across nine selected modules in 24.554s; the four new admin-mode tests passed. Chromium and the full-suite fallback were skipped. No production deployment or Developer account creation was performed.
+- **Merge checkpoint — 2026-12-29:** PR #49 merged into protected `main` at `b4fe2fdf0f16d3cbaacd134b67cf78391af50626` from PR head `db8375aac9c3c6a1eadec0e4a43760ba5c317520`. The four required checks passed on that PR head; no workflow ran for the merge commit's `push` event. This is a source merge only: no VPS deployment, Nginx access-mode change, database migration, or Developer account creation was performed.
 
 
 ### Full-access Developer role — 2026-12-29

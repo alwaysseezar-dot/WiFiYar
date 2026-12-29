@@ -5,7 +5,11 @@ on:
     branches:
       - alpha_8_operational_reliability_release-2026-12-26
     paths:
-      - "wifiyar/web/**"
+      - "wifiyar/web/helpers.py"
+      - "wifiyar/web/portal.py"
+      - "wifiyar/web/order.py"
+      - "wifiyar/web/admin_home.py"
+      - "wifiyar/web/system.py"
       - "wifiyar/config.py"
       - "wifiyar/health.py"
       - "wifiyar/backup.py"
@@ -21,6 +25,8 @@ on:
       - "tests/test_reservations.py"
       - "tests/test_backup_restore.py"
       - "tests/test_dashboard_worker_alert.py"
+      - "tests/test_web_watchdog.py"
+      - "tests/test_web_liveness.py"
       - "tests/test_portal_browser.py"
       - "tests/test_site_browser.py"
       - "tests/test_security_rbac.py"
@@ -38,7 +44,6 @@ on:
       - "docs/HARDWARE_ACCEPTANCE_FA.md"
       - "docs/ACCEPTANCE_MATRIX_FA.md"
       - "docs/ACCEPTANCE_CHECKLIST_FA.md"
-      - ".github/workflows/alpha8-operational-checks.yml"
   workflow_dispatch:
 permissions:
   contents: read
