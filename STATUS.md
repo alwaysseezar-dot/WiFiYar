@@ -2,16 +2,16 @@
 
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۹
 
-## نقش Developer با دسترسی کامل — ۲۰۲۶-۱۲-۲۹
+## Developer deployment and first-account bootstrap — 2026-12-29
 
-- شاخهٔ کاری: `feat/developer-full-control-role-2026-12-29`؛ پایهٔ `main` روی SHA `ccbe31e31bf84dc5a50fcf176f753d0148271ca9`. شاخه با merge commit `21814e7c133ec37159e9459e06f473eb4629988e` بدون force-push با main همگام شده است.
-- نقش مستقل `developer` دقیقاً تمام مجوزهای برنامه‌ای `owner` را دارد؛ از جمله مدیریت کارکنان/نقش‌ها، تنظیمات، مالی، backup، API key، webhook، روترها، اصلاح فروش و override سقف بدهی. این نقش مالکیت حساب یا دسترسی SSH/root، سیستم‌عامل، GitHub یا ارائه‌دهندهٔ VPS نمی‌دهد.
-- تصمیم امنیتی مالک حفظ شده است: مقدار پیش‌فرض نصب `REQUIRE_2FA_ROLES=owner,manager` می‌ماند و برای Developer، TOTP اجباری نیست.
-- migration `0040_developer_staff_role.sql` قید CHECK نقش staff را گسترش می‌دهد و داده‌ها و TOTP کارکنان موجود را نگه می‌دارد؛ runner فقط violationهای foreign-key جدید ناشی از همین migration را رد می‌کند.
-- **PASS — full PR gate روی head دقیق `8d861760501e1905e40ac079c171513a1e5804b9`:** چهار job موفق؛ Python/Chromium تعداد **۱۱۷۷ تست، ۲ skip و صفر failure**؛ بررسی format/style، compile، JavaScript، dependency audit و Bandit نیز موفق. [run 52444908150](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908150).
-- **PASS — پنج workflow مکمل روی همان SHA:** [Alpha 7.2 branch guard 52444908105](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908105)، [Alpha 7.x recovery 52444908120](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908120)، [Alpha 8 operational 52444908103](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908103)، [Alpha 9 identity isolation 52444908171](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908171)، و [simulated hardware 52444908209](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908209).
-- **Benchmark فعلی — PASS:** ۷۰ کلاینت مجازی؛ p95 تجمیعی **۱٫۹۸ ثانیه** در برابر هدف کمتر از ۲ ثانیه؛ صفر 5xx/network error و صفر 429. این شبیه‌سازی است، نه پذیرش سخت‌افزار یا شبکهٔ زنده.
-- **وضعیت تحویل:** PR #46 هنوز merge نشده است. migration 0040 روی VPS اجرا نشده و حساب Developer تولیدی ساخته نشده؛ نقش تا merge و deploy روی پنل زنده در دسترس نیست.
+- **Production deployment — owner-confirmed successful:** commit `f852d7e535f66a6b20b47b50b4f04050fd4d3719`; database schema **40**.
+- **Production backups reported by owner:** database `/var/lib/wifiyar/backups/wifiyar-20261229T050508Z-manual.db`; source `/var/backups/wifiyar/source-before-developer-20261229T050508Z.tar.gz`.
+- The `developer` role has the same application permissions as `owner`; it does not grant VPS/OS root, SSH, GitHub or VPS-provider access. Default `REQUIRE_2FA_ROLES=owner,manager` remains unchanged; Developer is not forced to enroll TOTP unless explicitly added to that list.
+- **Bootstrap issue found after deployment:** the Owner/Manager 2FA gate redirects an Owner without TOTP away from `/admin/staff`. Manager does not have `staff.manage`, so creating a first Developer through the web UI is not a viable bootstrap path without first setting up privileged-account TOTP.
+- **Correction prepared, not yet merged/deployed:** branch `fix/developer-cli-bootstrap-2026-12-29`, based on deployed main SHA `f852d7e535f66a6b20b47b50b4f04050fd4d3719`. Adds the VPS-local `python -m wifiyar.cli create-developer` command, which requires an existing active Owner, prompts securely for a temporary password, creates a global Developer with forced first-login password change, and audits the creation. It does not weaken the web 2FA gate or alter production configuration.
+- **Account provisioning:** pending. The Developer account itself has not yet been confirmed created.
+- **Validation:** two focused regressions are added in `tests/test_cli_developer.py`. They and directly relevant formatting/static checks are **not run yet**. No full test suite or broad Alpha workflow run is planned for this small fix.
+
 
 > مرجع وضعیت جاری: این بخش بالاترین اولویت را دارد. بخش‌های بعدی snapshotهای تاریخی‌اند و وضعیت‌های قدیمی stack یا CI را به‌عنوان وضعیت امروز تفسیر نکنید.
 
