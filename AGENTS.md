@@ -136,3 +136,17 @@ Whenever a change affects application behavior, code, configuration, environment
 7. Before finishing, review the diff to confirm the documentation matches the final code and no relevant document was left stale.
 
 Documentation updates must not silently change application version numbers, create release claims, or imply production readiness. A merge to `main` is not a release or deployment.
+
+
+## 10. Owner-confirmed testing phase and disposable VPS state
+
+**Owner decision — 2026-12-30:** WiFiYar is still in the testing/Beta-preparation period, not an approved public go-live. The current VPS application deployment is a test target. The owner explicitly says there is no need to preserve the current test deployment merely for continuity.
+
+- Treat the current /opt/wifiyar checkout, its local tracked modifications, untracked cache/history files, omitted test files, virtual environment and test-only deployment artifacts as disposable. They are not the source of truth; GitHub's verified target commit is.
+- Do not spend a long diagnostic cycle inspecting every local diff or trying to preserve the current checkout. When the agreed task is to refresh the test deployment, prefer a bounded replacement/recreation from the exact approved GitHub commit over an in-place pull over a dirty tree.
+- Test databases and test records may be reset/recreated as part of the test workflow; do not treat their contents as valuable production state by default. Verify that no real customer/financial activity or external live transaction has been introduced before a destructive data reset. APP_ENV=production is a runtime/security configuration, not evidence that the business has gone live.
+- Do not copy the existing VPS checkout back into GitHub or treat server-local modifications as canonical. Keep GitHub source, VPS test deployment, and test evidence distinct.
+- Prefer one consolidated read-only inventory and one bounded operational change over serial diagnostic command requests. Avoid asking the owner to rerun checks whose results are already available.
+- This testing-phase direction does not itself approve public go-live, real payment activation, production RouterOS changes, or public exposure of administrative endpoints. Keep those acceptance boundaries explicit.
+
+This owner decision overrides any default assumption that the current test deployment's source checkout or local test state must be preserved. It does not override the repository's branch/PR rules for source changes.
