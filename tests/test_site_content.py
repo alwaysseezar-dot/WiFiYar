@@ -38,6 +38,13 @@ class TestCafePiPublicContent(unittest.TestCase):
             with self.subTest(heading=heading):
                 self.assertIn(heading, terms)
                 self.assertIn(heading, original)
+        self.assertIn("رزرو تا ۷ روز بدون جریمه قابل لغو است", terms)
+        self.assertIn("رزرو تا ۷ روز بدون جریمه قابل لغو است", original)
+        self.assertIn("شماره تلفن کافه پای", terms)
+        self.assertIn("شماره تلفن کافه پای", original)
+        self.assertNotIn("از تاریخ ثبت رزرو", terms)
+        self.assertNotIn("رزرو تا ۷ روز بدون جریمه قابل لغو است", read_site_file("index.html"))
+        self.assertNotIn("رزرو تا ۷ روز بدون جریمه قابل لغو است", read_site_file("app.js"))
         for phrase in (
             "۷ روز کاری حق انصراف",
             "اعتبار هدیه قابل برداشت نیست",
