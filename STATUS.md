@@ -1,6 +1,17 @@
 # وضعیت WiFiYar — Alpha 7.2.0
 
-آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۸
+آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۹
+
+## Developer deployment and first-account bootstrap — 2026-12-29
+
+- **Production deployment — owner-confirmed successful:** commit `f852d7e535f66a6b20b47b50b4f04050fd4d3719`; database schema **40**.
+- **Production backups reported by owner:** database `/var/lib/wifiyar/backups/wifiyar-20261229T050508Z-manual.db`; source `/var/backups/wifiyar/source-before-developer-20261229T050508Z.tar.gz`.
+- The `developer` role has the same application permissions as `owner`; it does not grant VPS/OS root, SSH, GitHub or VPS-provider access. Default `REQUIRE_2FA_ROLES=owner,manager` remains unchanged; Developer is not forced to enroll TOTP unless explicitly added to that list.
+- **Bootstrap issue found after deployment:** the Owner/Manager 2FA gate redirects an Owner without TOTP away from `/admin/staff`. Manager does not have `staff.manage`, so creating a first Developer through the web UI is not a viable bootstrap path without first setting up privileged-account TOTP.
+- **Correction prepared, not yet merged/deployed:** branch `fix/developer-cli-bootstrap-2026-12-29`, based on deployed main SHA `f852d7e535f66a6b20b47b50b4f04050fd4d3719`. Adds the VPS-local `python -m wifiyar.cli create-developer` command, which requires an existing active Owner, prompts securely for a temporary password, creates a global Developer with forced first-login password change, and audits the creation. It does not weaken the web 2FA gate or alter production configuration.
+- **Account provisioning:** pending. The Developer account itself has not yet been confirmed created.
+- **Validation:** two focused regressions are added in `tests/test_cli_developer.py`. They and directly relevant formatting/static checks are **not run yet**. No full test suite or broad Alpha workflow run is planned for this small fix.
+
 
 > مرجع وضعیت جاری: این بخش بالاترین اولویت را دارد. بخش‌های بعدی snapshotهای تاریخی‌اند و وضعیت‌های قدیمی stack یا CI را به‌عنوان وضعیت امروز تفسیر نکنید.
 
