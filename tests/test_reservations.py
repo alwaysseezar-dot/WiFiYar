@@ -257,7 +257,7 @@ class TestPoliciesAndMoney(Base):
     def test_late_cancel_fee_vs_free_cancel(self):
         self.site.jpost(
             "/api/v1/settings",
-            {"cancel_late_fee_percent": 50, "cancel_free_minutes": 120},
+            {"cancel_late_fee_percent": 50},
             method="put",
             headers=self.H
         )
@@ -266,6 +266,9 @@ class TestPoliciesAndMoney(Base):
         ).get_json()["data"]["access_token"]
         C = {"Authorization": f"Bearer {tok}"}
         cu = self.e.client()
+
+        # A reservation created within the internal free window stays fee-free,
+        # even when the customer cancels shortly before the visit starts.
         a = cu.jpost(
             "/api/v1/customer/reservations",
             {"resource_id": self.r1, "start": self.at(10), "hours": 1},
@@ -274,35 +277,65 @@ class TestPoliciesAndMoney(Base):
         self.assertEqual(a.status_code, 201)
         pa = a.get_json()["data"]["public_id"]
         self.confirm(self.rows()[0]["id"])
+        self.e.conn.execute(
+            "UPDATE reservations SET created_at=? WHERE public_id=?",
+            (util.iso(util.now() - timedelta(days=6)), pa)
+        )
+        self.e.clock.t = util.parse(self.rows()[0]["starts_at"]) - timedelta(minutes=30)
         self.assertEqual(
             cu.jpost(f"/api/v1/customer/reservations/{pa}/cancel", {}, headers=C).status_code, 200
         )
-        self.assertEqual(tab.balance(self.e.conn, self.aid), 0, "cancelled a day ahead: free")
+        self.assertEqual(tab.balance(self.e.conn, self.aid), 0, "recently created booking: no fee")
+
+        # A reservation created outside the free window can incur the configured
+        # fee even though its scheduled visit is still several days away.
         b = cu.jpost(
             "/api/v1/customer/reservations",
-            {"resource_id": self.r1, "start": self.at(10), "hours": 1},
+            {"resource_id": self.r1, "start": self.at(10, days=8), "hours": 1},
             headers=C
-        ).get_json()["data"]
-        self.confirm(self.rows()[1]["id"])
-        start = util.parse(self.rows()[1]["starts_at"])
-        self.e.clock.t = start - timedelta(minutes=30)
-        self.assertEqual(
-            cu.jpost(f"/api/v1/customer/reservations/{b['public_id']}/cancel", {}, headers=C).status_code, 200
         )
-        self.assertEqual(tab.balance(self.e.conn, self.aid), 20000, "late cancel: 50% fee on the tab")
-        other = self.signup("09121234777")
+        self.assertEqual(b.status_code, 201)
+        pb = b.get_json()["data"]["public_id"]
+        self.confirm(self.rows()[1]["id"])
+        self.e.conn.execute(
+            "UPDATE reservations SET created_at=? WHERE public_id=?",
+            (util.iso(util.now() - timedelta(days=8)), pb)
+        )
+        self.assertEqual(
+            cu.jpost(f"/api/v1/customer/reservations/{pb}/cancel", {}, headers=C).status_code, 200
+        )
+        self.assertEqual(tab.balance(self.e.conn, self.aid), 20000, "old booking: 50% fee")
+
+        self.signup("09121234777")
         tok2 = self.e.client().jpost(
             "/api/v1/customer/login", {"phone": "09121234777", "password": "customer-pass-1"}
         ).get_json()["data"]["access_token"]
         self.assertEqual(
             self.e.client().jpost(
-                f"/api/v1/customer/reservations/{b['public_id']}/cancel",
+                f"/api/v1/customer/reservations/{pb}/cancel",
                 {},
                 headers={"Authorization": f"Bearer {tok2}"}
             ).status_code,
             422,
             "cannot touch someone else's reservation"
         )
+
+    def test_system_cancel_of_confirmed_reservation_does_not_apply_customer_fee(self):
+        self.site.jpost(
+            "/api/v1/settings",
+            {"cancel_late_fee_percent": 50},
+            method="put",
+            headers=self.H
+        )
+        self.book(self.r1, self.at(10))
+        row = self.rows()[0]
+        self.confirm(row["id"])
+        current, changed = resv.decide(
+            self.e.conn, self.e.cfg, row["id"], "cancel", via="system"
+        )
+        self.assertTrue(changed)
+        self.assertEqual(current["status"], "cancelled")
+        self.assertEqual(current["fee_amount"], 0)
 
     def test_sweep_expires_holds_marks_no_show_and_completes(self):
         self.site.jpost(

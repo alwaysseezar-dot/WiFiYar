@@ -38,6 +38,13 @@ class TestCafePiPublicContent(unittest.TestCase):
             with self.subTest(heading=heading):
                 self.assertIn(heading, terms)
                 self.assertIn(heading, original)
+        self.assertIn("رزرو تا ۷ روز بدون جریمه قابل لغو است", terms)
+        self.assertIn("رزرو تا ۷ روز بدون جریمه قابل لغو است", original)
+        self.assertIn("شماره تلفن کافه پای", terms)
+        self.assertIn("شماره تلفن کافه پای", original)
+        self.assertNotIn("از تاریخ ثبت رزرو", terms)
+        self.assertNotIn("رزرو تا ۷ روز بدون جریمه قابل لغو است", read_site_file("index.html"))
+        self.assertNotIn("رزرو تا ۷ روز بدون جریمه قابل لغو است", read_site_file("app.js"))
         for phrase in (
             "۷ روز کاری حق انصراف",
             "اعتبار هدیه قابل برداشت نیست",
@@ -77,6 +84,10 @@ class TestCafePiPublicContent(unittest.TestCase):
                 )
                 with open(portal_template, encoding="utf-8") as handle:
                     self.assertIn("terms.html", handle.read())
+
+    def test_local_preview_keeps_private_cancellation_fee_out_of_public_config(self):
+        preview = read_site_file("preview-data.js")
+        self.assertNotIn("cancel_late_fee_percent", preview)
 
     def test_home_pages_include_visit_details_and_closing_time(self):
         for path in (("index.html",), ("local-preview", "index.html")):
