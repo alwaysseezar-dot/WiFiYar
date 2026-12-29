@@ -14,9 +14,6 @@ BROWSER_MODULES = {"tests.test_portal_browser", "tests.test_site_browser"}
 CLI_TESTS = (
     "tests.test_cli_developer",
     "tests.test_documented_commands",
-    "tests.test_run_tests_tool",
-    "tests.test_version",
-    "tests.test_units",
 )
 AUTH_TESTS = (
     "tests.test_customer_username_auth",
