@@ -35,6 +35,15 @@ The quote checks used a future 10:00 Asia/Tehran slot on 2026-12-30. These are q
 - No real reservation, approval/rejection, expiry, cancellation, or availability-release lifecycle has been verified.
 - A successful quote with `needs_approval=true` does not prove that the manager notification or approval action works.
 
+## GitHub source correction and CI checkpoint
+
+- Repository: `alwaysseezar-dot/WiFiYar`.
+- Pull request: [#51](https://github.com/alwaysseezar-dot/WiFiYar/pull/51). Base branch main; base SHA `b4fe2fdf0f16d3cbaacd134b67cf78391af50626`.
+- Exact source candidate tested: `09716b0c112cf4711b310177223a0fe395b01d19`.
+- The module dispatch guard now follows the `seed_pi_cafe()` definition. The new subprocess regression exercises the supported invocation with an isolated temporary database, checks seven public resources plus two walk-in-only resources, then runs the command again to verify no duplicates.
+- **PASS:** Actions run [52487925370](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52487925370) completed successfully on that exact SHA. The changed-path selector chose `tests.test_cli_developer` and `tests.test_documented_commands`; 4 tests passed in 1.347 seconds. Static/style/compile/website JavaScript, Bandit and locked dependency audit all passed. Full-suite fallback and Chromium were intentionally skipped.
+- This correction is currently on the PR branch, not yet in `main`. The current main SHA at this checkpoint remains `b4fe2fdf0f16d3cbaacd134b67cf78391af50626`. The earlier VPS-local hotfix is not evidence that the new GitHub source was deployed. No deployment, live migration, real booking, router action, or payment was performed by this source correction.
+
 ## Remaining acceptance work — execute in this order
 
 ### A. Real reservation lifecycle

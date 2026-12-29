@@ -8,7 +8,7 @@
 - Add a subprocess regression that runs `python -m wifiyar.cli seed-pi-cafe` against a fresh temporary SQLite database, verifies the seven public plus two walk-in resources, and confirms a second run creates no duplicates.
 - Add a mandatory fresh-session/VPS-environment preflight and durable Cafe Pi live-acceptance tracker. The tracker keeps quote/UI checks separate from the still-unverified reservation submit/approval/cancel lifecycle.
 - Current acceptance boundary: chair selection and read-only quotes are verified; reservation lifecycle is not run; online payments remain blocked because the live config reports `payments_enabled=false`. Seeded prices remain samples.
-- The focused PR workflow result for the final candidate SHA must be checked before this correction is called CI-passed. No production deployment, migration, payment, or real reservation is implied by this changelog entry.
+- **CI PASS — exact code head `09716b0c112cf4711b310177223a0fe395b01d19`:** [run 52487925370](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52487925370) passed all four required PR jobs. Four focused tests passed in 1.347s across `tests.test_cli_developer` and `tests.test_documented_commands`, including the real `python -m` seed subprocess. Static/style/compile/JavaScript, Bandit and dependency audit passed; full-suite fallback and Chromium were skipped by design. This is branch validation, not a merge or deployment. No production deployment, migration, payment, or real reservation was performed.
 
 ### Sustainable CI and Beta milestone plan — 2026-12-29
 
