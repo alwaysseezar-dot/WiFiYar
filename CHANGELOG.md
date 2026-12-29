@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Cafe Pi mobile booking first-screen improvements — 2026-12-29
+
+- Keep the short welcome copy, booking CTA and menu CTA visible on narrow screens; present the header navigation as a dedicated horizontally scrollable second row.
+- Keep the alternate-date control immediately after the date chips and before the map/time selection; show the date-selection heading on mobile.
+- Add Playwright coverage at 320px and 360px for these controls and document-level horizontal overflow, while retaining the existing 360px/1440px screenshot test.
+- Candidate branch: `fix/cafe-pi-mobile-first-screen-2026-12-29`. Validation is pending on the exact PR head; this change does not establish real-device acceptance.
+
 ### Consolidated Cafe Pi booking, tariff and CLI fixes — 2026-12-29
 
 - Fix the real `python -m wifiyar.cli seed-pi-cafe` entry-point ordering and add a subprocess regression on a fresh temporary SQLite database, including idempotent rerun coverage.
