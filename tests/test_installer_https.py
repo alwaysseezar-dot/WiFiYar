@@ -84,6 +84,7 @@ grep -qx 'SECRET_KEY=keep-me' "$ENV_FILE"
 """
         result = subprocess.run(["bash", "-c", script], cwd=ROOT, env=env, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_installer_shell_syntax_is_valid(self):
         result = subprocess.run(["bash", "-n", INSTALLER], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
