@@ -9,6 +9,17 @@
 
 ## وضعیت شروع — ۲۹ دسامبر ۲۰۲۶
 
+## Project audit checkpoint — 29 December 2026
+
+- Protected `main` was verified at `1a912e3a5f0dfe565c85a3e18002466b3556ee46`. The application version identifier remains `alpha-7.2.0`; main software integration is substantially complete, but this is not Beta acceptance or production go-live.
+- PR #59 (Cafe Pi/API findings) and PR #58 (live CORS evidence) are both open, unmerged, based on this main SHA, and have all four required checks green on their exact heads. Do not deploy unmerged branches.
+- The live acceptance record confirms read-only site/configuration/availability/quote checks. It does not confirm a submitted reservation or full booking lifecycle. The live API was recorded with payments disabled and an empty menu.
+- A separate test instance/database has not been evidenced. Reservation, cashier and payment write acceptance must remain blocked until test data is isolated from the customer database.
+- The last owner-confirmed VPS source SHA in the status records is `f852d7e535f66a6b20b47b50b4f04050fd4d3719`; current main is newer. Verify actual deployed checkout, systemd environment, database target and backup before deployment/migration.
+- **B0 remains incomplete.** Only VPS procurement/SSH availability is checked. Baseline, selected Beta SHA, PR/migration disposition, safe backup and test-data separation remain open. B1–B11 remain unaccepted until their documented evidence is recorded.
+- Full ordered assessment: [docs/PROJECT_AUDIT_BETA_HANDOFF_2026-12-29.md](PROJECT_AUDIT_BETA_HANDOFF_2026-12-29.md).
+
+
 - [x] VPS تهیه شده و دسترسی مدیریتی SSH از PuTTY برقرار است؛ خرید سرور تمام شده و نباید دوباره به‌عنوان کار باز مطرح شود.
 - [ ] نسخهٔ دقیق Ubuntu، patchها، منابع، ساعت، دیسک، firewall و پیکربندی SSH ثبت شود.
 - [ ] SHA دقیق کد اجراشده روی VPS با commit مورد تأیید GitHub تطبیق داده شود.
