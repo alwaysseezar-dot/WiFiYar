@@ -1,12 +1,12 @@
 # GitHub-to-VPS Operations Bridge
 
-**Status:** planned; not installed or verified.
+**Status:** private controller repository created and accessible; setup PR open; VPS runner not installed or verified.
 **Purpose:** let an approved GitHub Actions workflow run a small, controlled set of commands on the WiFiYar testing VPS, then let the connected GitHub integration retrieve the workflow result for review.
 **Scope:** testing/Beta preparation only. This is not production go-live approval and does not authorize payments, customer-data changes, RouterOS changes, migrations, or deployment.
 
 ## 1. Chosen architecture
 
-Keep the existing `alwaysseezar-dot/WiFiYar` source repository public and create a separate **private** controller repository named `WiFiYar-ops`.
+Keep the existing `alwaysseezar-dot/WiFiYar` source repository public. The separate **private** controller repository `alwaysseezar-dot/WiFiYar-ops` now exists, is confirmed private, and is accessible to the connected GitHub integration. Its initial setup is in [private controller PR #1](https://github.com/alwaysseezar-dot/WiFiYar-ops/pull/1).
 
 Install one repository-scoped GitHub Actions self-hosted runner on the VPS. The runner is a small service under a dedicated, unprivileged Linux account. It makes outbound HTTPS connections to GitHub on TCP port 443, polls for jobs, and executes only workflows assigned to it. GitHub documents this communication model in its [self-hosted runner reference](https://docs.github.com/en/actions/reference/runners/self-hosted-runners).
 
@@ -84,28 +84,29 @@ Do not give the runner a general shell as root, unrestricted `sudo`, Docker sock
 
 ## 3. Implementation sequence
 
-### Phase A — owner creates the private controller repository
+### Phase A — private controller repository (complete)
 
-1. Create a new GitHub repository named `WiFiYar-ops`.
-2. Set visibility to **Private**. Initialize its default branch as `main`.
-3. Ensure GitHub Actions is enabled.
-4. Keep repository write/admin access limited to the owner and explicitly trusted maintainers.
-5. Add the private repository to the repository access granted to the GitHub app connected to ChatGPT. The connection needs read access to the repository, workflow runs, job steps, and logs so results can be inspected. Do not grant it VPS/root access or repository administration merely for log reading.
+- [x] `WiFiYar-ops` exists under `alwaysseezar-dot` and GitHub confirms its visibility is **Private**.
+- [x] The connected GitHub integration can read the repository. The URL was supplied by the owner and repository access was verified.
+- [ ] Confirm GitHub Actions is enabled in the repository settings.
+- [ ] Protect `main` and keep write access limited to the owner and explicitly trusted maintainers. If the current GitHub plan does not expose branch protection for private repositories, keep this controller repository owner-only and retain the workflow's explicit `main` branch guard.
+- [ ] Review and merge [WiFiYar-ops PR #1](https://github.com/alwaysseezar-dot/WiFiYar-ops/pull/1), which contains the initial helper, bootstrap and workflows.
 
 Do not put WiFiYar source secrets, VPS passwords, or real application data into this repository.
 
 ### Phase B — prepare the VPS runner account
 
-After the private repository exists, prepare one reviewed bootstrap script for Ubuntu 24.04 that:
+**Prepared in private controller PR #1; not yet run.** The private repository contains `scripts/bootstrap-runner-account.sh` and `scripts/wifiyar-ops-health`.
 
-1. creates the dedicated locked-down `wifiyar-actions` account and runner directory;
-2. downloads the official Linux x64 GitHub Actions runner release and verifies its published checksum;
-3. configures the runner against **the private repository only**, with a distinct custom label such as `wifiyar-test`;
-4. installs the runner as a systemd service under the dedicated account;
-5. applies only the minimum file/service permissions needed for the health helper;
-6. leaves existing WiFiYar web/worker services, Nginx, firewall, environment file, and database unchanged.
+The bootstrap script is designed for the verified Ubuntu 24.04 x86_64 host and:
 
-Do not improvise a runner version or use an unofficial download mirror. Use the official version and commands displayed by GitHub when adding the runner.
+1. creates the dedicated locked-password `wifiyar-actions` account and runner directory;
+2. installs the root-owned fixed health helper;
+3. grants exactly one no-argument sudo command for that helper;
+4. verifies the helper can run as the dedicated account and emits only a sanitized report;
+5. rolls back the newly created account/helper/sudoers file if setup fails.
+
+It does not download or register the runner package and does not change WiFiYar services, Nginx, firewall, environment file, or database. The official runner download and checksum are taken from GitHub's current **New self-hosted runner** page during the registration step. Do not improvise a runner version or use an unofficial mirror.
 
 ### Phase C — owner registers the runner
 
@@ -119,7 +120,7 @@ GitHub's instructions are documented in [Adding self-hosted runners](https://doc
 
 ### Phase D — install the first read-only workflow
 
-Add a reviewed `vps-diagnostics.yml` workflow to the private controller repository. It must be manual-only and call the fixed root-owned health helper. Start with these checks:
+**Prepared in private controller PR #1; not yet merged or run.** The workflow `.github/workflows/vps-diagnostics.yml` is manual-only, runs only from controller `main`, and calls the fixed root-owned health helper. It reports these checks:
 
 - runner connectivity and runner label;
 - Ubuntu/kernel identity, uptime, CPU/RAM/disk summary;
@@ -163,21 +164,24 @@ Automatic deployment after every merge to source `main` is deliberately out of s
 
 The owner does not need to share a VPS password, GitHub password, personal access token, SSH private key, or runner token in chat.
 
-**First action required now:**
-- [ ] Create the private GitHub repository `WiFiYar-ops`.
-- [ ] Add that private repository to the repository access granted to the GitHub app connected to ChatGPT.
-- [ ] Send the new private repository URL in this conversation.
+**Completed already:**
+- [x] Create the private GitHub repository `WiFiYar-ops`.
+- [x] Provide its URL and verify that the connected GitHub integration can read it.
 
-**One-time VPS action, after the controller is ready:**
+**What is needed from the owner now:**
+- [ ] Review and merge [WiFiYar-ops PR #1](https://github.com/alwaysseezar-dot/WiFiYar-ops/pull/1).
+- [ ] In repository settings, confirm Actions is enabled and keep controller write access restricted. Protect `main` where the account plan supports it.
+
+**One-time VPS action, after PR #1 is merged:**
 - [ ] Open the existing VPS terminal as root for the bootstrap portion.
 - [ ] In `WiFiYar-ops → Settings → Actions → Runners → New self-hosted runner`, select Linux x64 and generate the temporary registration token only when ready.
 - [ ] Run the prepared bootstrap/registration commands on the VPS. Enter the temporary token locally in the terminal; never send it in chat.
 - [ ] Confirm the runner appears Online in GitHub.
 
-ChatGPT's work after the repository is available:
-- prepare the private controller's branch, workflow, health helper, security checks and documentation;
-- provide one bounded bootstrap procedure rather than a long sequence of exploratory terminal commands;
-- inspect the exact workflow run and its output;
+ChatGPT's work after PR #1 is merged:
+- review the exact controller commit and prepare the bootstrap procedure from the merged source;
+- help with any workflow validation failures reported by GitHub;
+- inspect the exact VPS diagnostic run, job, steps and sanitized output;
 - fix workflow/helper issues through reviewed changes;
 - only then propose separate, owner-approved deployment capability.
 
@@ -185,8 +189,8 @@ ChatGPT's work after the repository is available:
 
 The bridge is **not configured** until all of these are verified:
 
-- [ ] `WiFiYar-ops` exists and is private.
-- [ ] The connected GitHub integration can read the private controller repository and Actions results.
+- [x] `WiFiYar-ops` exists and is private.
+- [x] The connected GitHub integration can read the private controller repository. Actions-run access will be verified after the first workflow run.
 - [ ] The runner is registered to that repository only and appears Online/Idle.
 - [ ] The runner runs under the dedicated unprivileged Linux account.
 - [ ] No new inbound firewall port was opened.
