@@ -45,7 +45,8 @@
 - [ ] محیط‌ها را مشخص کنید: VPS فعلی، دیتابیس، دامنهٔ پورتال، دامنهٔ سایت، روتر، درگاه sandbox و چاپگر.
 - [ ] قبل از هر تغییر در سرور موجود، از env و دیتابیس نسخهٔ امن تهیه کنید؛ کلید و رمز وارد Git یا log نشود.
 - [ ] دادهٔ آزمایشی را از دادهٔ مشتری واقعی جدا کنید. تست مخرب فقط روی محیط آزمایشی یا در پنجرهٔ نگهداری مجاز است.
-- [ ] در صورت ایجاد staging، برای آن checkout/venv، env file، web و worker systemd unitهای مستقل، `DB_PATH` و `BACKUP_DIR` جدا، کلیدهای مستقل، listener محدود به loopback/VPN و دیتابیس synthetic تازه بسازید؛ `PAYMENT_GATEWAY` خالی بماند و هیچ RouterOS/merchant/production credential یا webhook/Telegram واقعی در آن تنظیم نشود.
+- [ ] در صورت ایجاد staging، برای آن checkout/venv، env file، web و worker systemd unitهای مستقل، `DB_PATH` و `BACKUP_DIR` جدا، کلیدهای مستقل، listener محدود به loopback/VPN و دیتابیس synthetic تازه بسازید؛ `APP_ENV=production` و `PAYMENT_GATEWAY` خالی باشد و هیچ RouterOS/merchant/production credential یا webhook/Telegram واقعی در آن تنظیم نشود.
+- [ ] پیش از staging هم‌زمان روی همان VPS، محدودیت bind ثابت `127.0.0.1:8000` را با issue [#63](https://github.com/alwaysseezar-dot/WiFiYar/issues/63) حل کنید یا از محیط/namespace شبکهٔ جدا استفاده کنید؛ watchdog/timer نیز باید محیط و مسیر دادهٔ مستقل داشته باشد.
 - [ ] worker در هر محیط فقط یک‌بار اجرا شود؛ web/worker staging هرگز به DB، env یا پوشهٔ دادهٔ production اشاره نکنند. دیتابیس production را برای آزمایش کپی نکنید.
 - [ ] این طراحی صرفاً از پشتیبانی `DB_PATH`/`BACKUP_DIR` در کد نتیجه شده است؛ تا زمان inventory و اجرای مجاز روی VPS، staging را ایجادشده یا پذیرفته‌شده علامت نزنید.
 
