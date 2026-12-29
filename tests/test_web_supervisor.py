@@ -15,6 +15,11 @@ class WebSupervisorTests(unittest.TestCase):
             self.assertEqual(web_supervisor.web_live_url(), "http://127.0.0.1:8000/live")
             self.assertEqual(web_supervisor.HEALTH_URL, "http://127.0.0.1:8000/live")
 
+    def test_an_empty_optional_bind_uses_the_production_default(self):
+        with mock.patch.dict(os.environ, {"WIFIYAR_WEB_BIND": ""}):
+            self.assertEqual(web_supervisor.web_bind(), "127.0.0.1:8000")
+            self.assertEqual(web_supervisor.web_live_url(), "http://127.0.0.1:8000/live")
+
     def test_custom_loopback_port_controls_gunicorn_and_liveness_probe(self):
         with mock.patch.dict(os.environ, {"WIFIYAR_WEB_BIND": "127.0.0.1:8001"}):
             command = web_supervisor.gunicorn_command()
