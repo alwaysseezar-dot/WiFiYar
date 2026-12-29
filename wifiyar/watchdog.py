@@ -3,6 +3,7 @@
 import requests
 
 from . import alerts, util, health
+from .web_supervisor import web_live_url
 
 MIN_SILENCE_S = health.WORKER_STALE_MIN_S  # includes the systemd watchdog restart window
 _KEY = "watchdog_worker_down"
@@ -32,13 +33,12 @@ def check(conn, cfg):
 
 _WEB_KEY = "watchdog_web_down"
 _WEB_SINCE_KEY = "watchdog_web_since"
-_WEB_LIVE_URL = "http://127.0.0.1:8000/live"
 
 
 def _web_is_live():
-    """Probe the Gunicorn liveness endpoint without depending on Worker health."""
+    """Probe the Gunicorn liveness endpoint selected by the shared web bind setting."""
     try:
-        response = requests.get(_WEB_LIVE_URL, timeout=(1, 3), allow_redirects=False)
+        response = requests.get(web_live_url(), timeout=(1, 3), allow_redirects=False)
         return response.status_code == 200
     except requests.RequestException:
         return False

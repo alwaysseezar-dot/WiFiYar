@@ -7,6 +7,13 @@
 **Previous review baseline:** main at f40dc4191c7dcb0350deb3a8f1112583f0cc23fc (historical review baseline; Alpha 9 merged to main at 36feeeed9554fd267fd97c357f790cfddb25e92d)  
 **Baseline verification:** this was the latest main SHA when the owner review was performed. It is now a historical review baseline; current main includes the Alpha 9 squash merge.
 
+## Current checkpoint — 2026-12-30
+
+- PR #60 was merged to protected main at `f299e49275ddbdbdda658b06405947dc0498d005`; its exact-head required CI passed before merge. The older issue/PR narratives below are retained as audit history and may describe earlier snapshots.
+- Issue [#63](https://github.com/alwaysseezar-dot/WiFiYar/issues/63) remains open. Its source correction is in [PR #64](https://github.com/alwaysseezar-dot/WiFiYar/pull/64), ready for review and not merged. All four required CI jobs passed on exact code SHA `7fcbe80101fca34a3f85abf9b75a6c48684521d0`; focused selection ran 12 modules / 69 tests / 0 failures in run `52611920110`.
+- The change keeps production at `127.0.0.1:8000`, makes a staging loopback port configurable, and makes the supervisor and watchdog probe that same port. See `docs/STAGING_SAME_HOST_FA.md`. Actual same-host staging provisioning and acceptance remain open.
+- No VPS or live system was changed. Creating a staging instance and proving its isolation remain separate operational acceptance steps.
+
 ## Status at a glance
 
 ## Owner-supplied six findings — 2026-12-29

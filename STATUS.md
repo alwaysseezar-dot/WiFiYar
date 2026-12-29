@@ -1,8 +1,17 @@
 # وضعیت WiFiYar — Alpha 7.2.0
 
+## Current repository checkpoint — 2026-12-30
+
+- PR [#60](https://github.com/alwaysseezar-dot/WiFiYar/pull/60), the project audit/Beta handoff documentation PR, was squash-merged to protected `main` at `f299e49275ddbdbdda658b06405947dc0498d005`. All four required jobs passed on its exact head `f3bac069256697d7b7f4998f80a93eb64e1d6535` in [run 52598247715](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52598247715).
+- Issue [#63](https://github.com/alwaysseezar-dot/WiFiYar/issues/63) has a source-level implementation candidate in [PR #64](https://github.com/alwaysseezar-dot/WiFiYar/pull/64), branch `fix/staging-web-bind-2026-12-30`, based on that main SHA. The candidate adds a validated loopback-only `WIFIYAR_WEB_BIND`; Gunicorn and the supervisor liveness probe use the same selected listener, and the separate watchdog derives its probe from the same setting.
+- PR #64's validated code SHA `7fcbe80101fca34a3f85abf9b75a6c48684521d0` passed all four required checks in [run 52611920110](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52611920110), including 12 selected regression modules / 69 tests / 0 failures. PR #64 remains open and unmerged.
+- A same-host staging design is documented in `docs/STAGING_SAME_HOST_FA.md`, including separate checkout, service account, environment, keys, synthetic database, backup path, worker lock, web/worker units and optional watchdog/timer.
+- No staging instance/database, VPS configuration, production service, Nginx route, database, payment, RouterOS, printer, or customer data has been changed. Beta B0–B11 remain unaccepted until their real-environment evidence is recorded.
+
+
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۹
 
-## Final source integration checkpoint — 2026-12-29
+## Final source integration checkpoint — 2026-12-29 (historical snapshot before PR #60 merge)
 
 - Protected main is at `fc8a8020391db958a64f091045f6cb32732bc42b`. Application version remains `alpha-7.2.0`; no release tag or GitHub Release was created.
 - PR #58 (live CORS evidence) merged at `18fe95766210bc7523c59bf4a1b31f652c870818`; exact source head `b5ccde4abaf3c4caf454b789d6f843567b148037`; all four required checks passed in [run 52544467763](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52544467763).
