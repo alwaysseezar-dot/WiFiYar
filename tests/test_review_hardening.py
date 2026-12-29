@@ -19,7 +19,7 @@ class TestDeployFiles(unittest.TestCase):
         self.assertRegex(s, r"location /admin \{[^}]*deny all;")
         i = read("deploy/install-server.sh")
         for location in ("location /api/v1/auth/ {", "location /admin {"):
-            block = i.split(location, 1)[1].split("\\n  }", 1)[0]
+            block = i.split(location, 1)[1].split("\n  }", 1)[0]
             self.assertIn("${access_lines}${proxy_conf}", block)
         self.assertIn('access_lines+="    deny all;"', i)
         self.assertNotIn("${allow_lines}", i)
