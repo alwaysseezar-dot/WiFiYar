@@ -1,4 +1,5 @@
 """The watchdog reports a silent worker, which the worker cannot do itself."""
+import os
 import unittest
 from datetime import timedelta
 from unittest import mock
@@ -51,6 +52,17 @@ class Watchdog(unittest.TestCase):
         self.e.cfg.ALERT_WEBHOOK_URL = ""
         self.assertEqual(self.run_check(), "no-channel")
         self.assertEqual(self.sent, [])
+
+    def test_web_probe_uses_the_same_configured_staging_listener(self):
+        with mock.patch.dict(os.environ, {"WIFIYAR_WEB_BIND": "127.0.0.1:8001"}):
+            with mock.patch.object(watchdog.requests, "get") as get:
+                get.return_value.status_code = 200
+                self.assertTrue(watchdog._web_is_live())
+        get.assert_called_once_with(
+            "http://127.0.0.1:8001/live",
+            timeout=(1, 3),
+            allow_redirects=False,
+        )
 
 
 if __name__ == "__main__":
