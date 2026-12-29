@@ -103,20 +103,23 @@ class TestConsistency(Base):
                {"cancel_late_fee_percent": "40", "open_time": "09:00", "close_time": "22:00",
                 "slot_minutes": "30", "min_slots": "2", "max_hours": "8", "max_days_ahead": "30",
                 "hold_minutes": "60",
-                "cancel_free_minutes": "120", "noshow_grace_minutes": "30", "noshow_fee_percent": "0",
+                "noshow_grace_minutes": "30", "noshow_fee_percent": "0",
                 "tab_limit": "0", "support_phone": "021-123", "welcome_text": "", "reservation_enabled": "1"},
                page="/admin/settings")
         pol = self.cfg().get_json()["data"]["policies"]
-        self.assertEqual(
-            (pol["cancel_late_fee_percent"], pol["open_time"], pol["close_time"]), (40, "09:00", "22:00")
-        )
+        self.assertEqual((pol["open_time"], pol["close_time"]), ("09:00", "22:00"))
+        self.assertNotIn("cancel_free_minutes", pol)
+        self.assertNotIn("refund_text", pol)
+        self.assertNotIn("cancel_late_fee_percent", pol, "cancellation-fee policy is private")
+        values = self.site.get("/api/v1/settings", headers=self.H).get_json()["data"]["values"]
+        self.assertNotIn("cancel_free_minutes", values)
+        self.assertNotIn("refund_text", values)
+        self.assertEqual(values["cancel_late_fee_percent"], 40)
+        refreshed_page = m.get("/admin/settings").get_data(as_text=True)
+        self.assertIn('value="40"', refreshed_page, "authorized managers can still edit the fee")
+        self.assertNotIn("cancel_free_minutes", refreshed_page)
+        self.assertNotIn("refund_text", refreshed_page)
         self.assertNotIn("tab_limit", pol, "private policy never leaves")
-        self.assertEqual(
-            self.site.get(
-                "/api/v1/settings", headers=self.H
-            ).get_json()["data"]["values"]["cancel_late_fee_percent"],
-            40
-        )
 
     def test_invalid_policy_is_rejected_atomically(self):
         v = settings.version(self.e.conn)

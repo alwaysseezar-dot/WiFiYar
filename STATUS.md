@@ -2,35 +2,19 @@
 
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۹
 
-## Live Cafe Pi CORS acceptance — 2026-12-29
+## Current ordered integration checkpoint — 2026-12-29
 
-- **PASS — live browser:** `https://cafe-pi.ir` loaded `API_BASE=https://portal.cafe-pi.ir/api/v1`; a browser-context GET to `/public/config` with `X-Wifiyar-Device` completed with HTTP 200 and valid JSON, without a CORS/preflight error.
-- **PASS — allowed origin:** read-only OPTIONS preflights from `https://cafe-pi.ir` to `/public/config` and `/customer/credit` returned HTTP 200 with the exact allow-origin value and the expected methods/headers.
-- **PASS — denied origin:** `https://evil.example` received no `Access-Control-Allow-*` response headers. Wildcard access and credentialed cross-origin cookies were not enabled.
-- **No side effects:** only GET and OPTIONS were used; no login, POST, booking, payment or data mutation occurred. Exact requests and response evidence are in `docs/CAFE_PI_ACCEPTANCE_EXECUTION_LOG_2026-12-29.md`.
-- This live result verifies the tested Cafe Pi origin/routes only. It is not a full API audit or a source change; `main` at base SHA `1a912e3a5f0dfe565c85a3e18002466b3556ee46` already contained the matching allowlist implementation and regression tests.
-- **Next reservation gate: BLOCKED pending an isolated test target.** Live HTTPS inspection confirmed the local preview shim is inactive (`CAFE_PREVIEW_MODE` falsy; preview notice hidden) and the site points to the portal API. The recorded VPS service uses `APP_ENV=production` and `/var/lib/wifiyar/wifiyar.db`; no separate staging/test database has been evidenced. Do not create a test reservation in the production database.
+- Protected main: 91d41b50d19d52874acf60d7836924946112928c. The application version remains alpha-7.2.0; no release tag or GitHub Release was created.
+- PR #58 merged: CORS evidence record, squash commit 18fe95766210bc7523c59bf4a1b31f652c870818; all four required checks passed on exact source head b5ccde4abaf3c4caf454b789d6f843567b148037 (run 52544467763).
+- PR #59 merged: six owner-finding remediations, squash commit 9b610a212c98e7f0f3f619c7a0a2745301f407d9; refreshed source head 64086fdef1f9b5b4fb701e0b5c7d710b4dc851e4 passed all four required checks (run 52590456155).
+- PR #61 merged: mobile first-screen improvements, squash commit 91d41b50d19d52874acf60d7836924946112928c; refreshed source head fd9540360c56480b0ceeb591733b1f95ff4ff552 passed all four required checks (run 52591944479). Browser evidence artifact: 18173963270.
+- PR #62 is being refreshed: cancellation enforcement and Terms changes are being reapplied onto the new main while retaining Table 7 and mobile regressions. The new candidate must pass its own four exact-head checks before merge; the previous 1,201-test run on its old base is historical evidence only.
+- PR #60 remains open: final audit/Beta handoff documentation snapshot. Refresh and validate it after source PR #62 merges, then merge it last.
+- Integration rule: source changes are integrated one at a time. Each remaining branch is refreshed against the latest main and exact-head CI is rerun. Do not merge stale sibling heads.
+- Staging boundary: separate DB_PATH and BACKUP_DIR are supported, but same-host web staging still requires the port-8000 bind/health-probe work in issue #63. No staging instance has been created or verified.
+- Production boundary: no VPS, production database, payment, router, printer, customer record or live booking/refund was changed by this integration work. Beta operational acceptance and deployment remain separate.
 
-## Owner-supplied findings remediation — candidate branch (2026-12-29)
-
-- **Base:** protected main at `1a912e3a5f0dfe565c85a3e18002466b3556ee46`. **Work branch:** `fix/cafe-pi-owner-findings-2026-12-29`; review PR [#59](https://github.com/alwaysseezar-dot/WiFiYar/pull/59) remains open for review and unmerged (GitHub state: open, not draft). Candidate code/test SHA: `2a8d8e968c20e18c2166371879ecf2dd42a22090`.
-- **Finding 1:** Cafe Pi's first seed now turns chair sales on only if no saved `chair_booking_enabled` value exists. An explicit owner choice to turn it off is preserved. The cashier form now presents/enforces whole-table mode in that case, and `day_summary`/`day_grid` require all 13 chairs for an available slot.
-- **Finding 2–5:** Telegram setup instructions now include `/myid` and `TELEGRAM_STAFF_MAP`; the obsolete private-webhook flag recommendation is superseded; `accounting:write` is included in the API scope list; the reservation-code security paragraph now describes the guard that is already in main.
-- **Finding 6:** `link_put` maps only SQLite uniqueness conflicts to a fixed 409; unexpected failures go through the existing generic 500 handler.
-- Added focused regressions for seeded policy preservation, disabled-mode day/map availability, cashier whole-table booking, disabled-mode browser UI, duplicate external references and generic internal-error responses.
-- **CI PASS — exact candidate SHA `2a8d8e968c20e18c2166371879ecf2dd42a22090`:** [run 52560958226](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52560958226), all four required PR jobs passed. Changed-path selection ran **25 focused modules, 324 tests, 0 failures** in 367.868 seconds; Chromium was enabled. The full-suite fallback was skipped by design. Static/style/compile/website JavaScript, Bandit and locked dependency audit passed.
-- The earlier run [52560614219](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52560614219) exposed only two formatter-required line wraps. The run's test job was cancelled by the subsequent correction push; it was not a regression-test failure. Reflow corrections are included in the candidate above.
-- **No migration required.** No live database, VPS, payment, router, deployment, release, merge, whole-table booking implementation or watchdog behavior was changed.
-
-## Cafe Pi mobile first-screen usability — candidate branch (2026-12-29)
-
-- **Base:** protected main at `1a912e3a5f0dfe565c85a3e18002466b3556ee46`. **Work branch:** `fix/cafe-pi-mobile-first-screen-2026-12-29`.
-- Restores the short welcome text and both booking/menu actions on narrow screens; moves the alternate-date control back before the map/time section; exposes the date-selection heading; and gives the header navigation a dedicated horizontally scrollable second row.
-- Adds a Playwright regression at 320px and 360px for visible first-screen controls, navigation scroll behavior, date-control ordering and document overflow. The existing mobile-360 and desktop-1440 screenshot test remains the visual evidence path.
-- **CI PASS — exact candidate SHA `e72f88aa3dd893e8567236b5c0f4e3cb8b528ba3`:** [run 52570953061](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52570953061), all four required jobs passed. Focused Chromium job ran **95 tests, 0 failures**; screenshot artifact [18166950776](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52570953061/artifacts/18166950776) was uploaded. The first attempt exposed a test-order issue (past-day slots); the corrected test selects tomorrow before checking grid layout. Real deployed-site/mobile-device acceptance remains separate.
-- No application server/API behavior, prices, payment, legal copy, customer data, production configuration, VPS or deployment changed.
-- Execution details: [docs/CAFE_PI_MOBILE_UX_EXECUTION_LOG_2026-12-29.md](docs/CAFE_PI_MOBILE_UX_EXECUTION_LOG_2026-12-29.md).
-
+## Historical project record
 ## Consolidated Cafe Pi and CI corrections — merged to protected main (2026-12-29)
 
 - **Merged:** PR [#55](https://github.com/alwaysseezar-dot/WiFiYar/pull/55), squash commit `36291f2becc90baa7504d019e5e1efc54aababc9`. Tested source head: `692e17669fbfbf177db7d22fa44fb55f68a28d55`. The current `main` ref was verified at the merge SHA.

@@ -678,6 +678,9 @@ def _notify(conn, cfg, r, new=False, text=None):
         telegram.enqueue(conn, cfg, text + "\n" + describe(conn, cfg, r), ref=r["public_id"])
 
 
+# Internal cancellation-fee window is measured from reservation creation, never visit start.
+CUSTOMER_CANCEL_FREE_WINDOW = timedelta(days=7)
+
 TRANS = {
     "confirm": ("pending", "confirmed"),
     "reject": ("pending", "rejected"),
@@ -751,8 +754,8 @@ def decide(conn, cfg, rid, action, *, staff=None, via="panel", actor_name=None, 
             and r["status"] == "confirmed"
             and pol["cancel_late_fee_percent"]
             and cur["amount"]
-            and (util.parse(r["starts_at"]) - util.now()).total_seconds() < pol["cancel_free_minutes"] * 60
             and via in ("customer", "site")
+            and t_now > util.parse(r["created_at"]) + CUSTOMER_CANCEL_FREE_WINDOW
         ):
             fee = cur["amount"] * pol["cancel_late_fee_percent"] // 100
         settled = prepay.settle(

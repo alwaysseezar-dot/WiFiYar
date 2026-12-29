@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Ordered source-PR integration — 2026-12-29
+
+- PR #58 CORS acceptance was squash-merged to protected main at 18fe95766210bc7523c59bf4a1b31f652c870818; all four required jobs passed on its exact source head.
+- PR #59 six owner-finding remediations were synchronized after #58 and squash-merged at 9b610a212c98e7f0f3f619c7a0a2745301f407d9; all four required jobs passed on refreshed exact head 64086fdef1f9b5b4fb701e0b5c7d710b4dc851e4.
+- PR #61 mobile UX was synchronized after #59, preserving the Table 7 regression, and squash-merged at 91d41b50d19d52874acf60d7836924946112928c; all four required jobs passed on refreshed exact head fd9540360c56480b0ceeb591733b1f95ff4ff552; browser evidence artifact 18173963270.
+- PR #62 cancellation enforcement is being refreshed onto that main. The new head must pass all four required PR checks before it can merge; earlier results on its old base do not validate the new merge candidate.
+- PR #60 remains the final audit/Beta-handoff snapshot and will be refreshed after the source PRs are resolved. No deployment or production operation is implied by these source merges.
 ### Owner-supplied six findings — 2026-12-29
 
 - Fix Cafe Pi's Table 7 first-run policy: the seed enables individual chair sales only when no explicit setting is saved; re-seeding preserves an owner's saved choice. The cashier UI/server now support whole-table-only mode when chair sales are disabled.
