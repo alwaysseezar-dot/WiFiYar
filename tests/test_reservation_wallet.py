@@ -1,6 +1,8 @@
 """A reservation paid FROM the customer's credit (signed in on the website with their password): confirmed at once, ledger and wallet agree, a cancellation gives the money back to the credit
 at once - never a manual refund, never a cash movement."""
 import unittest
+from datetime import timedelta
+from wifiyar import util
 from tests.test_reservation_payment import Base
 from wifiyar.services import ledger, shifts, wallet
 
@@ -141,12 +143,16 @@ class TestPayReservationFromCredit(Base):
         )
     def test_a_late_cancellation_keeps_the_policy_fee_and_credits_the_rest(self):
         from wifiyar import settings as S
-        # starts in 30 min: inside the 2 free hours = a LATE cancel
+        # Simulate a reservation created outside the internal no-fee window; the visit is still near.
         S.set_many(self.e.conn, {"cancel_late_fee_percent": 50, "min_notice_minutes": 0}, "t")
         self.credit()
         d = self.create(hour=13, days=0, hours=1).get_json()["data"]
         self.assertEqual(d["status"], "pending", d)
         self.pay(d["public_id"])
+        self.e.conn.execute(
+            "UPDATE reservations SET created_at=? WHERE id=?",
+            (util.iso(util.now() - timedelta(days=8)), self.row()["id"])
+        )
         self.site.jpost(
             f"/api/v1/customer/reservations/{d['public_id']}/cancel", {}, headers=self.h, csrf=False
         )
