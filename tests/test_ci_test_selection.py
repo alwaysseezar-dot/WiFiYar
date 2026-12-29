@@ -33,12 +33,14 @@ class TestCiTestSelection(unittest.TestCase):
             [
                 "tests.test_cli_developer",
                 "tests.test_documented_commands",
-                "tests.test_run_tests_tool",
-                "tests.test_units",
-                "tests.test_version",
             ],
             modules,
         )
+
+    def test_selector_tool_change_runs_its_own_regressions(self):
+        modules, full = select_tests(["tools/ci_select_tests.py"], self.available)
+        self.assertFalse(full)
+        self.assertEqual(["tests.test_ci_test_selection"], modules)
 
     def test_changed_test_file_runs_directly(self):
         modules, full = select_tests(["tests/test_reservations.py"], self.available)
