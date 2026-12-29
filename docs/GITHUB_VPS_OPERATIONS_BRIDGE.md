@@ -1,6 +1,6 @@
 # GitHub-to-VPS Operations Bridge
 
-**Status:** private controller repository created and accessible; setup PR open; VPS runner not installed or verified.
+**Status:** private controller created and accessible; setup PR #1 ready for review; controller validation passed; VPS runner not installed or verified.
 **Purpose:** let an approved GitHub Actions workflow run a small, controlled set of commands on the WiFiYar testing VPS, then let the connected GitHub integration retrieve the workflow result for review.
 **Scope:** testing/Beta preparation only. This is not production go-live approval and does not authorize payments, customer-data changes, RouterOS changes, migrations, or deployment.
 
@@ -90,7 +90,7 @@ Do not give the runner a general shell as root, unrestricted `sudo`, Docker sock
 - [x] The connected GitHub integration can read the repository. The URL was supplied by the owner and repository access was verified.
 - [ ] Confirm GitHub Actions is enabled in the repository settings.
 - [ ] Protect `main` and keep write access limited to the owner and explicitly trusted maintainers. If the current GitHub plan does not expose branch protection for private repositories, keep this controller repository owner-only and retain the workflow's explicit `main` branch guard.
-- [ ] Review and merge [WiFiYar-ops PR #1](https://github.com/alwaysseezar-dot/WiFiYar-ops/pull/1), which contains the initial helper, bootstrap and workflows.
+- [ ] Review and merge [WiFiYar-ops PR #1](https://github.com/alwaysseezar-dot/WiFiYar-ops/pull/1), which contains the initial helper, bootstrap and workflows. Its hosted validation passed on exact head `46896935a33a1aeb110b08ba52c22fea1cba24c4` in [run 52623719887](https://github.com/alwaysseezar-dot/WiFiYar-ops/actions/runs/52623719887).
 
 Do not put WiFiYar source secrets, VPS passwords, or real application data into this repository.
 
