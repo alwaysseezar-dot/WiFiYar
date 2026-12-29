@@ -43,7 +43,8 @@ The main PR workflow ran the complete Python/Chromium suite for every PR and als
 
 ## Validation checkpoint
 
-- **PASS — final corrected head `0d86bf014de8db599996cf04f866ae4b18ec554a`:** all four current required checks passed in [run 52464798559](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52464798559). Changed-path selection ran only `tests.test_ci_test_selection` (12/12 passed); Chromium install and full-suite fallback were skipped. The obsolete Alpha guard did not run on this `main` PR.
+- **PASS — final code-change head `0d86bf014de8db599996cf04f866ae4b18ec554a`:** all four current required checks passed in [run 52464798559](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52464798559). Changed-path selection ran only `tests.test_ci_test_selection` (12/12 passed); Chromium install and full-suite fallback were skipped. The obsolete Alpha guard did not run on this `main` PR.
+- **PASS — final documentation-only head `49ff7a8b4ddd3298e1877d5280a23864b7af86b8`:** all four current required checks passed in [run 52465005215](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52465005215). The selector correctly found no product test modules in the docs-only delta.
 
 - Current protection read-back: require `Python, project style and website JavaScript checks`, `Application static security scan`, `Locked dependency vulnerability audit`, and `Focused Python and Chromium regression tests` (all from GitHub Actions app ID 15368). The obsolete Alpha context is no longer required.
 
