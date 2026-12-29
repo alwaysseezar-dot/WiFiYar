@@ -318,7 +318,9 @@ class TestMiddleTableChairReservations(Base):
             "people": "1", "phone": "09121239993", "seat_numbers": ["1"]
         }, page="/admin/reservations")
         self.assertEqual(rejected.status_code, 302)
-        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM reservations WHERE source='cashier'").fetchone()[0], 1)
+        self.assertEqual(
+            self.e.conn.execute("SELECT COUNT(*) FROM reservations WHERE source='cashier'").fetchone()[0], 1
+        )
 
     def test_middle_table_allows_exact_numbered_chairs_and_prevents_double_booking(self):
         settings.set_many(self.e.conn, {"chair_booking_enabled": 1})      # off by default: whole table only
