@@ -1370,7 +1370,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             p.set_viewport_size({"width": width, "height": 800})
             day = self.tomorrow()
             p.goto(self.origin + "/index.html")
-            p.wait_for_selector("#grid .slot")
+            p.wait_for_selector(f'.dchip[data-date="{day}"]')
             p.locator(f'.dchip[data-date="{day}"]').click()
             p.wait_for_function(
                 "(day) => document.getElementById('grid').dataset.date === day",
