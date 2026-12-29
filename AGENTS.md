@@ -28,6 +28,7 @@ Before the first repository or VPS action in every new or resumed WiFiYar sessio
 - Do not run a database-changing CLI command from a temporary checkout or with an unverified default database path. Confirm the exact code checkout and database target first, and record them in the execution log.
 - Keep repository state, deployed VPS state, and manually edited working-copy state separate. A local VPS hotfix is not a GitHub fix, merge, or deployment record; create a reviewed PR for the permanent correction and identify any remaining source drift.
 - Use `docs/SESSION_STARTUP_CHECKLIST_2026-12-29.md` before operational work and the Cafe Pi tracker before declaring booking acceptance.
+- For GitHub-to-VPS operations, read `docs/GITHUB_VPS_OPERATIONS_BRIDGE.md` first. Never register a self-hosted runner to the public WiFiYar source repository; use the private controller and its manual-only workflow boundary.
 
 This gate is a startup requirement, not a replacement for the detailed branch, test, backup, or deployment safeguards below.
 
