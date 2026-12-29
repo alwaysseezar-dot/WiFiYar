@@ -320,6 +320,23 @@ class TestPoliciesAndMoney(Base):
             "cannot touch someone else's reservation"
         )
 
+    def test_system_cancel_of_confirmed_reservation_does_not_apply_customer_fee(self):
+        self.site.jpost(
+            "/api/v1/settings",
+            {"cancel_late_fee_percent": 50},
+            method="put",
+            headers=self.H
+        )
+        self.book(self.r1, self.at(10))
+        row = self.rows()[0]
+        self.confirm(row["id"])
+        current, changed = resv.decide(
+            self.e.conn, self.e.cfg, row["id"], "cancel", via="system"
+        )
+        self.assertTrue(changed)
+        self.assertEqual(current["status"], "cancelled")
+        self.assertEqual(current["fee_amount"], 0)
+
     def test_sweep_expires_holds_marks_no_show_and_completes(self):
         self.site.jpost(
             "/api/v1/settings", {"noshow_fee_percent": 50, "hold_minutes": 30, "checkin_early_minutes": 100000},
