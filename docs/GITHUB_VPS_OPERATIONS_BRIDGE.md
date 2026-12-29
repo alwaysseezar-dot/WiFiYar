@@ -39,7 +39,7 @@ ChatGPT / connected GitHub integration
 
 The WiFiYar source repository is public. A self-hosted runner must not be registered to that public repository: GitHub warns that forks of a public repository can submit pull requests that cause workflows to execute dangerous code on a self-hosted runner. See [Adding self-hosted runners](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/add-runners).
 
-The private controller repository is the trust boundary. It contains only the operational workflows and helper scripts—not the application source of record. Grant write access only to the owner and any explicitly trusted maintainer. Keep the ChatGPT GitHub connection read-only for inspecting the controller repository and its Actions results.
+The private controller repository is the trust boundary. It contains only the operational workflows and helper scripts—not the application source of record. Grant write access only to the owner and any explicitly trusted maintainer. The connected ChatGPT GitHub App installation currently reports `repository_selection=all`; before installing the runner, change its repository access to **Only select repositories** and choose `WiFiYar` and `WiFiYar-ops` (plus only other repositories deliberately needed). The connected identity can create reviewed branches and PRs; do not assume its token is technically read-only. The diagnostics workflow itself declares only `contents: read`.
 
 A separate private controller also keeps VPS diagnostic output out of the public WiFiYar repository. Workflow logs and artifacts are accessible to people who have read access to the repository; never treat GitHub masking as a substitute for redaction. See [workflow run logs](https://docs.github.com/en/actions/how-tos/monitor-workflows/use-workflow-run-logs) and [workflow artifacts](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts).
 
@@ -88,6 +88,7 @@ Do not give the runner a general shell as root, unrestricted `sudo`, Docker sock
 
 - [x] `WiFiYar-ops` exists under `alwaysseezar-dot` and GitHub confirms its visibility is **Private**.
 - [x] The connected GitHub integration can read the repository. The URL was supplied by the owner and repository access was verified.
+- [ ] In [GitHub's installed-app settings](https://github.com/settings/installations/194421926), change the ChatGPT Codex Connector from all repositories to **Only select repositories**, selecting `WiFiYar` and `WiFiYar-ops`.
 - [ ] Confirm GitHub Actions is enabled in the repository settings.
 - [ ] Protect `main` and keep write access limited to the owner and explicitly trusted maintainers. If the current GitHub plan does not expose branch protection for private repositories, keep this controller repository owner-only and retain the workflow's explicit `main` branch guard.
 - [ ] Review and merge [WiFiYar-ops PR #1](https://github.com/alwaysseezar-dot/WiFiYar-ops/pull/1), which contains the initial helper, bootstrap and workflows. Its hosted validation passed on exact head `46896935a33a1aeb110b08ba52c22fea1cba24c4` in [run 52623719887](https://github.com/alwaysseezar-dot/WiFiYar-ops/actions/runs/52623719887).
@@ -169,6 +170,7 @@ The owner does not need to share a VPS password, GitHub password, personal acces
 - [x] Provide its URL and verify that the connected GitHub integration can read it.
 
 **What is needed from the owner now:**
+- [ ] In [installed-app settings](https://github.com/settings/installations/194421926), restrict the ChatGPT Codex Connector to selected repositories: `WiFiYar` and `WiFiYar-ops` only, unless other repos are deliberately needed.
 - [ ] Review and merge [WiFiYar-ops PR #1](https://github.com/alwaysseezar-dot/WiFiYar-ops/pull/1).
 - [ ] In repository settings, confirm Actions is enabled and keep controller write access restricted. Protect `main` where the account plan supports it.
 
@@ -191,6 +193,7 @@ The bridge is **not configured** until all of these are verified:
 
 - [x] `WiFiYar-ops` exists and is private.
 - [x] The connected GitHub integration can read the private controller repository. Actions-run access will be verified after the first workflow run.
+- [ ] The ChatGPT GitHub App installation is restricted to selected repositories rather than all repositories on the account.
 - [ ] The runner is registered to that repository only and appears Online/Idle.
 - [ ] The runner runs under the dedicated unprivileged Linux account.
 - [ ] No new inbound firewall port was opened.
