@@ -5,7 +5,7 @@
 **Base branch/SHA:** main / 1a912e3a5f0dfe565c85a3e18002466b3556ee46  
 **Work branch:** fix/cafe-pi-owner-findings-2026-12-29  
 **Last source/documentation checkpoint before this log:** d7db8bfd6be3f17002e040db861974d17982b776  
-**Commit sequence:** c3fab6d23bc9d7863e6c6e651cce9039871710df (Table 7) → 9c8131603f9ec8a299af418f1fac164b87c4ab65 (link_put) → d7db8bfd6be3f17002e040db861974d17982b776 (manual/API/register corrections).
+**Commit sequence:** c3fab6d23bc9d7863e6c6e651cce9039871710df (Table 7) → 9c8131603f9ec8a299af418f1fac164b87c4ab65 (link_put) → d7db8bfd6be3f17002e040db861974d17982b776 (manual/API/register corrections) → 023899ea30425a4eda46ad77b2b508e62ad5f89e (browser selector correction and ledger sync).
 
 ## Findings and remediation
 
@@ -27,7 +27,7 @@
 | wifiyar/web/static/reservation_seats.js | 9e78d3c665d2e4202288d3381f666a2fd0e70640 | c1a0e0b8185ed6e9eddaa2150e61b5f3bc71abf8 |
 | site/pi-cafe-reservation/preview-data.js | f5fbb44176e91d3807ac168bfa9371e7a0b6716e | 7e4ef8f3aa7019f5a6e31b5313771726d16a1781 |
 | tests/test_site_public_api.py | 0b2dcbfce5f0dfe565c85a3e18002466b3556ee46 | 36272c911e5102aabc5b03bc565405232fb6f13c |
-| tests/test_site_browser.py | 8318258b5556bcf93a7789937ec314577389ba03 | 23ef71104d2a406a78075f26a162610782e2952f |
+| tests/test_site_browser.py | 8318258b5556bcf93a7789937ec314577389ba03 | edbb6dd7a263d64e0779f00d20b85a1dc99de0bb |
 | wifiyar/web/api_operations.py | 093ad6f65d8a18eed23af95457dc805d39ca3dde | 1b86beac1d7c93d7e75bb838dd7b1ae82b5bca40 |
 | tests/test_api_input_checks.py | 243fba47f193d366df5376e23010e4a0acc9a909 | 0c71d83a5e6a0eed748eed23b0df060c7c7aa10d |
 | docs/RAHNAMA_FA.txt | e4db64956e51a5b06cc553e4b657dce04ac24d1e | 13bc0624eb6d01f5468472e674469e71f17e7571 |
