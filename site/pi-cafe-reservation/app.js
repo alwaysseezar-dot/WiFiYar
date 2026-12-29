@@ -423,7 +423,9 @@
     var i = selInfo(), box = $("summary"); box.hidden = !i; if (!i) return;
     var chairLabel = i.r.code === "s7" ? (S.selectedSeats.length ? " · صندلی‌های " + S.selectedSeats.map(fa).join("، ") : " · روی میز ۷ بزنید و صندلی انتخاب کنید") : "";
     $("sumWhat").textContent = i.r.name + chairLabel + " · " + S.day.weekday + " " + persianDay(S.date, { day: "numeric", month: "long" }); $("sumSub").textContent = "از " + i.start.replace(/\d/g, function (d) { return fa(d); }) + " تا " + i.end.replace(/\d/g, function (d) { return fa(d); }) + " (" + fa(i.minutes / 60) + " ساعت)";
-    var q = S.quote; $("sumPrice").textContent = q && q.valid ? money(q.amount) : (i.r.code === "s7" && !S.selectedSeats.length ? "—" : money(i.estimate)); $("sumGo").disabled = !(q && q.valid && q.available && (i.r.code !== "s7" || S.selectedSeats.length));
+    var q = S.quote;
+    var sumPrice = q ? (q.valid ? money(q.amount) : "—") : (i.r.code === "s7" ? (S.selectedSeats.length ? "در حال محاسبه…" : "—") : money(i.estimate));
+    $("sumPrice").textContent = sumPrice; $("sumGo").disabled = !(q && q.valid && q.available && (i.r.code !== "s7" || S.selectedSeats.length));
     if (q && (!q.valid || !q.available)) $("sumSub").textContent += " — " + q.reason;
   }
   function quoteUrl(i) { var people = i.r.code === "s7" ? S.selectedSeats.length : ($("people").value || 1); var url = "/public/quote?resource=" + encodeURIComponent(i.r.code || i.r.id) + "&start=" + encodeURIComponent(S.date + "T" + i.start) + "&minutes=" + i.minutes + "&people=" + people; if (i.r.code === "s7") url += "&seats=" + encodeURIComponent(S.selectedSeats.join(",")); return url; }
