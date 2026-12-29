@@ -627,6 +627,7 @@ def reservations_page():
         refunds=refunds,
         labels=resv.LABEL,
         resources=g.conn.execute(resource_sql, resource_params).fetchall(),
+        chair_booking_enabled=bool(settings_mod.get(g.conn, "chair_booking_enabled")),
         today=util.now().astimezone(
             __import__("zoneinfo").ZoneInfo(cfg.TIMEZONE)
         ).date().isoformat()
@@ -683,15 +684,19 @@ def reservation_new():
         ).fetchone()
         seat_numbers = [int(x) for x in f.getlist("seat_numbers") if str(x).strip()]
         people = _int(f.get("people"), 1)
-        if target and target["code"] == "s7" and not seat_numbers:
-            raise resv.ResError("برای میز وسط، صندلی‌های شماره‌دار را انتخاب کنید.")
-        if target and target["code"] == "s7" and len(seat_numbers) != people:
-            raise resv.ResError("تعداد صندلی‌های انتخاب‌شده باید با تعداد نفرات برابر باشد.")
-        if target and target["code"] == "s7" and (
-            len(set(seat_numbers)) != len(seat_numbers)
-            or any(number < 1 or number > 13 for number in seat_numbers)
-        ):
-            raise resv.ResError("شمارهٔ صندلی باید یکتا و بین ۱ تا ۱۳ باشد.")
+        if target and target["code"] == "s7":
+            if settings_mod.get(g.conn, "chair_booking_enabled"):
+                if not seat_numbers:
+                    raise resv.ResError("برای میز وسط، صندلی‌های شماره‌دار را انتخاب کنید.")
+                if len(seat_numbers) != people:
+                    raise resv.ResError("تعداد صندلی‌های انتخاب‌شده باید با تعداد نفرات برابر باشد.")
+                if len(set(seat_numbers)) != len(seat_numbers) or any(number < 1 or number > 13 for number in seat_numbers):
+                    raise resv.ResError("شمارهٔ صندلی باید یکتا و بین ۱ تا ۱۳ باشد.")
+            else:
+                if seat_numbers and sorted(set(seat_numbers)) != list(range(1, 14)):
+                    raise resv.ResError("فروش میز ۷ در این حالت فقط به‌صورت کل میز (۱۳ صندلی) ممکن است.")
+                seat_numbers = list(range(1, 14))
+                people = 13
         aid, _ = accounts.upsert_external(
             g.conn, wy().cfg, f.get("name"), f.get("phone"), None, source="cashier", branch_id=_bs()
         )
