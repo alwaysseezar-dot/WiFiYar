@@ -8,7 +8,7 @@
 - **Base:** protected main at `1a912e3a5f0dfe565c85a3e18002466b3556ee46`. **Work branch:** `fix/cafe-pi-mobile-first-screen-2026-12-29`.
 - Restores the short welcome text and both booking/menu actions on narrow screens; moves the alternate-date control back before the map/time section; exposes the date-selection heading; and gives the header navigation a dedicated horizontally scrollable second row.
 - Adds a Playwright regression at 320px and 360px for visible first-screen controls, navigation scroll behavior, date-control ordering and document overflow. The existing mobile-360 and desktop-1440 screenshot test remains the visual evidence path.
-- **Validation pending:** the PR's exact-head checks must pass before any issue item is marked complete. Real-device/mobile production acceptance remains separate.
+- **CI PASS — exact candidate SHA `e72f88aa3dd893e8567236b5c0f4e3cb8b528ba3`:** [run 52570953061](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52570953061), all four required jobs passed. Focused Chromium job ran **95 tests, 0 failures**; screenshot artifact [18166950776](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52570953061/artifacts/18166950776) was uploaded. The first attempt exposed a test-order issue (past-day slots); the corrected test selects tomorrow before checking grid layout. Real deployed-site/mobile-device acceptance remains separate.
 - No application server/API behavior, prices, payment, legal copy, customer data, production configuration, VPS or deployment changed.
 - Execution details: [docs/CAFE_PI_MOBILE_UX_EXECUTION_LOG_2026-12-29.md](docs/CAFE_PI_MOBILE_UX_EXECUTION_LOG_2026-12-29.md).
 
