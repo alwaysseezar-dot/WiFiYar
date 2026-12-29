@@ -5,8 +5,9 @@
 ### Follow-up implementation after the project audit — 2026-12-29
 
 - Open PR #61 improves the Cafe Pi mobile first screen and date/navigation layout. Exact PR head `4a0f3e182b60f6d35674ebb09d319b38057531b8` passed all four required checks in [run 52571618556](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52571618556); 95 focused Chromium tests passed with 0 failures; screenshots retained in artifact [18166437741](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52571618556/artifacts/18166437741).
-- Open PR #62 aligns reservation cancellation enforcement with the owner-approved booking-creation-date window, keeps the short notice in Terms only, and removes cancellation/fee/refund mechanics from public settings. Exact head `04cd42b139c93e78c8941a624553573de5fe5e1b` has three required jobs passed and the full Python/Chromium suite running in [run 52571489887](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52571489887).
+- Open PR #62 aligns reservation cancellation enforcement with the owner-approved booking-creation-date window, keeps the short notice in Terms only, and removes cancellation/fee/refund mechanics from public settings. Current exact head `3707cbc4f601fc060966b05829670818fc03ba9f` has style/compile/JavaScript, Bandit and dependency audit passed; the full Python/Chromium suite is running in [run 52577532111](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52577532111). Previous head `04cd42b139c93e78c8941a624553573de5fe5e1b` passed 1,200 tests, 2 skipped, 0 failures in run `52571489887`.
 - Issue #52 now distinguishes completed source fixes, automated acceptance and outstanding real-world acceptance. No PR has been merged and no VPS/live production operation has been performed by these follow-ups.
+- The five open source/documentation PRs #58–#62 share the same main base and overlapping `STATUS.md`/`CHANGELOG.md` insertions; code/test overlap also exists among #59/#61/#62. They require one-at-a-time integration, branch refresh and exact-head CI revalidation. PR #60 is a snapshot document and should be finalized last.
 
 ### Project-wide audit and Beta handoff — 2026-12-29
 

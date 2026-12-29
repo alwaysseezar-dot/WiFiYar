@@ -34,9 +34,10 @@
 ### Source PRs and automated follow-up — 29 December 2026
 
 - PR #61 mobile first-screen candidate is open/unmerged. Its current documentation-inclusive head `4a0f3e182b60f6d35674ebb09d319b38057531b8` passed all four main PR checks; 95 focused Chromium tests passed and screenshot evidence was uploaded (run `52571618556`, artifact `18166437741`). Real device and production-site acceptance are still required.
-- PR #62 cancellation/Terms/settings privacy candidate is open/unmerged at `04cd42b139c93e78c8941a624553573de5fe5e1b`; three required checks passed and the full Python/Chromium suite is in progress (run `52571489887`).
+- PR #62 cancellation/Terms/settings privacy candidate is open/unmerged at `3707cbc4f601fc060966b05829670818fc03ba9f`; style/compile/JavaScript, Bandit and locked dependency audit passed, while the full Python/Chromium suite is running on the exact current head (run `52577532111`). The preceding head passed 1,200 tests, 2 skipped, 0 failures (run `52571489887`).
 - Owner-approved cancellation rule has been recorded in Issue #52: seven-day no-fee period measured internally from reservation creation; short customer notice only in Terms. Candidate code is not live until reviewed, merged and deliberately deployed.
-- PR #58/#59/#60 remain open/unmerged. Their existing CI evidence does not replace a new run for any later branch head.
+- PRs #58–#62 remain open/unmerged. Their existing CI evidence does not replace a new run for any later branch head.
+- **Integration caution:** PRs #58–#62 are sibling branches from the same main SHA with overlapping STATUS/CHANGELOG edits, plus shared service/preview/browser-test files across #59/#61/#62. Do not merge them as an unreviewed batch; integrate one at a time, refresh/retest each remaining branch, and refresh this audit snapshot after their disposition.
 
 
 - [ ] نسخه/commit نامزد Beta را از \`main\` انتخاب و SHA چهل‌رقمی آن را ثبت کنید.
