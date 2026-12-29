@@ -1,6 +1,6 @@
 # وضعیت WiFiYar — Alpha 7.2.0
 
-آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۸
+آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۹
 
 ## نقش Developer با دسترسی کامل — ۲۰۲۶-۱۲-۲۹
 
@@ -8,7 +8,11 @@
 - نقش مستقل `developer` با تمام مجوزهای `owner` اضافه می‌شود؛ حساب Developer مالک نیست، اما از نظر دسترسی داخل برنامه هم‌سطح Owner است و می‌تواند کارکنان/نقش‌ها، تنظیمات، مالی، backup، کلیدهای API، webhook و روترها را مدیریت کند. مسیرهای Owner-level مانند اصلاح هر فروش و عبور مجاز از سقف بدهی نیز هم‌سطح شده‌اند.
 - پیکربندی اجباری TOTP برای نصب جدید همچنان فقط `owner,manager` است؛ Developer به‌صورت پیش‌فرض 2FA اجباری ندارد.
 - migration 0040 محدودیت CHECK نقش staff را گسترش می‌دهد و اطلاعات/TOTP کارکنان موجود را حفظ می‌کند؛ بررسی foreign key فقط violationهای تازه‌ای را رد می‌کند که همین migration ایجاد کرده باشد، تا orphanهای تاریخی و نامرتبط مانع ارتقای امن داده‌های قدیمی نشوند.
-- **وضعیت:** پیاده‌سازی و regressionها در شاخهٔ feature؛ تست/CI، merge و deploy هنوز تأیید نشده‌اند. تست no-2FA مقدار تنظیم مشترک را در `finally` بازیابی می‌کند تا آزمون‌های بعدی manager آلوده نشوند. این تغییر هنوز روی VPS نصب نشده است.
+- **وضعیت CI — PASS روی head دقیق `73d8e1ae1ff8b16bab7a4cc872cb537fb5c96bca`:** هر شش workflow مربوط به این PR موفق شدند؛ full gate چهار job موفق داشت و مجموعهٔ کامل Python/Chromium تعداد ۱۱۷۷ تست را با ۲ مورد skip و بدون failure اجرا کرد. [full gate #52404169636](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169636).
+- **workflowهای مکمل — PASS:** [Alpha 7.2 branch guard #52404169513](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169513)، [Alpha 7.x recovery #52404169519](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169519)، [Alpha 8 operational #52404169565](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169565)، [Alpha 9 identity isolation #52404169618](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169618)، و [simulated hardware #52404169604](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169604).
+- **Benchmark — PASS:** ۷۰ کلاینت مجازی با یک source IP؛ p95 تجمیعی ۱٫۴۵ ثانیه، صفر 5xx/network error و صفر 429.
+- **رفع یافتهٔ migration:** commit `73d8e1ae` تست migration 0039 را به fixture مستقل محدود کرد تا migration جدید 0040 وارد assertion مربوط به 0039 نشود؛ تست پذیرش migration 0040 نیز در full suite موفق شد.
+- **وضعیت PR و انتشار:** PR #46 هنوز Draft است؛ PR مستندات #45 نیز باز و Draft است و ancestry شاخهٔ feature به آن وابسته است. پس از تعیین تکلیف #45 باید شاخهٔ feature روی main به‌روز و CI روی SHA جدید دوباره بررسی شود. هیچ merge، release یا deployment انجام نشده؛ migration 0040 روی VPS اجرا نشده و حساب Developer تولیدی ساخته نشده است.
 
 > مرجع وضعیت جاری: این بخش بالاترین اولویت را دارد. بخش‌های بعدی snapshotهای تاریخی‌اند و وضعیت‌های قدیمی stack یا CI را به‌عنوان وضعیت امروز تفسیر نکنید.
 
