@@ -690,7 +690,10 @@ def reservation_new():
                     raise resv.ResError("برای میز وسط، صندلی‌های شماره‌دار را انتخاب کنید.")
                 if len(seat_numbers) != people:
                     raise resv.ResError("تعداد صندلی‌های انتخاب‌شده باید با تعداد نفرات برابر باشد.")
-                if len(set(seat_numbers)) != len(seat_numbers) or any(number < 1 or number > 13 for number in seat_numbers):
+                if (
+                    len(set(seat_numbers)) != len(seat_numbers)
+                    or any(number < 1 or number > 13 for number in seat_numbers)
+                ):
                     raise resv.ResError("شمارهٔ صندلی باید یکتا و بین ۱ تا ۱۳ باشد.")
             else:
                 if seat_numbers and sorted(set(seat_numbers)) != list(range(1, 14)):
