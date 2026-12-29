@@ -14,6 +14,18 @@
 - **PASS — head کد PR #50، SHA `0d86bf014de8db599996cf04f866ae4b18ec554a`:** هر چهار check الزامی موفق شدند و ۱۲ تست selector پاس شدند؛ full suite و Chromium عمداً skipped شدند. [run 52464798559](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52464798559).
 - **PASS — head مستندات نهایی `49ff7a8b4ddd3298e1877d5280a23864b7af86b8`:** هر چهار check الزامی پس از تغییرات مستندات نیز موفق شدند؛ selector هیچ تست محصولی را انتخاب نکرد. [run 52465005215](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52465005215).
 
+## Developer deployment and first-account bootstrap — 2026-12-29
+
+- **Production deployment — owner-confirmed successful:** commit `f852d7e535f66a6b20b47b50b4f04050fd4d3719`; database schema **40**.
+- **Production backups reported by owner:** database `/var/lib/wifiyar/backups/wifiyar-20261229T050508Z-manual.db`; source `/var/backups/wifiyar/source-before-developer-20261229T050508Z.tar.gz`.
+- The `developer` role has the same application permissions as `owner`; it does not grant VPS/OS root, SSH, GitHub or VPS-provider access. Default `REQUIRE_2FA_ROLES=owner,manager` remains unchanged; Developer is not forced to enroll TOTP unless explicitly added to that list.
+- **Bootstrap issue found after deployment:** the Owner/Manager 2FA gate redirects an Owner without TOTP away from `/admin/staff`. Manager does not have `staff.manage`, so creating a first Developer through the web UI is not a viable bootstrap path without first setting up privileged-account TOTP.
+- **Correction prepared, not yet merged/deployed:** branch `fix/developer-cli-bootstrap-2026-12-29`, based on deployed main SHA `f852d7e535f66a6b20b47b50b4f04050fd4d3719`. Adds the VPS-local `python -m wifiyar.cli create-developer` command, which requires an existing active Owner, prompts securely for a temporary password, creates a global Developer with forced first-login password change, and audits the creation. It does not weaken the web 2FA gate or alter production configuration.
+- **Temporary admin access:** `ADMIN_ACCESS_MODE=public-test` is an explicit test-only Nginx mode for `/admin` and `/api/v1/auth/`; it leaves HTTPS and application login/2FA intact. The default remains `restricted`; VPS configuration has not been changed.
+- **Account provisioning:** pending. The Developer account itself has not yet been confirmed created.
+- **PASS — latest PR head `4f041bd2fb30dd8bde1ff4c5947baa4e8ef4fb6c`:** all four required jobs passed in [run 52467286217](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52467286217). Focused selector ran 51 tests across nine selected modules in 24.554 seconds, including all four admin-mode installer regressions. Chromium installation and the full-suite fallback were skipped. The initial focused attempt exposed one duplicate validation block; that was centralized and the corrected head passed.
+
+
 ## نقش Developer با دسترسی کامل — ۲۰۲۶-۱۲-۲۹
 
 - شاخهٔ کاری: `feat/developer-full-control-role-2026-12-29`؛ پایهٔ `main` روی SHA `ccbe31e31bf84dc5a50fcf176f753d0148271ca9`. شاخه با merge commit `21814e7c133ec37159e9459e06f473eb4629988e` بدون force-push با main همگام شده است.

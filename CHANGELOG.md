@@ -14,6 +14,16 @@
 - The first squash merge attempt exposed an obsolete required check, `Alpha 7.2 branch guard`. Updated `main` protection to require the four current PR gate checks while preserving admin enforcement, strict status checks, linear history, and conversation resolution.
 
 
+### Developer first-account bootstrap correction — 2026-12-29
+
+- Fix the first-Developer bootstrap deadlock: the default Owner/Manager TOTP requirement prevented an Owner without TOTP from opening staff management, even though Developer itself is TOTP-optional by default.
+- Add a VPS-local `python -m wifiyar.cli create-developer` command. It requires an existing active Owner, prompts for the temporary password without placing it in shell arguments, creates a global Developer account with mandatory first-login password change, and records the creation in the audit chain.
+- Keep the web 2FA gate and `REQUIRE_2FA_ROLES=owner,manager` unchanged; no public bootstrap route or Manager account is needed.
+- Add an explicit installer `ADMIN_ACCESS_MODE=public-test` for temporary testing: it removes only Nginx source-IP restrictions on `/admin` and staff login, while HTTPS and application authentication remain active. `restricted` remains the default and restores the tunnel/allowlist gate.
+- Add two focused CLI bootstrap regressions for successful creation/no Developer TOTP and refusal without an active Owner.
+- **Validation PASS** on exact head `4f041bd2fb30dd8bde1ff4c5947baa4e8ef4fb6c`: [run 52467286217](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52467286217) passed all four required jobs. The focused selector ran 51 tests across nine selected modules in 24.554s; the four new admin-mode tests passed. Chromium and the full-suite fallback were skipped. No production deployment or Developer account creation was performed.
+
+
 ### Full-access Developer role — 2026-12-29
 
 - Add a distinct `developer` staff role with the same complete permission set as `owner`, including Owner-level unrestricted sale correction and tab-limit override paths.

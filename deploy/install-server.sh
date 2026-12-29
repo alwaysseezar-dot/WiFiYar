@@ -39,6 +39,7 @@ detect_tun_ip() {   # the address WireGuard really got (so /admin works from a t
 SERVER_TUN_IP=${SERVER_TUN_IP:-$(detect_tun_ip)}
 SERVER_TUN_IP=${SERVER_TUN_IP:-10.99.0.1}      # same default as setup-wireguard.sh; set -u would otherwise stop write_nginx
 ADMIN_ALLOW=${ADMIN_ALLOW:-}                     # optional, comma separated IPs/CIDRs that guests cannot use (owner's office / home), NEVER the cafe's own public IP
+ADMIN_ACCESS_MODE=${ADMIN_ACCESS_MODE:-}           # restricted (default) or public-test (temporary test access; HTTPS + app login remain required)
 
 say()  { printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
 note() { printf '   %s\n' "$*"; }
@@ -56,6 +57,7 @@ Usage: sudo bash deploy/install-server.sh [--portal DOMAIN] [--site DOMAIN] [--e
 Environment (optional):
   ADMIN_ALLOW=203.0.113.7,198.51.100.0/24   IPv4 addresses / CIDRs (comma separated) that may open /admin besides localhost and the tunnel network; never the cafe's own public IP (guests share it)
   SERVER_TUN_IP=10.99.0.1                   server address inside the WireGuard tunnel; its /24 network may open /admin too
+  ADMIN_ACCESS_MODE=public-test              temporary test mode: remove source-IP gate from /admin and staff login API; HTTPS/password/2FA remain
 EOF
 }
 
@@ -148,6 +150,11 @@ fix_env_perms() {   # root owns the keys file; the service user may only READ it
   chown "root:$SVC_USER" "$ENV_FILE"; chmod 640 "$ENV_FILE"
 }
 
+validate_admin_access_mode() {
+  [[ $ADMIN_ACCESS_MODE == restricted || $ADMIN_ACCESS_MODE == public-test ]] ||
+    die "ADMIN_ACCESS_MODE must be 'restricted' or 'public-test' (got '$ADMIN_ACCESS_MODE')"
+}
+
 write_env() {
   if [[ -f $ENV_FILE ]]; then note "Keeping the existing $ENV_FILE (keys are NOT regenerated)."; return; fi
   local sk mk
@@ -171,6 +178,8 @@ INTERNET_PROBES=1.1.1.1:443,8.8.8.8:53
 # Staff roles that MUST use two-step sign-in (TOTP). Each of them is sent to the 2FA setup page at the next sign-in. Empty = nobody is forced.
 # Owner and manager are forced to use TOTP; developer is intentionally not forced by default.
 REQUIRE_2FA_ROLES=owner,manager
+# Nginx source-IP gate: restricted (default) or public-test (temporary; disable after testing).
+ADMIN_ACCESS_MODE=restricted
 # Online payment is OFF until you set both lines below (get the merchant code from Zarinpal):
 # PAYMENT_GATEWAY=zarinpal
 # ZARINPAL_MERCHANT_ID=
@@ -189,6 +198,24 @@ EOF
   )
   fix_env_perms
   note "Created $ENV_FILE with fresh SECRET_KEY and MASTER_KEY."
+}
+
+load_admin_access_mode() {
+  # A command-line environment override wins; otherwise keep the mode stored in the root-owned env file.
+  if [[ -z $ADMIN_ACCESS_MODE && -f $ENV_FILE ]]; then
+    ADMIN_ACCESS_MODE=$(awk -F= '$1 == "ADMIN_ACCESS_MODE" { value=$2 } END { print value }' "$ENV_FILE")
+  fi
+  ADMIN_ACCESS_MODE=${ADMIN_ACCESS_MODE:-restricted}
+  validate_admin_access_mode
+  local tmp
+  tmp=$(mktemp "${ENV_FILE}.XXXXXX")
+  awk -v mode="$ADMIN_ACCESS_MODE" 'BEGIN { done=0 }
+    /^ADMIN_ACCESS_MODE=/ { if (!done) print "ADMIN_ACCESS_MODE=" mode; done=1; next }
+    { print }
+    END { if (!done) print "ADMIN_ACCESS_MODE=" mode }' "$ENV_FILE" > "$tmp"
+  cat "$tmp" > "$ENV_FILE"
+  rm -f "$tmp"
+  fix_env_perms
 }
 
 patch_site() {
@@ -228,11 +255,21 @@ write_nginx() {
   local f="$NGINX_AVAIL/wifiyar"
   mkdir -p "$NGINX_AVAIL" "$NGINX_ENABLED" "$ACME_ROOT/.well-known/acme-challenge"
   valid_ipv4 "$SERVER_TUN_IP" || die "SERVER_TUN_IP='$SERVER_TUN_IP' is not an IPv4 address"
-  local allow_lines="    allow 127.0.0.1;"$'\n'"    allow ${SERVER_TUN_IP%.*}.0/24;"$'\n'
-  local a; for a in ${ADMIN_ALLOW//,/ }; do
-    valid_ipv4 "${a%%/*}" && { [[ $a != */* ]] || [[ ${a#*/} =~ ^([0-9]|[12][0-9]|3[0-2])$ ]]; } || die "ADMIN_ALLOW entry '$a' is not an IPv4 address or IPv4/CIDR"
-    allow_lines+="    allow $a;"$'\n'
-  done
+  validate_admin_access_mode
+  local access_lines=""
+  if [[ $ADMIN_ACCESS_MODE == restricted ]]; then
+    access_lines="    allow 127.0.0.1;"$'\n'
+    access_lines+="    allow ${SERVER_TUN_IP%.*}.0/24;"$'\n'
+    local a
+    for a in ${ADMIN_ALLOW//,/ }; do
+      valid_ipv4 "${a%%/*}" && { [[ $a != */* ]] || [[ ${a#*/} =~ ^([0-9]|[12][0-9]|3[0-2])$ ]]; } || die "ADMIN_ALLOW entry '$a' is not an IPv4 address or IPv4/CIDR"
+      access_lines+="    allow $a;"$'\n'
+    done
+    access_lines+="    deny all;"$'\n'
+  else
+    warn "PUBLIC TEST ACCESS ENABLED: /admin and /api/v1/auth are reachable from any source IP; application login and HTTPS remain required."
+    access_lines+="    # TEST ONLY: source-IP restriction intentionally disabled; application authentication remains active."$'\n'
+  fi
   local server_names=$PORTAL
   [[ -n $SITE ]] && server_names+=" $SITE"
   local acme_loc=$'  location ^~ /.well-known/acme-challenge/ {\n    root $ACME_ROOT;\n    default_type text/plain;\n    try_files $uri =404;\n  }\n'
@@ -269,11 +306,9 @@ server {
   access_log /var/log/nginx/wifiyar.access.log wifiyar_noquery;
   location /static/ { alias $APP_DIR/wifiyar/web/static/; expires 7d; }
   location /admin {
-${allow_lines}    deny all;
-${proxy_conf}  }
+${access_lines}${proxy_conf}  }
   location /api/v1/auth/ {
-${allow_lines}    deny all;
-${proxy_conf}  }
+${access_lines}${proxy_conf}  }
   location / {
 ${proxy_conf}  }
 }
@@ -342,6 +377,7 @@ final_report() {
   systemctl is-active --quiet wifiyar-worker && note "Worker is running" || warn "Worker is not running: journalctl -u wifiyar-worker -n 50"
   if [[ $CERT_OK -eq 1 ]]; then
     note "Panel:  https://$PORTAL/admin/login"
+    if [[ $ADMIN_ACCESS_MODE == public-test ]]; then warn "Temporary public-test admin access is enabled. Restore with ADMIN_ACCESS_MODE=restricted when testing is finished."; fi
     [[ -n $SITE ]] && note "Site:   https://$SITE"
   else
     warn "Panel and site are intentionally unavailable until HTTPS is issued; HTTP application routes return 503."
@@ -373,7 +409,7 @@ main() {
   say "Creating the service user";  create_user
   say "Copying the application";    deploy_code
   say "Python environment";         setup_venv
-  say "Settings and secret keys";   write_env; fix_env_perms
+  say "Settings and secret keys";   write_env; fix_env_perms; load_admin_access_mode
   say "Website config";             patch_site
   say "Database";                   init_db; create_owner
   say "Services";                   install_services
