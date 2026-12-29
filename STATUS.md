@@ -2,6 +2,19 @@
 
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۹
 
+
+## Project-wide audit and Beta handoff — 2026-12-29
+
+- **Current stage:** late Alpha software baseline / Beta preparation. Main Alpha software work is substantially consolidated, but Beta operational acceptance, formal release and go-live are not complete. Application version identifier remains alpha-7.2.0.
+- **Exact live main ref:** protected main at `1a912e3a5f0dfe565c85a3e18002466b3556ee46`.
+- **Open PR #59:** latest six Cafe Pi/API findings remediation; head `d34a42aca0917946aa7978e20cad67fdca901600`; all four required PR jobs passed on exact head in [run 52562938217](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52562938217); not merged.
+- **Open PR #58:** live CORS acceptance record; head `b5ccde4abaf3c4caf454b789d6f843567b148037`; all four required PR jobs passed on exact head in [run 52544467763](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52544467763); not merged.
+- **Live-system boundary:** website/API read-only configuration, availability, quotes and selected CORS checks are recorded. Actual reservation submission/lifecycle has not been accepted; payments are reported disabled and online menu empty. No separate test database/instance is evidenced, so do not create test reservations in production.
+- **VPS boundary:** purchase and SSH access are complete. Recorded production layout is `/opt/wifiyar`, `/opt/wifiyar/venv/bin/python`, `/etc/wifiyar/wifiyar.env`, and `/var/lib/wifiyar/wifiyar.db`; the last owner-confirmed deployed SHA is `f852d7e535f66a6b20b47b50b4f04050fd4d3719`, schema 40. The deployed checkout/runtime has not been reconciled with current main `1a912e3`; re-verify before deployment or data operations.
+- **Next order:** owner review/merge decision for #59 and #58; complete Beta B0 and establish an isolated test database; verify VPS B1/B2 baseline/deployment; then security/recovery/offsite restore, Cafe Pi reservation lifecycle, real router, payment sandbox, printer and controlled pilot.
+- Full audit and handoff: [docs/PROJECT_AUDIT_BETA_HANDOFF_2026-12-29.md](docs/PROJECT_AUDIT_BETA_HANDOFF_2026-12-29.md). Detailed execution tracker remains [docs/BETA_MILESTONES_FA.md](docs/BETA_MILESTONES_FA.md).
+
+
 ## Consolidated Cafe Pi and CI corrections — merged to protected main (2026-12-29)
 
 - **Merged:** PR [#55](https://github.com/alwaysseezar-dot/WiFiYar/pull/55), squash commit `36291f2becc90baa7504d019e5e1efc54aababc9`. Tested source head: `692e17669fbfbf177db7d22fa44fb55f68a28d55`. The current `main` ref was verified at the merge SHA.
