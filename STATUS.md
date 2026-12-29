@@ -2,6 +2,15 @@
 
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۹
 
+## Live Cafe Pi CORS acceptance — 2026-12-29
+
+- **PASS — live browser:** `https://cafe-pi.ir` loaded `API_BASE=https://portal.cafe-pi.ir/api/v1`; a browser-context GET to `/public/config` with `X-Wifiyar-Device` completed with HTTP 200 and valid JSON, without a CORS/preflight error.
+- **PASS — allowed origin:** read-only OPTIONS preflights from `https://cafe-pi.ir` to `/public/config` and `/customer/credit` returned HTTP 200 with the exact allow-origin value and the expected methods/headers.
+- **PASS — denied origin:** `https://evil.example` received no `Access-Control-Allow-*` response headers. Wildcard access and credentialed cross-origin cookies were not enabled.
+- **No side effects:** only GET and OPTIONS were used; no login, POST, booking, payment or data mutation occurred. Exact requests and response evidence are in `docs/CAFE_PI_ACCEPTANCE_EXECUTION_LOG_2026-12-29.md`.
+- This live result verifies the tested Cafe Pi origin/routes only. It is not a full API audit or a source change; `main` at base SHA `1a912e3a5f0dfe565c85a3e18002466b3556ee46` already contained the matching allowlist implementation and regression tests.
+- **Next reservation gate: BLOCKED pending an isolated test target.** Live HTTPS inspection confirmed the local preview shim is inactive (`CAFE_PREVIEW_MODE` falsy; preview notice hidden) and the site points to the portal API. The recorded VPS service uses `APP_ENV=production` and `/var/lib/wifiyar/wifiyar.db`; no separate staging/test database has been evidenced. Do not create a test reservation in the production database.
+
 ## Consolidated Cafe Pi and CI corrections — merged to protected main (2026-12-29)
 
 - **Merged:** PR [#55](https://github.com/alwaysseezar-dot/WiFiYar/pull/55), squash commit `36291f2becc90baa7504d019e5e1efc54aababc9`. Tested source head: `692e17669fbfbf177db7d22fa44fb55f68a28d55`. The current `main` ref was verified at the merge SHA.
