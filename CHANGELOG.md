@@ -9,7 +9,7 @@
 - Correct the Telegram manual with `/myid` and the Telegram-user-to-active-staff mapping required for reservation-button actions.
 - Mark the `WEBHOOK_ALLOW_PRIVATE` instruction in the legacy security review as superseded by `WEBHOOK_PRIVATE_ALLOWLIST`; add `accounting:write` to the API scope list and correct the reservation-code guard's current-main status.
 - Restrict `link_put`'s fixed 409 response to SQLite uniqueness conflicts; let unexpected faults reach the generic request-ID 500 handler.
-- Add regressions in `tests.test_site_public_api`, `tests.test_site_browser` and `tests.test_api_input_checks`. **CI pending** on the candidate branch; no local or live acceptance is claimed here. No migration or production change.
+- Add regressions in `tests.test_site_public_api`, `tests.test_site_browser` and `tests.test_api_input_checks`. **CI PASS** on exact candidate SHA `2a8d8e968c20e18c2166371879ecf2dd42a22090`: [run 52560958226](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52560958226), all four required jobs passed; focused selector ran 25 modules / 324 tests with 0 failures, Chromium enabled, full suite skipped by design. A non-fatal ResourceWarning from the existing ICS-download browser test was emitted.
 
 ### Consolidated Cafe Pi booking, tariff and CLI fixes — 2026-12-29
 

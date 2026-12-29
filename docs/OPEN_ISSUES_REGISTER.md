@@ -11,16 +11,16 @@
 
 ## Owner-supplied six findings — 2026-12-29
 
-The owner supplied six additional findings and explicitly withdrew the whole-table booking path and the heartbeat-gated watchdog concern. The six findings were checked against main SHA `1a912e3a5f0dfe565c85a3e18002466b3556ee46`; all six claims were confirmed. Remediation is on branch `fix/cafe-pi-owner-findings-2026-12-29` and is **candidate work, not merged** until the exact-head PR checks pass and the owner approves merge.
+The owner supplied six additional findings and explicitly withdrew the whole-table booking path and the heartbeat-gated watchdog concern. The six findings were checked against main SHA `1a912e3a5f0dfe565c85a3e18002466b3556ee46`; all six claims were confirmed. Remediation is on branch `fix/cafe-pi-owner-findings-2026-12-29`; candidate SHA `2a8d8e968c20e18c2166371879ecf2dd42a22090` passed the four required PR checks in [run 52560958226](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52560958226), including 25 focused modules / 324 tests / 0 failures. The fixes are **not merged**; PR #59 remains open pending owner approval.
 
 | Finding | Severity | Candidate correction | Validation state |
 |---|---|---|---|
-| 1. Table 7 chair mode/default and availability | Medium | First Cafe Pi seed enables chair sales only when no saved setting exists; explicit owner-off is preserved. Cashier form, whole-table mode, map/day availability, preview note and regressions are aligned. | Code and regression tests committed; CI pending. |
-| 2. Telegram reservation-button onboarding | Medium | Manual now documents `/myid`, `TELEGRAM_STAFF_MAP`, active staff identity and `reservations.manage`; group membership alone is insufficient. | Documentation committed; CI pending. |
-| 3. Private webhook destination instructions | Minor | Legacy `WEBHOOK_ALLOW_PRIVATE=1` instruction marked superseded; explicit `WEBHOOK_PRIVATE_ALLOWLIST` reference added. | Documentation committed; CI pending. |
-| 4. Accounting API key scope list | Minor | `accounting:write` added to documented API-key scope inventory. | Documentation committed; CI pending. |
-| 5. Reservation-code auth statement | Minor | Stale claim that the guard is absent from main removed; current `403 reservation_scope` behavior and regression files documented. | Documentation committed; CI pending. |
-| 6. `link_put` exception handling | Low | Only SQLite uniqueness conflicts return fixed 409; unexpected failures reach the generic request-ID 500 handler. | Code and regressions committed; CI pending. |
+| 1. Table 7 chair mode/default and availability | Medium | First Cafe Pi seed enables chair sales only when no saved setting exists; explicit owner-off is preserved. Cashier form, whole-table mode, map/day availability, preview note and regressions are aligned. | Code/tests committed; CI PASS on `2a8d8e968c20e18c2166371879ecf2dd42a22090` (52560958226), awaiting owner merge approval. |
+| 2. Telegram reservation-button onboarding | Medium | Manual now documents `/myid`, `TELEGRAM_STAFF_MAP`, active staff identity and `reservations.manage`; group membership alone is insufficient. | Documentation committed; PR gate PASS on `2a8d8e968c20e18c2166371879ecf2dd42a22090` (52560958226), awaiting owner merge approval. |
+| 3. Private webhook destination instructions | Minor | Legacy `WEBHOOK_ALLOW_PRIVATE=1` instruction marked superseded; explicit `WEBHOOK_PRIVATE_ALLOWLIST` reference added. | Documentation committed; PR gate PASS on `2a8d8e968c20e18c2166371879ecf2dd42a22090` (52560958226), awaiting owner merge approval. |
+| 4. Accounting API key scope list | Minor | `accounting:write` added to documented API-key scope inventory. | Documentation committed; PR gate PASS on `2a8d8e968c20e18c2166371879ecf2dd42a22090` (52560958226), awaiting owner merge approval. |
+| 5. Reservation-code auth statement | Minor | Stale claim that the guard is absent from main removed; current `403 reservation_scope` behavior and regression files documented. | Documentation committed; PR gate PASS on `2a8d8e968c20e18c2166371879ecf2dd42a22090` (52560958226), awaiting owner merge approval. |
+| 6. `link_put` exception handling | Low | Only SQLite uniqueness conflicts return fixed 409; unexpected failures reach the generic request-ID 500 handler. | Code/tests committed; CI PASS on `2a8d8e968c20e18c2166371879ecf2dd42a22090` (52560958226), awaiting owner merge approval. |
 
 No schema migration is required by these changes. The existing whole-table booking implementation and watchdog behavior are out of scope and remain unchanged.
 
