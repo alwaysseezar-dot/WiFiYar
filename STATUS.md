@@ -11,6 +11,7 @@
 - برنامهٔ اجرایی Beta: `docs/BETA_MILESTONES_FA.md`. خرید VPS و دسترسی SSH آماده است؛ baseline سیستم، استقرار تأییدشده، امنیت، هشدار، backup/restore مستقل، روتر واقعی، پرداخت sandbox، چاپگر و پایلوت هنوز با مدرک باید تأیید شوند.
 - **PASS — PR #50 روی SHA دقیق `032412dc0359cf9f788d9e668ce169dc67eb7a2d`:** هر چهار job موفق شدند؛ ۱۲ تست `tests.test_ci_test_selection` در ۰٫۰۰۰ ثانیه اجرا شد. Full-suite fallback و نصب Chromium هر دو `skipped` بودند؛ static/style/compile/JavaScript، dependency audit و Bandit همگی PASS شدند. [run 52463415459](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52463415459). این نتیجه فقط head ثبت‌شده را پوشش می‌دهد.
 - **اصلاح protection:** check قدیمی `Alpha 7.2 branch guard` از required checks حذف و چهار check فعلی main PR جایگزین شدند؛ admin enforcement، strict checks، linear history و conversation resolution حفظ شده‌اند.
+- **PASS — head نهایی PR #50، SHA `0d86bf014de8db599996cf04f866ae4b18ec554a`:** هر چهار check الزامی موفق شدند. ۱۲ تست selector اجرا و موفق شد؛ full suite و Chromium عمداً skipped شدند. [run 52464798559](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52464798559).
 
 ## نقش Developer با دسترسی کامل — ۲۰۲۶-۱۲-۲۹
 
