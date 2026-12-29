@@ -61,7 +61,9 @@
     return {
       date: date,
       weekday: new Intl.DateTimeFormat("fa-IR-u-ca-persian", { weekday: "long", timeZone: "Asia/Tehran" }).format(new Date(date + "T12:00:00+03:30")),
-      slot_minutes: 30, open_time: "10:00", close_time: "22:30", chair_booking: true, resources: rows
+      slot_minutes: 30, open_time: "10:00", close_time: "22:30",
+      // The offline Cafe Pi preview mirrors the first-run seed, which enables chair sales unless an owner saved a choice.
+      chair_booking: true, resources: rows
     };
   }
   function result(data, status) {

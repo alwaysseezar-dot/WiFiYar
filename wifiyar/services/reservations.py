@@ -67,6 +67,13 @@ def _check_chair_mode(pol, selected):
         raise ResError("رزرو تک‌صندلی فعلاً فعال نیست؛ می‌توانید کل میز را رزرو کنید.")
 
 
+def _availability_need(resource, pol):
+    """Capacity required to advertise a resource as bookable in its current mode."""
+    if resource["whole_only"] or (resource["code"] == "s7" and not pol["chair_booking_enabled"]):
+        return resource["capacity"]
+    return 1
+
+
 def _check_notice(pol, s):
     """Online bookings must be made at least `min_notice_minutes` before they start."""
     lead = pol["min_notice_minutes"]
@@ -313,7 +320,7 @@ def day_summary(conn, cfg, day):
         cur += timedelta(minutes=pol["slot_minutes"])
     out = []
     for r in resources:
-        need = r["capacity"] if r["whole_only"] else 1
+        need = _availability_need(r, pol)
         free_slots = total_slots = 0
         used_by_slot = _usage_by_slots(occupancy[r["id"]], slot_instants)
         for instant, used in zip(slot_instants, used_by_slot):
@@ -900,7 +907,7 @@ def day_grid(conn, cfg, day):
     for r in resources:
         rows = occupancy[r["id"]]
         rules = rules_by_resource[r["id"]]
-        need = r["capacity"] if r["whole_only"] else 1
+        need = _availability_need(r, pol)
         used_by_slot = _usage_by_slots(rows, instants)
         slots = []
         for (local_time, instant), used in zip(slot_times, used_by_slot):

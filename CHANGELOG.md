@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Owner-supplied six findings — 2026-12-29
+
+- Fix Cafe Pi's Table 7 first-run policy: the seed enables individual chair sales only when no explicit setting is saved; re-seeding preserves an owner's saved choice. The cashier UI/server now support whole-table-only mode when chair sales are disabled.
+- Make Table 7 map/day availability require all 13 chairs when chair sales are off; keep chair-count APIs and the existing whole-table pricing/booking path intact. Clarify that the local preview mirrors the Cafe Pi first-run seed.
+- Correct the Telegram manual with `/myid` and the Telegram-user-to-active-staff mapping required for reservation-button actions.
+- Mark the `WEBHOOK_ALLOW_PRIVATE` instruction in the legacy security review as superseded by `WEBHOOK_PRIVATE_ALLOWLIST`; add `accounting:write` to the API scope list and correct the reservation-code guard's current-main status.
+- Restrict `link_put`'s fixed 409 response to SQLite uniqueness conflicts; let unexpected faults reach the generic request-ID 500 handler.
+- Add regressions in `tests.test_site_public_api`, `tests.test_site_browser` and `tests.test_api_input_checks`. **CI PASS** on exact candidate SHA `2a8d8e968c20e18c2166371879ecf2dd42a22090`: [run 52560958226](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52560958226), all four required jobs passed; focused selector ran 25 modules / 324 tests with 0 failures, Chromium enabled, full suite skipped by design. A non-fatal ResourceWarning from the existing ICS-download browser test was emitted.
+- Final code-bearing head `d34a42aca0917946aa7978e20cad67fdca901600` passed all four required jobs in [run 52562938217](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52562938217): 25 focused modules / 324 tests / 0 failures with Chromium enabled; static/style/compile/JavaScript, Bandit and locked dependency audit passed. The follow-up status correction records that PR #59 is open for review, not draft. The documentation-only follow-up itself is subject to its new exact-head PR checks.
+
 ### Consolidated Cafe Pi booking, tariff and CLI fixes — 2026-12-29
 
 - Fix the real `python -m wifiyar.cli seed-pi-cafe` entry-point ordering and add a subprocess regression on a fresh temporary SQLite database, including idempotent rerun coverage.
