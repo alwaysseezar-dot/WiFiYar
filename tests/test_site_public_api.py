@@ -631,6 +631,58 @@ class TestSeed(Base):
             "every space has a pin on the floor plan"
         )
 
+    def test_public_tariffs_hide_walkin_table_but_keep_chair_and_cashier_pricing(self):
+        data = self.site.get("/api/v1/public/config").get_json()["data"]
+        self.assertEqual(
+            sorted(resource["code"] for resource in data["resources"]),
+            ["s1", "s2", "s3", "s4", "s5", "s6", "s7"]
+        )
+
+        mid_seat = self.e.conn.execute(
+            "SELECT * FROM resources WHERE code='mid-seat'"
+        ).fetchone()
+        mid_table = self.e.conn.execute(
+            "SELECT * FROM resources WHERE code='mid-table'"
+        ).fetchone()
+        whole_table = self.e.conn.execute(
+            "SELECT * FROM resources WHERE code='s7'"
+        ).fetchone()
+        self.assertIsNotNone(mid_seat)
+        self.assertIsNotNone(mid_table)
+        self.assertIsNotNone(whole_table)
+
+        public_rule_ids = {
+            rule["resource_id"] for rule in data["price_rules"]
+            if rule["resource_id"] is not None
+        }
+        self.assertIn(mid_seat["id"], public_rule_ids)
+        self.assertNotIn(mid_table["id"], public_rule_ids)
+        self.assertTrue(any("صندلی‌های میز وسط" in rule["text"] for rule in data["price_rules"]))
+        self.assertFalse(any("میز وسط (کامل)" in rule["text"] for rule in data["price_rules"]))
+
+        # The cashier still retains its walk-in occupancy resource, but bills it
+        # using the canonical s7 tariff rather than the obsolete mid-table rule.
+        cashier_start = resv.parse_start(self.e.cfg, self.at(18))
+        cashier_amount, _ = seat_svc._price(
+            self.e.conn, self.e.cfg, mid_table, cashier_start, 60, 1
+        )
+        table_amount, _ = seat_svc._price(
+            self.e.conn, self.e.cfg, whole_table, cashier_start, 60, 1
+        )
+        self.assertEqual(cashier_amount, table_amount)
+        self.assertIsNotNone(
+            self.e.conn.execute(
+                "SELECT 1 FROM price_rules WHERE active=1 AND resource_id=?",
+                (mid_table["id"],)
+            ).fetchone(),
+            "the cashier's walk-in tariff data remains stored"
+        )
+
+        settings.set_many(self.e.conn, {"chair_booking_enabled": 1})
+        chair_quote = self.quote("s7", self.at(18), 1, people=1, seats=[1])
+        self.assertTrue(chair_quote["valid"], chair_quote)
+        self.assertEqual(chair_quote["amount"], 60000)
+
     def test_reseeding_moves_old_pins_to_the_new_plan_but_not_ones_the_cafe_moved(self):
         cli.seed_pi_cafe(self.e.conn)
         self.e.conn.execute("UPDATE resources SET map_x=54.0, map_y=70.5 WHERE code='s1'")
