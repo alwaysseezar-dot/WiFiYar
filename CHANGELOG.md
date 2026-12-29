@@ -7,7 +7,7 @@
 - Keep the short welcome copy, booking CTA and menu CTA visible on narrow screens; present the header navigation as a dedicated horizontally scrollable second row.
 - Keep the alternate-date control immediately after the date chips and before the map/time selection; show the date-selection heading on mobile.
 - Add Playwright coverage at 320px and 360px for these controls and document-level horizontal overflow, while retaining the existing 360px/1440px screenshot test.
-- Candidate branch: `fix/cafe-pi-mobile-first-screen-2026-12-29`. Validation is pending on the exact PR head; this change does not establish real-device acceptance.
+- Candidate branch: `fix/cafe-pi-mobile-first-screen-2026-12-29`; exact head `e72f88aa3dd893e8567236b5c0f4e3cb8b528ba3` passed all four required PR jobs in [run 52570953061](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52570953061). The Chromium regression ran 95 tests with 0 failures and uploaded screenshot evidence [18166950776](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52570953061/artifacts/18166950776). Real deployed-site/mobile-device acceptance remains separate.
 
 ### Consolidated Cafe Pi booking, tariff and CLI fixes — 2026-12-29
 
