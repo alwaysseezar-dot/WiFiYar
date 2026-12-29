@@ -1,5 +1,17 @@
 # Developer role implementation — execution log
 
+## First Developer account bootstrap correction — 2026-12-29
+
+- Production state is now owner-confirmed: Developer role deployed at main SHA `f852d7e535f66a6b20b47b50b4f04050fd4d3719`; schema 40. Owner-reported backups: `/var/lib/wifiyar/backups/wifiyar-20261229T050508Z-manual.db` and `/var/backups/wifiyar/source-before-developer-20261229T050508Z.tar.gz`.
+- Post-deployment review found the first-account bootstrap deadlock: the default `REQUIRE_2FA_ROLES=owner,manager` policy redirects an Owner without TOTP away from `/admin/staff`; Manager lacks `staff.manage`. Developer is TOTP-optional by default, but the first Developer cannot be created through the normal UI under that state.
+- Created isolated branch `fix/developer-cli-bootstrap-2026-12-29` from exact deployed main SHA `f852d7e535f66a6b20b47b50b4f04050fd4d3719`.
+- **Committed:** `wifiyar/cli.py` adds `create-developer`. It requires an existing active Owner, prompts twice for the password without command-line exposure, creates a global Developer with forced first-login password change, and writes the standard `staff.created` audit event inside the transaction. It rechecks the active Owner under the write lock. Existing web 2FA enforcement and production configuration are untouched.
+- **Committed:** `tests/test_cli_developer.py` adds two focused regressions: successful creation/global scope/no forced Developer TOTP plus login behavior, and refusal when no active Owner exists.
+- **Committed:** `docs/SERVER_INSTALL_FA.md` documents the local VPS command; `CHANGELOG.md` and `STATUS.md` record the correction and actual deployment state.
+- **Validation NOT RUN:** this environment cannot resolve GitHub for a local checkout, so no local Python test/static command could be executed. Only the single focused test module `python -m unittest tests.test_cli_developer -v` and directly relevant checks are in scope. No full-suite workflow, broad Alpha workflow, or repeated CI fan-out was triggered. Do not describe the patch as tested/passed.
+- **Production status:** the CLI correction is not merged or deployed yet; do not run the documented VPS command until the branch is reviewed, merged, and the new code is deployed. The Developer staff account remains pending confirmation.
+- Current branch head at this checkpoint: `ffc572654a03b785018ee0b918d8f0585a2cb3b3`. The following commits belong to this correction: `9721809af13d299c7ba53fe235e69310e495f4d8` (CLI), `268d4c70928c59dced6a5d89de02df0daa000bfc` (focused tests), `87c9ba033958283274b74b5a7c6174bffcca9ada` (test assertion cleanup), `5814d8764a4093d410f088aabd29ae7ac972dc95` (VPS guide), `a40bb62e566b40c9dde6faa57acccb118c7c4948` (changelog), `c1e7e44ea14cef55ac803f17f07f31b5a5196329` (status), and `ffc572654a03b785018ee0b918d8f0585a2cb3b3` (test assertion decoupled from historical audit row count).
+
 ## Latest exact-head review and acceptance — 2026-12-29
 
 - Reconfirmed the owner's prior security decision from the project conversation: retain optional Developer TOTP; the installed default remains `REQUIRE_2FA_ROLES=owner,manager`. No 2FA policy change was made.
