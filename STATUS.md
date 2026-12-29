@@ -23,7 +23,7 @@
 - **Correction prepared, not yet merged/deployed:** branch `fix/developer-cli-bootstrap-2026-12-29`, based on deployed main SHA `f852d7e535f66a6b20b47b50b4f04050fd4d3719`. Adds the VPS-local `python -m wifiyar.cli create-developer` command, which requires an existing active Owner, prompts securely for a temporary password, creates a global Developer with forced first-login password change, and audits the creation. It does not weaken the web 2FA gate or alter production configuration.
 - **Temporary admin access:** `ADMIN_ACCESS_MODE=public-test` is an explicit test-only Nginx mode for `/admin` and `/api/v1/auth/`; it leaves HTTPS and application login/2FA intact. The default remains `restricted`; VPS configuration has not been changed.
 - **Account provisioning:** pending. The Developer account itself has not yet been confirmed created.
-- **Validation:** two focused regressions are added in `tests/test_cli_developer.py`. They and directly relevant formatting/static checks are **not run yet**. No full test suite or broad Alpha workflow run is planned for this small fix.
+- **PASS — latest PR head `4f041bd2fb30dd8bde1ff4c5947baa4e8ef4fb6c`:** all four required jobs passed in [run 52467286217](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52467286217). Focused selector ran 51 tests across nine selected modules in 24.554 seconds, including all four admin-mode installer regressions. Chromium installation and the full-suite fallback were skipped. The initial focused attempt exposed one duplicate validation block; that was centralized and the corrected head passed.
 
 
 ## نقش Developer با دسترسی کامل — ۲۰۲۶-۱۲-۲۹

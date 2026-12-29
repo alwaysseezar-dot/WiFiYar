@@ -21,7 +21,7 @@
 - Keep the web 2FA gate and `REQUIRE_2FA_ROLES=owner,manager` unchanged; no public bootstrap route or Manager account is needed.
 - Add an explicit installer `ADMIN_ACCESS_MODE=public-test` for temporary testing: it removes only Nginx source-IP restrictions on `/admin` and staff login, while HTTPS and application authentication remain active. `restricted` remains the default and restores the tunnel/allowlist gate.
 - Add two focused CLI bootstrap regressions for successful creation/no Developer TOTP and refusal without an active Owner.
-- **Validation:** not run yet. Run the focused `tests.test_cli_developer` and `tests.test_installer_https` files plus directly relevant formatting/static checks; no full-suite or broad Alpha workflow run is planned.
+- **Validation PASS** on exact head `4f041bd2fb30dd8bde1ff4c5947baa4e8ef4fb6c`: [run 52467286217](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52467286217) passed all four required jobs. The focused selector ran 51 tests across nine selected modules in 24.554s; the four new admin-mode tests passed. Chromium and the full-suite fallback were skipped. No production deployment or Developer account creation was performed.
 
 
 ### Full-access Developer role — 2026-12-29
