@@ -1,12 +1,12 @@
 # GitHub-to-VPS Operations Bridge
 
-**Status:** private controller created and accessible; setup PR #1 ready for review; controller validation passed; VPS runner not installed or verified.
+**Status:** private controller PR #1 merged; ChatGPT GitHub App access restricted to the two required repositories; both controller workflows active; VPS runner not installed or verified.
 **Purpose:** let an approved GitHub Actions workflow run a small, controlled set of commands on the WiFiYar testing VPS, then let the connected GitHub integration retrieve the workflow result for review.
 **Scope:** testing/Beta preparation only. This is not production go-live approval and does not authorize payments, customer-data changes, RouterOS changes, migrations, or deployment.
 
 ## 1. Chosen architecture
 
-Keep the existing `alwaysseezar-dot/WiFiYar` source repository public. The separate **private** controller repository `alwaysseezar-dot/WiFiYar-ops` now exists, is confirmed private, and is accessible to the connected GitHub integration. Its initial setup is in [private controller PR #1](https://github.com/alwaysseezar-dot/WiFiYar-ops/pull/1).
+Keep the existing `alwaysseezar-dot/WiFiYar` source repository public. The separate **private** controller repository `alwaysseezar-dot/WiFiYar-ops` now exists, is confirmed private, and is accessible to the connected GitHub integration. Its initial setup was merged through [private controller PR #1](https://github.com/alwaysseezar-dot/WiFiYar-ops/pull/1) at `74fe20e99eb7c51c706185161e394c2972dd1b7f`.
 
 Install one repository-scoped GitHub Actions self-hosted runner on the VPS. The runner is a small service under a dedicated, unprivileged Linux account. It makes outbound HTTPS connections to GitHub on TCP port 443, polls for jobs, and executes only workflows assigned to it. GitHub documents this communication model in its [self-hosted runner reference](https://docs.github.com/en/actions/reference/runners/self-hosted-runners).
 
@@ -39,7 +39,7 @@ ChatGPT / connected GitHub integration
 
 The WiFiYar source repository is public. A self-hosted runner must not be registered to that public repository: GitHub warns that forks of a public repository can submit pull requests that cause workflows to execute dangerous code on a self-hosted runner. See [Adding self-hosted runners](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/add-runners).
 
-The private controller repository is the trust boundary. It contains only the operational workflows and helper scripts—not the application source of record. Grant write access only to the owner and any explicitly trusted maintainer. The connected ChatGPT GitHub App installation currently reports `repository_selection=all`; before installing the runner, change its repository access to **Only select repositories** and choose `WiFiYar` and `WiFiYar-ops` (plus only other repositories deliberately needed). The connected identity can create reviewed branches and PRs; do not assume its token is technically read-only. The diagnostics workflow itself declares only `contents: read`.
+The private controller repository is the trust boundary. It contains only the operational workflows and helper scripts—not the application source of record. Grant write access only to the owner and any explicitly trusted maintainer. The connected ChatGPT GitHub App installation has been verified as `repository_selection=selected`, with exactly `WiFiYar` and `WiFiYar-ops` accessible. Do not broaden it to all repositories. The connected identity can create reviewed branches and PRs; do not assume its token is technically read-only. The diagnostics workflow itself declares only `contents: read`.
 
 A separate private controller also keeps VPS diagnostic output out of the public WiFiYar repository. Workflow logs and artifacts are accessible to people who have read access to the repository; never treat GitHub masking as a substitute for redaction. See [workflow run logs](https://docs.github.com/en/actions/how-tos/monitor-workflows/use-workflow-run-logs) and [workflow artifacts](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts).
 
@@ -88,10 +88,10 @@ Do not give the runner a general shell as root, unrestricted `sudo`, Docker sock
 
 - [x] `WiFiYar-ops` exists under `alwaysseezar-dot` and GitHub confirms its visibility is **Private**.
 - [x] The connected GitHub integration can read the repository. The URL was supplied by the owner and repository access was verified.
-- [ ] In [GitHub's installed-app settings](https://github.com/settings/installations/194421926), change the ChatGPT Codex Connector from all repositories to **Only select repositories**, selecting `WiFiYar` and `WiFiYar-ops`.
-- [ ] Confirm GitHub Actions is enabled in the repository settings.
-- [ ] Protect `main` and keep write access limited to the owner and explicitly trusted maintainers. If the current GitHub plan does not expose branch protection for private repositories, keep this controller repository owner-only and retain the workflow's explicit `main` branch guard.
-- [ ] Review and merge [WiFiYar-ops PR #1](https://github.com/alwaysseezar-dot/WiFiYar-ops/pull/1), which contains the initial helper, bootstrap and workflows. Its hosted validation passed on exact head `46896935a33a1aeb110b08ba52c22fea1cba24c4` in [run 52623719887](https://github.com/alwaysseezar-dot/WiFiYar-ops/actions/runs/52623719887).
+- [x] In [GitHub's installed-app settings](https://github.com/settings/installations/194421926), verified the ChatGPT Codex Connector is restricted to **Only select repositories**, with exactly `WiFiYar` and `WiFiYar-ops` selected.
+- [x] Verified the `VPS diagnostics` and `Operations controller validation` workflows are present and `active`.
+- [ ] Confirm `main` is protected and keep write access limited to the owner and explicitly trusted maintainers. The connected integration could not read the branch-protection endpoint, so this must be checked in GitHub Settings.
+- [x] Reviewed and merged [WiFiYar-ops PR #1](https://github.com/alwaysseezar-dot/WiFiYar-ops/pull/1). Final reviewed head `ad759751670063708cea68efd6c0cd4043b4dcd2` passed validation in [run 52624022063](https://github.com/alwaysseezar-dot/WiFiYar-ops/actions/runs/52624022063); merge commit: `74fe20e99eb7c51c706185161e394c2972dd1b7f`.
 
 Do not put WiFiYar source secrets, VPS passwords, or real application data into this repository.
 
@@ -121,7 +121,7 @@ GitHub's instructions are documented in [Adding self-hosted runners](https://doc
 
 ### Phase D — install the first read-only workflow
 
-**Prepared in private controller PR #1; not yet merged or run.** The workflow `.github/workflows/vps-diagnostics.yml` is manual-only, runs only from controller `main`, and calls the fixed root-owned health helper. It reports these checks:
+**Merged into private controller `main`; not yet run because the runner is not installed.** The workflow `.github/workflows/vps-diagnostics.yml` is manual-only, runs only from controller `main`, and calls the fixed root-owned health helper. It reports these checks:
 
 - runner connectivity and runner label;
 - Ubuntu/kernel identity, uptime, CPU/RAM/disk summary;
@@ -170,17 +170,15 @@ The owner does not need to share a VPS password, GitHub password, personal acces
 - [x] Provide its URL and verify that the connected GitHub integration can read it.
 
 **What is needed from the owner now:**
-- [ ] In [installed-app settings](https://github.com/settings/installations/194421926), restrict the ChatGPT Codex Connector to selected repositories: `WiFiYar` and `WiFiYar-ops` only, unless other repos are deliberately needed.
-- [ ] Review and merge [WiFiYar-ops PR #1](https://github.com/alwaysseezar-dot/WiFiYar-ops/pull/1).
-- [ ] In repository settings, confirm Actions is enabled and keep controller write access restricted. Protect `main` where the account plan supports it.
+- [ ] In `WiFiYar-ops` Settings → Branches/Rulesets, confirm `main` protection requires reviewed changes and blocks force pushes/deletion. The connector could not verify this setting.
 
-**One-time VPS action, after PR #1 is merged:**
+**One-time VPS action, after confirming controller protections:**
 - [ ] Open the existing VPS terminal as root for the bootstrap portion.
 - [ ] In `WiFiYar-ops → Settings → Actions → Runners → New self-hosted runner`, select Linux x64 and generate the temporary registration token only when ready.
 - [ ] Run the prepared bootstrap/registration commands on the VPS. Enter the temporary token locally in the terminal; never send it in chat.
 - [ ] Confirm the runner appears Online in GitHub.
 
-ChatGPT's work after PR #1 is merged:
+ChatGPT's next verification after the runner is registered:
 - review the exact controller commit and prepare the bootstrap procedure from the merged source;
 - help with any workflow validation failures reported by GitHub;
 - inspect the exact VPS diagnostic run, job, steps and sanitized output;
@@ -192,8 +190,9 @@ ChatGPT's work after PR #1 is merged:
 The bridge is **not configured** until all of these are verified:
 
 - [x] `WiFiYar-ops` exists and is private.
+- [x] Private controller PR #1 is merged and both controller Actions workflows are active.
 - [x] The connected GitHub integration can read the private controller repository. Actions-run access will be verified after the first workflow run.
-- [ ] The ChatGPT GitHub App installation is restricted to selected repositories rather than all repositories on the account.
+- [x] The ChatGPT GitHub App installation is restricted to selected repositories; verified access is exactly `WiFiYar` and `WiFiYar-ops`.
 - [ ] The runner is registered to that repository only and appears Online/Idle.
 - [ ] The runner runs under the dedicated unprivileged Linux account.
 - [ ] No new inbound firewall port was opened.
