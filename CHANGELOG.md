@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Developer first-account bootstrap correction — 2026-12-29
+
+- Fix the first-Developer bootstrap deadlock: the default Owner/Manager TOTP requirement prevented an Owner without TOTP from opening staff management, even though Developer itself is TOTP-optional by default.
+- Add a VPS-local `python -m wifiyar.cli create-developer` command. It requires an existing active Owner, prompts for the temporary password without placing it in shell arguments, creates a global Developer account with mandatory first-login password change, and records the creation in the audit chain.
+- Keep the web 2FA gate and `REQUIRE_2FA_ROLES=owner,manager` unchanged; no public bootstrap route or Manager account is needed.
+- Add two focused CLI bootstrap regressions for successful creation/no Developer TOTP and refusal without an active Owner.
+- **Validation:** not run yet. Only the focused `tests.test_cli_developer` file and directly relevant formatting/static checks are in scope; no full-suite or broad Alpha workflow run is planned.
+
+
 ### Full-access Developer role — 2026-12-29
 
 - Add a distinct `developer` staff role with the same complete permission set as `owner`, including Owner-level unrestricted sale correction and tab-limit override paths.
