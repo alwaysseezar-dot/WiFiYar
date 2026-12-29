@@ -1,4 +1,4 @@
-name: WiFiYar Main PR full gate
+name: WiFiYar Main PR fast gate
 
 on:
   pull_request:
@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: wifiyar-main-full-pr-gate-${{ github.event.pull_request.number || github.ref }}
+  group: wifiyar-main-pr-fast-gate-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -49,7 +49,7 @@ jobs:
           done
 
   python-test-suite:
-    name: Complete Python and Chromium browser suite
+    name: Focused Python and Chromium regression tests
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
