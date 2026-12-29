@@ -42,7 +42,7 @@ Identify the configured `EnvironmentFile` from the unit. An interactive SSH shel
 set -a
 . /etc/wifiyar/wifiyar.env
 set +a
-printf 'APP_ENV=%s\\nDB_PATH=%s\\nBACKUP_DIR=%s\\n' "$APP_ENV" "$DB_PATH" "$BACKUP_DIR"
+printf 'APP_ENV=%s\nDB_PATH=%s\nBACKUP_DIR=%s\n' "$APP_ENV" "$DB_PATH" "$BACKUP_DIR"
 ```
 
 Use the actual `EnvironmentFile` path shown by systemd if it differs. Never print the full environment file, secrets, tokens, passwords, private keys, or connection strings. Confirm all of the following before a state-changing command:

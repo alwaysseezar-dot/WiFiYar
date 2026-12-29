@@ -124,7 +124,7 @@ class TestCliModuleExecution(unittest.TestCase):
                 timeout=60,
             )
             self.assertEqual(
-                first.returncode, 0, f"stdout={first.stdout}\\nstderr={first.stderr}"
+                first.returncode, 0, f"stdout={first.stdout}\nstderr={first.stderr}"
             )
             self.assertIn("9 spaces created", first.stdout)
 
@@ -155,7 +155,7 @@ class TestCliModuleExecution(unittest.TestCase):
                 timeout=60,
             )
             self.assertEqual(
-                second.returncode, 0, f"stdout={second.stdout}\\nstderr={second.stderr}"
+                second.returncode, 0, f"stdout={second.stdout}\nstderr={second.stderr}"
             )
             self.assertIn("0 spaces created", second.stdout)
             with sqlite3.connect(database) as conn:
