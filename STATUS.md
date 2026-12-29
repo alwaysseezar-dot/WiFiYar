@@ -2,19 +2,21 @@
 
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۹
 
-## Current ordered integration checkpoint — 2026-12-29
+## Final source integration checkpoint — 2026-12-29
 
-- Protected main: 91d41b50d19d52874acf60d7836924946112928c. The application version remains alpha-7.2.0; no release tag or GitHub Release was created.
-- PR #58 merged: CORS evidence record, squash commit 18fe95766210bc7523c59bf4a1b31f652c870818; all four required checks passed on exact source head b5ccde4abaf3c4caf454b789d6f843567b148037 (run 52544467763).
-- PR #59 merged: six owner-finding remediations, squash commit 9b610a212c98e7f0f3f619c7a0a2745301f407d9; refreshed source head 64086fdef1f9b5b4fb701e0b5c7d710b4dc851e4 passed all four required checks (run 52590456155).
-- PR #61 merged: mobile first-screen improvements, squash commit 91d41b50d19d52874acf60d7836924946112928c; refreshed source head fd9540360c56480b0ceeb591733b1f95ff4ff552 passed all four required checks (run 52591944479). Browser evidence artifact: 18173963270.
-- PR #62 is being refreshed: cancellation enforcement and Terms changes are being reapplied onto the new main while retaining Table 7 and mobile regressions. The new candidate must pass its own four exact-head checks before merge; the previous 1,201-test run on its old base is historical evidence only.
-- PR #60 remains open: final audit/Beta handoff documentation snapshot. Refresh and validate it after source PR #62 merges, then merge it last.
-- Integration rule: source changes are integrated one at a time. Each remaining branch is refreshed against the latest main and exact-head CI is rerun. Do not merge stale sibling heads.
-- Staging boundary: separate DB_PATH and BACKUP_DIR are supported, but same-host web staging still requires the port-8000 bind/health-probe work in issue #63. No staging instance has been created or verified.
-- Production boundary: no VPS, production database, payment, router, printer, customer record or live booking/refund was changed by this integration work. Beta operational acceptance and deployment remain separate.
+- Protected main is at `fc8a8020391db958a64f091045f6cb32732bc42b`. Application version remains `alpha-7.2.0`; no release tag or GitHub Release was created.
+- PR #58 (live CORS evidence) merged at `18fe95766210bc7523c59bf4a1b31f652c870818`; exact source head `b5ccde4abaf3c4caf454b789d6f843567b148037`; all four required checks passed in [run 52544467763](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52544467763).
+- PR #59 (six Cafe Pi/API owner findings) merged at `9b610a212c98e7f0f3f619c7a0a2745301f407d9`; refreshed exact head `64086fdef1f9b5b4fb701e0b5c7d710b4dc851e4`; all four required checks passed in [run 52590456155](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52590456155), including 25 selected modules / 324 tests / 0 failures.
+- PR #61 (mobile first-screen usability) merged at `91d41b50d19d52874acf60d7836924946112928c`; refreshed exact head `fd9540360c56480b0ceeb591733b1f95ff4ff552`; all four required checks passed in [run 52591944479](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52591944479); browser evidence artifact [18173963270](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52591944479/artifacts/18173963270).
+- PR #62 (seven-day customer cancellation rule and Terms-only notice) merged at `fc8a8020391db958a64f091045f6cb32732bc42b`; refreshed exact head `8cc52eedc7a1e9dc6a69c00f345f36669ee9b9b4`; all four required checks passed in [run 52593958441](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52593958441). The full Python/Chromium suite ran **1,208 tests, 2 skipped, 0 failures**; browser evidence artifact [18177930083](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52593958441/artifacts/18177930083).
+- PR #60 is the final documentation-only audit/Beta-handoff PR and remains open while this snapshot is refreshed against the completed source integration. It must pass its own exact-head required checks before merge.
+- Issue #52 remains open for customer-facing Cafe Pi content and real deployed/mobile acceptance. Issue #63 remains open for configurable web bind/health-probe behavior needed before same-host parallel staging.
+- **Beta is not accepted and go-live is not approved.** No staging instance/database has been created or verified. No VPS reconciliation/deployment, production database operation, migration, payment, RouterOS, printer, live reservation/refund or pilot was performed by these merges.
+- The last owner-confirmed VPS source SHA recorded in project logs is `f852d7e535f66a6b20b47b50b4f04050fd4d3719`; this is historic information, not a verified current VPS checkout. Re-read the deployed SHA, service units, environment paths and database target before any server-side change.
+- Branch protection still requires four checks: Python/style/compile/website JavaScript; Bandit; locked dependency audit; and focused Python/Chromium regression tests.
 
 ## Historical project record
+
 ## Consolidated Cafe Pi and CI corrections — merged to protected main (2026-12-29)
 
 - **Merged:** PR [#55](https://github.com/alwaysseezar-dot/WiFiYar/pull/55), squash commit `36291f2becc90baa7504d019e5e1efc54aababc9`. Tested source head: `692e17669fbfbf177db7d22fa44fb55f68a28d55`. The current `main` ref was verified at the merge SHA.
