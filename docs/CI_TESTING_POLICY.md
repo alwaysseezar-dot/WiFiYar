@@ -1,0 +1,36 @@
+# WiFiYar CI and regression-testing policy
+
+## Routine pull requests to `main`
+
+The automatic main PR gate is `.github/workflows/main-pr-full-gate.yml`. Its filename is retained for workflow identity; its behavior is the fast PR gate. It runs project formatting/style checks, Python compilation, website JavaScript syntax, changed-path Python regressions, the locked dependency audit, and Bandit against the protected `main` baseline.
+
+The selector is `tools/ci_select_tests.py`; its own tests are in `tests/test_ci_test_selection.py`. Directly changed test modules are run. Known application areas select their related tests. Chromium is installed only when a selected module requires browser coverage.
+
+The selector deliberately chooses the full Python/Chromium suite for dependency-lock changes, schema/database/migration changes, shared test-support changes, global runtime modules, and unclassified product-source changes. An uncertain change must not receive a green check merely because no test was selected.
+
+Documentation-only and workflow-only changes do not run the Python product suite. Android-only changes remain covered by the dedicated Gradle workflow.
+
+## Merging into `main`
+
+The PR validation workflow is triggered by `pull_request` only. It has no `push` trigger for `main` or integration branches. A routine merge therefore does not start a second complete Python/Chromium run after the PR gate validated the candidate.
+
+Legacy Alpha acceptance workflows are not automatic `main` gates. They run only on their owning Alpha workstream branch, where configured, or by manual `workflow_dispatch`. Unrelated PRs to `main` must not start Alpha acceptance matrices.
+
+## Milestones and release candidates
+
+Run `.github/workflows/main-full-regression.yml` manually from the Actions tab with the intended milestone branch/ref selected. It runs:
+
+```bash
+python -m unittest discover -v -s tests -t . -p "test_*.py"
+```
+
+Record the exact tested commit SHA. Use this gate for meaningful integration milestones, release candidates, or an explicit owner request—not for every small fix or commit.
+
+For real operational testing, use `docs/BETA_MILESTONES_FA.md` and the detailed physical acceptance matrix `docs/HARDWARE_ACCEPTANCE_FA.md`. Simulations do not constitute live VPS, physical RouterOS, payment settlement, printer, or production acceptance.
+
+## Extending the selector
+
+1. Add a conservative mapping in `tools/ci_select_tests.py`.
+2. Add focused selector regression tests in `tests/test_ci_test_selection.py`.
+3. If the mapping cannot confidently identify affected tests, retain the full-suite fallback.
+4. Update this document and contributor instructions when the CI contract changes.
