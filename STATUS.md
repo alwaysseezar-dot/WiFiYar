@@ -2,6 +2,15 @@
 
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۹
 
+## سیاست CI و برنامهٔ مرحله‌ای Beta — ۲۰۲۶-۱۲-۲۹
+
+- شاخهٔ اصلاح CI: `fix/ci-targeted-pr-gates-2026-12-29`؛ پایهٔ `main` روی SHA `f852d7e535f66a6b20b47b50b4f04050fd4d3719`.
+- gate اصلی PR به `main` به انتخاب تست بر اساس فایل‌های تغییرکرده تبدیل شده است؛ وابستگی‌ها، migration/DB، fixture مشترک، runtime سراسری و کد طبقه‌بندی‌نشده همچنان به full suite محافظه‌کارانه fallback می‌کنند.
+- full suite Python/Chromium به workflow دستی milestone منتقل شده؛ push به `main` دیگر full suite تکراری اجرا نمی‌کند.
+- workflowهای قدیمی Alpha از PRهای عمومی `main` جدا شده‌اند؛ پذیرش اختصاصی آن‌ها روی شاخهٔ کاری خود یا dispatch دستی باقی می‌ماند.
+- برنامهٔ اجرایی Beta: `docs/BETA_MILESTONES_FA.md`. خرید VPS و دسترسی SSH آماده است؛ baseline سیستم، استقرار تأییدشده، امنیت، هشدار، backup/restore مستقل، روتر واقعی، پرداخت sandbox، چاپگر و پایلوت هنوز با مدرک باید تأیید شوند.
+- وضعیت این شاخه: تغییرات commit شده‌اند؛ اجرای تست selector و اعتبارسنجی workflowها از طریق PR هنوز انجام نشده است. هیچ merge، deployment یا go-live ادعا نمی‌شود.
+
 ## نقش Developer با دسترسی کامل — ۲۰۲۶-۱۲-۲۹
 
 - شاخهٔ کاری: `feat/developer-full-control-role-2026-12-29`؛ پایهٔ `main` روی SHA `ccbe31e31bf84dc5a50fcf176f753d0148271ca9`. شاخه با merge commit `21814e7c133ec37159e9459e06f473eb4629988e` بدون force-push با main همگام شده است.
