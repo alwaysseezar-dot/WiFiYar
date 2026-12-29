@@ -2,6 +2,8 @@
 
 ## Current repository checkpoint — 2026-12-30
 
+- **Owner testing-phase decision (2026-12-30):** the project is in testing/Beta preparation. The current VPS deployment is a disposable test target; its checkout, local tracked modifications, untracked cache/history files and test-only artifacts do not need preservation. Refresh from the exact approved GitHub commit rather than spending time reconciling every local diff. Test-only records may be reset when needed after confirming no real customer/financial activity or external live transaction is involved. APP_ENV=production is a runtime configuration value, not a go-live declaration.
+
 - PR [#60](https://github.com/alwaysseezar-dot/WiFiYar/pull/60), the project audit/Beta handoff documentation PR, was squash-merged to protected `main` at `f299e49275ddbdbdda658b06405947dc0498d005`. All four required jobs passed on its exact head `f3bac069256697d7b7f4998f80a93eb64e1d6535` in [run 52598247715](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52598247715).
 - Issue [#63](https://github.com/alwaysseezar-dot/WiFiYar/issues/63) has its source-level listener/probe fix merged through [PR #64](https://github.com/alwaysseezar-dot/WiFiYar/pull/64) at `3dd7a49e8861e5557cc59427af9a3277b19689ff`. `WIFIYAR_WEB_BIND` is loopback-validated; Gunicorn, the supervisor liveness probe and the watchdog use the same selected listener.
 - Final PR head `be72c757732e49e628d9ffafcc45b0b134a2b3bc` passed all four required checks in [run 52612335221](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52612335221): 12 selected modules / 69 tests / 0 failures.
