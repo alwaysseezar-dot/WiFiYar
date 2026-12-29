@@ -43,7 +43,7 @@ The quote checks used a future 10:00 Asia/Tehran slot on 2026-12-30. These are q
 
 The source inspected on `main` SHA `1a912e3a5f0dfe565c85a3e18002466b3556ee46` restricts response headers to configured `SITE_ORIGINS` for the public and bearer-token customer API in `wifiyar/web/__init__.py`. Regression coverage is present in `tests/test_site_public_api.py` for the configured origin, an unapproved origin, and preflight headers. The live checks confirm the deployed behavior for the specific origin/routes above; they do not prove every API route or every deployment setting.
 
-**Important environment observation:** the public page rendered a preview-mode notice stating that booking submission/payment is not real, while its loaded `config.js` pointed to the live portal API and read-only API calls succeeded. This is not proof that a submitted reservation would be isolated or discarded. Do not submit a test booking until the actual test environment/database is identified and verified.
+**Preview-mode check:** the HTML contains a preview notice element, but live HTTPS browser inspection confirmed `window.CAFE_PREVIEW_MODE` is falsy/undefined, `#previewNotice` remains hidden and invisible, and `API_BASE` is `https://portal.cafe-pi.ir/api/v1`. The repository's `preview-data.js` exits immediately on non-`file:` protocols; its local preview shim is not active on the deployed HTTPS site. This resolves the apparent notice/API mismatch. It does **not** establish a separate test database: the documented VPS service still points to `APP_ENV=production` and `/var/lib/wifiyar/wifiyar.db`. Do not submit a test booking until an isolated target is identified and verified.
 
 ## Important current limitations
 
