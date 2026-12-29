@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Cafe Pi cancellation enforcement and legal notice — 2026-12-29
+
+- Calculate customer cancellation fees from the stored reservation-creation timestamp rather than the scheduled visit start.
+- Retire the obsolete public minute-cutoff and refund-copy settings; preserve existing stored rows without a schema migration while excluding them from active/public settings output.
+- Keep the approved customer cancellation/refund notice exclusively in the legal Terms section. Booking/review/ticket UI and the public settings API do not repeat it.
+- Add regressions across reservation service, gateway refund, wallet refund, settings/public contract, legal content and Chromium browser journeys.
+- Candidate branch: `fix/cafe-pi-reservation-cancellation-window-2026-12-29`; exact-head validation pending. No production settings, live database, VPS, gateway or router was changed.
+
 ### Consolidated Cafe Pi booking, tariff and CLI fixes — 2026-12-29
 
 - Fix the real `python -m wifiyar.cli seed-pi-cafe` entry-point ordering and add a subprocess regression on a fresh temporary SQLite database, including idempotent rerun coverage.
