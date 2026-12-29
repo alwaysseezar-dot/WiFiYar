@@ -21,7 +21,7 @@
     timezone: "Asia/Tehran", open_time: "10:00", close_time: "22:30", slot_minutes: 30,
     min_slots: 2, max_hours: 8, max_days_ahead: 14, reservation_enabled: true,
     auto_confirm: false, hold_minutes: 15,
-    cancel_late_fee_percent: 0, noshow_fee_percent: 0, noshow_grace_minutes: 30,
+    noshow_fee_percent: 0, noshow_grace_minutes: 30,
     prepay_mode: null, deposit_percent: 100, pay_hold_minutes: 15,
     seat_block_minutes: 0
   };

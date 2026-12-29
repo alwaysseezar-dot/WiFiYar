@@ -85,6 +85,10 @@ class TestCafePiPublicContent(unittest.TestCase):
                 with open(portal_template, encoding="utf-8") as handle:
                     self.assertIn("terms.html", handle.read())
 
+    def test_local_preview_keeps_private_cancellation_fee_out_of_public_config(self):
+        preview = read_site_file("preview-data.js")
+        self.assertNotIn("cancel_late_fee_percent", preview)
+
     def test_home_pages_include_visit_details_and_closing_time(self):
         for path in (("index.html",), ("local-preview", "index.html")):
             with self.subTest(path=path):
