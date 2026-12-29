@@ -34,6 +34,15 @@ The central architecture is documented in docs/ARCHITECTURE_SHARED_DB_FA.md and 
 - Issue #52 remains open for the customer-facing Cafe Pi website backlog: approved pricing presentation, content/legal details, menu, mobile booking usability, visual consistency and complete customer journey.
 - Main currently requires four PR checks: Python/style/compile/website JavaScript; application static security scan; locked dependency vulnerability audit; focused Python and Chromium regression tests.
 
+### Work started after the initial audit snapshot — 2026-12-29
+
+- **PR #61 — mobile first-screen usability:** branch `fix/cafe-pi-mobile-first-screen-2026-12-29`; source/test head `e72f88aa3dd893e8567236b5c0f4e3cb8b528ba3`; final documentation-inclusive PR head `4a0f3e182b60f6d35674ebb09d319b38057531b8`. All four required checks passed on that current PR head in [run 52571618556](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52571618556); focused Chromium ran 95 tests with 0 failures and uploaded [browser evidence artifact 18166437741](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52571618556/artifacts/18166437741). This is automated responsive-browser acceptance, not real-device or deployed-site acceptance.
+- **PR #62 — reservation cancellation enforcement and legal notice:** branch `fix/cafe-pi-reservation-cancellation-window-2026-12-29`; current code/test head `04cd42b139c93e78c8941a624553573de5fe5e1b`; [run 52571489887](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52571489887) is in progress on that exact head. Static/style/compile/JavaScript, Bandit and locked dependency audit have passed; the full Python/Chromium suite is still running. Work moves the internal no-fee anchor to reservation creation time, removes obsolete public cancellation/refund settings and hides the late-fee percentage from public config while keeping manager edit access. No production settings or data were changed.
+- **Owner decision recorded in Issue #52:** seven-day no-fee reservation cancellation is measured internally from the reservation record's creation date; the short notice and refund phone instruction appear only in Terms. The actual number remains an owner-supplied contact detail.
+- Issue #52 now records PR #55's completed public tariff/Table 7 test coverage and the separate open mobile/cancellation PRs. The production customer journey, actual mobile devices, isolated test DB, payment and operational acceptance remain open.
+- All PRs #58–#62 remain open and unmerged at this checkpoint. Merging and production deployment remain owner-controlled.
+
+
 Neither open PR is to be installed on the VPS before it is reviewed and merged through the protected-main process. The owner retains the merge decision.
 
 ## Live Cafe Pi evidence and limits
