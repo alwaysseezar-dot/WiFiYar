@@ -4,7 +4,7 @@
 
 ## Owner-supplied findings remediation — candidate branch (2026-12-29)
 
-- **Base:** protected main at `1a912e3a5f0dfe565c85a3e18002466b3556ee46`. **Work branch:** `fix/cafe-pi-owner-findings-2026-12-29`; review PR [#59](https://github.com/alwaysseezar-dot/WiFiYar/pull/59) remains open, draft and unmerged. Candidate code/test SHA: `2a8d8e968c20e18c2166371879ecf2dd42a22090`.
+- **Base:** protected main at `1a912e3a5f0dfe565c85a3e18002466b3556ee46`. **Work branch:** `fix/cafe-pi-owner-findings-2026-12-29`; review PR [#59](https://github.com/alwaysseezar-dot/WiFiYar/pull/59) remains open for review and unmerged (GitHub state: open, not draft). Candidate code/test SHA: `2a8d8e968c20e18c2166371879ecf2dd42a22090`.
 - **Finding 1:** Cafe Pi's first seed now turns chair sales on only if no saved `chair_booking_enabled` value exists. An explicit owner choice to turn it off is preserved. The cashier form now presents/enforces whole-table mode in that case, and `day_summary`/`day_grid` require all 13 chairs for an available slot.
 - **Finding 2–5:** Telegram setup instructions now include `/myid` and `TELEGRAM_STAFF_MAP`; the obsolete private-webhook flag recommendation is superseded; `accounting:write` is included in the API scope list; the reservation-code security paragraph now describes the guard that is already in main.
 - **Finding 6:** `link_put` maps only SQLite uniqueness conflicts to a fixed 409; unexpected failures go through the existing generic 500 handler.
