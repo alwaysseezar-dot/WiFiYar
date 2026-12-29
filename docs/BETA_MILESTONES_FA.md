@@ -31,6 +31,13 @@
 ---
 
 ## B0 — تثبیت مبنا و محدودهٔ آزمایش
+### Source PRs and automated follow-up — 29 December 2026
+
+- PR #61 mobile first-screen candidate is open/unmerged. Its current documentation-inclusive head `4a0f3e182b60f6d35674ebb09d319b38057531b8` passed all four main PR checks; 95 focused Chromium tests passed and screenshot evidence was uploaded (run `52571618556`, artifact `18166437741`). Real device and production-site acceptance are still required.
+- PR #62 cancellation/Terms/settings privacy candidate is open/unmerged at `04cd42b139c93e78c8941a624553573de5fe5e1b`; three required checks passed and the full Python/Chromium suite is in progress (run `52571489887`).
+- Owner-approved cancellation rule has been recorded in Issue #52: seven-day no-fee period measured internally from reservation creation; short customer notice only in Terms. Candidate code is not live until reviewed, merged and deliberately deployed.
+- PR #58/#59/#60 remain open/unmerged. Their existing CI evidence does not replace a new run for any later branch head.
+
 
 - [ ] نسخه/commit نامزد Beta را از \`main\` انتخاب و SHA چهل‌رقمی آن را ثبت کنید.
 - [ ] PRها و migrationهای منتظر اجرا را بررسی کنید؛ کد تأییدنشده یا PR باز روی VPS نصب نشود.
