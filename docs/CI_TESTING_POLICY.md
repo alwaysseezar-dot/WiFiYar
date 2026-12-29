@@ -14,7 +14,7 @@ Documentation-only and workflow-only changes do not run the Python product suite
 
 The PR validation workflow is triggered by `pull_request` only. It has no `push` trigger for `main` or integration branches. A routine merge therefore does not start a second complete Python/Chromium run after the PR gate validated the candidate.
 
-The required `Alpha 7.2 branch guard` is the sole lightweight legacy exception on PRs to `main`; it runs style/compile checks plus a version/import smoke test and is required by branch protection. Keep the expensive Alpha 7.x recovery and Alpha 8/9 acceptance matrices off generic `main` PRs. Those workflows run only on their owning workstream branches, where configured, or by manual `workflow_dispatch`.
+The four current main PR gate jobs are the required status checks: static/style/compile/JavaScript, Bandit, locked dependency audit, and changed-path Python regression selection. The historical `Alpha 7.2 branch guard` requirement was removed from `main` protection because that check belongs to an obsolete Alpha workstream. Legacy Alpha acceptance workflows run only on their owning workstream branches or by manual `workflow_dispatch`.
 
 ## Milestones and release candidates
 
