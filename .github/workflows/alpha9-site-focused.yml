@@ -14,20 +14,7 @@ on:
       - "wifiyar/web/templates/portal/order_status.html"
       - "tests/test_site_content.py"
       - "tests/test_site_browser.py"
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "site/pi-cafe-reservation/terms.html"
-      - "site/pi-cafe-reservation/cafe-pi-terms-final-FA.md"
-      - "site/pi-cafe-reservation/index.html"
-      - "site/pi-cafe-reservation/about.html"
-      - "site/pi-cafe-reservation/local-preview/**"
-      - "wifiyar/web/templates/portal/order.html"
-      - "wifiyar/web/templates/portal/order_status.html"
-      - "tests/test_site_content.py"
-      - "tests/test_site_browser.py"
-
+  workflow_dispatch:
 permissions:
   contents: read
 

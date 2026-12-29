@@ -1,25 +1,7 @@
 name: WiFiYar Alpha 9 reservation identity isolation
 
 on:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "wifiyar/services/credits.py"
-      - "wifiyar/services/network.py"
-      - "wifiyar/services/rsv_internet.py"
-      - "wifiyar/sync/**"
-      - "wifiyar/web/portal.py"
-      - "wifiyar/routeros/**"
-      - "wifiyar/migrations/**"
-      - "tests/test_reservation_internet.py"
-      - "tests/test_guest_internet.py"
-      - "tests/test_waiting_connect.py"
-      - "tests/test_wallet.py"
-      - "tests/test_reservation_wallet.py"
-      - ".github/workflows/alpha9-reservation-identity.yml"
   workflow_dispatch:
-
 permissions:
   contents: read
 

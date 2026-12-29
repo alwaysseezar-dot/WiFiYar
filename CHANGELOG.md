@@ -1,6 +1,18 @@
 # Changelog
 
 ## [Unreleased]
+### Sustainable CI and Beta milestone plan — 2026-12-29
+
+- Replace the every-PR full Python/Chromium suite with changed-path regression selection and a conservative full-suite fallback for global/dependency/migration/shared-fixture/unclassified source changes.
+- Keep static/style/compile/JavaScript checks, Bandit and locked dependency audit on the PR; install Chromium only when selected browser tests require it.
+- Move the complete Python/Chromium suite to a manual milestone workflow and remove the duplicate full-suite run after ordinary merges.
+- Restrict all legacy Alpha workflows, including Alpha 7.2 branch guard, to their workstream branches or manual dispatch. Require the four current main PR checks instead of the obsolete Alpha context.
+- Add `docs/BETA_MILESTONES_FA.md`, an ordered VPS-first Beta tracker covering server qualification, deployment, access security, recovery, offsite backup/restore, real RouterOS, customer journeys, payment, physical printing, pilot and go-live.
+- VPS procurement and SSH access are recorded as ready; operational acceptance remains pending until evidence is collected.
+- **PASS — code-change head `0d86bf014de8db599996cf04f866ae4b18ec554a`:** [run 52464798559](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52464798559) passed all four required checks; 12 selector tests passed; the full suite and Chromium were skipped.
+- **PASS — final documentation-only head `49ff7a8b4ddd3298e1877d5280a23864b7af86b8`:** [run 52465005215](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52465005215) passed all four required checks; the selector correctly found no product tests to run.
+- The first squash merge attempt exposed an obsolete required check, `Alpha 7.2 branch guard`. Updated `main` protection to require the four current PR gate checks while preserving admin enforcement, strict status checks, linear history, and conversation resolution.
+
 
 ### Full-access Developer role — 2026-12-29
 

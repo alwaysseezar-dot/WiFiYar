@@ -4,11 +4,9 @@ on:
   push:
     branches:
       - alpha_7_2_fail_safe
-      - main
   pull_request:
     branches:
       - alpha_7_2_fail_safe
-      - main
 
 permissions:
   contents: read

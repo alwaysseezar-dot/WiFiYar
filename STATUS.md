@@ -2,6 +2,18 @@
 
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۹
 
+## سیاست CI و برنامهٔ مرحله‌ای Beta — ۲۰۲۶-۱۲-۲۹
+
+- شاخهٔ اصلاح CI: `fix/ci-targeted-pr-gates-2026-12-29`؛ پایهٔ `main` روی SHA `f852d7e535f66a6b20b47b50b4f04050fd4d3719`.
+- gate اصلی PR به `main` به انتخاب تست بر اساس فایل‌های تغییرکرده تبدیل شده است؛ وابستگی‌ها، migration/DB، fixture مشترک، runtime سراسری و کد طبقه‌بندی‌نشده همچنان به full suite محافظه‌کارانه fallback می‌کنند.
+- full suite Python/Chromium به workflow دستی milestone منتقل شده؛ push به `main` دیگر full suite تکراری اجرا نمی‌کند.
+- تمام workflowهای قدیمی Alpha، از جمله `Alpha 7.2 branch guard`، از PRهای عمومی `main` جدا شده‌اند. چهار check فعلی main PR (static/style/compile/JavaScript، Bandit، dependency audit و تست‌های انتخاب‌شده) اکنون در branch protection الزامی‌اند.
+- برنامهٔ اجرایی Beta: `docs/BETA_MILESTONES_FA.md`. خرید VPS و دسترسی SSH آماده است؛ baseline سیستم، استقرار تأییدشده، امنیت، هشدار، backup/restore مستقل، روتر واقعی، پرداخت sandbox، چاپگر و پایلوت هنوز با مدرک باید تأیید شوند.
+- **PASS — PR #50 روی SHA دقیق `032412dc0359cf9f788d9e668ce169dc67eb7a2d`:** هر چهار job موفق شدند؛ ۱۲ تست `tests.test_ci_test_selection` در ۰٫۰۰۰ ثانیه اجرا شد. Full-suite fallback و نصب Chromium هر دو `skipped` بودند؛ static/style/compile/JavaScript، dependency audit و Bandit همگی PASS شدند. [run 52463415459](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52463415459). این نتیجه فقط head ثبت‌شده را پوشش می‌دهد.
+- **اصلاح protection:** check قدیمی `Alpha 7.2 branch guard` از required checks حذف و چهار check فعلی main PR جایگزین شدند؛ admin enforcement، strict checks، linear history و conversation resolution حفظ شده‌اند.
+- **PASS — head کد PR #50، SHA `0d86bf014de8db599996cf04f866ae4b18ec554a`:** هر چهار check الزامی موفق شدند و ۱۲ تست selector پاس شدند؛ full suite و Chromium عمداً skipped شدند. [run 52464798559](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52464798559).
+- **PASS — head مستندات نهایی `49ff7a8b4ddd3298e1877d5280a23864b7af86b8`:** هر چهار check الزامی پس از تغییرات مستندات نیز موفق شدند؛ selector هیچ تست محصولی را انتخاب نکرد. [run 52465005215](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52465005215).
+
 ## نقش Developer با دسترسی کامل — ۲۰۲۶-۱۲-۲۹
 
 - شاخهٔ کاری: `feat/developer-full-control-role-2026-12-29`؛ پایهٔ `main` روی SHA `ccbe31e31bf84dc5a50fcf176f753d0148271ca9`. شاخه با merge commit `21814e7c133ec37159e9459e06f473eb4629988e` بدون force-push با main همگام شده است.
