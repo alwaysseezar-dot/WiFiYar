@@ -14,8 +14,8 @@
 
 - Implementation in progress on `fix/staging-web-bind-2026-12-30`: optional `WIFIYAR_WEB_BIND` selects a validated loopback listener; Gunicorn and the supervisor probe derive from the same value, and the watchdog uses that shared probe URL.
 - The unset/empty production default remains `127.0.0.1:8000`. Production Nginx routing and existing service units are unchanged.
-- Added focused regressions for default/custom/IPv6/invalid binds, supervisor listener/probe alignment, and watchdog alignment; CI evidence is pending.
-- Added `docs/STAGING_SAME_HOST_FA.md` with isolated same-host service/environment/data layout. This is a source/documentation candidate only; no VPS or staging changes were made.
+- Added focused regressions for default/custom/IPv6/invalid binds, supervisor listener/probe alignment, and watchdog alignment. **PASS** on exact code SHA `7fcbe80101fca34a3f85abf9b75a6c48684521d0` in [run 52611920110](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52611920110): all four required jobs passed; the selector ran 12 modules / 69 tests / 0 failures.
+- Added `docs/STAGING_SAME_HOST_FA.md` with isolated same-host service/environment/data layout. PR #64 remains open and unmerged; no VPS or staging changes were made.
 - Source merges do not imply VPS deployment, migration, live payment activation, RouterOS/printer acceptance, operational Beta acceptance or go-live.
 ### Owner-supplied six findings — 2026-12-29
 
