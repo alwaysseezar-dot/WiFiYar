@@ -5,7 +5,6 @@ on:
     branches:
       - alpha_7_1_0_selftest_automation
       - alpha_7_2_fail_safe
-      - main
     paths:
       - ".github/workflows/alpha7-selftest.yml"
       - "wifiyar/selftest.py"
@@ -84,7 +83,6 @@ on:
     branches:
       - alpha_7_1_0_unpacked
       - alpha_7_1_0_selftest_automation
-      - main
     paths:
       - ".github/workflows/alpha7-selftest.yml"
       - "wifiyar/selftest.py"
