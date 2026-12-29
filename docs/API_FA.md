@@ -6,7 +6,7 @@
 
 **احراز هویت** (یکی از سه):
 1. نشست کارمند: `POST /auth/login` ⇒ کوکی HttpOnly + هدر `X-CSRF-Token` (از `GET /csrf` یا پاسخ login) روی درخواست‌های نوشتنی.
-2. **API Key** برای سایت/حسابداری: `Authorization: Bearer wyk_<id>.<secret>` با دامنه‌های (scope) مشخص: `plans:read orders:read orders:write customers:read customers:write reports:read accounting:read sessions:read tokens:read health:read`. کلید فقط یک‌بار نمایش داده می‌شود و هش آن ذخیره می‌شود.
+2. **API Key** برای سایت/حسابداری: `Authorization: Bearer wyk_<id>.<secret>` با دامنه‌های (scope) مشخص: `plans:read orders:read orders:write customers:read customers:write reports:read accounting:read accounting:write sessions:read tokens:read health:read`. کلید فقط یک‌بار نمایش داده می‌شود و هش آن ذخیره می‌شود.
 3. **توکن مشتری** برای اپ موبایل: `POST /customer/login` ⇒ `Authorization: Bearer <access_token>`.
 
 ## ثبت‌نام و ورود حساب مشتری
@@ -17,7 +17,7 @@
 - رمز جدید مشتری ۱۲ تا ۱۲۸ نویسه است؛ اجبار ترکیب حروف/عدد/نماد وجود ندارد، اما گذرواژه‌های رایج و بسیار ساده رد می‌شوند. هش با scrypt نگه‌داری می‌شود.
 - حساب قدیمی که هنوز نام کاربری نگرفته است، تا زمان انتخاب نام کاربری می‌تواند با شمارهٔ ثبت‌شده و رمز قبلی وارد شود. پس از تعیین نام کاربری، شناسهٔ ورود آن حساب نام کاربری است.
 - شمارهٔ تماس برای ثبت‌نام عمومی اختیاری و صرفاً اطلاعات تماس است؛ جریان خرید و رزرو مهمان همچنان بدون ساخت حساب وجود دارد.
-- توکن Bearer مشتری فقط از ورود username/password صادر می‌شود. نشست مرورگر ساخته‌شده با شماره + کد رزرو، مجوز `/api/v1/customer/*` یا `/api/v1/me` نیست و باید `403` بگیرد؛ برای API حساب مشتری، ورود رمزدار لازم است. این اصلاح در PR #32 با merge SHA `84ac6e6ec2b12c5695318e6d5b4629109d834db8` در شاخهٔ `alpha_8_consolidated_integration_2026-12-27` ادغام شده، اما هنوز در `main` نیست.
+- توکن Bearer مشتری از ورود username/password صادر می‌شود. نشست مرورگر ساخته‌شده با شماره + کد رزرو مجوز `/api/v1/customer/*` یا `/api/v1/me` نیست و با `403 reservation_scope` رد می‌شود؛ برای API حساب مشتری، ورود رمزدار لازم است. این محدودیت در کد فعلی `main` اعمال شده و regressionهای `tests/test_reservation_internet.py` و `tests/test_security_review.py` آن را پوشش می‌دهند.
 
 | مسیر | مجوز کارمند / scope |
 |---|---|
