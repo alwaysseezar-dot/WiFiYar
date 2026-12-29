@@ -1,6 +1,12 @@
 # Changelog
 
 ## [Unreleased]
+
+### Cafe Pi public tariff feed — 2026-12-29
+
+- Exclude walk-in-only resource tariffs from the public website feed while retaining the mid-seat rule required for individual chair bookings on Table 7 (s7). The cashier's mid-table occupancy resource and its stored rule remain intact; cashier pricing continues to use the canonical s7 tariff.
+- Add a public-config and cashier-pricing regression covering the separation. No tariff values, booking rules, production settings, customer data, or payment configuration are changed.
+- Validation: not run yet on this branch; the changed-path selector is expected to choose the full suite because wifiyar/settings.py is a global runtime module.
 ### Sustainable CI and Beta milestone plan — 2026-12-29
 
 - Replace the every-PR full Python/Chromium suite with changed-path regression selection and a conservative full-suite fallback for global/dependency/migration/shared-fixture/unclassified source changes.
