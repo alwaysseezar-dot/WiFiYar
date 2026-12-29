@@ -68,7 +68,7 @@ class WebSupervisorTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"WIFIYAR_WEB_BIND": "127.0.0.1:8003"}):
             child = mock.Mock()
             child.pid = 123
-            child.poll.side_effect = [None, 7]
+            child.poll.side_effect = [None, 7, 7]
             with mock.patch.object(web_supervisor.subprocess, "Popen", return_value=child) as popen:
                 with mock.patch.object(web_supervisor, "_is_live", return_value=True) as probe:
                     with mock.patch.object(web_supervisor, "notify"):
