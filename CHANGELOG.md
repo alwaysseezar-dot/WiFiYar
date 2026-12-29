@@ -22,6 +22,7 @@
 - Add an explicit installer `ADMIN_ACCESS_MODE=public-test` for temporary testing: it removes only Nginx source-IP restrictions on `/admin` and staff login, while HTTPS and application authentication remain active. `restricted` remains the default and restores the tunnel/allowlist gate.
 - Add two focused CLI bootstrap regressions for successful creation/no Developer TOTP and refusal without an active Owner.
 - **Validation PASS** on exact head `4f041bd2fb30dd8bde1ff4c5947baa4e8ef4fb6c`: [run 52467286217](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52467286217) passed all four required jobs. The focused selector ran 51 tests across nine selected modules in 24.554s; the four new admin-mode tests passed. Chromium and the full-suite fallback were skipped. No production deployment or Developer account creation was performed.
+- **Merge checkpoint — 2026-12-29:** PR #49 merged into protected `main` at `b4fe2fdf0f16d3cbaacd134b67cf78391af50626` from PR head `db8375aac9c3c6a1eadec0e4a43760ba5c317520`. The four required checks passed on that PR head; no workflow ran for the merge commit's `push` event. This is a source merge only: no VPS deployment, Nginx access-mode change, database migration, or Developer account creation was performed.
 
 
 ### Full-access Developer role — 2026-12-29
