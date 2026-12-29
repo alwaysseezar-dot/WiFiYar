@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from tests.support.web import WebEnv
-from wifiyar import audit, cli, rbac
+from wifiyar import audit, cli, rbac, security
 
 
 class TestCreateDeveloperCLI(unittest.TestCase):
@@ -36,9 +36,7 @@ class TestCreateDeveloperCLI(unittest.TestCase):
         self.assertIsNone(row["branch_id"])  # global, not limited to one branch
         self.assertEqual(row["must_change_password"], 1)
         self.assertEqual(row["totp_enabled"], 0)
-        self.assertTrue(__import__("wifiyar.security", fromlist=["verify_password"]).verify_password(
-            password, row["password_hash"]
-        )[0])
+        self.assertTrue(security.verify_password(password, row["password_hash"])[0])
         owner = self.e.conn.execute(
             "SELECT totp_enabled FROM staff WHERE id=?", (self.owner_id,)
         ).fetchone()
