@@ -8,6 +8,17 @@ Base main SHA: `36feeeed9554fd267fd97c357f790cfddb25e92d`
 Feature branch starting SHA: `aa31202244946d0584bfcb7fa9820264c92be6b3` (open documentation PR #45 head)  
 PR: [#46](https://github.com/alwaysseezar-dot/WiFiYar/pull/46), draft, base `main`
 
+## Latest validation checkpoint — 2026-12-29
+
+- Corrective commit: `73d8e1ae1ff8b16bab7a4cc872cb537fb5c96bca` (`test(migrations): isolate migration 0039 acceptance fixture`). The 0039 test now uses a temporary migration directory containing only the 0039 SQL file; it restores the canonical migration directory before the remaining assertions. This preserves migration 0039's intended scope and leaves migration 0040 covered by its dedicated acceptance test.
+- **PASS — main PR full gate on this exact SHA:** [run 52404169636](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169636). All four jobs passed: dependency audit (job `162099903776`), Python/style/compile/website JavaScript (job `162099904166`), complete Python/Chromium suite (job `162099903839`), and static security scan (job `162099903516`). The suite ran 1,177 tests in 1,170.630 seconds; 2 skipped; 0 failures.
+- **PASS — supporting workflows on the same SHA:** Alpha 7.2 branch guard [run 52404169513](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169513), Alpha 7.x focused recovery [run 52404169519](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169519), Alpha 8 operational checks [run 52404169565](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169565), Alpha 9 reservation identity isolation [run 52404169618](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169618), and simulated hardware [run 52404169604](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52404169604).
+- Alpha 8 70-device shared-NAT benchmark passed: aggregate p95 1.45s; 5xx/network errors 0; 429 responses 0.
+- Dedicated Developer regressions passed in the full suite: `test_0040_adds_developer_role_without_losing_staff_or_foreign_keys`, `test_developer_is_not_forced_to_use_2fa_by_default`, and `test_developer_can_override_tab_limit_through_api`; the independent role permission matrices and existing write-role test also passed.
+- PR #45 remains open/Draft and its docs branch is an ancestor of this feature branch. PR #46 remains open/Draft; it should be rebased/rebuilt onto updated `main` after PR #45 is resolved, then the resulting exact SHA must receive fresh CI before review/merge.
+- No merge, release, production DB migration, VPS deployment, secret/config change, or staff account creation has occurred. Migration 0040 has only been exercised against disposable CI databases.
+
+## Intended behavior
 ## Intended behavior
 
 Add a distinct `developer` staff role with exactly the full current `owner` permission set, including Owner-level special cases, and do not require TOTP by default. Keep the existing default `REQUIRE_2FA_ROLES=owner,manager`. This is application-level authority only, not VPS/root, operating-system, GitHub or cloud-provider access.
@@ -42,11 +53,11 @@ Add a distinct `developer` staff role with exactly the full current `owner` perm
 | `9c71ba3` | Alpha 7.2 branch guard | Failed: `tools/reflow.py --check` reported formatting in `wifiyar/db.py` |
 | `9c71ba3` | Python/Chromium, recovery, Alpha 8 and simulator jobs | In progress when inspected; not counted as passed |
 
-## Next actions
+## Previous checkpoint actions (superseded by the latest validation checkpoint above)
 
-1. Commit the formatting-only correction and this recovery-log checkpoint.
-2. Inspect all workflows/jobs on that exact new SHA, particularly full Python/Chromium and migration acceptance.
-3. Fix any actual regression, update this log and project status with exact final SHA/job evidence.
+1. Commit the formatting-only correction and recovery-log checkpoint.
+2. Inspect all workflows/jobs on the resulting SHA, particularly full Python/Chromium and migration acceptance.
+3. Fix any actual regression and update the log with exact final SHA/job evidence.
 4. Keep PR #46 draft until the complete relevant gate is green and reviewed.
 5. Do not merge, run migration 0040 on the live VPS, create staff, or deploy unless separately authorized.
 
