@@ -2,6 +2,15 @@
 
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۹
 
+## Owner-supplied findings remediation — candidate branch (2026-12-29)
+
+- **Base:** protected main at `1a912e3a5f0dfe565c85a3e18002466b3556ee46`. **Work branch:** `fix/cafe-pi-owner-findings-2026-12-29`. The source and documentation corrections are committed on this branch; review PR and exact-head CI are pending.
+- **Finding 1:** Cafe Pi's first seed now turns chair sales on only if no saved `chair_booking_enabled` value exists. An explicit owner choice to turn it off is preserved. The cashier form now presents/enforces whole-table mode in that case, and `day_summary`/`day_grid` require all 13 chairs for an available slot.
+- **Finding 2–5:** Telegram setup instructions now include `/myid` and `TELEGRAM_STAFF_MAP`; the obsolete private-webhook flag recommendation is superseded; `accounting:write` is included in the API scope list; the reservation-code security paragraph now describes the guard that is already in main.
+- **Finding 6:** `link_put` maps only SQLite uniqueness conflicts to a fixed 409; unexpected failures go through the existing generic 500 handler.
+- Added focused regressions for seeded policy preservation, disabled-mode day/map availability, cashier whole-table booking, disabled-mode browser UI, duplicate external references and generic internal-error responses. Exact CI scope/results will be recorded after GitHub Actions completes.
+- **No migration required.** No live database, VPS, payment, router, deployment, release, merge, whole-table booking implementation or watchdog behavior was changed.
+
 ## Consolidated Cafe Pi and CI corrections — merged to protected main (2026-12-29)
 
 - **Merged:** PR [#55](https://github.com/alwaysseezar-dot/WiFiYar/pull/55), squash commit `36291f2becc90baa7504d019e5e1efc54aababc9`. Tested source head: `692e17669fbfbf177db7d22fa44fb55f68a28d55`. The current `main` ref was verified at the merge SHA.
