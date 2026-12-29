@@ -13,6 +13,17 @@
 - [ ] Identify the first unfinished item in the execution log. Compare its recorded SHA with the live branch head before resuming.
 - [ ] Treat conversation memory, older chat summaries, README commit hashes, and historical test reports as pointers only—not proof of current branch, deployment, or test state.
 
+## GitHub-to-VPS operations bridge
+
+Before using a GitHub Actions job to inspect the VPS:
+
+- [ ] Read `docs/GITHUB_VPS_OPERATIONS_BRIDGE.md` and verify whether the bridge is **planned**, **installed**, or **accepted**; never infer that it is connected from a workflow file alone.
+- [ ] Confirm the controller repository is private and the self-hosted runner is registered to that repository only, not to public `WiFiYar`.
+- [ ] Confirm the selected workflow is manual-only, dispatches from controller `main`, uses the VPS runner label, and exposes only a fixed allow-list of operations.
+- [ ] Confirm the ChatGPT GitHub connection can read that private repository and its Actions runs before expecting to inspect results.
+- [ ] Treat the first runner job as a read-only health check. Do not assume it authorizes deployment, migration, database reset, payment, router changes, or arbitrary shell commands.
+- [ ] Keep diagnostic output sanitized; never print environment files, secrets, database rows, customer details, or unrestricted service logs.
+
 ## Establish repository state
 
 Run read-only checks in the selected checkout:
