@@ -12,8 +12,9 @@
 ## به‌روزرسانی جاری — ۳۰ دسامبر ۲۰۲۶
 
 - PR #60 (ممیزی پروژه و تحویل مستند Beta) در merge commit `f299e49275ddbdbdda658b06405947dc0498d005` وارد main شد؛ هر چهار check الزامی روی head دقیق PR موفق بودند.
-- Issue #63 اکنون روی شاخه `fix/staging-web-bind-2026-12-30` در حال اصلاح است. تنظیم اختیاری `WIFIYAR_WEB_BIND` باید listener و probe وب را همگام کند و مقدار پیش‌فرض production را روی `127.0.0.1:8000` نگه دارد.
-- طراحی جداسازی staging در `docs/STAGING_SAME_HOST_FA.md` ثبت شده است. کد هنوز merge و روی VPS اجرا نشده؛ هیچ staging، دیتابیس آزمایشی یا تغییر production ایجاد نشده است.
+- برای Issue #63، PR [#64](https://github.com/alwaysseezar-dot/WiFiYar/pull/64) روی شاخه `fix/staging-web-bind-2026-12-30` آمادهٔ بازبینی است. تنظیم اختیاری `WIFIYAR_WEB_BIND` listener و probe وب را همگام می‌کند و مقدار پیش‌فرض production را روی `127.0.0.1:8000` نگه می‌دارد.
+- CI روی SHA دقیق کد `7fcbe80101fca34a3f85abf9b75a6c48684521d0` موفق است: چهار job الزامی، ۱۲ ماژول / ۶۹ تست / صفر شکست، run `52611920110`. PR هنوز merge نشده است.
+- طراحی جداسازی staging در `docs/STAGING_SAME_HOST_FA.md` ثبت شده است. کد هنوز روی VPS اجرا نشده؛ هیچ staging، دیتابیس آزمایشی یا تغییر production ایجاد نشده است.
 - B0/B1 و سایر gateهای عملیاتی تا زمان ثبت شواهد مستقیم VPS همچنان در انتظار هستند.
 
 
