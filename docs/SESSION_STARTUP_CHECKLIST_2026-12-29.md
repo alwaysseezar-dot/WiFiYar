@@ -15,16 +15,25 @@
 
 ## GitHub-to-VPS operations bridge
 
-Before using a GitHub Actions job to inspect the VPS:
+The bridge is already installed and verified. Do not repeat one-time installation steps unless the runner is actually offline/unregistered.
 
-- [ ] Read `docs/GITHUB_VPS_OPERATIONS_BRIDGE.md` and verify whether the bridge is **planned**, **installed**, or **accepted**; never infer that it is connected from a workflow file alone.
-- [ ] Confirm the controller repository is private and the self-hosted runner is registered to that repository only, not to public `WiFiYar`.
-- [ ] Confirm the selected workflow is manual-only, dispatches from controller `main`, uses the VPS runner label, and exposes only a fixed allow-list of operations.
-- [ ] Confirm the ChatGPT GitHub connection can read that private repository and its Actions runs before expecting to inspect results.
-- [ ] Verify the connected GitHub App installation is limited to the required selected repositories (`WiFiYar` and `WiFiYar-ops`); never assume all-repository scope is acceptable.
-- [ ] Confirm the private controller `main` branch protection in GitHub Settings before using the self-hosted runner.
-- [ ] Treat the first runner job as a read-only health check. Do not assume it authorizes deployment, migration, database reset, payment, router changes, or arbitrary shell commands.
-- [ ] Keep diagnostic output sanitized; never print environment files, secrets, database rows, customer details, or unrestricted service logs.
+Before using it in a resumed session:
+
+- [ ] Read the private controller's `docs/REUSABLE_CONNECTION_RUNBOOK.md` in `WiFiYar-ops`; it records the exact successful method and troubleshooting.
+- [ ] Verify `WiFiYar-ops` is private and the connected GitHub App installation is restricted to exactly `WiFiYar` and `WiFiYar-ops`.
+- [ ] Confirm the VPS runner `wifiyar-test-vps` is Online/Idle under the private controller repository. Its dedicated account is `wifiyar-actions`, label `wifiyar-test`.
+- [ ] Confirm the `VPS diagnostics` workflow exists on controller `main`, has manual-only `workflow_dispatch`, and targets the dedicated runner label.
+- [ ] Use the authenticated GitHub browser session to open **WiFiYar-ops → Actions → VPS diagnostics**, select branch `main`, and dispatch exactly one run.
+- [ ] Capture the GitHub run URL/number, then retrieve run metadata, jobs, steps and sanitized job logs through the connected GitHub integration.
+- [ ] Verify the job ran on `wifiyar-test-vps`; do not rely only on the green conclusion.
+- [ ] Keep diagnostic output sanitized. Never emit environment files, tokens, credentials, database rows, customer details or unrestricted service logs.
+- [ ] Record the controller SHA, run URL, deployed application SHA, result and findings in the durable project log.
+
+Connection design: the VPS runner initiates outbound HTTPS/443 to GitHub; no inbound runner port is needed. The assistant uses connected GitHub access to inspect repository/Actions data and an authenticated GitHub browser session to press the manual Run workflow control. The assistant does not use a direct SSH connection to the VPS.
+
+The owner reports GitHub branch protection is unavailable for the private controller. Keep it private and write/admin access owner-only; manually review its changes. Do not ask the owner to protect the private controller branch or claim it is protected. The public `WiFiYar` source repository remains protected with its required checks, which must not be bypassed.
+
+The runner is not an unrestricted remote shell. The current workflow runs only the fixed read-only health helper and metadata-only checkout classification. Deployment, migration, database reset, payments, router actions and other mutations require separate reviewed helpers/workflows and explicit approval.
 
 ## Establish repository state
 
