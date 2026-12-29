@@ -4,28 +4,34 @@
 
 > مرجع وضعیت جاری: این بخش بالاترین اولویت را دارد. بخش‌های بعدی snapshotهای تاریخی‌اند و وضعیت‌های قدیمی stack یا CI را به‌عنوان وضعیت امروز تفسیر نکنید.
 
-## آخرین وضعیت یکپارچه‌سازی Alpha 9 — ۲۰۲۶-۱۲-۲۸
+## آخرین وضعیت Alpha 9 پس از ادغام — ۲۰۲۶-۱۲-۲۸
 
-### شاخه و دامنه
-- `main` پایه و محافظت‌شده: `f40dc4191c7dcb0350deb3a8f1112583f0cc23fc`.
-- شاخهٔ integration: `integration/alpha9-consolidation-2026-12-28`.
-- PR نهایی: [#41](https://github.com/alwaysseezar-dot/WiFiYar/pull/41)، base=`main`؛ تا پذیرش گیت نهایی open و Draft می‌ماند.
-- PRهای #42/#43/#44 روی شاخهٔ integration ادغام شده‌اند؛ شامل اصلاح‌های owner finding، migrationهای 0038/0039، هویت رزرو و secure CHR API-SSL هستند. شاخه‌های منبع حفظ شده‌اند.
+### ادغام و شاخه
+- PR [#41](https://github.com/alwaysseezar-dot/WiFiYar/pull/41) در ۲۰۲۶-۱۲-۲۸ با روش **squash** ادغام شد.
+- SHA ادغام و head فعلی main: 36feeeed9554fd267fd97c357f790cfddb25e92d؛ main همچنان protected است.
+- head کد آزموده‌شدهٔ شاخهٔ integration پیش از merge: 6ecd284da4b7ca11c6ede59ea423ecd31f4f4a64.
+- PRهای source #36 تا #40 و stackهای #42/#43/#44 در PR #41 جمع شدند؛ شاخه‌های اصلی منبع حذف یا بازنویسی نشده‌اند.
 
-### اصلاح آزمون مرورگر
-- علت ثبت‌شده: پس از reload، صفحهٔ رزرو تاریخ پیش‌فرض را دوباره انتخاب می‌کند؛ آزمون پرداخت کیف پول پیش از انتخاب مجدد روز هدف و آماده‌شدن grid سراغ slot `s4` ساعت 14:00 می‌رفت.
-- اصلاح: آزمون پس از احراز بازگشت حساب، روز رزرو فردا را دوباره انتخاب می‌کند و تا وجود slot متناظر در grid همان روز صبر می‌کند. assertionهای امنیتی و مالی تغییر نکرده‌اند.
-- وضعیت پذیرش این اصلاح: **pending** تا اجرای تست متمرکز و full gate روی commit جدید. نتایج قبلی 1,174 تست PASS در push و یک خطای مرورگر در PR روی SHA یکسان، سابقه‌اند و برای commit جدید قابل تعمیم نیستند.
+### دامنهٔ ادغام‌شده
+- accessibility/RBAC/security، شرایط عمومی Cafe Pi و پیوندهای آمادگی پرداخت، هویت مستقل hotspot برای رزرو، اصلاح ZIP ثابت، محدودسازی ورود، مسیرهای floor/contact و hardening ورودی.
+- یافته‌های مالک R-02/R-03/R-05/R-08/R-09/R-10 و R-12؛ migrationهای 0038/0039.
+- RouterOS CHR 7.25.3 با API-SSL و pin گواهی SHA-256 در محیط مجازی پذیرفته شد؛ این پذیرش سخت‌افزار فیزیکی hAP ax³ نیست.
 
-### پذیرش‌های قبلی معتبر در محدودهٔ خود
-- 48 تست متمرکز owner findings موفق شدند.
-- migrationهای 0038/0039 روی SQLite آزمایشی و RouterOS CHR 7.25.3 با API-SSL و SHA-256 certificate pin موفق شدند؛ این سطح 2 مجازی است.
-- روی SHA کد قبلی `ff9b8248e5fa59ea3a6dfdf7332d5a2031600e09`، push full gate شامل 1,174 تست با 2 skip موفق شد؛ PR full gate روی همان SHA به‌خاطر همان خطای مرورگر fail شد. این اختلاف باز نگه داشته شد تا با اصلاح جدید دوباره بررسی شود.
+### آزمون مرورگر و CI روی کد head پیش از merge
+- خطای قبلی test_late_wallet_payment_response_after_account_switch_is_not_shown با انتخاب مجدد روز رزرو پس از reload و انتظار برای slot s4 ساعت 14:00 رفع شد؛ assertionهای پرداخت، تعویض حساب و جلوگیری از debit دوباره تغییر نکردند.
+- **PASS — PR full gate:** [run 52352409916](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352409916)، چهار job موفق؛ ۱۱۷۴ تست Python/Chromium با ۲ skip.
+- **PASS — push full gate:** [run 52352403730](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352403730)، چهار job موفق روی همان SHA.
+- focused site، reservation isolation، self-test/recovery، branch guard و simulated hardware نیز روی همان head موفق شدند.
+- **Benchmark روی candidate پیش از merge:** [run 52352409982](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352409982) دو تلاش با p95 تجمیعی 2.81s و 2.01s داشت و به هدف <2.00s نرسید؛ در هر دو تلاش 5xx/network error و 429 صفر بود. **پذیرش نهایی post-merge روی main PASS شد:** Alpha 8 operational [run 52356395713](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395713)، ۷۰ کلاینت، p95 تجمیعی 1.75s، 5xx/network error=0 و 429=0.
 
-### مرز ادغام و Beta
-- هیچ commit مستقیمی روی `main`، migration زنده، Release یا deployment در این مرحله انجام نشده است.
-- بعد از پذیرش نهایی و merge PR #41، Beta همچنان به ممیزی دادهٔ مشتری، migration زنده، VPS، hAP ax³/Wi-Fi، captive portal گوشی‌ها، پرداخت زنده، چاپگر و restore مستقل offsite نیاز دارد.
-- بررسی دستی screen reader و ورودی نهایی مالک برای محتوای عمومی سایت نیز جداگانه باقی می‌ماند.
+### بررسی post-merge روی main
+- **PASS:** branch guard [run 52356395663](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395663)، Alpha 8 operational و benchmark [run 52356395713](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395713)، simulated hardware [run 52356395665](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395665) و self-test/recovery [run 52356395648](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395648).
+- **PENDING در زمان این snapshot:** post-merge full gate روی SHA merge [run 52356395684](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52356395684)؛ چهار job باید تا نتیجهٔ نهایی بررسی شوند.
+
+### مرز Beta و Release
+- merge به معنی انتشار یا production readiness نیست. هیچ tag، GitHub Release، deployment، migration زنده یا go-live انجام نشده است.
+- ممیزی دادهٔ مشتری و migration عملیاتی، VPS، hAP ax³/Wi-Fi/captive portal واقعی، پرداخت زنده، چاپگر و restore مستقل offsite به Beta/rollout منتقل می‌شوند.
+- بررسی دستی screen reader و محتوای عمومی سایت پس از دریافت عکس/تلفن/قوانین نهایی مالک نیز باقی است.
 
 ---
 > یادداشت خواندن وضعیت: بخش «وضعیت نامزد اصلاح یافته‌های مالک» نتیجهٔ پذیرش متمرکز PR #43 و محدودیت‌های rollout را در بالا ثبت می‌کند. بخش بعدی snapshot تاریخی integration پیش از ادغام PRهای #42 و #43 است؛ وضعیت‌های قدیمی آن دربارهٔ یافته‌های مالک جاری نیستند. snapshotهای قدیمی PRهای #33 و #34 و SHAهای `5f6d07f...` و `f5d3bc9...` تاریخی‌اند و نباید SHA فعلی `main` تلقی شوند.

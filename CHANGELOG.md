@@ -2,12 +2,21 @@
 
 ## [Unreleased]
 
-### Browser regression synchronization fix — 2026-12-28
+### Alpha 9 merged to protected main — 2026-12-28
+
+- PR [#41](https://github.com/alwaysseezar-dot/WiFiYar/pull/41) was squash-merged into protected main. Merge commit and current main head: 36feeeed9554fd267fd97c357f790cfddb25e92d. Original source branches remain preserved.
+- The merged stack includes the reviewed Alpha 9 workstreams, owner findings R-02/R-03/R-05/R-08/R-09/R-10/R-12, migrations 0038/0039 and secure CHR API-SSL acceptance.
+- On pre-merge code head 6ecd284da4b7ca11c6ede59ea423ecd31f4f4a64, both PR [full gate 52352409916](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352409916) and push [full gate 52352403730](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352403730) passed all four jobs. Python/Chromium: 1,174 tests, 2 skipped.
+- The browser regression test now reselects its intended booking date after reload and waits for the target slot; its payment and account-isolation assertions remain unchanged.
+- The supplemental 70-client shared-NAT benchmark did not meet its strict aggregate p95 target: attempt 1 = 2.81s; targeted retry = 2.01s; required <2.00s. Both attempts had zero 5xx/network errors and zero 429 responses. See [run 52352409982](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52352409982); this is a performance-threshold failure, not a functional/API error.
+- Post-merge branch guard, Alpha 8 operational and 70-device shared-NAT benchmark (p95 1.75s; zero 5xx/network errors and zero 429s), simulated hardware, and self-test/recovery passed on main SHA 36feeeed. The post-merge complete Python/Chromium full gate remained in progress at this documentation snapshot. No release, live migration or deployment was created.
+
+### Browser regression synchronization fix — 2026-12-28 (validated before merge)
 
 - Updated `test_late_wallet_payment_response_after_account_switch_is_not_shown` to reselect the intended booking day after page reload and wait for the corresponding `s4` 14:00 slot before interacting.
-- Kept the wallet debit, account-switch, late-response and no-double-debit assertions unchanged. Focused and final CI validation for this remediation is pending on the resulting integration commit.
+- Kept the wallet debit, account-switch, late-response and no-double-debit assertions unchanged. Focused site regressions passed, and the final PR/push full gates passed on exact code head 6ecd284da4b7ca11c6ede59ea423ecd31f4f4a64 (1,174 Python/Chromium tests; 2 skipped).
 
-### Alpha 9 final integration stack and exact-head gate — 2026-12-28
+### Alpha 9 final integration stack and exact-head gate — 2026-12-28 (pre-merge snapshot)
 
 - Integrated owner-finding fixes from PR #43 into PR #42 (merge commit 7b6551ee87231ee633737b2b51cbe5eaa9cd5ff7), secure CHR API-SSL hardening from PR #44 into PR #42 (merge commit bace9e80873bd22d1bf33e8ae98eac1600a38571), then PR #42 into the PR #41 integration branch (merge commit 1198bf4c524f723307bc1981207147ecb969b78b). Original source branches remain preserved.
 - PR #41 contains the complete stack at exact code head ff9b8248e5fa59ea3a6dfdf7332d5a2031600e09, based on unchanged main SHA f40dc4191c7dcb0350deb3a8f1112583f0cc23fc. PR #41 is still open and Draft; no merge to main, release or deployment is claimed.
