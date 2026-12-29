@@ -306,6 +306,7 @@ class TestPoliciesAndMoney(Base):
         )
         self.assertEqual(tab.balance(self.e.conn, self.aid), 20000, "old booking: 50% fee")
 
+        self.signup("09121234777")
         tok2 = self.e.client().jpost(
             "/api/v1/customer/login", {"phone": "09121234777", "password": "customer-pass-1"}
         ).get_json()["data"]["access_token"]
