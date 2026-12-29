@@ -747,8 +747,8 @@ def decide(conn, cfg, rid, action, *, staff=None, via="panel", actor_name=None, 
             and r["status"] == "confirmed"
             and pol["cancel_late_fee_percent"]
             and cur["amount"]
-            and t_now > util.parse(r["created_at"]) + CUSTOMER_CANCEL_FREE_WINDOW
             and via in ("customer", "site")
+            and t_now > util.parse(r["created_at"]) + CUSTOMER_CANCEL_FREE_WINDOW
         ):
             fee = cur["amount"] * pol["cancel_late_fee_percent"] // 100
         settled = prepay.settle(
