@@ -1,33 +1,8 @@
 name: WiFiYar Alpha simulated-hardware acceptance
 
 on:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "tests/**"
-      - "wifiyar/routeros/**"
-      - "wifiyar/payments/**"
-      - "wifiyar/routers.py"
-      - "wifiyar/network.py"
-      - "wifiyar/selftest.py"
-      - "wifiyar/selftest_alpha7.py"
-      - "wifiyar/backup.py"
-      - "wifiyar/health.py"
-      - "wifiyar/web/**"
-      - "tools/benchmark_portal.py"
-      - "docs/ALPHA_SIMULATION_ACCEPTANCE_FA.md"
-      - "ALPHA_ROADMAP_FA.md"
-      - "STATUS_ALPHA_8_FA.md"
-      - "CHANGELOG_ALPHA_8_FA.md"
-      - "docs/ALPHA_PLAN_FA.md"
-      - "docs/HARDWARE_ACCEPTANCE_FA.md"
-      - "docs/ACCEPTANCE_MATRIX_FA.md"
-      - "docs/ACCEPTANCE_CHECKLIST_FA.md"
-      - ".github/workflows/alpha8-simulated-hardware.yml"
   push:
     branches:
-      - main
       - alpha_8_operational_reliability_release-2026-12-26
     paths:
       - "tests/**"
@@ -51,7 +26,6 @@ on:
       - "docs/ACCEPTANCE_CHECKLIST_FA.md"
       - ".github/workflows/alpha8-simulated-hardware.yml"
   workflow_dispatch:
-
 permissions:
   contents: read
 

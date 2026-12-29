@@ -1,20 +1,14 @@
-name: WiFiYar Main PR full gate
+name: WiFiYar Main PR fast gate
 
 on:
   pull_request:
     branches:
       - main
-  push:
-    branches:
-      - main
-      - integration/alpha9-consolidation-2026-12-28
-  workflow_dispatch:
-
 permissions:
   contents: read
 
 concurrency:
-  group: wifiyar-main-full-pr-gate-${{ github.event.pull_request.number || github.ref }}
+  group: wifiyar-main-pr-fast-gate-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -55,58 +49,70 @@ jobs:
           done
 
   python-test-suite:
-    name: Complete Python and Chromium browser suite
+    name: Focused Python and Chromium regression tests
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - name: Check out exact PR or branch commit
+      - name: Check out exact PR merge commit and base history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
-
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: requirements-lock.txt
-
-      - name: Install locked runtime and pinned browser test dependencies
+      - name: Install locked runtime dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements-lock.txt
+      - name: Select tests affected by this pull request
+        id: selection
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python tools/ci_select_tests.py --base-sha "$BASE_SHA" --github-output "$GITHUB_OUTPUT"
+      - name: Install Chromium only when selected browser tests require it
+        if: steps.selection.outputs.needs_browser == 'true'
+        run: |
           python -m pip install "playwright==1.66.1"
-
-      - name: Install Chromium and browser system dependencies
-        run: python -m playwright install --with-deps chromium
-
+          python -m playwright install --with-deps chromium
       - name: Prepare browser evidence directory
-        run: echo "WIFIYAR_BROWSER_ARTIFACTS=$RUNNER_TEMP/wifiyar-full-browser-evidence" >> "$GITHUB_ENV"
-
-      - name: Run complete test discovery with tests package as the top-level directory
+        if: steps.selection.outputs.needs_browser == 'true'
+        run: echo "WIFIYAR_BROWSER_ARTIFACTS=$RUNNER_TEMP/wifiyar-focused-browser-evidence" >> "$GITHUB_ENV"
+      - name: Run complete regression suite for broad or cross-cutting changes
+        if: steps.selection.outputs.full_suite == 'true'
         run: python -m unittest discover -v -s tests -t . -p "test_*.py"
-
-      - name: Upload full-suite browser screenshots
-        if: always()
+      - name: Run only the selected regression modules
+        if: steps.selection.outputs.full_suite != 'true' && steps.selection.outputs.modules != ''
+        env:
+          TEST_MODULES: ${{ steps.selection.outputs.modules }}
+        run: python -m unittest -v $TEST_MODULES
+      - name: Record that no product tests were affected
+        if: steps.selection.outputs.full_suite != 'true' && steps.selection.outputs.modules == ''
+        run: echo "No Python product tests selected; static/workflow checks still run."
+      - name: Upload focused browser screenshots
+        if: always() && steps.selection.outputs.needs_browser == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: wifiyar-full-browser-evidence-${{ github.sha }}
-          path: ${{ runner.temp }}/wifiyar-full-browser-evidence/
+          name: wifiyar-focused-browser-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/wifiyar-focused-browser-evidence/
           if-no-files-found: ignore
           retention-days: 7
-
-      - name: Record Python and browser gate scope
+      - name: Record pull-request regression scope
         if: always()
         run: |
           {
-            echo "### Complete Python and Chromium suite"
-            echo "- Tested commit: ${GITHUB_SHA}"
-            echo "- Event: ${GITHUB_EVENT_NAME}"
-            echo "- Command: python -m unittest discover -v -s tests -t . -p 'test_*.py'"
-            echo "- Android and optional CHR/virtual-hardware validation remain separate."
+            echo "### Pull-request regression scope"
+            echo "- Tested commit: $GITHUB_SHA"
+            echo "- Base commit: ${{ github.event.pull_request.base.sha }}"
+            echo "- Selection: ${{ steps.selection.outputs.reason }}"
+            echo "- Full suite: ${{ steps.selection.outputs.full_suite }}"
+            echo "- Chromium: ${{ steps.selection.outputs.needs_browser }}"
+            echo "- Android remains on its separate Gradle workflow."
             echo "- Software CI is not physical hardware or production acceptance."
           } >> "$GITHUB_STEP_SUMMARY"
-
   dependency-audit:
     name: Locked dependency vulnerability audit
     runs-on: ubuntu-24.04

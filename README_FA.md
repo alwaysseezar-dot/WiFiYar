@@ -36,7 +36,7 @@ Backend پایتون (Flask + SQLite WAL) که از طریق **RouterOS API وا
 * **CI و حفاظت شاخهٔ Alpha 7.2:** workflow سبک branch guard در هر push اجرا می‌شود؛ شاخهٔ `alpha_7_2_fail_safe` در GitHub در برابر force-push و حذف محافظت شده و check اجباری دارد. اجرای کامل مرحله‌ای روی سه نسخهٔ Python، Windows، Chromium، static/security و بسته‌بندی سبز شده است.
 * **بازیابی fail-safe سرویس‌ها:** systemd پردازش Worker را پس از ۱۱ دقیقه نبود پیشرفت restart می‌کند؛ ناظر Gunicorn با مسیر مستقل `/live` وب/API را پایش می‌کند؛ timer مستقل خرابی و بازیابی هر دو سرویس را هشدار می‌دهد. بازیابی دیتابیس خودکار نیست و خاموشی کامل VPS به پایش بیرونی نیاز دارد. جزئیات: `docs/SERVER_INSTALL_FA.md`.
 * **مرز تست macOS:** ماتریس ۸/۸ مربوط به Alpha 7.2 شامل macOS نیست؛ سازگاری macOS برای baseline جاری تأیید نشده است. سابقهٔ PASS در Alpha 2.8 به‌تنهایی سازگاری نسخهٔ جاری را ثابت نمی‌کند.
-* **پذیرش سخت‌افزاری عمداً به آلفای آینده موکول شده است:** روتر hAP ax³، API-SSL و Wi-Fi واقعی، درگاه پرداخت، چاپگر و سناریوهای عملیاتی؛ چک‌لیست: `docs/HARDWARE_ACCEPTANCE_FA.md`.
+* **پذیرش واقعی Beta:** VPS، hAP ax³، API-SSL و Wi-Fi واقعی، captive portal گوشی‌ها، پرداخت، چاپگر و بازیابی offsite در محیط واقعی باید جداگانه پذیرفته شوند؛ مسیر مرحله‌ای: `docs/BETA_MILESTONES_FA.md` و جزئیات فیزیکی: `docs/HARDWARE_ACCEPTANCE_FA.md`.
 
 ## راه‌اندازی سریع
 ```bash

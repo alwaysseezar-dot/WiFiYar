@@ -1,0 +1,58 @@
+name: WiFiYar Full Python and Chromium Regression
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wifiyar-full-regression-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  full-regression:
+    name: Complete Python and Chromium browser suite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out selected milestone commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - name: Install locked runtime and pinned browser dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+          python -m pip install "playwright==1.66.1"
+      - name: Install Chromium and browser system dependencies
+        run: python -m playwright install --with-deps chromium
+      - name: Prepare browser evidence directory
+        run: echo "WIFIYAR_BROWSER_ARTIFACTS=$RUNNER_TEMP/wifiyar-full-browser-evidence" >> "$GITHUB_ENV"
+      - name: Run complete test discovery
+        run: python -m unittest discover -v -s tests -t . -p "test_*.py"
+      - name: Upload full-suite browser screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wifiyar-full-browser-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/wifiyar-full-browser-evidence/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Record full-regression scope
+        if: always()
+        run: |
+          {
+            echo "### Complete Python and Chromium regression"
+            echo "- Tested commit: $GITHUB_SHA"
+            echo "- Ref: $GITHUB_REF"
+            echo "- Command: python -m unittest discover -v -s tests -t . -p 'test_*.py'"
+            echo "- This is a milestone regression run, not physical hardware or production acceptance."
+          } >> "$GITHUB_STEP_SUMMARY"

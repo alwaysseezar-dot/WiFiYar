@@ -2,6 +2,18 @@
 
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۹
 
+## سیاست CI و برنامهٔ مرحله‌ای Beta — ۲۰۲۶-۱۲-۲۹
+
+- شاخهٔ اصلاح CI: `fix/ci-targeted-pr-gates-2026-12-29`؛ پایهٔ `main` روی SHA `f852d7e535f66a6b20b47b50b4f04050fd4d3719`.
+- gate اصلی PR به `main` به انتخاب تست بر اساس فایل‌های تغییرکرده تبدیل شده است؛ وابستگی‌ها، migration/DB، fixture مشترک، runtime سراسری و کد طبقه‌بندی‌نشده همچنان به full suite محافظه‌کارانه fallback می‌کنند.
+- full suite Python/Chromium به workflow دستی milestone منتقل شده؛ push به `main` دیگر full suite تکراری اجرا نمی‌کند.
+- تمام workflowهای قدیمی Alpha، از جمله `Alpha 7.2 branch guard`، از PRهای عمومی `main` جدا شده‌اند. چهار check فعلی main PR (static/style/compile/JavaScript، Bandit، dependency audit و تست‌های انتخاب‌شده) اکنون در branch protection الزامی‌اند.
+- برنامهٔ اجرایی Beta: `docs/BETA_MILESTONES_FA.md`. خرید VPS و دسترسی SSH آماده است؛ baseline سیستم، استقرار تأییدشده، امنیت، هشدار، backup/restore مستقل، روتر واقعی، پرداخت sandbox، چاپگر و پایلوت هنوز با مدرک باید تأیید شوند.
+- **PASS — PR #50 روی SHA دقیق `032412dc0359cf9f788d9e668ce169dc67eb7a2d`:** هر چهار job موفق شدند؛ ۱۲ تست `tests.test_ci_test_selection` در ۰٫۰۰۰ ثانیه اجرا شد. Full-suite fallback و نصب Chromium هر دو `skipped` بودند؛ static/style/compile/JavaScript، dependency audit و Bandit همگی PASS شدند. [run 52463415459](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52463415459). این نتیجه فقط head ثبت‌شده را پوشش می‌دهد.
+- **اصلاح protection:** check قدیمی `Alpha 7.2 branch guard` از required checks حذف و چهار check فعلی main PR جایگزین شدند؛ admin enforcement، strict checks، linear history و conversation resolution حفظ شده‌اند.
+- **PASS — head کد PR #50، SHA `0d86bf014de8db599996cf04f866ae4b18ec554a`:** هر چهار check الزامی موفق شدند و ۱۲ تست selector پاس شدند؛ full suite و Chromium عمداً skipped شدند. [run 52464798559](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52464798559).
+- **PASS — head مستندات نهایی `49ff7a8b4ddd3298e1877d5280a23864b7af86b8`:** هر چهار check الزامی پس از تغییرات مستندات نیز موفق شدند؛ selector هیچ تست محصولی را انتخاب نکرد. [run 52465005215](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52465005215).
+
 ## Developer deployment and first-account bootstrap — 2026-12-29
 
 - **Production deployment — owner-confirmed successful:** commit `f852d7e535f66a6b20b47b50b4f04050fd4d3719`; database schema **40**.
@@ -9,9 +21,21 @@
 - The `developer` role has the same application permissions as `owner`; it does not grant VPS/OS root, SSH, GitHub or VPS-provider access. Default `REQUIRE_2FA_ROLES=owner,manager` remains unchanged; Developer is not forced to enroll TOTP unless explicitly added to that list.
 - **Bootstrap issue found after deployment:** the Owner/Manager 2FA gate redirects an Owner without TOTP away from `/admin/staff`. Manager does not have `staff.manage`, so creating a first Developer through the web UI is not a viable bootstrap path without first setting up privileged-account TOTP.
 - **Correction prepared, not yet merged/deployed:** branch `fix/developer-cli-bootstrap-2026-12-29`, based on deployed main SHA `f852d7e535f66a6b20b47b50b4f04050fd4d3719`. Adds the VPS-local `python -m wifiyar.cli create-developer` command, which requires an existing active Owner, prompts securely for a temporary password, creates a global Developer with forced first-login password change, and audits the creation. It does not weaken the web 2FA gate or alter production configuration.
+- **Temporary admin access:** `ADMIN_ACCESS_MODE=public-test` is an explicit test-only Nginx mode for `/admin` and `/api/v1/auth/`; it leaves HTTPS and application login/2FA intact. The default remains `restricted`; VPS configuration has not been changed.
 - **Account provisioning:** pending. The Developer account itself has not yet been confirmed created.
 - **Validation:** two focused regressions are added in `tests/test_cli_developer.py`. They and directly relevant formatting/static checks are **not run yet**. No full test suite or broad Alpha workflow run is planned for this small fix.
 
+
+## نقش Developer با دسترسی کامل — ۲۰۲۶-۱۲-۲۹
+
+- شاخهٔ کاری: `feat/developer-full-control-role-2026-12-29`؛ پایهٔ `main` روی SHA `ccbe31e31bf84dc5a50fcf176f753d0148271ca9`. شاخه با merge commit `21814e7c133ec37159e9459e06f473eb4629988e` بدون force-push با main همگام شده است.
+- نقش مستقل `developer` دقیقاً تمام مجوزهای برنامه‌ای `owner` را دارد؛ از جمله مدیریت کارکنان/نقش‌ها، تنظیمات، مالی، backup، API key، webhook، روترها، اصلاح فروش و override سقف بدهی. این نقش مالکیت حساب یا دسترسی SSH/root، سیستم‌عامل، GitHub یا ارائه‌دهندهٔ VPS نمی‌دهد.
+- تصمیم امنیتی مالک حفظ شده است: مقدار پیش‌فرض نصب `REQUIRE_2FA_ROLES=owner,manager` می‌ماند و برای Developer، TOTP اجباری نیست.
+- migration `0040_developer_staff_role.sql` قید CHECK نقش staff را گسترش می‌دهد و داده‌ها و TOTP کارکنان موجود را نگه می‌دارد؛ runner فقط violationهای foreign-key جدید ناشی از همین migration را رد می‌کند.
+- **PASS — full PR gate روی head دقیق `8d861760501e1905e40ac079c171513a1e5804b9`:** چهار job موفق؛ Python/Chromium تعداد **۱۱۷۷ تست، ۲ skip و صفر failure**؛ بررسی format/style، compile، JavaScript، dependency audit و Bandit نیز موفق. [run 52444908150](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908150).
+- **PASS — پنج workflow مکمل روی همان SHA:** [Alpha 7.2 branch guard 52444908105](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908105)، [Alpha 7.x recovery 52444908120](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908120)، [Alpha 8 operational 52444908103](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908103)، [Alpha 9 identity isolation 52444908171](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908171)، و [simulated hardware 52444908209](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52444908209).
+- **Benchmark فعلی — PASS:** ۷۰ کلاینت مجازی؛ p95 تجمیعی **۱٫۹۸ ثانیه** در برابر هدف کمتر از ۲ ثانیه؛ صفر 5xx/network error و صفر 429. این شبیه‌سازی است، نه پذیرش سخت‌افزار یا شبکهٔ زنده.
+- **وضعیت تحویل:** PR #46 هنوز merge نشده است. migration 0040 روی VPS اجرا نشده و حساب Developer تولیدی ساخته نشده؛ نقش تا merge و deploy روی پنل زنده در دسترس نیست.
 
 > مرجع وضعیت جاری: این بخش بالاترین اولویت را دارد. بخش‌های بعدی snapshotهای تاریخی‌اند و وضعیت‌های قدیمی stack یا CI را به‌عنوان وضعیت امروز تفسیر نکنید.
 

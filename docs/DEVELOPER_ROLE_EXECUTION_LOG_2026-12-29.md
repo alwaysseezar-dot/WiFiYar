@@ -95,3 +95,11 @@ Add a distinct `developer` staff role with exactly the full current `owner` perm
 ## Production boundary
 
 The new role and migration are not present on the live VPS. No production database, account, environment, secret, service, router, DNS or firewall was changed during this source work.
+
+## Temporary public admin access for testing — 2026-12-29
+
+- Added installer mode `ADMIN_ACCESS_MODE=public-test` for a test-only source-IP opening of `/admin` and `/api/v1/auth/`.
+- `restricted` remains the default; `public-test` does not remove HTTPS, password authentication, session controls, login throttling, or TOTP policy.
+- Re-running the installer with `ADMIN_ACCESS_MODE=restricted` restores localhost/WireGuard/`ADMIN_ALLOW` source restrictions.
+- Added focused installer-render tests for public mode, restricted default, and invalid mode rejection.
+- This is repository code only. No VPS configuration was changed or deployed as part of this PR.
