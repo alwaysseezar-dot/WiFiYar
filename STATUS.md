@@ -2,6 +2,16 @@
 
 آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۹
 
+
+## Cafe Pi mobile first-screen usability — candidate branch (2026-12-29)
+
+- **Base:** protected main at `1a912e3a5f0dfe565c85a3e18002466b3556ee46`. **Work branch:** `fix/cafe-pi-mobile-first-screen-2026-12-29`.
+- Restores the short welcome text and both booking/menu actions on narrow screens; moves the alternate-date control back before the map/time section; exposes the date-selection heading; and gives the header navigation a dedicated horizontally scrollable second row.
+- Adds a Playwright regression at 320px and 360px for visible first-screen controls, navigation scroll behavior, date-control ordering and document overflow. The existing mobile-360 and desktop-1440 screenshot test remains the visual evidence path.
+- **Validation pending:** the PR's exact-head checks must pass before any issue item is marked complete. Real-device/mobile production acceptance remains separate.
+- No application server/API behavior, prices, payment, legal copy, customer data, production configuration, VPS or deployment changed.
+- Execution details: [docs/CAFE_PI_MOBILE_UX_EXECUTION_LOG_2026-12-29.md](docs/CAFE_PI_MOBILE_UX_EXECUTION_LOG_2026-12-29.md).
+
 ## Consolidated Cafe Pi and CI corrections — merged to protected main (2026-12-29)
 
 - **Merged:** PR [#55](https://github.com/alwaysseezar-dot/WiFiYar/pull/55), squash commit `36291f2becc90baa7504d019e5e1efc54aababc9`. Tested source head: `692e17669fbfbf177db7d22fa44fb55f68a28d55`. The current `main` ref was verified at the merge SHA.
