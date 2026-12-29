@@ -27,6 +27,24 @@ The seed command reported **9 resources created**. This means **7 public online 
 
 The quote checks used a future 10:00 Asia/Tehran slot on 2026-12-30. These are quote validations only; they do not prove reservation creation, approval, cancellation, or payment.
 
+## Live cross-origin API acceptance — 2026-12-29
+
+**Result: PASS for the tested origins and endpoints.** This is live runtime evidence, not a code change or a full API/security audit.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Browser request from `https://cafe-pi.ir` to the configured API | **PASS** | The page's `config.js` resolved `API_BASE=https://portal.cafe-pi.ir/api/v1`. A browser-context GET to `/public/config` with the custom `X-Wifiyar-Device` header completed with HTTP 200 and valid JSON; no CORS/preflight error was reported. |
+| Read-only preflight for approved origin — `/public/config` | **PASS** | OPTIONS returned HTTP 200 and `Access-Control-Allow-Origin: https://cafe-pi.ir`. |
+| Read-only preflight for approved origin — `/customer/credit` | **PASS** | OPTIONS returned HTTP 200 and the same exact allow-origin value. |
+| Required request headers | **PASS** | Response allowed `Content-Type, Idempotency-Key, If-None-Match, Authorization, X-Wifiyar-Device`; methods were `GET, POST, OPTIONS`; `Vary: Origin` and `Access-Control-Max-Age: 600` were present; `ETag` was exposed. |
+| Untrusted origin — `https://evil.example` | **PASS** | OPTIONS returned HTTP 200 but no `Access-Control-Allow-*` headers, including no allow-origin header. A browser therefore cannot use this response to authorize cross-origin access. |
+| Credentialed cross-origin cookies | **PASS — not enabled** | `Access-Control-Allow-Credentials` was absent. The customer API is designed for bearer-token requests, not cross-origin session cookies. |
+| Side effects | **PASS — none observed** | Checks used GET/OPTIONS only. No POST, login, reservation, payment, or database mutation was attempted. |
+
+The source inspected on `main` SHA `1a912e3a5f0dfe565c85a3e18002466b3556ee46` restricts response headers to configured `SITE_ORIGINS` for the public and bearer-token customer API in `wifiyar/web/__init__.py`. Regression coverage is present in `tests/test_site_public_api.py` for the configured origin, an unapproved origin, and preflight headers. The live checks confirm the deployed behavior for the specific origin/routes above; they do not prove every API route or every deployment setting.
+
+**Important environment observation:** the public page rendered a preview-mode notice stating that booking submission/payment is not real, while its loaded `config.js` pointed to the live portal API and read-only API calls succeeded. This is not proof that a submitted reservation would be isolated or discarded. Do not submit a test booking until the actual test environment/database is identified and verified.
+
 ## Important current limitations
 
 - `payments_enabled=false`: no payment gateway is configured for this live environment. Payment acceptance is blocked until a sandbox gateway is configured. Do not initiate a real charge as a test.
@@ -124,4 +142,4 @@ The quote checks used a future 10:00 Asia/Tehran slot on 2026-12-30. These are q
 
 Only mark a row PASS after collecting evidence for the exact environment and operation. Mark unattempted work **NOT RUN**, unavailable dependencies **BLOCKED**, and simulations separately from real router/phone/payment/printer tests. A successful CI run, UI preview or quote is not a substitute for a completed customer transaction.
 
-**Next action:** execute section A with one disposable test reservation, verify its staff notification and approval, then cancel it and confirm availability is restored. Use reserved test contact details and confirm the target environment before creating records; do not create a real payment.
+**Next action (BLOCKED — safe target not established):** first identify or provision a separate test instance/database and verify its service `WorkingDirectory`, interpreter, `APP_ENV`, `DB_PATH`, and deployed code SHA. The recorded VPS service points to `APP_ENV=production` and `/var/lib/wifiyar/wifiyar.db`; no isolated staging/test database has been evidenced. The browser's preview-mode notice is not sufficient proof of isolation. Do not create a test booking in the production database. Once an isolated target is confirmed, execute section A with reserved fake contact details, verify staff notification/approval/rejection, then cancel and confirm availability restoration; do not enable or attempt a real payment.
