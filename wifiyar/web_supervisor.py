@@ -64,7 +64,8 @@ def _parse_web_bind(value):
 
 def web_bind():
     """Return the configured loopback Gunicorn bind; preserve the production default."""
-    return _parse_web_bind(os.environ.get("WIFIYAR_WEB_BIND", DEFAULT_WEB_BIND))[0]
+    configured = os.environ.get("WIFIYAR_WEB_BIND") or DEFAULT_WEB_BIND
+    return _parse_web_bind(configured)[0]
 
 
 def web_live_url(bind=None):
