@@ -209,7 +209,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p.wait_for_selector('#sheet [data-t="16"]')
         p.click('#sheet [data-t="16"]')
         p.wait_for_function(
-            "document.querySelector('#sheet [data-mode=\\\"whole\\\"]') && "
+            "document.querySelector('#sheet [data-mode=whole]') && "
             "document.getElementById('sheetWholePrice').textContent.includes('۲٬۲۰۰٬۰۰۰')"
         )
         self.assertEqual(p.locator('#sheet [data-mode="chairs"]').count(), 0)
