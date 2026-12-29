@@ -1,6 +1,16 @@
 # Changelog
 
 ## [Unreleased]
+### Sustainable CI and Beta milestone plan — 2026-12-29
+
+- Replace the every-PR full Python/Chromium suite with changed-path regression selection and a conservative full-suite fallback for global/dependency/migration/shared-fixture/unclassified source changes.
+- Keep static/style/compile/JavaScript checks, Bandit and locked dependency audit on the PR; install Chromium only when selected browser tests require it.
+- Move the complete Python/Chromium suite to a manual milestone workflow and remove the duplicate full-suite run after ordinary merges.
+- Restrict legacy Alpha validation workflows to their owning workstream branches or manual dispatch, not every PR to `main`.
+- Add `docs/BETA_MILESTONES_FA.md`, an ordered VPS-first Beta tracker covering server qualification, deployment, access security, recovery, offsite backup/restore, real RouterOS, customer journeys, payment, physical printing, pilot and go-live.
+- VPS procurement and SSH access are recorded as ready; operational acceptance remains pending until evidence is collected.
+- Selector/Actions validation is pending the PR run. No full-suite run, merge or deployment is claimed.
+
 
 ### Full-access Developer role — 2026-12-29
 
