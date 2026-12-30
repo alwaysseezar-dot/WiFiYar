@@ -12,7 +12,7 @@
 ### Public Cafe Pi preview deployment plan — 2026-12-30
 
 - Document the proposed public preview at `https://preview.cafe-pi.ir` as a separate Nginx static root, using the exact public-site files from PR #75 and the existing `portal.cafe-pi.ir` API.
-- No second WiFiYar backend, worker, database or watchdog is planned. The API and booking submissions therefore use the current WiFiYar database; visual review should avoid submitting a reservation unless deliberately testing with synthetic details. Payments remain disabled.
+- No second WiFiYar backend, worker, database or watchdog is planned. Customer sign-in and reservation submission remain enabled through the current portal API; successful bookings write to the existing WiFiYar database. The owner explicitly approved this shared testing-phase behavior. Payments remain disabled.
 - The preview is intentionally public with HTTPS but no password, VPN or visitor tunnel. A separate vhost and certificate preserve the existing site and portal.
 - Step-by-step procedure and rollback are documented in `docs/CAFE_PI_PREVIEW_DEPLOYMENT_RUNBOOK_2026-12-30.md`. This is documentation only: no DNS or VPS operation, deployment, API configuration, service restart or database action has occurred.
 
