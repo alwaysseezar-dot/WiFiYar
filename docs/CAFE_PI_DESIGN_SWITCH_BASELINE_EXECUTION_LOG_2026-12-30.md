@@ -37,8 +37,8 @@
 - Baseline prepared on the clean branch from main; no code from the superseded Table 7 draft PR was carried over.
 - Three CSS slot files contain comments only. Their visual design is not guessed or filled.
 - The selector's temporary UI uses a neutral control style independent of the legacy site styling.
-- Final commit SHA: pending.
-- PR: pending.
+- Validated implementation commit SHA: `8c16b1344b924cb1e9372710c76b1114eb5053ee`.
+- Draft PR: [#73](https://github.com/alwaysseezar-dot/WiFiYar/pull/73), based on `main` SHA `fa74324dc0ac70f4ae3c72a60b4c14c7379c29b1`.
 
 ## First PR CI result and narrow corrections — 2026-12-30
 
@@ -47,14 +47,16 @@
 - **Browser execution:** Chromium installed and the focused selector/persistence/viewport browser test completed without a reported failure. The selected five modules ran 102 tests total; the job reported three content/accessibility assertion failures.
 - **Failures identified:** the existing homepage and Terms accessibility/content checks require the exact original `<html lang="fa" dir="rtl">` root tag, and the new empty-slot test compared the placeholder comment with case-sensitive capitalization.
 - **Correction:** preserve the original exact root element and let `design-switch.js` set `data-site-design` at runtime; make the empty-slot check case-insensitive. The design CSS placeholders remain comment-only.
-- Revalidation on the corrected head: pending. No full suite, merge, deployment, booking, payment or live-system change was performed.
+- Correction verified on source head `8c16b1344b924cb1e9372710c76b1114eb5053ee`.
 
 ## Validation
 
-- Browser test: pending. It must cover default slot, selecting each option, storage persistence across index/About/Terms, stylesheet activation, and switch fit at 320px, 360px and 1440px.
-- Static content test: pending. It must confirm all three public pages contain the same selector and all three slot files remain free of CSS declarations.
-- Required PR CI: pending for the exact candidate head.
-- Full project suite: not planned for this bounded UI baseline.
+- Corrected source head `8c16b1344b924cb1e9372710c76b1114eb5053ee` passed all four required PR jobs in [run 52713771926](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52713771926): static/style/compile/JavaScript, Bandit, dependency audit, and focused Chromium regressions.
+- Five selected modules ran **102 tests, 0 failures**; the full suite was skipped in accordance with the focused PR policy. Browser screenshots: [artifact 18224059294](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52713771926/artifacts/18224059294).
+
+- Browser regression `test_three_design_switch_persists_across_public_pages_and_fits_mobile`: passed as part of the focused run.
+- Static content and existing accessibility/Terms checks: passed. The three slot files remain comment-only.
+- Full project suite: skipped; this is a bounded site-UI baseline, and the changed-path selector chose the five relevant site modules.
 
 ## Explicitly not done
 

@@ -6,7 +6,7 @@
 
 - Add a shared three-choice appearance selector to the public home, About and Terms pages, with browser-persisted selection across those pages.
 - Reserve three independent stylesheet slots as comment-only placeholders. Their visual designs remain empty until the owner supplies the three references; existing styles are not reused as any of the new options.
-- Keep current rendering as a temporary fallback and leave booking, pricing, account, API and payment behavior unchanged. Testing and review are pending; no merge, deployment or release is implied.
+- Keep current rendering as a temporary fallback and leave booking, pricing, account, API and payment behavior unchanged. Draft PR [#73](https://github.com/alwaysseezar-dot/WiFiYar/pull/73), validated head `8c16b1344b924cb1e9372710c76b1114eb5053ee`: all four required checks passed in [run 52713771926](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52713771926), including 5 focused modules / 102 tests / 0 failures and browser evidence [artifact 18224059294](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52713771926/artifacts/18224059294). No merge, deployment or release is implied.
 
 
 ### Final ordered source-PR integration — 2026-12-29

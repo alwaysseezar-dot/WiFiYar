@@ -2,11 +2,13 @@
 
 ## Cafe Pi three-design switch baseline — 2026-12-30
 
-- A clean testing branch, `feat/cafe-pi-three-design-switch-baseline-2026-12-30`, is being prepared from `main` at `fa74324dc0ac70f4ae3c72a60b4c14c7379c29b1`.
+- Testing branch `feat/cafe-pi-three-design-switch-baseline-2026-12-30` is based on `main` SHA `fa74324dc0ac70f4ae3c72a60b4c14c7379c29b1`; validated implementation commit: `8c16b1344b924cb1e9372710c76b1114eb5053ee`; draft PR [#73](https://github.com/alwaysseezar-dot/WiFiYar/pull/73).
 - Scope: public static pages `index.html`, `about.html` and `terms.html`; shared three-choice selector; browser-persisted selection; three independent empty stylesheet slots.
 - The three design slots intentionally contain no visual rules. The owner will supply the three references later; no existing site stylesheet is being reused as one of those choices.
 - Current styles remain only as a temporary fallback so the pages remain readable before the new references are supplied. Booking, price, account, API and payment behavior are unchanged.
-- Validation and a draft PR are pending. No merge, deployment or production release is part of this baseline task.
+- Corrected source head `8c16b1344b924cb1e9372710c76b1114eb5053ee` passed all four required PR jobs in [run 52713771926](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52713771926): static/style/compile/JavaScript, Bandit, dependency audit, and focused Chromium regressions.
+- Five selected modules ran **102 tests, 0 failures**; the full suite was skipped in accordance with the focused PR policy. Browser screenshots: [artifact 18224059294](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52713771926/artifacts/18224059294).
+- No merge, deployment, release, or VPS action was performed.
 
 ## Current repository checkpoint — 2026-12-30
 
