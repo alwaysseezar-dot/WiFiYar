@@ -6,6 +6,17 @@
 **Work branch:** `feat/cafe-pi-three-independent-sites-2026-12-30`  
 **Scope:** public Cafe Pi site only; no merge, deployment, VPS, API, database, payment, router or printer operation.
 
+
+## Public preview deployment plan — documented only
+
+- Owner direction: make the site version of this branch available for hands-on comparison at `https://preview.cafe-pi.ir`; the preview should be publicly accessible with HTTPS and no visitor password, VPN or tunnel.
+- Architecture selected for the visual-comparison goal: a dedicated Nginx static document root at `/var/www/cafe-pi-preview`, deployed from a pinned commit of this branch. Its copied `config.js` targets the existing `https://portal.cafe-pi.ir/api/v1` API. Add the preview origin to the existing `SITE_ORIGINS` allow-list and serve the files from a separate Nginx virtual host/certificate.
+- This deliberately does not create another Python web service, worker, database or watchdog. Reservation submissions through the preview would use the existing API and write to the current WiFiYar database. Visual review should avoid submitting bookings unless intentionally testing with synthetic details. Payments remain disabled.
+- The detailed ordered procedure, exact paths/source pin, DNS/CORS/TLS/Nginx checks, validation and removal procedure are in [`docs/CAFE_PI_PREVIEW_DEPLOYMENT_RUNBOOK_2026-12-30.md`](CAFE_PI_PREVIEW_DEPLOYMENT_RUNBOOK_2026-12-30.md).
+- The private `WiFiYar-ops` runner currently has read-only capabilities only. Actual deployment requires a separately reviewed fixed-purpose deployment helper/workflow (or a separately authorized operator); do not grant arbitrary shell access or widen the diagnostics helper.
+- **State:** documented proposal only. No DNS record, preview document root, Nginx configuration, certificate, `SITE_ORIGINS`, systemd service, database, booking, or payment was changed. PR #75 remains open and unmerged; the live `cafe-pi.ir` and `portal.cafe-pi.ir` sites were not modified.
+
+
 ## Source designs and provenance
 
 - **Design 1 — Luxe Shamseh:** final design-one stylesheet and SVG generator from `feat/cafe-pi-luxe-design1-animated-shamseh-2026-12-30`; 40 digits and 40 rays; Cafe Pi logo remains in the centre.
