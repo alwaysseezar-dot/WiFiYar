@@ -137,3 +137,12 @@ Whenever a change affects application behavior, code, configuration, environment
 7. Before finishing, review the diff to confirm the documentation matches the final code and no relevant document was left stale.
 
 Documentation updates must not silently change application version numbers, create release claims, or imply production readiness. A merge to `main` is not a release or deployment.
+
+## 11. Strict preview/application separation
+
+- The owner requires the public preview and the main WiFiYar application project to remain strictly separate. The existing private preview/operations repository is already established; do not create a duplicate preview repository or stack.
+- Never merge preview-only source, visual designs, assets, configuration, deployment workflows, preview data or infrastructure into WiFiYar `main`. Preview branches/PRs are not approved application work. Keep their source, CI, deployment and acceptance evidence in the existing private preview/operations boundary.
+- A preview deployment is not an application deployment or Beta acceptance. The currently documented preview can submit reservations to the shared current WiFiYar database while payments are disabled; do not call it isolated staging or assume its data is disposable.
+- Before any preview write/reset, verify the actual target database and data boundary. Never reset shared data without proving no real customer/financial activity or live external transaction is present.
+- If a proposed change could cross this boundary, stop and ask the owner before changing files, workflows, data or infrastructure.
+- Follow `docs/AI_COLLABORATION_WORKFLOW.md` for the repeatable session, test, operations and handoff routine.
