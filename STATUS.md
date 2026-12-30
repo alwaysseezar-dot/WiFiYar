@@ -1,3 +1,11 @@
+## Cafe Pi visual-reference workflow and Luxe 2 preview — 2026-12-30
+
+- Documented the HTML-first visual review procedure in [docs/CAFE_PI_VISUAL_REFERENCE_WORKFLOW.md](docs/CAFE_PI_VISUAL_REFERENCE_WORKFLOW.md).
+- A separate Luxe 2 HTML prototype is being reviewed as an iteration of Design 1, **not** as Design 2. It follows the real booking-first homepage hierarchy and offers desktop/mobile review, 64 default π digits (48/64/80 controls), and 24 independent rays (16/24/32 controls).
+- The booking controls are illustrative only; there is no live API, availability, pricing, account, reservation or payment connection.
+- No production HTML/CSS/JS, design slots, API behavior, local-preview bundle, merge, deployment, or VPS configuration was changed by this reference work. Design 2 and Design 3 remain empty.
+- The preview has not been owner-approved and must not be implemented until the owner approves the visual direction.
+
 ## Cafe Pi Luxe Design 1 — 2026-12-30
 
 - **Implementation branch:** `feat/cafe-pi-luxe-design1-animated-shamseh-2026-12-30`, stacked on baseline branch `feat/cafe-pi-three-design-switch-baseline-2026-12-30` at `0741b09c6f9999f9ed42ee427dfb89587abb14d4`; draft PR [#74](https://github.com/alwaysseezar-dot/WiFiYar/pull/74).
