@@ -15,7 +15,7 @@
 
 ## GitHub-to-VPS operations bridge
 
-The connection and unprivileged read-only diagnostics are installed and live-verified. Do not ask the owner to repeat runner setup, WinSCP, token generation, terminal commands or routine workflow dispatch.
+The connection, health diagnostics, unprivileged preflight and root-owned privileged read-only preflight are installed and live-verified. Do not ask the owner to repeat runner setup, WinSCP, token generation, terminal commands or routine workflow dispatch.
 
 Before VPS work in a resumed session:
 
@@ -23,16 +23,15 @@ Before VPS work in a resumed session:
 - [ ] Read its chronological execution evidence: https://github.com/alwaysseezar-dot/WiFiYar-ops/blob/main/docs/VPS_OPERATIONS_EXECUTION_LOG_2026-12-30.md and next-steps plan: https://github.com/alwaysseezar-dot/WiFiYar-ops/blob/main/docs/TEST_VPS_NEXT_STEPS.md.
 - [ ] Check the private controller main SHA, runner Online/Idle state and latest successful run before assuming connectivity.
 - [ ] Use the authenticated GitHub browser session to dispatch the required manual workflow from controller main, then retrieve its run, jobs, steps and sanitized logs through connected GitHub access.
-- [ ] The current installed capabilities are health diagnostics and unprivileged deployment preflight. Their latest accepted runs are health run #8 and unprivileged preflight run #2, linked in the execution log.
-- [ ] The root-owned preflight helper/installer/workflow are merged and CI-validated, and Environment vps-test exists with exact main-only deployment restriction. **The root helper is not yet installed on the VPS.** The runner still has sudo only for the original no-argument health helper.
-- [ ] Do not dispatch VPS privileged read-only preflight until the new root-owned helper and exact no-argument sudoers rule have been installed and verified.
-- [ ] The one-time installation requires root authorization from a trusted root-owned WiFiYar-ops main checkout/archive. It installs only read-only configuration inspection; it does not provide deployment or mutation permissions.
+- [ ] The installed read-only capabilities are health diagnostics, unprivileged deployment preflight and root-owned privileged deployment preflight. Accepted runs: health #8, unprivileged preflight #2 and privileged preflight #1, linked in the private execution log.
+- [ ] Verify the latest privileged preflight result before starting further VPS work. It reported `APP_ENV=production`, DB/backup paths and allow-listed integration flags; it did not read SQLite rows/schema/integrity, backup contents or router DB records.
+- [ ] The root-owned helper is installed and its fixed no-argument sudo permission is verified. The runner still has no general sudo, shell, Docker or mutation privileges; do not repeat its one-time installation.
 - [ ] Keep the private controller private and owner-write-only because its branch protection is unavailable. The public WiFiYar source repository's required checks remain mandatory and must never be bypassed.
 - [ ] Keep diagnostic output allow-listed. Never emit environment secrets, DB rows, backups, customer details or unrestricted logs.
 
 Connection design: the VPS runner initiates outbound HTTPS/443 to GitHub. The assistant uses connected GitHub access to inspect repo/Actions data and an authenticated GitHub browser session to dispatch the manual workflow. The assistant has no direct SSH connection to the VPS.
 
-The user's standing instruction is a hands-off workflow. Do not ask the owner to perform routine setup/dispatch/inspection. Escalate only for a genuine one-time root privilege boundary or a decision involving an external/live system. After the root preflight install, any mutating capabilities must be separately implemented as fixed allow-listed operations; never give the runner arbitrary root shell access.
+The user's standing instruction is a hands-off workflow. Do not ask the owner to perform routine setup/dispatch/inspection. Escalate only for a genuine new privilege boundary or a decision involving an external/live system. Any mutating capabilities must be separately implemented as fixed allow-listed operations; never give the runner arbitrary root shell access.
 
 ## Establish repository state
 
