@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Cafe Pi Luxe Design 1 — 2026-12-30
+
+- Fill only Design 1 with the Luxe Shamseh treatment: black lacquer and layered gold, locally hosted Lalezar/Vazirmatn fonts, a slowly rotating π digit ring with upright numerals, and the existing Cafe Pi logo fixed at its centre.
+- Add a reduced-motion-aware homepage sun script and keep the other two design slots empty. The selector removes the sun when another design is selected.
+- No booking, seat, pricing, account, API or payment behavior changes; no local-preview, portal, VPS, production, merge or release action.
+
+
 ### Cafe Pi public three-design switch baseline — 2026-12-30
 
 - Add a shared three-choice appearance selector to the public home, About and Terms pages, with browser-persisted selection across those pages.

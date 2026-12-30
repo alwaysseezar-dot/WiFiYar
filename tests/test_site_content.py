@@ -12,13 +12,33 @@ def read_site_file(*parts):
 
 
 class TestCafePiPublicContent(unittest.TestCase):
-    def test_three_design_slots_are_empty_and_switch_is_shared(self):
-        for slot in (1, 2, 3):
-            stylesheet = read_site_file(
-                "design-slots", f"design-{slot}.css"
-            )
+    def test_luxe_design_one_is_populated_and_other_slots_remain_empty(self):
+        design_one = read_site_file("design-slots", "design-1.css")
+        self.assertIn("Luxe Shamseh", design_one)
+        self.assertIn("@font-face", design_one)
+        self.assertIn("luxe-pi-sun-orbit", design_one)
+        self.assertIn("luxe-pi-sun-counter", design_one)
+        self.assertIn("prefers-reduced-motion", design_one)
+        self.assertIn("../fonts/Vazirmatn-Regular.woff2", design_one)
+        self.assertNotIn("fonts.googleapis.com", design_one)
+        self.assertNotIn("#1b2b5e", design_one.lower())
+
+        for slot in (2, 3):
+            stylesheet = read_site_file("design-slots", f"design-{slot}.css")
             self.assertIn("intentionally empty", stylesheet.lower())
             self.assertNotIn("{", stylesheet)
+
+        sun_script = read_site_file("design-slots", "design-1.js")
+        for marker in (
+            "luxe-pi-sun__digit",
+            "luxe-pi-sun__digit-frame",
+            '"href": "img/logo.webp"',
+            "MutationObserver",
+            "selected !== DESIGN",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, sun_script)
+
         switch_script = read_site_file("design-switch.js")
         self.assertIn(
             'document.documentElement.setAttribute("data-site-design", design);',
@@ -31,6 +51,11 @@ class TestCafePiPublicContent(unittest.TestCase):
                 self.assertIn('src="design-switch.js"', html)
                 self.assertEqual(html.count('data-design-slot="design-'), 3)
                 self.assertEqual(html.count('data-design-choice="design-'), 3)
+                if page == "index.html":
+                    self.assertIn('src="design-slots/design-1.js"', html)
+                else:
+                    self.assertNotIn('src="design-slots/design-1.js"', html)
+
 
     def test_about_pages_show_address_and_closing_time(self):
         for path in (("about.html",), ("local-preview", "about.html")):

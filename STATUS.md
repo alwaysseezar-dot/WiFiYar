@@ -1,3 +1,12 @@
+## Cafe Pi Luxe Design 1 — 2026-12-30
+
+- **Implementation branch:** `feat/cafe-pi-luxe-design1-animated-shamseh-2026-12-30`, stacked on the three-design switch baseline branch at `0741b09c6f9999f9ed42ee427dfb89587abb14d4`; the baseline branch and draft PR #73 remain separate and unchanged.
+- **Scope:** populate Design 1 with the owner's Luxe 2 black-and-gold direction, local Lalezar/Vazirmatn typography, a slow rotating π digit ring, individually counter-rotated upright numerals, and the existing Cafe Pi logo fixed in the centre.
+- Design 1 is isolated in `site/pi-cafe-reservation/design-slots/design-1.css` and `design-1.js`; only the public homepage loads the sun script. Designs 2 and 3 remain comment-only placeholders.
+- The page selector can switch away from Design 1 without a reload; the homepage sun is removed while another design is selected. Reduced-motion preferences disable the rotation.
+- Booking/calendar/seat/quote/account/API/payment logic is unchanged. Local previews, the separate portal ordering app, the `ideas-and-inspirations` upload branch, VPS and production are untouched.
+- PR is intended to target the baseline branch, not `main`; no merge, deployment, release or live booking/payment action is authorized or performed.
+
 # وضعیت WiFiYar — Alpha 7.2.0
 
 ## Cafe Pi three-design switch baseline — 2026-12-30

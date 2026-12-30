@@ -1434,6 +1434,77 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             if label != "mobile-320":
                 self.capture_visual(p, "design-switch-" + label + ".png")
 
+    def test_luxe_design_one_has_a_spinning_pi_sun_with_upright_digits(self):
+        p = self.page
+        p.set_viewport_size({"width": 1440, "height": 900})
+        p.goto(self.origin + "/index.html")
+        p.wait_for_selector(".luxe-pi-sun")
+        self.assertEqual(p.evaluate("document.documentElement.dataset.siteDesign"), "design-1")
+        self.assertGreaterEqual(p.locator(".luxe-pi-sun__digit").count(), 90)
+        self.assertEqual(p.locator(".luxe-pi-sun__logo").get_attribute("href"), "img/logo.webp")
+        self.assertEqual(
+            p.locator(".luxe-pi-sun__logo").evaluate(
+                "el => el.parentElement.classList.contains('luxe-pi-sun__core')"
+            ),
+            True,
+            "the existing Cafe Pi logo stays in the fixed centre, outside the rotating digit ring"
+        )
+        self.assertFalse(
+            p.locator(".luxe-pi-sun__orbit .luxe-pi-sun__logo").count(),
+            "the logo must not rotate with the π digits"
+        )
+        digit_frame = p.locator(".luxe-pi-sun__digit-frame").nth(1)
+        self.assertIn("rotate(-3.6", digit_frame.get_attribute("transform"))
+        animation = p.locator(".luxe-pi-sun__orbit").evaluate(
+            "el => getComputedStyle(el).animationName"
+        )
+        counter_animation = p.locator(".luxe-pi-sun__digit").first.evaluate(
+            "el => getComputedStyle(el).animationName"
+        )
+        self.assertEqual(animation, "luxe-pi-sun-orbit")
+        self.assertEqual(counter_animation, "luxe-pi-sun-counter")
+
+        p.emulate_media(reduced_motion="reduce")
+        self.assertEqual(
+            p.locator(".luxe-pi-sun__orbit").evaluate(
+                "el => getComputedStyle(el).animationName"
+            ),
+            "none"
+        )
+        p.emulate_media(reduced_motion="no-preference")
+        p.click("#siteDesignSwitch [data-design-choice='design-2']")
+        p.wait_for_function("!document.querySelector('.luxe-pi-sun')")
+        p.click("#siteDesignSwitch [data-design-choice='design-1']")
+        p.wait_for_selector(".luxe-pi-sun")
+
+        for path in ("/about.html", "/terms.html"):
+            p.goto(self.origin + path)
+            p.wait_for_function(
+                "document.documentElement.dataset.siteDesign === 'design-1'"
+            )
+            self.assertEqual(
+                p.evaluate("getComputedStyle(document.body).backgroundColor"),
+                "rgb(8, 7, 6)"
+            )
+            p.wait_for_function("document.fonts.status === 'loaded'")
+            self.assertTrue(p.evaluate("document.fonts.check('16px Lalezar')"))
+
+        p.goto(self.origin + "/index.html")
+        p.wait_for_selector(".luxe-pi-sun")
+        for label, width in (("mobile-320", 320), ("mobile-360", 360), ("desktop-1440", 1440)):
+            p.set_viewport_size({"width": width, "height": 900})
+            metrics = p.evaluate(
+                "() => ({client: document.documentElement.clientWidth, "
+                "scroll: document.documentElement.scrollWidth})"
+            )
+            self.assertLessEqual(
+                metrics["scroll"], metrics["client"] + 1,
+                f"Luxe Design 1 must not overflow horizontally at {width}px"
+            )
+            self.assertGreater(p.locator(".luxe-pi-sun").bounding_box()["width"], 0)
+            if width in (360, 1440):
+                self.capture_visual(p, "luxe-design1-" + label + ".png")
+
     def test_visual_acceptance_screenshots_for_mobile_and_desktop(self):
         """Capture the customer reservation site at 360px and desktop width; reject document-level horizontal overflow."""
         for label, width in (("mobile-360", 360), ("desktop-1440", 1440)):

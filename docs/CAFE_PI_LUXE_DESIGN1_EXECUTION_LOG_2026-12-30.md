@@ -1,0 +1,35 @@
+# Cafe Pi Luxe Design 1 — execution log
+
+**Date:** 2026-12-30  
+**Repository:** alwaysseezar-dot/WiFiYar  
+**Work branch:** `feat/cafe-pi-luxe-design1-animated-shamseh-2026-12-30`  
+**Base branch/SHA:** `feat/cafe-pi-three-design-switch-baseline-2026-12-30` / `0741b09c6f9999f9ed42ee427dfb89587abb14d4`  
+**Source references:** `ideas-and-inspirations/luxe2.zip`, `ideas-and-inspirations/blue-glaze.html`, `ideas-and-inspirations/کافه پای — خورشید π (4).html`  
+**Design assignment:** Design 1 of the three public Cafe Pi site designs.
+
+## Owner-approved direction
+
+- Keep the improved Luxe layout and the near-black / gold aesthetic. Do not carry over the blue, turquoise or lapis palette of the inspiration studies.
+- Bring in the π sun concept: the digit ring rotates slowly, all numerals remain upright/readable, and the existing Cafe Pi logo is stationary in its centre.
+- Refine typography for a premium Persian look using local Lalezar display text and Vazirmatn body/UI text.
+- Preserve all booking, calendar, chair/table, pricing, account, API and payment behavior.
+- Populate only Design 1. Keep Design 2 and Design 3 empty for later owner references.
+
+## Implementation
+
+- `design-slots/design-1.css`: the scoped Luxe visual layer, selector styling, responsive presentation, local font faces, and reduced-motion handling.
+- `design-slots/design-1.js`: homepage-only SVG Shamseh/π sun. The outer digit ring rotates; per-digit counter-rotation keeps each Persian numeral upright; the current `img/logo.webp` stays fixed inside the central medallion. A MutationObserver removes/recreates the decoration as the owner switches site designs.
+- `index.html`: load the design-1 script after the shared design selector.
+- `tests/test_site_content.py` and `tests/test_site_browser.py`: assert that only Design 1 is populated, the three-slot selector remains shared, the sun/logo/upright-digit structure is present, changing designs removes/recreates it, reduced-motion works, and mobile/desktop widths do not overflow.
+- `README_FA.md`, `STATUS.md`, and `CHANGELOG.md`: document the design assignment and its boundaries.
+
+## Validation
+
+- **Pending:** final focused PR gate on the exact implementation head, including Chromium screenshots at 360px and 1440px.
+- Full Python/Chromium suite is not planned for this bounded static-site visual change; the repository's changed-path selector should select the focused public-site modules.
+
+## Explicitly not done
+
+- Design 2 and Design 3 remain empty.
+- No changes to `local-preview/`, the separate portal app, booking or payment behavior, backend, database, VPS, live site, production, or release state.
+- No merge to the baseline branch or `main`, and no deployment.
