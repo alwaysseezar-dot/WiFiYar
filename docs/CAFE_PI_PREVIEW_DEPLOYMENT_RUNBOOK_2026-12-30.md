@@ -253,7 +253,7 @@ server {
     add_header Referrer-Policy no-referrer always;
     add_header X-Robots-Tag "noindex, nofollow" always;
 
-    location ~ /\\. { deny all; }
+    location ~ /\. { deny all; }
     location / { try_files $uri $uri/ =404; }
 }
 ```
