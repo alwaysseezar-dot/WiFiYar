@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090806">
+<title>کافه پای | پیش‌نمایش لوکس ۲</title>
+<style>
+@font-face{font-family:Vazirmatn;src:url("../fonts/Vazirmatn-Regular.woff2") format("woff2"),url("https://raw.githubusercontent.com/alwaysseezar-dot/WiFiYar/e20da1b69a3827d46e97dee22e4a1330b975baaa/site/pi-cafe-reservation/fonts/Vazirmatn-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Vazirmatn;src:url("../fonts/Vazirmatn-Bold.woff2") format("woff2"),url("https://raw.githubusercontent.com/alwaysseezar-dot/WiFiYar/e20da1b69a3827d46e97dee22e4a1330b975baaa/site/pi-cafe-reservation/fonts/Vazirmatn-Bold.woff2") format("woff2");font-weight:700 900;font-display:swap}
+@font-face{font-family:Lalezar;src:url("../fonts/lalezar-arabic-400-normal.woff2") format("woff2"),url("https://raw.githubusercontent.com/alwaysseezar-dot/WiFiYar/e20da1b69a3827d46e97dee22e4a1330b975baaa/site/pi-cafe-reservation/fonts/lalezar-arabic-400-normal.woff2") format("woff2");font-weight:400;font-display:swap}
+:root{color-scheme:dark;--black:#090806;--black2:#100d09;--panel:#15110b;--panel2:#1e180f;--gold:#bd914b;--gold2:#e3c27d;--gold3:#f7e7bd;--ivory:#eee5d3;--muted:#b2a58f;--line:#7c5d2f;--wine:#6f2c28;--green:#6f9472;--shadow:0 24px 64px #0009}
+*{box-sizing:border-box}
+body{margin:0;background:#070605;color:var(--ivory);font-family:Vazirmatn,Tahoma,sans-serif;line-height:1.85}
+button,a{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}
+.review-shell{max-width:1600px;margin:auto;padding:18px clamp(10px,2vw,28px) 34px}
+.review-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0 auto 14px;max-width:1440px;color:var(--ivory)}
+.review-title{display:flex;align-items:center;gap:12px}.review-title h1{font:400 clamp(18px,2.2vw,26px)/1.4 Lalezar,Vazirmatn,sans-serif;margin:0;color:var(--gold3)}
+.review-title p{margin:2px 0 0;color:var(--muted);font-size:11px;letter-spacing:.08em}
+.review-mark{width:42px;height:42px;display:grid;place-items:center;border:1px solid var(--gold);border-radius:50%;color:var(--gold2);font:36px/1 Georgia,serif;box-shadow:0 0 22px #bd914b26}
+.preview-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:8px;border:1px solid #6f542f;border-radius:12px;background:#110e0a}
+.tool-label{font-size:11px;color:var(--muted);white-space:nowrap}
+.tool-group{display:inline-flex;align-items:center;gap:3px;padding:3px;background:#080705;border:1px solid #594323;border-radius:8px}
+.tool-group button,.motion-btn{border:1px solid transparent;border-radius:6px;padding:5px 10px;color:var(--ivory);background:transparent;font-size:11px;min-height:32px}
+.tool-group button[aria-pressed=true],.motion-btn[aria-pressed=true]{background:linear-gradient(140deg,#f2dfb4,#bd914b);color:#160f06;border-color:#f4dba2;font-weight:800}
+.motion-btn{border-color:#765a30}
+.preview-note{max-width:1440px;margin:0 auto 10px;color:#d5bd8e;font-size:11px;text-align:start}
+.viewport-shell{container-type:inline-size;width:100%;max-width:1440px;margin:auto;border:1px solid #846333;border-radius:18px;overflow:hidden;box-shadow:0 0 0 1px #bd914b24,0 28px 85px #000b;background:var(--black);transition:max-width .25s ease}
+.viewport-shell[data-view=mobile]{max-width:390px;border-radius:28px;border-width:5px;border-color:#352819;box-shadow:0 0 0 1px #bd914b70,0 28px 85px #000b}
+.site{width:100%;min-height:100vh;background:radial-gradient(ellipse at 76% 7%,#6f4a1c22 0,transparent 32%),radial-gradient(ellipse at 5% 34%,#7a2b1d12 0,transparent 28%),linear-gradient(180deg,#0c0906 0%,#090806 44%,#0c0906 100%);overflow:hidden}
+.site-header{position:relative;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px clamp(16px,3vw,42px);border-bottom:1px solid #bd914b65;background:linear-gradient(180deg,#0b0907f5,#100d09e8);box-shadow:0 10px 35px #0009}
+.brand{display:flex;align-items:center;gap:10px;min-width:190px}.brand-symbol{width:44px;height:44px;display:grid;place-items:center;border:1px solid #bd914b;border-radius:50%;background:radial-gradient(circle,#46331b,#130e08 72%);color:var(--gold2);font:31px/1 Georgia,serif;box-shadow:inset 0 0 0 3px #bd914b18,0 0 18px #bd914b1c}
+.brand-copy{display:flex;flex-direction:column;line-height:1.35}.brand-copy strong{font:400 23px/1.3 Lalezar,Vazirmatn,sans-serif;color:var(--gold3)}.brand-copy small{font-size:9px;letter-spacing:.17em;color:var(--muted);direction:ltr;text-align:right}
+.site-nav{display:flex;align-items:center;justify-content:center;gap:clamp(12px,2vw,28px);flex:1;color:#d8c9aa;font-size:12px}.site-nav a{padding:6px 0;white-space:nowrap;transition:color .18s}.site-nav a:hover{color:var(--gold3)}
+.header-action{border:1px solid var(--gold);border-radius:5px;padding:8px 16px;color:#170f06;background:linear-gradient(135deg,#f0d99f,#b98b43);font-size:12px;font-weight:800;white-space:nowrap}
+.hero{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,.9fr) minmax(390px,1.1fr);align-items:center;gap:clamp(18px,4vw,56px);min-height:600px;padding:38px clamp(22px,5vw,76px) 56px}
+.hero:before{content:"";position:absolute;z-index:-1;inset:0;background:radial-gradient(ellipse at 72% 48%,#a8783320 0,transparent 36%),linear-gradient(90deg,transparent 55%,#bd914b06 100%);pointer-events:none}
+.hero-copy{position:relative;z-index:2;max-width:540px}.eyebrow{display:inline-flex;align-items:center;gap:10px;color:var(--gold2);font-size:11px;letter-spacing:.16em;direction:ltr}.eyebrow:before{content:"";width:32px;height:1px;background:var(--gold)}
+.hero h2{font:400 clamp(42px,5vw,70px)/1.42 Lalezar,Vazirmatn,sans-serif;margin:14px 0 12px;color:var(--gold3);text-shadow:0 7px 32px #000}.hero h2 span{color:var(--gold2);display:block;font-size:.76em}
+.hero-copy>p{color:#c7baa3;max-width:37em;font-size:15px;line-height:2.15;margin:0 0 23px}
+.hero-actions{display:flex;flex-wrap:wrap;gap:10px}.btn-main,.btn-quiet{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:9px 25px;border-radius:5px;font-size:13px;font-weight:800;transition:transform .2s,filter .2s,box-shadow .2s}.btn-main{border:1px solid #f2dca6;background:linear-gradient(135deg,#f1dfb6 0%,#c5964e 58%,#936a31 100%);color:#160f07;box-shadow:0 9px 30px #bd914b33}.btn-quiet{border:1px solid #806034;background:#120e09;color:var(--gold3)}.btn-main:hover,.btn-quiet:hover{transform:translateY(-2px);filter:brightness(1.08)}
+.hero-meta{display:flex;gap:22px;flex-wrap:wrap;margin-top:28px;color:var(--muted);font-size:10px}.hero-meta span{display:inline-flex;align-items:center;gap:7px}.hero-meta i{display:inline-block;width:5px;height:5px;background:var(--gold);border-radius:50%;box-shadow:0 0 10px var(--gold)}
+.sun-stage{position:relative;width:min(100%,620px);aspect-ratio:1;justify-self:center;display:grid;place-items:center;isolation:isolate}.sun-stage:before,.sun-stage:after{content:"";position:absolute;border-radius:50%;pointer-events:none}.sun-stage:before{inset:8%;background:radial-gradient(circle,#9d6d2915 0,#6e421019 35%,transparent 68%);filter:blur(14px);z-index:-1}.sun-stage:after{inset:4%;border:1px solid #bd914b23;box-shadow:inset 0 0 45px #bd914b0a,0 0 55px #bd914b0a;z-index:-1}
+.sun-svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 20px 35px #000c)}.sun-digits{fill:#f0dba9;font-family:Vazirmatn,Tahoma,sans-serif;font-size:20px;font-weight:700;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#090705;stroke-width:2.2px;stroke-linejoin:round}.sun-rays{transform-origin:500px 500px;animation:slow-rays 160s linear infinite}.sun-orbit{transform-origin:500px 500px;animation:slow-orbit 96s linear infinite}.sun-core{filter:drop-shadow(0 0 24px #b98a4345)}
+@keyframes slow-rays{to{transform:rotate(360deg)}}@keyframes slow-orbit{to{transform:rotate(-360deg)}}
+.booking{position:relative;margin:0 clamp(12px,3vw,44px) 36px;padding:clamp(20px,3vw,38px);background:linear-gradient(145deg,#19130c,#0f0c08 72%);border:1px solid #876532;border-radius:9px;box-shadow:inset 0 0 0 5px #bd914b0a,0 20px 55px #0009}
+.section-heading{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:22px}.section-heading .kicker{color:var(--gold);font-size:10px;letter-spacing:.14em;direction:ltr}.section-heading h3{font:400 clamp(25px,3vw,36px)/1.4 Lalezar,Vazirmatn,sans-serif;color:var(--gold3);margin:4px 0 0}.section-heading p{font-size:11px;color:var(--muted);margin:0}
+.booking-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,.82fr);gap:24px;align-items:start}.booking-left,.booking-right{min-width:0}.step-title{display:flex;align-items:center;gap:10px;margin:0 0 12px;color:#e9d9b8;font-size:13px}.step-title b{display:grid;place-items:center;width:24px;height:24px;border:1px solid var(--gold);border-radius:50%;font:12px Georgia,serif;color:var(--gold2)}
+.date-list,.time-list,.room-list{display:flex;gap:8px;flex-wrap:wrap}.date-chip,.time-chip,.room-chip{border:1px solid #70552e;border-radius:5px;background:#100d09;color:#e3d3b1;padding:8px 12px;min-height:44px;font-size:11px;transition:background .16s,border-color .16s,transform .16s}.date-chip{min-width:78px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}.date-chip small{font-size:9px;color:#a99a80}.date-chip strong{font:400 22px/1.2 Lalezar,Vazirmatn,sans-serif}.date-chip[aria-pressed=true],.time-chip[aria-pressed=true],.room-chip[aria-pressed=true]{border-color:#f0d89f;background:linear-gradient(140deg,#e5c782,#9d7139);color:#160f07;box-shadow:0 0 18px #bd914b24}.date-chip[aria-pressed=true] small{color:#30200e}
+.room-block,.seat-block,.time-block{margin-top:22px}.room-chip{flex:1 1 auto}.seat-map{position:relative;width:min(100%,380px);aspect-ratio:1;margin:14px auto 6px;border:1px solid #74572d;border-radius:50%;background:radial-gradient(circle,#261d11 0 26%,#140f09 27% 54%,#0d0b08 55% 100%);box-shadow:inset 0 0 0 9px #bd914b0a,0 14px 30px #0006}
+.seat-map:before,.seat-map:after{content:"";position:absolute;inset:8%;border:1px dashed #a77b3e3a;border-radius:50%;pointer-events:none}.seat-map:after{inset:17%;border-style:solid;border-color:#a77b3e26}
+.seat-table{position:absolute;inset:34%;display:grid;place-items:center;border:1px solid #bd914b;border-radius:50%;background:radial-gradient(circle,#3b2b16,#170f08 76%);box-shadow:0 0 30px #bd914b1c;color:var(--gold3);text-align:center}.seat-table strong{font:400 28px/1.2 Lalezar,Vazirmatn,sans-serif;display:block}.seat-table small{display:block;color:var(--muted);font-size:9px}
+.seat{position:absolute;transform:translate(-50%,-50%);width:31px;height:31px;border:1px solid #a78048;border-radius:50%;background:#233023;color:#e8d9b6;font-size:10px;font-weight:700;box-shadow:0 3px 8px #0009}.seat[aria-pressed=true]{background:linear-gradient(145deg,#f6e5b5,#bd914b);border-color:#fff0c8;color:#180f06;box-shadow:0 0 0 4px #bd914b40,0 4px 14px #000a}.seat[disabled]{background:#472522;border-color:#8a5146;color:#dab2a6;opacity:.6}
+.seat-legend{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:9px}.seat-legend span{display:flex;align-items:center;gap:5px}.seat-legend i{width:8px;height:8px;border-radius:50%;background:#233023;border:1px solid #a78048}.seat-legend .selected{background:#bd914b}.seat-legend .taken{background:#6f2c28}
+.time-chip{min-width:72px}.booking-summary{margin-top:22px;padding:15px 17px;border:1px solid #a77e43;border-radius:6px;background:linear-gradient(135deg,#21180e,#100d09);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.booking-summary strong{display:block;color:var(--gold3);font:400 17px Lalezar,Vazirmatn,sans-serif}.booking-summary small{display:block;color:var(--muted);font-size:10px}.booking-summary .btn-main{min-height:42px;padding:7px 18px}
+.section-rule{height:1px;background:linear-gradient(90deg,transparent,#bd914b75,transparent);margin:48px 0 38px}.services{padding:10px clamp(18px,4vw,60px) 45px}.services-head{text-align:center;margin-bottom:26px}.services-head .kicker{font-size:10px;letter-spacing:.16em;color:var(--gold);direction:ltr}.services-head h3{font:400 clamp(28px,3vw,40px) Lalezar,Vazirmatn,sans-serif;color:var(--gold3);margin:5px 0}.services-head p{color:var(--muted);font-size:12px;margin:0}.service-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.service-card{padding:20px 16px;text-align:center;border:1px solid #72552d;background:linear-gradient(155deg,#1e170e,#100d09);border-radius:6px;box-shadow:0 12px 30px #0006}.service-icon{width:46px;height:46px;display:grid;place-items:center;margin:0 auto 10px;border:1px solid #a78048;border-radius:50%;color:var(--gold2);font-size:22px}.service-card h4{font:400 19px Lalezar,Vazirmatn,sans-serif;color:var(--gold3);margin:0}.service-card p{font-size:10px;color:var(--muted);margin:4px 0 0}
+.site-footer{padding:24px clamp(18px,4vw,60px);border-top:1px solid #76582e;background:#0c0907;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;font-size:10px}.footer-brand{color:var(--gold2);font:400 18px Lalezar,Vazirmatn,sans-serif}.site-footer a{color:var(--gold2)}
+.demo-toast{position:fixed;z-index:30;bottom:18px;left:18px;max-width:min(380px,calc(100% - 36px));padding:11px 16px;border:1px solid var(--gold);border-radius:7px;background:#160f08;color:var(--gold3);box-shadow:var(--shadow);font-size:12px;opacity:0;transform:translateY(12px);pointer-events:none;transition:.22s}.demo-toast.show{opacity:1;transform:translateY(0)}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr) minmax(300px,.9fr);min-height:500px}.hero h2{font-size:clamp(38px,6vw,58px)}.booking-grid{grid-template-columns:1fr}.booking-right{display:grid;grid-template-columns:1fr 1fr;gap:20px}.booking-right .seat-block{margin-top:0}.service-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:680px){.site-header{display:grid;grid-template-columns:1fr auto;gap:8px;padding:10px 14px}.brand{min-width:0}.brand-copy strong{font-size:19px}.brand-symbol{width:38px;height:38px}.site-nav{grid-column:1/-1;grid-row:2;justify-content:flex-start;overflow-x:auto;gap:18px;padding:2px 0 4px;font-size:11px}.header-action{grid-column:2;grid-row:1;padding:7px 11px;font-size:10px}.hero{display:flex;flex-direction:column-reverse;gap:4px;min-height:0;padding:12px 18px 30px;text-align:center}.sun-stage{width:min(94%,430px)}.hero-copy{max-width:none}.hero h2{font-size:38px;margin:3px 0 5px}.hero-copy>p{font-size:12px;line-height:2;margin:0 auto 14px}.eyebrow{font-size:9px}.hero-actions{justify-content:center}.btn-main,.btn-quiet{min-height:44px;padding:7px 17px;font-size:11px}.hero-meta{justify-content:center;margin-top:14px;gap:12px}.booking{margin:0 9px 22px;padding:17px 12px;border-radius:7px}.section-heading{display:block;margin-bottom:15px}.section-heading p{margin-top:5px}.section-heading h3{font-size:27px}.booking-grid{display:block}.booking-right{display:block;margin-top:23px}.booking-right .seat-block{margin-top:22px}.date-chip{min-width:68px;padding:6px 9px}.date-chip strong{font-size:19px}.room-chip{min-height:42px}.seat-map{width:min(100%,330px)}.seat{width:27px;height:27px;font-size:9px}.time-chip{min-width:64px;padding:6px 9px}.booking-summary{align-items:flex-start}.booking-summary .btn-main{width:100%}.services{padding:4px 14px 32px}.services-head h3{font-size:29px}.service-card{padding:14px 8px}.service-icon{width:40px;height:40px}.service-card h4{font-size:16px}.service-card p{font-size:9px}.site-footer{display:block;text-align:center;line-height:2.3}.site-footer>*{display:block}}
+
+@container (max-width:680px){
+  .site-header{display:grid;grid-template-columns:1fr auto;gap:8px;padding:10px 14px}
+  .brand{min-width:0}.brand-copy strong{font-size:19px}.brand-symbol{width:38px;height:38px}
+  .site-nav{grid-column:1/-1;grid-row:2;justify-content:flex-start;overflow-x:auto;gap:18px;padding:2px 0 4px;font-size:11px}
+  .header-action{grid-column:2;grid-row:1;padding:7px 11px;font-size:10px}
+  .hero{display:flex;flex-direction:column-reverse;gap:4px;min-height:0;padding:12px 18px 30px;text-align:center}
+  .sun-stage{width:min(94%,430px)}.hero-copy{max-width:none}.hero h2{font-size:38px;margin:3px 0 5px}
+  .hero-copy>p{font-size:12px;line-height:2;margin:0 auto 14px}.eyebrow{font-size:9px}
+  .hero-actions{justify-content:center}.btn-main,.btn-quiet{min-height:44px;padding:7px 17px;font-size:11px}
+  .hero-meta{justify-content:center;margin-top:14px;gap:12px}
+  .booking{margin:0 9px 22px;padding:17px 12px;border-radius:7px}.section-heading{display:block;margin-bottom:15px}
+  .section-heading p{margin-top:5px}.section-heading h3{font-size:27px}.booking-grid{display:block}.booking-right{display:block;margin-top:23px}
+  .booking-right .seat-block{margin-top:22px}.date-chip{min-width:68px;padding:6px 9px}.date-chip strong{font-size:19px}
+  .room-chip{min-height:42px}.seat-map{width:min(100%,330px)}.seat{width:27px;height:27px;font-size:9px}
+  .time-chip{min-width:64px;padding:6px 9px}.booking-summary{align-items:flex-start}.booking-summary .btn-main{width:100%}
+  .services{padding:4px 14px 32px}.services-head h3{font-size:29px}.service-card{padding:14px 8px}
+  .service-icon{width:40px;height:40px}.service-card h4{font-size:16px}.service-card p{font-size:9px}
+  .site-footer{display:block;text-align:center;line-height:2.3}.site-footer>*{display:block}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="review-shell">
+  <header class="review-head">
+    <div class="review-title"><span class="review-mark" aria-hidden="true">π</span><div><h1>کافه پای · مرجع طراحی لوکس ۲</h1><p>CAFE PI / LUXE 02 · VISUAL REVIEW BEFORE IMPLEMENTATION</p></div></div>
+    <div class="preview-tools" aria-label="تنظیمات پیش‌نمایش">
+      <span class="tool-label">نمایش</span><div class="tool-group" role="group" aria-label="اندازه پیش‌نمایش"><button type="button" data-view-choice="desktop" aria-pressed="true">دسکتاپ</button><button type="button" data-view-choice="mobile" aria-pressed="false">موبایل</button></div>
+      <span class="tool-label">تعداد ارقام π</span><div class="tool-group" role="group" aria-label="تعداد ارقام"><button type="button" data-digit-count="48" aria-pressed="false">۴۸</button><button type="button" data-digit-count="64" aria-pressed="true">۶۴</button><button type="button" data-digit-count="80" aria-pressed="false">۸۰</button></div>
+      <span class="tool-label">پرتوها</span><div class="tool-group" role="group" aria-label="تعداد پرتوها"><button type="button" data-ray-count="16" aria-pressed="false">۱۶</button><button type="button" data-ray-count="24" aria-pressed="true">۲۴</button><button type="button" data-ray-count="32" aria-pressed="false">۳۲</button></div>
+      <button class="motion-btn" type="button" id="motionToggle" aria-pressed="true">توقف حرکت</button>
+    </div>
+  </header>
+  <p class="preview-note">این فایل فقط مرجع بصری است؛ داده‌های رزرو، قیمت‌ها و پرداخت واقعی به WiFiYar متصل نیستند.</p>
+  <div class="viewport-shell" id="viewportShell" data-view="desktop">
+    <div class="site" id="sitePage">
+      <header class="site-header">
+        <a class="brand" href="#top" aria-label="کافه پای"><span class="brand-symbol" aria-hidden="true">π</span><span class="brand-copy"><strong>کافه پای</strong><small>CAFE PI · COFFEE & COWORKING</small></span></a>
+        <nav class="site-nav" aria-label="ناوبری اصلی"><a href="#booking">رزرو فضا</a><a href="#services">منو و خدمات</a><a href="#services">تعرفه‌ها</a><a href="#booking">پیگیری رزرو</a><a href="#footer">درباره ما</a></nav>
+        <a class="header-action" href="#booking">رزرو میز</a>
+      </header>
+      <main id="top">
+        <section class="hero" aria-labelledby="heroTitle">
+          <div class="hero-copy">
+            <span class="eyebrow">PI CAFE · SHARED SPACE</span>
+            <h2 id="heroTitle">یه برش طلایی <span>از امروزت</span></h2>
+            <p>فضایی برای نوشیدن قهوه، تمرکز و همکاری. تاریخ، فضای دلخواه و ساعت حضورت را انتخاب کن و تجربه‌ات را از کافه پای شروع کن.</p>
+            <div class="hero-actions"><a class="btn-main" href="#booking">شروع رزرو</a><a class="btn-quiet" href="#services">آشنایی با کافه پای</a></div>
+            <div class="hero-meta"><span><i></i>قهوه و نوشیدنی</span><span><i></i>فضای کار اشتراکی</span><span><i></i>کیک و دسر</span></div>
+          </div>
+          <div class="sun-stage"><svg class="sun-svg" id="luxeSun" viewBox="0 0 1000 1000" role="img" aria-label="خورشید π کافه پای با حلقه ارقام و پرتوهای طلایی"></svg></div>
+        </section>
+        <section class="booking" id="booking" aria-labelledby="bookingTitle">
+          <div class="section-heading"><div><span class="kicker">01 / RESERVATION</span><h3 id="bookingTitle">رزرو فضای دلخواهت</h3></div><p>یک مسیر ساده؛ روز، فضا، صندلی و ساعت</p></div>
+          <div class="booking-grid">
+            <div class="booking-left">
+              <h4 class="step-title"><b>۱</b> روز حضورت را انتخاب کن</h4>
+              <div class="date-list" role="group" aria-label="انتخاب روز">
+                <button class="date-chip" type="button" aria-pressed="true"><small>امروز</small><strong>۱۲</strong></button><button class="date-chip" type="button" aria-pressed="false"><small>فردا</small><strong>۱۳</strong></button><button class="date-chip" type="button" aria-pressed="false"><small>شنبه</small><strong>۱۴</strong></button><button class="date-chip" type="button" aria-pressed="false"><small>یکشنبه</small><strong>۱۵</strong></button><button class="date-chip" type="button" aria-pressed="false"><small>دوشنبه</small><strong>۱۶</strong></button>
+              </div>
+              <div class="room-block"><h4 class="step-title"><b>۲</b> فضای موردنظرت را انتخاب کن</h4><div class="room-list" role="group" aria-label="انتخاب فضا"><button class="room-chip" type="button" aria-pressed="false">اتاق خصوصی</button><button class="room-chip" type="button" aria-pressed="false">اتاق جلسه</button><button class="room-chip" type="button" aria-pressed="true">میز وسط ۷</button></div></div>
+              <div class="time-block"><h4 class="step-title"><b>۳</b> ساعت حضورت را انتخاب کن</h4><div class="time-list" role="group" aria-label="انتخاب ساعت"><button class="time-chip" type="button" aria-pressed="false">۱۰:۰۰</button><button class="time-chip" type="button" aria-pressed="false">۱۰:۳۰</button><button class="time-chip" type="button" aria-pressed="true">۱۱:۰۰</button><button class="time-chip" type="button" aria-pressed="false">۱۱:۳۰</button><button class="time-chip" type="button" aria-pressed="false">۱۲:۰۰</button><button class="time-chip" type="button" aria-pressed="false">۱۲:۳۰</button><button class="time-chip" type="button" aria-pressed="false">۱۳:۰۰</button><button class="time-chip" type="button" aria-pressed="false">۱۳:۳۰</button></div></div>
+            </div>
+            <div class="booking-right">
+              <div class="seat-block"><h4 class="step-title"><b>۴</b> صندلی دلخواهت را روی میز ۷ انتخاب کن</h4><div class="seat-map" id="seatMap" role="group" aria-label="انتخاب صندلی‌های میز شماره هفت"><div class="seat-table"><div><strong>میز ۷</strong><small>۱۳ صندلی</small></div></div></div><div class="seat-legend"><span><i></i>آزاد</span><span><i class="selected"></i>انتخاب‌شده</span><span><i class="taken"></i>رزروشده (نمونه)</span></div></div>
+              <div class="booking-summary"><div><strong id="summaryTitle">میز وسط ۷ · بدون انتخاب صندلی</strong><small id="summaryDetail">امروز · ساعت ۱۱:۰۰ · نمونه نمایشی</small></div><a class="btn-main" href="#booking" id="demoReserve">ادامهٔ رزرو</a></div>
+            </div>
+          </div>
+        </section>
+        <div class="section-rule"></div>
+        <section class="services" id="services" aria-labelledby="servicesTitle">
+          <div class="services-head"><span class="kicker">A LITTLE MORE THAN A CAFE</span><h3 id="servicesTitle">برای کار، مکث و لذت</h3><p>چهار بخش از تجربه کافه پای</p></div>
+          <div class="service-grid">
+            <article class="service-card"><span class="service-icon" aria-hidden="true">☕</span><h4>قهوه و نوشیدنی</h4><p>برای شروع روز یا یک مکث کوتاه</p></article>
+            <article class="service-card"><span class="service-icon" aria-hidden="true">⌘</span><h4>فضای کار اشتراکی</h4><p>فضایی برای تمرکز و همکاری</p></article>
+            <article class="service-card"><span class="service-icon" aria-hidden="true">♧</span><h4>کیک و دسر</h4><p>یک برش شیرین کنار قهوه</p></article>
+            <article class="service-card"><span class="service-icon" aria-hidden="true">✧</span><h4>رویدادها</h4><p>برای دورهمی و تجربه‌های تازه</p></article>
+          </div>
+        </section>
+      </main>
+      <footer class="site-footer" id="footer"><span class="footer-brand">کافه پای · CAFE PI</span><span>فودکورت برج بلور · تبریز</span><span>ساعات فعالیت: ۱۰:۰۰ تا ۲۲:۳۰</span><a href="#top">بازگشت به بالا ↑</a></footer>
+    </div>
+  </div>
+</div>
+<div class="demo-toast" id="demoToast" role="status" aria-live="polite"></div>
+<script>
+(function(){
+  "use strict";
+  var NS="http://www.w3.org/2000/svg";
+  var piDigits="31415926535897932384626433832795028841971693993751058209749445923078164062820899";
+  var svg=document.getElementById("luxeSun");
+  var digitCount=64,rayCount=24,motion=true;
+  function el(parent,tag,attrs,text){var n=document.createElementNS(NS,tag);Object.keys(attrs||{}).forEach(function(k){n.setAttribute(k,attrs[k]);});if(text!==undefined)n.textContent=text;if(parent)parent.appendChild(n);return n;}
+  function fa(n){return String(n).replace(/[0-9]/g,function(x){return "۰۱۲۳۴۵۶۷۸۹"[Number(x)];});}
+  function polar(r,a){var q=(a-90)*Math.PI/180;return{x:500+Math.cos(q)*r,y:500+Math.sin(q)*r};}
+  function makeSun(){
+    while(svg.firstChild)svg.removeChild(svg.firstChild);
+    var defs=el(svg,"defs",{});
+    var gold=el(defs,"linearGradient",{id:"luxe2Gold",x1:"0",y1:"0",x2:"1",y2:"1"});
+    el(gold,"stop",{offset:"0%","stop-color":"#fff0c9"});el(gold,"stop",{offset:"45%","stop-color":"#d7ad64"});el(gold,"stop",{offset:"100%","stop-color":"#765022"});
+    var glow=el(defs,"radialGradient",{id:"luxe2Glow",cx:"50%",cy:"50%",r:"50%"});el(glow,"stop",{offset:"0%","stop-color":"#d9ad5b","stop-opacity":".18"});el(glow,"stop",{offset:"100%","stop-color":"#d9ad5b","stop-opacity":"0"});
+    el(svg,"circle",{cx:500,cy:500,r:486,fill:"url(#luxe2Glow)"});
+    el(svg,"circle",{cx:500,cy:500,r:479,fill:"none",stroke:"#bd914b55","stroke-width":"1"});
+    el(svg,"circle",{cx:500,cy:500,r:464,fill:"none",stroke:"#d8b36a99","stroke-width":"1.6","stroke-dasharray":"2 10"});
+    var rayGroup=el(svg,"g",{class:"sun-rays"});
+    for(var i=0;i<rayCount;i++){
+      var a=i*360/rayCount,major=i%3===0,mid=i%3===1;
+      var inner=major?274:292,outer=major?402:(mid?370:346),half=major?7:(mid?5:3.4);
+      var p1=polar(inner,a),p2=polar(outer,a),left=polar(major?inner+9:inner+6,a-1.05),right=polar(major?inner+9:inner+6,a+1.05);
+      el(rayGroup,"path",{d:"M "+left.x.toFixed(1)+" "+left.y.toFixed(1)+" Q "+p2.x.toFixed(1)+" "+p2.y.toFixed(1)+" "+p1.x.toFixed(1)+" "+p1.y.toFixed(1)+" Q "+p2.x.toFixed(1)+" "+p2.y.toFixed(1)+" "+right.x.toFixed(1)+" "+right.y.toFixed(1)+" Z",fill:"url(#luxe2Gold)",opacity:major?".96":(mid?".64":".38")});
+      if(major){el(rayGroup,"circle",{cx:p2.x.toFixed(1),cy:p2.y.toFixed(1),r:"4.4",fill:"#f6dfaa",stroke:"#9a713a","stroke-width":"1.5"});}
+    }
+    var orbit=el(svg,"g",{class:"sun-orbit"});
+    el(orbit,"circle",{cx:500,cy:500,r:427,fill:"none",stroke:"#c3954d","stroke-width":"1.3"});
+    el(orbit,"circle",{cx:500,cy:500,r:414,fill:"none",stroke:"#c3954d","stroke-width":"1","stroke-dasharray":"20 10 2 10",opacity:".58"});
+    [22,112,202,292].forEach(function(a){var p=polar(427,a);el(orbit,"circle",{cx:p.x,cy:p.y,r:"5",fill:"#f3d79c",stroke:"#815b2b","stroke-width":"2"});});
+    var numberGroup=el(svg,"g",{class:"number-ring"});
+    var seq=piDigits.slice(0,digitCount);
+    for(var j=0;j<seq.length;j++){
+      var ang=j*360/seq.length,pt=polar(447,ang);
+      el(numberGroup,"text",{class:"sun-digits",x:pt.x.toFixed(2),y:pt.y.toFixed(2)},fa(seq.charAt(j)));
+    }
+    el(svg,"circle",{cx:500,cy:500,r:267,fill:"none",stroke:"#9e733b","stroke-width":"2"});
+    el(svg,"circle",{cx:500,cy:500,r:257,fill:"none",stroke:"#e5c37e","stroke-width":"1.6","stroke-dasharray":"1 7"});
+    var core=el(svg,"g",{class:"sun-core"});
+    el(core,"path",{d:(function(){var pts=[];for(var k=0;k<48;k++){var r=k%2===0?251:239,p=polar(r,k*360/48);pts.push((k?"L":"M")+p.x.toFixed(1)+" "+p.y.toFixed(1));}return pts.join(" ")+" Z";})(),fill:"url(#luxe2Gold)",stroke:"#f1d79e","stroke-width":"2"});
+    el(core,"circle",{cx:500,cy:500,r:226,fill:"#100c08",stroke:"#d8b36a","stroke-width":"4"});
+    el(core,"circle",{cx:500,cy:500,r:211,fill:"none",stroke:"#8d642f","stroke-width":"1.5"});
+    el(core,"path",{d:"M438 385 L500 350 L565 385 L565 408 L438 408 Z",fill:"none",stroke:"#e6c77f","stroke-width":"8","stroke-linejoin":"round"});
+    el(core,"path",{d:"M450 408 L450 423 M500 408 L500 423 M552 408 L552 423",stroke:"#e6c77f","stroke-width":"5","stroke-linecap":"round"});
+    el(core,"text",{x:500,y:545,"text-anchor":"middle","font-family":"Georgia,serif","font-size":"150",fill:"#e7c47d","font-style":"italic"},"π");
+    el(core,"text",{x:500,y:615,"text-anchor":"middle","font-family":"Lalezar,Vazirmatn,Tahoma,sans-serif","font-size":"43",fill:"#f1dfb5"},"کافه پای");
+    el(core,"text",{x:500,y:655,"text-anchor":"middle","font-family":"Georgia,serif","font-size":"18","letter-spacing":"8",fill:"#c8a363"},"CAFE PI");
+  }
+  makeSun();
+  document.querySelectorAll("[data-digit-count]").forEach(function(b){b.addEventListener("click",function(){digitCount=Number(b.getAttribute("data-digit-count"));document.querySelectorAll("[data-digit-count]").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false");});makeSun();});});
+  document.querySelectorAll("[data-ray-count]").forEach(function(b){b.addEventListener("click",function(){rayCount=Number(b.getAttribute("data-ray-count"));document.querySelectorAll("[data-ray-count]").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false");});makeSun();});});
+  var shell=document.getElementById("viewportShell");
+  document.querySelectorAll("[data-view-choice]").forEach(function(b){b.addEventListener("click",function(){var v=b.getAttribute("data-view-choice");shell.setAttribute("data-view",v);document.querySelectorAll("[data-view-choice]").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false");});});});
+  var motionButton=document.getElementById("motionToggle");motionButton.addEventListener("click",function(){motion=!motion;document.getElementById("sitePage").classList.toggle("motion-paused",!motion);motionButton.setAttribute("aria-pressed",motion?"true":"false");motionButton.textContent=motion?"توقف حرکت":"ادامه حرکت";});
+  var seatMap=document.getElementById("seatMap"),selectedSeats=[],selectedRoom="میز وسط ۷",selectedDay="امروز";
+  var seatPositions=[];for(var n=0;n<13;n++){var pp=polar(47,n*360/13);seatPositions.push(pp);}
+  seatPositions.forEach(function(p,i){var b=document.createElement("button");b.type="button";b.className="seat";b.textContent=fa(i+1);b.setAttribute("aria-label","صندلی "+fa(i+1));b.setAttribute("aria-pressed","false");b.style.left=p.x/10+"%";b.style.top=p.y/10+"%";if(i===4||i===10){b.disabled=true;b.title="رزرو شده؛ نمونه نمایشی";}b.addEventListener("click",function(){var id=i+1,at=selectedSeats.indexOf(id);if(at>=0)selectedSeats.splice(at,1);else selectedSeats.push(id);b.setAttribute("aria-pressed",selectedSeats.indexOf(id)>=0?"true":"false");updateSummary();});seatMap.appendChild(b);});
+  function faCount(n){return fa(n);}
+  function updateSummary(){var title=document.getElementById("summaryTitle"),detail=document.getElementById("summaryDetail");title.textContent=selectedRoom==="میز وسط ۷"?(selectedSeats.length?selectedRoom+" · "+faCount(selectedSeats.length)+" صندلی انتخاب‌شده":selectedRoom+" · بدون انتخاب صندلی"):selectedRoom+" · نمونه نمایشی";detail.textContent=selectedDay+" · ساعت "+document.querySelector(".time-chip[aria-pressed=true]").textContent+" · نمونه نمایشی";}
+  document.querySelectorAll(".date-chip").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll(".date-chip").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false");});selectedDay=b.querySelector("small").textContent;updateSummary();});});
+  document.querySelectorAll(".room-chip").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll(".room-chip").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false");});selectedRoom=b.textContent.trim();updateSummary();});});
+  document.querySelectorAll(".time-chip").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll(".time-chip").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false");});updateSummary();});});
+  var toast=document.getElementById("demoToast"),toastTimer;
+  document.getElementById("demoReserve").addEventListener("click",function(e){e.preventDefault();toast.textContent="این فقط پیش‌نمایش طراحی است؛ رزرو یا پرداخت واقعی انجام نمی‌شود.";toast.classList.add("show");window.clearTimeout(toastTimer);toastTimer=window.setTimeout(function(){toast.classList.remove("show");},3200);});
+  var style=document.createElement("style");style.textContent="#sitePage.motion-paused .sun-rays,#sitePage.motion-paused .sun-orbit{animation-play-state:paused!important}";document.head.appendChild(style);
+})();
+</script>
+</body>
+</html>
