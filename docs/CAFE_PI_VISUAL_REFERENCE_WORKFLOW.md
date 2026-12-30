@@ -22,16 +22,27 @@ The `local-preview/` pages are useful for understanding the offline customer jou
 
 ## Standard procedure
 
-1. **Inspect before designing.** Read the current homepage, About and Terms markup, shared CSS, design-slot files, page-specific scripts, local fonts, and relevant browser tests. Confirm the active branch and exact source commit.
-2. **Define the scope.** Record whether the concept is a new design slot or a revision of an existing design. A name such as **Luxe 2** means a second visual iteration of Design 1; it does not mean Design 2.
-3. **Build a separate HTML reference.** Put the prototype in a clearly named reference location or provide it as a standalone HTML artifact. Do not edit production templates, production stylesheets, API configuration, booking code, payment code, or the design selector while exploring.
-4. **Match the real site structure.** Keep the actual customer information architecture and user journey: header/navigation, booking-first homepage, date selection, room/table choice, Table 7 chair choice, time selection, booking summary, services, and footer. About and Terms previews must retain their own real information hierarchy and content.
-5. **Use the real brand system.** Preserve Persian right-to-left layout, the existing Cafe Pi identity, the repository's Lalezar and Vazirmatn fonts, and known copy/business details. Prefer existing assets from the repository. Use HTML, CSS, and inline SVG for decorative geometry where useful. Do not generate an image unless the owner explicitly requests one; do not add stock imagery as a substitute for actual brand assets.
-6. **Make the preview reviewable.** Include desktop and mobile review states, responsive layout, visible type hierarchy, real labels and accessible controls. Any demo interactions must be clearly labelled as visual-only. Never imply that a prototype submits a real booking, checks live availability, calculates a real price, authenticates a customer, or takes payment.
-7. **Review and revise.** Deliver the HTML reference to the owner. Incorporate feedback in the reference itself. Do not begin production implementation until the owner explicitly approves the visual direction.
-8. **Implement only the approved direction.** Port approved visuals into the correct design slot, scoped under `html[data-site-design="design-N"]`. Keep shared booking, seat, date, quote, account, API and payment logic unchanged unless the owner separately requests a functional change.
-9. **Validate the implementation.** Run the relevant content and browser tests on the exact candidate commit. Compare desktop and mobile browser captures against the approved reference, check keyboard/focus behavior and reduced-motion preferences, and test switching away from and back to the selected design.
-10. **Record evidence.** Update the execution log, STATUS and CHANGELOG with the reference file, approval state, implementation commit, exact test run and validation boundaries. A prototype or a passing focused test is not production acceptance.
+The workflow has two distinct phases. **Fast preview iteration is the default until the owner approves a direction.** Production engineering starts only after approval.
+
+### Phase A — fast visual iteration (default)
+
+1. **Start from the request and existing context.** Use the already-known Cafe Pi structure and owner preferences. Do not re-read the repository or perform broad code archaeology for each visual iteration.
+2. **Build one immediately viewable HTML file.** Keep it lightweight and self-contained: inline CSS, inline SVG for simple geometry, and only the sections needed to judge the design. Use existing, known brand copy and a small number of real local assets where they materially help.
+3. **Show the visual promptly.** Include a desktop/mobile switch only when it helps review. Controls may adjust visual properties such as spacing, colors, density, or animation. Any booking or data UI is static or clearly simulated.
+4. **Wait for visual feedback, then revise the same preview.** Make the requested changes directly in the existing HTML. Do not restart the project, create a new elaborate implementation, or make a new GitHub commit for each iteration.
+5. **Do not add engineering overhead to preview turns.** Unless explicitly requested, do not update STATUS/CHANGELOG, create branches or commits, run CI/tests, build production JavaScript, recreate booking functionality, or validate API/payment behavior during visual iteration.
+6. **Never generate images unless the owner explicitly asks.** HTML, CSS, typography, gradients, borders, and inline SVG are the default preview tools. Do not substitute generated images for an editable browser mockup.
+
+A preview means a quick visual mockup that the owner can open and critique immediately. It is not a miniature production website, a feature-complete prototype, or a release candidate. Optimise for a short feedback loop, not production completeness.
+
+### Phase B — implementation (only after approval)
+
+1. **Inspect the exact production sources.** Once the owner approves the visual, read the current homepage/About/Terms markup, shared CSS, the relevant design slot, page-specific scripts, local assets and affected tests. Confirm the active implementation branch and source commit.
+2. **Confirm the implementation scope.** A name such as **Luxe 2** means a second visual iteration of Design 1 unless the owner explicitly assigns it elsewhere. It does not automatically mean Design 2.
+3. **Implement only the approved visual.** Port approved styling into the correct slot, scoped under `html[data-site-design="design-N"]`. Keep booking, date, chair/table, quote, account, API and payment logic unchanged unless separately requested.
+4. **Preserve real website structure and content.** Keep Persian right-to-left layout, existing brand identity, local Lalezar/Vazirmatn fonts, actual navigation, booking-first homepage hierarchy, About content and legal text.
+5. **Validate after implementation.** Run relevant content and browser tests on the exact candidate commit. Compare desktop and mobile captures against the approved preview; check keyboard/focus behavior, reduced-motion preferences, and switching away from and back to the selected design.
+6. **Document once at the implementation milestone.** Update the execution log, STATUS and CHANGELOG with approval state, implementation commit, exact test run and validation boundaries. A prototype or focused test pass is not production acceptance.
 
 ## Preview contract
 
