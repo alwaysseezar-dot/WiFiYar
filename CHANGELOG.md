@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Cafe Pi HTML-first visual reference workflow and Luxe 2 preview — 2026-12-30
+
+- Document the repeatable HTML/CSS reference-before-implementation process in `docs/CAFE_PI_VISUAL_REFERENCE_WORKFLOW.md`.
+- Prepare a separate Luxe 2 visual prototype as an iteration of Design 1, with a richer 64-digit π ring independent of 24 sun rays and adjustable desktop/mobile and density controls.
+- The booking view is demonstration-only; live booking, prices, account, API and payment behavior are not connected.
+- No production design slot was changed. Design 2 and Design 3 remain empty pending owner references. The Luxe 2 concept remains unapproved.
+
 ### Cafe Pi Luxe Design 1 — 2026-12-30
 
 - Fill only Design 1 with the Luxe Shamseh treatment: black lacquer and layered gold, locally hosted Lalezar/Vazirmatn fonts, a slowly rotating π digit ring with upright numerals, and the existing Cafe Pi logo fixed at its centre.
