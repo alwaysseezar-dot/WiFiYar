@@ -301,12 +301,13 @@
     S.quote = null; renderGrid(); renderPins(); renderSummary();
     if (code !== "s7" || S.selectedSeats.length) requestQuote(false);
   }
-  /* ---------- stepped picker: time, then table or chairs; the booking dialog is the last step ---------- */
+  /* ---------- booking picker: persistent customer-facing mode switch for Table 7 ---------- */
   var K = null;
   function hhmm(r, i) { return r.slots[i].local; }
+  function tableSeats() { return Array.from({ length: 13 }, function (_, i) { return i + 1; }); }
   function openSheet(code, start) {
     var r = resOf(code); if (!r) return;
-    K = { code: code, start: start == null ? null : start, len: policy().min_slots || 2, step: 1, seats: [], priceSeq: 0, returnFocus: document.activeElement };
+    K = { code: code, start: start == null ? null : start, len: policy().min_slots || 2, seats: [], mode: null, priceKey: null, pricesLoaded: false, chairQuote: null, wholeQuote: null, priceSeq: 0, returnFocus: document.activeElement };
     drawSheet();
   }
   function closeSheet() { var prior = K && K.returnFocus; K = null; var el = $("sheet"); if (el) el.remove(); if (prior && prior.isConnected && typeof prior.focus === "function") prior.focus(); }
@@ -315,6 +316,21 @@
     if (!c) return false;
     for (var i = K.start; i < K.start + K.len; i++) if (c.slots[i] !== "free") return false;
     return true;
+  }
+  function filterSelectedChairs() {
+    if (K) K.seats = K.seats.filter(chairFree);
+  }
+  function chairModeAvailable() {
+    return !!(K && K.pricesLoaded && S.day.chair_booking !== false &&
+      K.chairQuote && K.chairQuote.valid && tableSeats().some(chairFree));
+  }
+  function wholeModeAvailable() {
+    return !!(K && K.pricesLoaded && K.wholeQuote && K.wholeQuote.valid &&
+      K.wholeQuote.available && tableSeats().every(chairFree));
+  }
+  function quoteLabel(quote, loaded) {
+    if (!loaded) return "در حال محاسبه…";
+    return quote && quote.valid ? money(quote.amount) : "قیمت در دسترس نیست";
   }
   function sheetQuote(seats) {
     var r = resOf("s7");
@@ -327,95 +343,140 @@
       return response.ok ? response.data : { valid: false, reason: response.error };
     });
   }
-  function refreshSheetPrices() {
-    if (!K || K.code !== "s7" || K.step !== 1 || K.start == null) return;
-    var state = K, seq = ++state.priceSeq;
+  function applySheetPrices(state) {
     var chairPrice = $("sheetChairPrice"), wholePrice = $("sheetWholePrice");
+    var wholeAvailability = $("sheetWholeAvailability");
     var chairButton = document.querySelector('#sheet [data-mode="chairs"]');
     var wholeButton = document.querySelector('#sheet [data-mode="whole"]');
-    if (chairPrice) chairPrice.textContent = "در حال محاسبه…";
-    if (wholePrice) wholePrice.textContent = "در حال محاسبه…";
-    if (chairButton) chairButton.disabled = true;
-    if (wholeButton) wholeButton.disabled = true;
-    var chairs = [1], all = [1,2,3,4,5,6,7,8,9,10,11,12,13];
-    var chairRequest = sheetQuote(chairs);
-    var wholeRequest = sheetQuote(all);
-    Promise.all([chairRequest, wholeRequest]).then(function (quotes) {
-      if (K !== state || state.step !== 1 || state.priceSeq !== seq) return;
-      var chair = quotes[0], whole = quotes[1];
-      if (chairPrice) chairPrice.textContent = chair && chair.valid ? money(chair.amount) : "قیمت در دسترس نیست";
-      if (wholePrice) wholePrice.textContent = whole && whole.valid ? money(whole.amount) : "قیمت در دسترس نیست";
-      if (chairButton) chairButton.disabled = !(S.day.chair_booking !== false && chair && chair.valid);
-      var allFree = all.every(function (number) { return chairFree(number); });
-      if (wholeButton) wholeButton.disabled = !(allFree && whole && whole.valid && whole.available);
+    if (chairPrice) chairPrice.textContent = quoteLabel(state.chairQuote, state.pricesLoaded);
+    if (wholePrice) wholePrice.textContent = quoteLabel(state.wholeQuote, state.pricesLoaded);
+    if (chairButton) chairButton.disabled = !chairModeAvailable();
+    if (wholeButton) wholeButton.disabled = !wholeModeAvailable();
+    if (wholeAvailability && state.pricesLoaded) {
+      wholeAvailability.textContent = wholeModeAvailable()
+        ? "هر ۱۳ صندلی برای این بازه آزاد هستند."
+        : "رزرو کل میز در این بازه در دسترس نیست.";
+    }
+  }
+  function refreshSheetPrices() {
+    if (!K || K.code !== "s7" || K.start == null) return;
+    var state = K, key = [S.date, state.start, state.len, S.day.slot_minutes].join("|");
+    if (state.priceKey === key) { applySheetPrices(state); return; }
+    state.priceKey = key;
+    state.pricesLoaded = false;
+    state.chairQuote = null;
+    state.wholeQuote = null;
+    var seq = ++state.priceSeq;
+    applySheetPrices(state);
+    Promise.all([sheetQuote([1]), sheetQuote(tableSeats())]).then(function (quotes) {
+      if (K !== state || state.priceSeq !== seq || key !== [S.date, state.start, state.len, S.day.slot_minutes].join("|")) return;
+      state.pricesLoaded = true;
+      state.chairQuote = quotes[0];
+      state.wholeQuote = quotes[1];
+      applySheetPrices(state);
     }).catch(function () {
-      if (K !== state || state.step !== 1 || state.priceSeq !== seq) return;
-      if (chairPrice) chairPrice.textContent = "قیمت در دسترس نیست";
-      if (wholePrice) wholePrice.textContent = "قیمت در دسترس نیست";
-      if (chairButton) chairButton.disabled = true;
-      if (wholeButton) wholeButton.disabled = true;
+      if (K !== state || state.priceSeq !== seq || key !== [S.date, state.start, state.len, S.day.slot_minutes].join("|")) return;
+      state.pricesLoaded = true;
+      state.chairQuote = null;
+      state.wholeQuote = null;
+      applySheetPrices(state);
     });
   }
   function drawSheet(focusSelector) {
     var r = resOf(K.code), min = policy().min_slots || 2, max = Math.floor((policy().max_hours || 8) * 60 / S.day.slot_minutes);
     var chairsOn = K.code === "s7" && S.day.chair_booking !== false, h = "";
-    if (K.start != null && !rangeOk(r, K.start, K.start + K.len - 1)) K.start = null;
-    var el = $("sheet"); if (!el) { el = document.createElement("div"); el.id = "sheet"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "sheetTitle"); document.body.appendChild(el); }
-    if (K.step === 1) {
-      var lens = ""; for (var n = min; n <= max; n++) lens += '<option value="' + n + '"' + (n === K.len ? " selected" : "") + '>' + fa(n * S.day.slot_minutes / 60) + ' ساعت</option>';
-      var times = r.slots.map(function (x, i) { return rangeOk(r, i, i + K.len - 1) ? '<button type="button" data-t="' + i + '" class="' + (i === K.start ? "on" : "") + '">' + x.local.replace(/\d/g, function (d) { return fa(d); }) + '</button>' : ""; }).join("");
-      h = '<label>چه مدت؟ <select id="sheetLen">' + lens + '</select></label><p>از چه ساعتی؟</p><div class="times">' + (times || "برای این مدت ساعت آزادی نیست.") + '</div>';
-      if (K.code === "s7" && K.start != null) {
-        h += '<p class="muted">قیمت‌ها برای مدت و ساعت انتخاب‌شده محاسبه می‌شوند.</p><div class="tabs" role="group" aria-label="نوع رزرو میز وسط">';
-        if (chairsOn) {
-          h += '<button type="button" data-mode="chairs" disabled><b>رزرو صندلی</b><span id="sheetChairPrice">در حال محاسبه…</span><small>قیمت یک صندلی برای این بازه</small></button>';
-        }
-        h += '<button type="button" data-mode="whole" disabled><b>رزرو کل میز</b><span id="sheetWholePrice">در حال محاسبه…</span><small>قیمت کل میز برای این بازه</small></button></div>';
-      }
-    } else {
-      var btns = "";
-      for (var c = 1; c <= 13; c++) { var free = chairFree(c); btns += '<button type="button" data-c="' + c + '" class="c' + c + (K.seats.indexOf(c) >= 0 ? " on" : "") + '"' + (free ? "" : " disabled") + '>' + fa(c) + '</button>'; }
-      h = '<p id="sheetChairCount" aria-live="polite">تعداد صندلی انتخاب‌شده: ' + fa(K.seats.length) + ' از ۱۳</p><p>صندلی‌های آزاد را انتخاب کنید (خاکستری = رزرو شده):</p><div class="chairs">' + btns + '<i>میز ۷</i></div>';
+    if (K.start != null && !rangeOk(r, K.start, K.start + K.len - 1)) {
+      K.start = null; K.mode = null; K.seats = []; K.priceKey = null;
     }
-    var isTable = K.code === "s7";
-    var back = K.step === 2 ? '<button type="button" data-back class="alt">بازگشت</button>' : "";
-    var next = K.step === 2
-      ? '<button type="button" data-next' + (K.seats.length ? "" : " disabled") + '>ادامه با ' + fa(K.seats.length) + ' صندلی</button>'
-      : (!isTable
-        ? '<button type="button" data-next' + (K.start != null ? "" : " disabled") + '>ادامه</button>'
-        : (K.start == null ? '<button type="button" data-next disabled>ابتدا ساعت را انتخاب کنید</button>' : ""));
-    el.innerHTML = '<div class="box"><header><b id="sheetTitle">' + esc(r.name) + '</b><button type="button" data-x aria-label="بستن">✕</button></header>' + h + '<footer>' + back + next + '</footer></div>';
+    if (!chairsOn && K.mode === "chairs") K.mode = null;
+    var el = $("sheet"); if (!el) { el = document.createElement("div"); el.id = "sheet"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "sheetTitle"); document.body.appendChild(el); }
+    var lens = ""; for (var n = min; n <= max; n++) lens += '<option value="' + n + '"' + (n === K.len ? " selected" : "") + '>' + fa(n * S.day.slot_minutes / 60) + ' ساعت</option>';
+    var times = r.slots.map(function (x, i) { return rangeOk(r, i, i + K.len - 1) ? '<button type="button" data-t="' + i + '" class="' + (i === K.start ? "on" : "") + '">' + x.local.replace(/\d/g, function (d) { return fa(d); }) + '</button>' : ""; }).join("");
+    h = '<label>چه مدت؟ <select id="sheetLen">' + lens + '</select></label><p>از چه ساعتی؟</p><div class="times">' + (times || "برای این مدت ساعت آزادی نیست.") + '</div>';
+    if (K.code === "s7" && K.start != null) {
+      h += '<p class="muted">نوع رزرو را با کلید زیر انتخاب کنید. قیمت‌ها برای همین ساعت و مدت از سرور دریافت می‌شوند.</p>';
+      h += '<div id="tableModeSwitch" class="mode-switch" role="group" aria-label="نوع رزرو میز ۷">';
+      if (chairsOn) {
+        h += '<button type="button" data-mode="chairs" aria-pressed="' + (K.mode === "chairs" ? "true" : "false") + '" disabled><b>صندلی‌های جداگانه</b><span id="sheetChairPrice">' + quoteLabel(K.chairQuote, K.pricesLoaded) + '</span><small>انتخاب یک یا چند صندلی</small></button>';
+      }
+      h += '<button type="button" data-mode="whole" aria-pressed="' + (K.mode === "whole" ? "true" : "false") + '" disabled><b>کل میز</b><span id="sheetWholePrice">' + quoteLabel(K.wholeQuote, K.pricesLoaded) + '</span><small>هر ۱۳ صندلی برای یک رزرو</small></button></div>';
+      if (K.mode === "chairs" && chairsOn) {
+        filterSelectedChairs();
+        var btns = "";
+        for (var c = 1; c <= 13; c++) {
+          var free = chairFree(c);
+          btns += '<button type="button" data-c="' + c + '" class="c' + c + (K.seats.indexOf(c) >= 0 ? " on" : "") + '"' + (free ? "" : " disabled") + ' aria-pressed="' + (K.seats.indexOf(c) >= 0 ? "true" : "false") + '">' + fa(c) + '</button>';
+        }
+        h += '<div class="mode-detail"><p id="sheetChairCount" aria-live="polite">تعداد صندلی انتخاب‌شده: ' + fa(K.seats.length) + ' از ۱۳</p><p>صندلی‌های آزاد را انتخاب کنید (خاکستری = رزرو شده):</p><div class="chairs">' + btns + '<i>میز ۷</i></div></div>';
+      } else if (K.mode === "whole") {
+        h += '<div class="mode-detail" id="wholeModeDetails"><b>رزرو کامل میز ۷</b><p>این انتخاب شامل هر ۱۳ صندلی است و به‌صورت یک رزرو ثبت می‌شود.</p><p id="sheetWholeAvailability" role="status">' + (K.pricesLoaded ? (wholeModeAvailable() ? "هر ۱۳ صندلی برای این بازه آزاد هستند." : "رزرو کل میز در این بازه در دسترس نیست.") : "در حال بررسی ظرفیت و قیمت…") + '</p></div>';
+      } else {
+        h += '<p class="mode-prompt">برای ادامه، یکی از دو حالت رزرو را انتخاب کنید.</p>';
+      }
+    }
+    var next = "";
+    if (K.code !== "s7") {
+      next = '<button type="button" data-next' + (K.start != null ? "" : " disabled") + '>ادامه</button>';
+    } else if (K.start == null) {
+      next = '<button type="button" data-next disabled>ابتدا ساعت را انتخاب کنید</button>';
+    } else if (K.mode === "chairs") {
+      next = '<button type="button" data-next' + (K.seats.length ? "" : " disabled") + '>ادامه با ' + fa(K.seats.length) + ' صندلی</button>';
+    } else if (K.mode === "whole") {
+      next = '<button type="button" data-next' + (wholeModeAvailable() ? "" : " disabled") + '>ادامه با کل میز</button>';
+    } else {
+      next = '<button type="button" data-next disabled>ابتدا نوع رزرو را انتخاب کنید</button>';
+    }
+    el.innerHTML = '<div class="box"><header><b id="sheetTitle">' + esc(r.name) + '</b><button type="button" data-x aria-label="بستن">✕</button></header>' + h + '<footer>' + next + '</footer></div>';
+    if (K.code === "s7" && K.start != null) refreshSheetPrices();
     var focusTarget = focusSelector ? el.querySelector(focusSelector) : null;
     if (!focusTarget || focusTarget.disabled) {
-      focusTarget = K.step === 1
-        ? (K.start != null ? el.querySelector('[data-t="' + K.start + '"]') : el.querySelector("#sheetLen"))
-        : el.querySelector(".chairs button:not([disabled])");
+      if (K.start != null && K.mode === "chairs") focusTarget = el.querySelector(".chairs button:not([disabled])") || el.querySelector('#tableModeSwitch [data-mode="chairs"]');
+      else if (K.start != null && K.mode === "whole") focusTarget = el.querySelector('#tableModeSwitch [data-mode="whole"]');
+      else focusTarget = K.start != null ? el.querySelector('[data-t="' + K.start + '"]') : el.querySelector("#sheetLen");
     }
     if (!focusTarget || focusTarget.disabled) focusTarget = el.querySelector("[data-x]");
     if (focusTarget) focusTarget.focus();
-    if (K.code === "s7" && K.step === 1 && K.start != null) refreshSheetPrices();
   }
   function finishSheet() {
-    var k = K; closeSheet();
-    S.sel = { code: k.code, start: k.start, end: k.start + k.len - 1 }; S.selectedSeats = k.seats.slice().sort(function (a, b) { return a - b; }); S.quote = null;
+    var k = K, selected = k.code === "s7" ? (k.mode === "whole" ? tableSeats() : k.seats.slice()) : [];
+    closeSheet();
+    S.sel = { code: k.code, start: k.start, end: k.start + k.len - 1 };
+    S.selectedSeats = selected.sort(function (a, b) { return a - b; });
+    S.quote = null;
     renderGrid(); renderPins(); renderSummary();
     var p = requestQuote(false); if (p) p.then(openBooking);
   }
   document.addEventListener("click", function (e) {
     var el = e.target.closest("#sheet"); if (!el || !K) return;
     var b = e.target.closest("button"); if (e.target === el) return closeSheet(); if (!b || b.disabled) return;
-    var all = [1,2,3,4,5,6,7,8,9,10,11,12,13];
     if (b.hasAttribute("data-x")) return closeSheet();
     var focusSelector = null;
-    if (b.hasAttribute("data-back")) { K.step = 1; K.seats = []; focusSelector = "#sheetLen"; }
-    else if (b.hasAttribute("data-t")) { K.start = +b.dataset.t; focusSelector = '[data-t="' + b.dataset.t + '"]'; }
-    else if (b.dataset.c) { var at = K.seats.indexOf(+b.dataset.c); if (at >= 0) K.seats.splice(at, 1); else K.seats.push(+b.dataset.c); focusSelector = '[data-c="' + b.dataset.c + '"]'; }
-    else if (b.dataset.mode === "chairs") { K.step = 2; K.seats = []; }
-    else if (b.dataset.mode === "whole") { K.seats = all; return finishSheet(); }
-    else if (b.hasAttribute("data-next")) { return finishSheet(); }
+    if (b.hasAttribute("data-t")) {
+      var nextStart = +b.dataset.t;
+      if (K.start !== nextStart) K.seats = [];
+      K.start = nextStart;
+      K.priceKey = null;
+      focusSelector = '[data-t="' + b.dataset.t + '"]';
+    } else if (b.dataset.c) {
+      var at = K.seats.indexOf(+b.dataset.c);
+      if (at >= 0) K.seats.splice(at, 1); else K.seats.push(+b.dataset.c);
+      focusSelector = '[data-c="' + b.dataset.c + '"]';
+    } else if (b.dataset.mode === "chairs" || b.dataset.mode === "whole") {
+      K.mode = b.dataset.mode;
+      focusSelector = '#tableModeSwitch [data-mode="' + b.dataset.mode + '"]';
+    } else if (b.hasAttribute("data-next")) {
+      return finishSheet();
+    }
     drawSheet(focusSelector);
   });
-  document.addEventListener("change", function (e) { if (K && e.target.id === "sheetLen") { K.len = +e.target.value; drawSheet("#sheetLen"); } });
+  document.addEventListener("change", function (e) {
+    if (K && e.target.id === "sheetLen") {
+      K.len = +e.target.value;
+      filterSelectedChairs();
+      K.priceKey = null;
+      drawSheet("#sheetLen");
+    }
+  });
   function selInfo() {
     if (!S.sel || !S.day) return null; var r = resOf(S.sel.code); if (!r) return null; var a = r.slots[S.sel.start], b = r.slots[S.sel.end], step = S.day.slot_minutes, minutes = (S.sel.end - S.sel.start + 1) * step, endMin = (+b.local.slice(0, 2)) * 60 + (+b.local.slice(3)) + step;
     var sum = 0; for (var i = S.sel.start; i <= S.sel.end; i++) sum += r.slots[i].price;

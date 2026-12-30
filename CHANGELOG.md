@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Cafe Pi public Table 7 booking-mode switch — 2026-12-30
+
+- Replace the two separate booking-action cards with a customer-facing two-state switch for individual chairs versus the complete 13-chair table.
+- Keep the switch visible while choosing chairs; preserve still-available chair selections when visitors move between modes.
+- Continue to use authoritative server quotes and the server's `chair_booking_enabled` policy. When individual-chair sales are disabled, only whole-table mode is offered.
+- Add focused browser regressions for mode switching, retained chair selections, whole-table continuation, and the disabled-chair-sales policy. CI validation is pending; no merge, deployment, or production release is implied.
+
+
 ### Final ordered source-PR integration — 2026-12-29
 
 - PR #58 live CORS evidence merged to protected main at `18fe95766210bc7523c59bf4a1b31f652c870818`; all four required jobs passed on exact source head `b5ccde4abaf3c4caf454b789d6f843567b148037`.

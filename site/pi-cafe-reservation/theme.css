@@ -69,3 +69,15 @@ h1{font-size:clamp(38px,6vw,68px);line-height:1.3}h2{font-size:30px}.tag{display
 @media(max-width:720px){#sheet .box{height:100%;border-radius:0}}
 #sheet footer{font-size:1rem;color:inherit;background:none;padding:0;border:0}#sheet footer button{font-size:1rem}
 .sgrid .rname{min-width:0}
+
+/* Customer-facing booking mode switch for the middle table. */
+#sheet .mode-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+#sheet .mode-switch button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:12px 8px;min-width:0;text-align:center;line-height:1.6}
+#sheet .mode-switch button[aria-pressed=true]{background:linear-gradient(120deg,#b98a2e,#f6dc95);color:#19130a;border-color:#f6dc95;box-shadow:0 0 0 2px #d7a64266}
+#sheet .mode-switch button span{font-weight:700;font-size:14px}
+#sheet .mode-switch button small{font-size:11px;opacity:.82}
+#sheet .mode-detail{margin:12px 0;padding:10px;border:1px solid #66502b;border-radius:12px;background:#17140f}
+#sheet .mode-detail p{margin:6px 0;line-height:1.9}
+#sheet .mode-prompt{padding:10px;border:1px dashed #806532;border-radius:10px;text-align:center}
+#sheet .mode-switch button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media(max-width:420px){#sheet .mode-switch{gap:6px}#sheet .mode-switch button{padding:10px 5px}#sheet .mode-switch button small{font-size:10px}}

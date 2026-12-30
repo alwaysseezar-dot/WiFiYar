@@ -162,7 +162,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             "selection stays 10:00-11:00; it cannot stretch across the taken block"
         )
 
-    def test_middle_table_has_separate_price_paths_and_live_chair_count(self):
+    def test_middle_table_mode_switch_preserves_chairs_and_live_counts(self):
         settings.set_many(self.e.conn, {"chair_booking_enabled": 1})
         d = self.tomorrow()
         p = self.open(d)
@@ -174,15 +174,24 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             "document.getElementById('sheetChairPrice').textContent.includes('۶۰٬۰۰۰') && "
             "document.getElementById('sheetWholePrice').textContent.includes('۲٬۲۰۰٬۰۰۰')"
         )
-        self.assertIn("رزرو صندلی", p.inner_text("#sheet"))
-        self.assertIn("رزرو کل میز", p.inner_text("#sheet"))
+        self.assertIn("صندلی‌های جداگانه", p.inner_text("#sheet"))
+        self.assertIn("کل میز", p.inner_text("#sheet"))
+        self.assertEqual(p.get_attribute('#sheet [data-mode="chairs"]', "aria-pressed"), "false")
 
         p.click('#sheet [data-mode="chairs"]')
+        self.assertEqual(p.get_attribute('#sheet [data-mode="chairs"]', "aria-pressed"), "true")
         self.assertIn("۰ از ۱۳", p.inner_text("#sheetChairCount"))
         p.click('#sheet [data-c="1"]')
         p.click('#sheet [data-c="2"]')
         self.assertIn("۲ از ۱۳", p.inner_text("#sheetChairCount"))
         self.assertIn("ادامه با ۲ صندلی", p.inner_text('#sheet [data-next]'))
+
+        # Switching to whole-table mode and back must retain still-available chairs.
+        p.click('#sheet [data-mode="whole"]')
+        self.assertEqual(p.get_attribute('#sheet [data-mode="whole"]', "aria-pressed"), "true")
+        self.assertEqual(p.locator("#sheetChairCount").count(), 0)
+        p.click('#sheet [data-mode="chairs"]')
+        self.assertIn("۲ از ۱۳", p.inner_text("#sheetChairCount"))
         p.click('#sheet [data-next]')
         p.wait_for_selector("#modal", state="visible")
         p.wait_for_function("document.getElementById('total').textContent.includes('۱۲۰٬۰۰۰')")
@@ -198,6 +207,9 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             "document.getElementById('sheetWholePrice').textContent.includes('۲٬۲۰۰٬۰۰۰')"
         )
         p.click('#sheet [data-mode="whole"]')
+        self.assertEqual(p.get_attribute('#sheet [data-mode="whole"]', "aria-pressed"), "true")
+        self.assertIn("هر ۱۳ صندلی", p.inner_text("#wholeModeDetails"))
+        p.click('#sheet [data-next]')
         p.wait_for_selector("#modal", state="visible")
         p.wait_for_function("document.getElementById('total').textContent.includes('۲٬۲۰۰٬۰۰۰')")
 
@@ -214,6 +226,9 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         )
         self.assertEqual(p.locator('#sheet [data-mode="chairs"]').count(), 0)
         p.click('#sheet [data-mode="whole"]')
+        self.assertEqual(p.get_attribute('#sheet [data-mode="whole"]', "aria-pressed"), "true")
+        self.assertIn("هر ۱۳ صندلی", p.inner_text("#wholeModeDetails"))
+        p.click('#sheet [data-next]')
         p.wait_for_selector("#modal", state="visible")
         self.assertIn("۱۳ نفر", p.inner_text("#payNote"))
 
