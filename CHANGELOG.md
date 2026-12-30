@@ -7,6 +7,7 @@
 - Fill only Design 1 with the Luxe Shamseh treatment: black lacquer and layered gold, locally hosted Lalezar/Vazirmatn fonts, a slowly rotating π digit ring with upright numerals, and the existing Cafe Pi logo fixed at its centre.
 - Add a reduced-motion-aware homepage sun script and keep the other two design slots empty. The selector removes the sun when another design is selected.
 - No booking, seat, pricing, account, API or payment behavior changes; no local-preview, portal, VPS, production, merge or release action.
+- Focused public-site workflow [#52723902913](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52723902913) passed on implementation commit `f4b8578ee6fcf27f782e2823832730deb57f78c0`, including the Luxe Shamseh Chromium test; mobile/desktop screenshots are in [artifact 18228659125](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52723902913/artifacts/18228659125). This is scoped site validation, not full-suite or production acceptance.
 
 
 ### Cafe Pi public three-design switch baseline — 2026-12-30

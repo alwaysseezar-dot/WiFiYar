@@ -25,8 +25,11 @@
 
 ## Validation
 
-- **Pending:** final focused PR gate on the exact implementation head, including Chromium screenshots at 360px and 1440px.
-- Full Python/Chromium suite is not planned for this bounded static-site visual change; the repository's changed-path selector should select the focused public-site modules.
+- **Passed:** manual focused public-site workflow [#52723902913](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52723902913), testing exact implementation/workflow head `f4b8578ee6fcf27f782e2823832730deb57f78c0`.
+- Passing steps: public-site content tests; public Terms page in Chromium; `test_luxe_design_one_has_a_spinning_pi_sun_with_upright_digits` in Chromium. The test verified the current logo remains outside the rotating ring, digit counter-rotation, active orbit/counter animations, reduced-motion handling, switch away/back behavior, locally loaded fonts on About/Terms, and no horizontal overflow at 320px, 360px and 1440px.
+- Browser evidence artifact [18228659125](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52723902913/artifacts/18228659125) includes the Luxe homepage screenshots at 360px and 1440px plus responsive Terms evidence.
+- The main PR fast gate only listens to pull requests targeting `main`; this stacked PR is intended to target the baseline feature branch, so the focused site workflow was manually dispatched against this branch. Do not interpret this as the four-job main gate, the complete Python/Chromium suite, or production acceptance.
+- Full Python/Chromium suite is not planned for this bounded static-site visual change.
 
 ## Explicitly not done
 
