@@ -1,3 +1,12 @@
+# Cafe Pi design handoff and CI scope — 2026-12-31
+
+- The three-design implementation remains reviewable on [PR #75](https://github.com/alwaysseezar-dot/WiFiYar/pull/75), branch `feat/cafe-pi-three-independent-sites-2026-12-30`, exact head `8b2c36a64bb639e1ec186c6a59979f37cd77a65f`. It is still draft/open/unmerged; this documentation/CI handoff does not merge or deploy it.
+- Candidate design names: Luxe Shamseh (default), Blue Glaze, and Pi Sun. The design branch preserves the supplied Blue Glaze and Pi Sun source archives and records their SHA-256/file manifest. Keep the archives and extracted source systems isolated; do not import portal CSS/templates into the live customer/admin portal.
+- PR #75 reports 75 focused tests passing on that exact head and desktop/mobile/narrow-browser evidence. Owner visual acceptance remains a separate gate; the earlier preview at `preview.cafe-pi.ir` was not the restored design candidate. Production `cafe-pi.ir` and `portal.cafe-pi.ir` remain protected.
+- CI policy improvement in this branch: static public-site assets select content, consistency, accessibility and browser regressions, not the unrelated reservation public-API module. The fast gate syntax-checks JavaScript in both the public-site root and `design-slots/`. Global/dependency/schema/shared-fixture and unknown source changes still fail safe to the full suite.
+- The archive-import workflow from PR #75 is deliberately not promoted: it is hard-bound to a single feature branch and grants `contents: write` to a push-triggered archive extraction job. Keep it task-scoped; do not install it as a general main-branch workflow.
+- The deployment runbook in PR #75 remains a design/preview procedure, not a general production deployment authorization. Any future operational runbook must be reconciled against the private `WiFiYar-ops` controller and its fixed-purpose root-owned preview helper before use.
+
 # وضعیت WiFiYar — Alpha 7.2.0
 
 ## Current repository checkpoint — 2026-12-30

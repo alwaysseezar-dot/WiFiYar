@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Cafe Pi design handoff and focused website CI — 2026-12-31
+
+- Record PR #75 as the separate, still-open design candidate (Luxe Shamseh, Blue Glaze, Pi Sun); this documentation/CI handoff does not merge, visually accept, or deploy those designs.
+- Narrow changed-path selection for static Cafe Pi presentation files to browser, content, consistency and accessibility regressions; exclude reservation public-API tests unless API source or API tests themselves change. Unclassified/global/dependency/schema/shared-fixture changes retain the full-suite fallback.
+- Extend the main PR fast gate's JavaScript syntax check to include `site/pi-cafe-reservation/design-slots/*.js`.
+- Add selector regression assertions and update the CI policy and AI workflow protocol. Archive import workflow from the design branch is intentionally not generalized because it is branch-hardcoded and has write permission.
+
 ### Final ordered source-PR integration — 2026-12-29
 
 - PR #58 live CORS evidence merged to protected main at `18fe95766210bc7523c59bf4a1b31f652c870818`; all four required jobs passed on exact source head `b5ccde4abaf3c4caf454b789d6f843567b148037`.

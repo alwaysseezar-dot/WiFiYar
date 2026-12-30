@@ -8,6 +8,8 @@ The selector is `tools/ci_select_tests.py`; its own tests are in `tests/test_ci_
 
 The selector deliberately chooses the full Python/Chromium suite for dependency-lock changes, schema/database/migration changes, shared test-support changes, global runtime modules, and unclassified product-source changes. An uncertain change must not receive a green check merely because no test was selected.
 
+Static Cafe Pi presentation changes under `site/pi-cafe-reservation/` select site browser, content, consistency and accessibility tests. They do not select `tests.test_site_public_api` unless reservation/API source or API tests changed. This keeps front-end-only changes from spending time on an unrelated API module while retaining browser and accessibility coverage. JavaScript syntax checks include both the public-site root and `design-slots/`.
+
 Documentation-only and workflow-only changes do not run the Python product suite. Android-only changes remain covered by the dedicated Gradle workflow.
 
 ## Merging into `main`
