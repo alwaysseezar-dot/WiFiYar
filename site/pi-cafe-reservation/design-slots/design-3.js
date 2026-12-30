@@ -124,7 +124,7 @@
     g.globalAlpha = 1;
     g.fillStyle = gradient;
     g.fillRect(0, 0, W, H);
-    g.strokeStyle = colors[4];
+    g.strokeStyle = colors[5];
     g.lineCap = "round";
     g.lineWidth = 3;
     for (var i = 0, y = 8; y < H && i < 18; i++, y += 8) {

@@ -25,6 +25,16 @@
 - **Design 3 — Pi Sun:** CSS and ray/digit design from the imported `wifiyar-pi-sun.zip`. The first integration incorrectly removed the supplied pool-water canvas, animated sky, stars and pointer ripples. The correction restores those original effects alongside the SVG π ring, pauses the animation when the design is inactive or the hero is off-screen, and respects reduced-motion preferences.
 - Both original ZIPs, the defensive import workflow and SHA/file-count manifest remain in the task branch for source provenance. Portal CSS/templates from those archives are intentionally not applied to the customer or admin portals.
 
+## Focused CI finding and test correction — 2026-12-30
+
+The first CI attempt after restoring the source hero systems was [run #52830135556](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52830135556) against PR merge commit `6ef2221348d6228fc933e39ab9451354083dbdd7` (branch head `399f47e1195c765765595c4b4e7bf0c4d5fd1fe6)).
+
+- Dependency audit and Bandit passed.
+- The static/style job stopped at `tools/reflow.py --check` because two new browser-test assertions exceeded the repository's 110-character line limit; JavaScript syntax checks were therefore skipped in that run.
+- Chromium ran 104 selected tests and found one test-assertion defect: the old assertion counted all SVGs, including the intentionally hidden, inactive Pi Sun layer while Luxe Shamseh was selected. It expected one total SVG rather than one visible SVG. The failure was in the test selector, not booking behavior.
+- The browser run uploaded artifact [18273223370](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52830135556/artifacts/18273223370) with four screenshots captured before that assertion stopped the design-switch sequence.
+- Follow-up: wrap the two long assertions to satisfy the reflow rule, count only visible active-design SVGs, and use the original Pi Sun prime-ray color for the water highlights. Rerun the focused gates on the resulting exact head; no visual acceptance or deployment is claimed from the failed run.
+
 ## Visual-fidelity correction — restore the supplied Blue Glaze and Pi Sun artwork
 
 The first integration had preserved much of the source CSS but substituted simplified static SVG artwork for two supplied canvas-based hero systems. That was not faithful to the supplied sources and the selector-only browser assertions did not catch the loss.
