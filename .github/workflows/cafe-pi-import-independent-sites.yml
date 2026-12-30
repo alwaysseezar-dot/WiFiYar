@@ -1,0 +1,126 @@
+name: Import Cafe Pi independent design sources
+
+on:
+  push:
+    branches:
+      - feat/cafe-pi-three-independent-sites-2026-12-30
+    paths:
+      - "design-inputs/wifiyar-glaze-site-files.zip"
+      - "design-inputs/wifiyar-pi-sun.zip"
+      - ".github/workflows/cafe-pi-import-independent-sites.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cafe-pi-independent-source-import
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact task branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: feat/cafe-pi-three-independent-sites-2026-12-30
+
+      - name: Validate and extract each source into its own directory
+        run: |
+          python - <<'PY'
+          from pathlib import Path, PurePosixPath
+          import hashlib, json, shutil, stat, zipfile
+          root = Path.cwd()
+          jobs = [("design-inputs/wifiyar-glaze-site-files.zip", "blue-glaze"),
+                  ("design-inputs/wifiyar-pi-sun.zip", "pi-sun")]
+          stage_root = root / ".cafe-pi-source-stage"
+          manifest = {"purpose": "Original archives extracted separately; source files are not merged.",
+                      "limits": {"entries_per_archive": 5000, "expanded_bytes_per_archive": 52428800},
+                      "archives": []}
+          if stage_root.exists(): shutil.rmtree(stage_root)
+          stage_root.mkdir()
+          for archive_rel, design_name in jobs:
+              archive = root / archive_rel
+              if not archive.is_file(): raise SystemExit(f"Missing archive: {archive_rel}")
+              digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+              stage = stage_root / design_name
+              stage.mkdir(parents=True)
+              exact, folded, records = set(), set(), []
+              total_size = file_count = 0
+              with zipfile.ZipFile(archive) as bundle:
+                  infos = bundle.infolist()
+                  if len(infos) > 5000: raise SystemExit(f"Too many ZIP members: {archive_rel}")
+                  for info in infos:
+                      name = info.filename
+                      if not name or "\\" in name or name.startswith("/"):
+                          raise SystemExit(f"Unsafe ZIP path: {name!r}")
+                      path = PurePosixPath(name.rstrip("/"))
+                      if not path.parts or any(part in ("", ".", "..") for part in path.parts):
+                          raise SystemExit(f"Traversal/invalid ZIP path: {name!r}")
+                      if ":" in path.parts[0] or any(ord(ch) < 32 for ch in name):
+                          raise SystemExit(f"Drive/control character in ZIP path: {name!r}")
+                      normalized = path.as_posix()
+                      if normalized in exact or normalized.casefold() in folded:
+                          raise SystemExit(f"Duplicate/case-colliding path: {name!r}")
+                      exact.add(normalized); folded.add(normalized.casefold())
+                      if info.flag_bits & 1: raise SystemExit(f"Encrypted ZIP member: {name!r}")
+                      mode = (info.external_attr >> 16) & 0xFFFF
+                      kind = stat.S_IFMT(mode)
+                      is_dir = info.is_dir() or name.endswith("/")
+                      if kind not in (0, stat.S_IFREG, stat.S_IFDIR):
+                          raise SystemExit(f"Link/special ZIP member rejected: {name!r}")
+                      if (is_dir and kind == stat.S_IFREG) or (not is_dir and kind == stat.S_IFDIR):
+                          raise SystemExit(f"Inconsistent ZIP member type: {name!r}")
+                      if not is_dir:
+                          total_size += info.file_size; file_count += 1
+                          if total_size > 52428800: raise SystemExit(f"ZIP expands beyond 50 MiB: {archive_rel}")
+                      records.append((info, path.parts, is_dir, normalized))
+                  files = {name for _, _, is_dir, name in records if not is_dir}
+                  for name in files:
+                      if any(other.startswith(name + "/") for other in exact if other != name):
+                          raise SystemExit(f"A ZIP file is also used as a directory: {name}")
+                  for info, parts, is_dir, normalized in records:
+                      target = stage.joinpath(*parts)
+                      resolved = target.resolve()
+                      if stage.resolve() not in resolved.parents and resolved != stage.resolve():
+                          raise SystemExit(f"Extraction escaped destination: {normalized}")
+                      if is_dir:
+                          target.mkdir(parents=True, exist_ok=True); continue
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      written = 0
+                      with bundle.open(info, "r") as source, target.open("xb") as output:
+                          while True:
+                              chunk = source.read(1024 * 1024)
+                              if not chunk: break
+                              written += len(chunk)
+                              if written > info.file_size: raise SystemExit(f"Member exceeds declared size: {normalized}")
+                              output.write(chunk)
+                      if written != info.file_size: raise SystemExit(f"ZIP member size mismatch: {normalized}")
+                      target.chmod(0o644)
+              manifest["archives"].append({"archive": archive_rel, "sha256": digest,
+                  "destination": f"site/cafe-pi-showcase/source-sites/{design_name}",
+                  "file_count": file_count, "expanded_bytes": total_size,
+                  "members": [name + ("/" if is_dir else "") for _, _, is_dir, name in records]})
+          output_root = root / "site/cafe-pi-showcase/source-sites"
+          output_root.mkdir(parents=True, exist_ok=True)
+          for _, design_name in jobs:
+              destination = output_root / design_name
+              if destination.exists(): raise SystemExit(f"Refusing to overwrite: {destination}")
+              shutil.move(str(stage_root / design_name), str(destination))
+          target_manifest = root / "site/cafe-pi-showcase/SOURCE_ARCHIVES_MANIFEST.json"
+          target_manifest.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          print(json.dumps([{k: a[k] for k in ("archive", "sha256", "destination", "file_count", "expanded_bytes")} for a in manifest["archives"]], ensure_ascii=False, indent=2))
+          PY
+
+      - name: Commit extracted sites to the task branch only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/cafe-pi-showcase/source-sites site/cafe-pi-showcase/SOURCE_ARCHIVES_MANIFEST.json
+          if git diff --cached --quiet; then echo "Nothing to commit"; exit 0; fi
+          git commit -m "chore(cafe-pi): import original independent source sites"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}"
+          
