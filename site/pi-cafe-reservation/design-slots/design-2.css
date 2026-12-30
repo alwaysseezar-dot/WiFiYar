@@ -207,7 +207,6 @@ main .hero h1{font-size:clamp(48px,6.4vw,96px)!important}
  main .hero{padding-block:6px 10px!important;row-gap:4px}
  main .hero .hero-photo{max-width:190px}
  main .hero h1{font-size:28px!important;margin:0}
- main .hero p:not(.sun-note),.sun-note{display:none!important}
  main .hero .hero-actions{margin:0}
  .skyhours{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;width:100%;min-width:0;padding-block:6px}
  .skyhours button{flex:0 0 44px}
