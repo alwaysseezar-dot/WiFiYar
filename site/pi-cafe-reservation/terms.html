@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" data-site-design="design-1">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -32,6 +32,10 @@
     .terms-footer{display:flex;justify-content:center;align-items:center;gap:12px 24px;flex-wrap:wrap;text-align:center;padding:24px 12px;color:#c6b995;font-size:12px}
     @media(max-width:850px){.top{gap:12px;flex-wrap:wrap}.top nav{order:3;width:100%;justify-content:center;gap:16px}}\n    @media(max-width:600px){.top{padding:10px 12px}.brand{font-size:17px}.brand small{display:none}.brand .mark{width:42px}.top nav{gap:8px 13px;font-size:10px}.terms-shell{padding:16px 12px 40px}.terms-card{padding:16px 14px;border-radius:16px}.terms-card p,.terms-card li{font-size:14px}.terms-footer{align-items:flex-start}}
   </style>
+<link rel="stylesheet" href="design-slots/design-switch.css">
+<link rel="stylesheet" href="design-slots/design-1.css" data-design-slot="design-1">
+<link rel="stylesheet" href="design-slots/design-2.css" data-design-slot="design-2" disabled>
+<link rel="stylesheet" href="design-slots/design-3.css" data-design-slot="design-3" disabled>
 </head>
 <body>
 <a class="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
@@ -42,6 +46,13 @@
     <a href="about.html">درباره ما</a>
     <a id="termsOrderLink" href="/order">منو و سفارش</a>
   </nav>
+  <div class="site-design-switch" id="siteDesignSwitch" role="group" aria-label="انتخاب ظاهر سایت">
+  <span class="site-design-switch__label">ظاهر سایت</span>
+  <button class="site-design-switch__choice" type="button" data-design-choice="design-1" aria-pressed="true">شمسه</button>
+  <button class="site-design-switch__choice" type="button" data-design-choice="design-2" aria-pressed="false">کاشی آبی</button>
+  <button class="site-design-switch__choice" type="button" data-design-choice="design-3" aria-pressed="false">خورشید π</button>
+  <span class="site-design-switch__status" data-design-status aria-live="polite"></span>
+</div>
 </header>
 <main class="terms-shell" id="main-content" tabindex="-1">
   <article class="terms-card">
@@ -133,5 +144,6 @@
   if(link)link.href=target;
 })();
 </script>
+<script src="design-switch.js"></script>
 </body>
 </html>

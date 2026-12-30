@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Cafe Pi three selectable public-site designs — 2026-12-30
+
+- Add three independently switchable public looks: Luxe Shamseh (default), Blue Glaze and Pi Sun. The previous base appearance is not exposed as a fourth option.
+- Add an accessible, persistent selector to Home, About and Terms; the active choice is retained between those pages.
+- Keep existing WiFiYar reservation/API scripts, server-sourced availability and prices, customer accounts, reservations, payment and order links unchanged. Design-specific JavaScript creates decorative SVG artwork.
+- Exact-head focused content and browser validation is pending. The candidate remains unmerged and undeployed.
+
+## [Unreleased]
+
 ### Final ordered source-PR integration — 2026-12-29
 
 - PR #58 live CORS evidence merged to protected main at `18fe95766210bc7523c59bf4a1b31f652c870818`; all four required jobs passed on exact source head `b5ccde4abaf3c4caf454b789d6f843567b148037`.

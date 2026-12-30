@@ -1,3 +1,11 @@
+# Cafe Pi three-design public-site candidate — 2026-12-30
+
+- Work is isolated on `feat/cafe-pi-three-independent-sites-2026-12-30`, based on `main` SHA `fa74324dc0ac70f4ae3c72a60b4c14c7379c29b1`. The starting branch includes the source-archive extraction commit.
+- Home, About and Terms have three selectable public designs: Luxe Shamseh, Blue Glaze and Pi Sun. The previous base appearance is not a fourth selectable design; Luxe Shamseh is the default.
+- Visitor choice is stored in browser local storage and shared across the three public pages. Design styles and hero artwork are separate from reservation/API scripts.
+- Exact-head focused content and browser CI are pending. No merge or production deploy has been performed.
+- See `docs/CAFE_PI_THREE_DESIGN_SWITCH_EXECUTION_LOG_2026-12-30.md` for sources, integration decisions, evidence and limitations.
+
 # وضعیت WiFiYar — Alpha 7.2.0
 
 ## Current repository checkpoint — 2026-12-30

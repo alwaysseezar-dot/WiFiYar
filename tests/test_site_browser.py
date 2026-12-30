@@ -1510,6 +1510,64 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 metrics["scroll"], metrics["client"] + 1,
                 f"public site overflows at {width}px: {metrics}"
             )
+    def test_three_public_designs_switch_persist_and_keep_booking_live(self):
+        p = self.page
+        p.goto(self.origin + "/index.html")
+        p.wait_for_selector("#grid .slot")
+        p.evaluate("window.localStorage.clear()")
+        p.reload()
+        p.wait_for_selector("#grid .slot")
+        self.assertEqual(p.locator("#pins .pin").count(), 7)
+        backgrounds = {}
+        for design, slug, expected_background in (
+            ("design-1", "shamseh", "rgb(3, 4, 7)"),
+            ("design-2", "blue-glaze", "rgb(255, 249, 238)"),
+            ("design-3", "pi-sun", "rgb(255, 246, 230)")
+        ):
+            p.locator(f'[data-design-choice="{design}"]').click()
+            p.wait_for_function(
+                "(d, expected) => document.documentElement.getAttribute('data-site-design') === d && "
+                "getComputedStyle(document.body).backgroundColor === expected",
+                arg=[design, expected_background]
+            )
+            p.wait_for_function(
+                "(d) => document.querySelector('.hero-photo svg[data-design-art=\\"' + d + '\\"]') !== null",
+                arg=design
+            )
+            self.assertEqual(p.locator(".hero-photo svg[data-design-art]").count(), 1)
+            self.assertEqual(p.locator(f'[data-design-choice="{design}"]').get_attribute("aria-pressed"), "true")
+            self.assertEqual(
+                p.evaluate("Array.from(document.querySelectorAll('link[data-design-slot]')).filter(x => !x.disabled).map(x => x.dataset.designSlot)"),
+                [design]
+            )
+            self.assertEqual(p.locator("#pins .pin").count(), 7, "design switch must not replace server-fed pins")
+            backgrounds[design] = p.evaluate("getComputedStyle(document.body).backgroundColor")
+            for width, label in ((320, "mobile-320"), (360, "mobile-360"), (1440, "desktop-1440")):
+                p.set_viewport_size({"width": width, "height": 900})
+                p.evaluate("window.scrollTo(0, 0)")
+                metrics = self.capture_visual(p, f"cafe-pi-{slug}-{label}.png")
+                self.assertLessEqual(
+                    metrics["scroll_width"], metrics["client_width"] + 1,
+                    f"{design} overflows at {width}px: {metrics}"
+                )
+            for page_name in ("about.html", "terms.html"):
+                p.goto(self.origin + "/" + page_name)
+                self.assertEqual(p.locator("#siteDesignSwitch").count(), 1)
+                self.assertEqual(p.locator("html").get_attribute("data-site-design"), design)
+                self.assertEqual(p.locator(f'[data-design-choice="{design}"]').get_attribute("aria-pressed"), "true")
+                for width in (320, 1440):
+                    p.set_viewport_size({"width": width, "height": 900})
+                    metrics = self.capture_visual(p, f"cafe-pi-{slug}-{page_name[:-5]}-{width}.png")
+                    self.assertLessEqual(
+                        metrics["scroll_width"], metrics["client_width"] + 1,
+                        f"{design} {page_name} overflows at {width}px: {metrics}"
+                    )
+            p.goto(self.origin + "/index.html")
+            p.wait_for_selector("#grid .slot")
+        self.assertEqual(len(set(backgrounds.values())), 3)
+
+
+if __name__ == "__main__":
 
 if __name__ == "__main__":
     unittest.main()

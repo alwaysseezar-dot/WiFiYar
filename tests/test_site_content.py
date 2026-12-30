@@ -99,6 +99,30 @@ class TestCafePiPublicContent(unittest.TestCase):
                 self.assertNotIn("۲۳:۰۰", page)
                 self.assertNotIn("tel:+98", page)
 
+    def test_public_pages_offer_only_the_three_independent_designs(self):
+        for path in ("index.html", "about.html", "terms.html"):
+            with self.subTest(path=path):
+                page = read_site_file(path)
+                self.assertIn('data-site-design="design-1"', page)
+                self.assertIn('id="siteDesignSwitch"', page)
+                for design in ("design-1", "design-2", "design-3"):
+                    self.assertIn(f'data-design-choice="{design}"', page)
+                    self.assertIn(f'data-design-slot="{design}"', page)
+                self.assertIn('data-design-slot="design-2" disabled', page)
+                self.assertIn('data-design-slot="design-3" disabled', page)
+                self.assertIn('src="design-switch.js"', page)
+                self.assertNotIn('data-site-design="legacy"', page)
+        for path in (
+            "design-slots/design-1.css", "design-slots/design-2.css",
+            "design-slots/design-3.css", "design-slots/design-switch.css",
+            "design-slots/design-1.js", "design-slots/design-2.js",
+            "design-slots/design-3.js", "design-switch.js"
+        ):
+            with self.subTest(asset=path):
+                self.assertTrue(read_site_file(path))
+
+
+if __name__ == "__main__":
 
 if __name__ == "__main__":
     unittest.main()
