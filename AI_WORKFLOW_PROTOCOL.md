@@ -217,3 +217,12 @@ Official references:
 - CHR installation and image formats: https://manual.mikrotik.com/docs/getting-started/installation-and-upgrade/install/chr-installation/
 - CHR licensing and limits: https://manual.mikrotik.com/docs/getting-started/routeros-licensing/chr/chr-licensing/
 - GitHub-hosted runner virtualization constraints: https://docs.github.com/en/actions/concepts/runners/github-hosted-runners
+
+## 13. Repeatable collaboration and preview boundary
+
+- Follow `docs/AI_COLLABORATION_WORKFLOW.md` as the session-to-session operating routine: live-state preflight, first-unfinished-item resume, bounded changes, focused tests, exact-SHA evidence, owner-effort discipline and concise handoff.
+- The existing private preview/operations repository is already established. Do not create another preview repository, duplicate its deployment stack, or move preview-only work into WiFiYar `main`.
+- Keep preview-only source, design assets, configuration, data, infrastructure, deployment workflows and acceptance evidence outside the main application integration path. If a change risks crossing the boundary, stop and obtain explicit owner direction.
+- Verify preview data effects before writes: a preview can be operationally separate while still writing reservations to a shared application database. Payments being disabled does not make shared data disposable.
+- Before CI dispatch, inspect the diff and report selected/excluded tests and counts. Do not run obsolete branch workflows or broad suites for unrelated changes. Never bypass required checks or infer a pass from a workflow run whose exact required check status is absent.
+- Do not ask the owner to repeat routine setup or run commands that connected integrations can perform. Validate owner-facing commands and failure containment first; after two assistant-caused failures, stop and redesign.
