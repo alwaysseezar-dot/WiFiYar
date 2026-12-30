@@ -8,6 +8,7 @@
 - Add a reduced-motion-aware homepage sun script and keep the other two design slots empty. The selector removes the sun when another design is selected.
 - No booking, seat, pricing, account, API or payment behavior changes; no local-preview, portal, VPS, production, merge or release action.
 - Focused public-site workflow [#52723902913](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52723902913) passed on implementation commit `f4b8578ee6fcf27f782e2823832730deb57f78c0`, including the Luxe Shamseh Chromium test; mobile/desktop screenshots are in [artifact 18228659125](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52723902913/artifacts/18228659125). This is scoped site validation, not full-suite or production acceptance.
+- Refine the π/Shamseh ring to **16 digits and 16 rays**, evenly spaced at 22.5° (the first 32-digit reduction was visually reworked after review). Final focused browser workflow [#52725660915](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52725660915) passed on `f90e40556980da7c837c3abfc8a3ef9192f5cca4`; updated mobile/desktop screenshots are in [artifact 18229208554](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52725660915/artifacts/18229208554).
 
 
 ### Cafe Pi public three-design switch baseline — 2026-12-30

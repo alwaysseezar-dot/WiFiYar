@@ -26,6 +26,16 @@
 ## Validation
 
 - **Passed:** manual focused public-site workflow [#52723902913](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52723902913), testing exact implementation/workflow head `f4b8578ee6fcf27f782e2823832730deb57f78c0`.
+
+## Owner-requested π digit-density refinement — 2026-12-30
+
+- Initial ring: 100 π numerals/rays at 3.6° intervals. First reduction to 32 at 11.25° passed the browser checks, but screenshot review still showed a crowded appearance on a 360px screen.
+- Final adjustment: reduce the ring to **16 π numerals and 16 matching rays**, at 22.5° intervals. The 16 digits remain a continuous prefix of π; every numeral counter-rotates to stay upright and the existing Cafe Pi logo remains fixed in the centre.
+- Updated browser regression requires exactly 16 numerals and checks the second digit's -22.5° placement. Content regression checks the 16-digit source sequence. README now documents the final 16-digit arrangement.
+- **Passed:** focused public-site workflow [#52725660915](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52725660915), exact code commit `f90e40556980da7c837c3abfc8a3ef9192f5cca4`. All workflow steps succeeded: public-site content tests; public Terms page Chromium at mobile and desktop; Luxe Shamseh Chromium regression (16-digit count, spacing, fixed logo, upright digits, reduced-motion, selector switching, local fonts and responsive widths).
+- Updated screenshots: artifact [18229208554](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52725660915/artifacts/18229208554), including Luxe homepage at 360px and 1440px.
+- Scope remains visual only. Booking, prices, seating/reservations, accounts, API, payment, local preview, portal app, VPS and production were not changed.
+
 - Passing steps: public-site content tests; public Terms page in Chromium; `test_luxe_design_one_has_a_spinning_pi_sun_with_upright_digits` in Chromium. The test verified the current logo remains outside the rotating ring, digit counter-rotation, active orbit/counter animations, reduced-motion handling, switch away/back behavior, locally loaded fonts on About/Terms, and no horizontal overflow at 320px, 360px and 1440px.
 - Browser evidence artifact [18228659125](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52723902913/artifacts/18228659125) includes the Luxe homepage screenshots at 360px and 1440px plus responsive Terms evidence.
 - The main PR fast gate only listens to pull requests targeting `main`; this stacked PR is intended to target the baseline feature branch, so the focused site workflow was manually dispatched against this branch. Do not interpret this as the four-job main gate, the complete Python/Chromium suite, or production acceptance.

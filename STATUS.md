@@ -1,12 +1,11 @@
 ## Cafe Pi Luxe Design 1 — 2026-12-30
 
-- **Implementation branch:** `feat/cafe-pi-luxe-design1-animated-shamseh-2026-12-30`, stacked on the three-design switch baseline branch at `0741b09c6f9999f9ed42ee427dfb89587abb14d4`; PR #74 is draft and should target the baseline branch; baseline PR #73 remains separate.
-- **Validated implementation commit:** `f4b8578ee6fcf27f782e2823832730deb57f78c0`. Manual public-site workflow [#52723902913](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52723902913) completed successfully: content tests, public Terms page in Chromium, and the Luxe Shamseh browser test all passed.
-- Browser evidence artifact [18228659125](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52723902913/artifacts/18228659125) contains the desktop and mobile screenshots. The main PR fast gate is configured for PRs targeting `main`; this stacked branch was validated with the manual site-focused workflow instead. This is not a full-suite or production acceptance claim.
-- **Scope:** Design 1 uses the Luxe 2 black-and-gold direction, locally hosted Lalezar/Vazirmatn fonts, a slow rotating π digit ring, individually counter-rotated upright numerals, and the existing Cafe Pi logo fixed in the centre.
-- Design 1 is isolated in `site/pi-cafe-reservation/design-slots/design-1.css` and `design-1.js`; only the public homepage loads the sun script. Designs 2 and 3 remain comment-only placeholders.
-- Chromium coverage verified design switching, reduced-motion behavior, and no horizontal overflow at 320px, 360px and 1440px.
-- Booking/calendar/seat/quote/account/API/payment logic is unchanged. Local previews, the separate portal ordering app, the `ideas-and-inspirations` upload branch, VPS and production are untouched. No merge or deployment has occurred.
+- **Implementation branch:** `feat/cafe-pi-luxe-design1-animated-shamseh-2026-12-30`, stacked on baseline branch `feat/cafe-pi-three-design-switch-baseline-2026-12-30` at `0741b09c6f9999f9ed42ee427dfb89587abb14d4`; draft PR [#74](https://github.com/alwaysseezar-dot/WiFiYar/pull/74).
+- **Final visual density:** the homepage π sun now displays **16 digits and 16 matching rays**, evenly spaced at 22.5° around the ring (down from 100 in the initial iteration). The prior 32-digit iteration passed tests but visual review still showed crowding at mobile width, so it was reduced further.
+- **Final tested code commit:** `f90e40556980da7c837c3abfc8a3ef9192f5cca4`. Focused public-site workflow [#52725660915](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52725660915) passed on that exact commit: content tests, Terms-page Chromium coverage, and the Luxe π sun browser regression.
+- Browser screenshot artifact [18229208554](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52725660915/artifacts/18229208554) contains updated 360px and 1440px screenshots. The browser test confirms exactly 16 digits and 22.5° spacing, stationary central logo, upright numerals, design switching, reduced-motion behavior, locally hosted fonts on About/Terms, and no horizontal overflow at 320px, 360px or 1440px.
+- This is focused site validation, not the four-job main PR gate, full suite or production acceptance. PR #74 remains draft and targets the baseline feature branch.
+- Booking/calendar/seat/quote/account/API/payment behavior is unchanged. Design 2 and Design 3 remain empty. Local previews, portal order app, inspiration upload branch, VPS and production remain untouched. No merge or deployment.
 
 # وضعیت WiFiYar — Alpha 7.2.0
 
