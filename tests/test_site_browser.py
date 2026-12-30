@@ -675,6 +675,26 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             "releasing the late response must not debit the wallet twice"
         )
 
+    def test_customer_sign_in_while_day_availability_is_pending_is_safe(self):
+        phone = self.phone()
+        self.e.customer(phone)
+        held = []
+        p = self.page
+        p.route("**/public/day*", lambda route: held.append(route))
+        p.goto(self.origin + "/index.html")
+        for _ in range(40):
+            if held:
+                break
+            p.wait_for_timeout(100)
+        self.assertGreaterEqual(len(held), 1, "the initial day-availability request is held")
+        self.ui_login(p, phone)
+        self.assertEqual(self.errors, [], "sign-in before day data must not throw")
+        for pending_route in held:
+            pending_route.continue_()
+        p.unroute("**/public/day*")
+        p.wait_for_selector("#grid .slot")
+        self.assertEqual(self.errors, [])
+
     def test_late_answer_for_the_previous_account_is_never_shown(self):      # sorts after the Telegram-counting payment test
         """E-10: account A's slow 'my reservations' answer arrives after the visitor switched to account B."""
         d = self.tomorrow()

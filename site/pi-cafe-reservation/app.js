@@ -263,6 +263,7 @@
     return chair.slots.indexOf("free") >= 0 ? "free" : (chair.slots.every(function(x){return x === "past";}) ? "past" : "taken");
   }
   function renderPins() {
+    if (!S.day || !Array.isArray(S.day.resources)) { $("pins").innerHTML = ""; return; }
     var resources = S.day.resources.filter(function (r) { return r.code !== "s7" && r.map_x != null && r.map_y != null; });
     var html = resources.map(function (r) {
       var st = statusOf(r); return '<button type="button" class="pin ' + (r.kind === "event" ? "event " : "") + (st === "full" ? "full" : st === "partial" ? "partial" : "") + '" data-code="' + esc(r.code || r.id) + '" style="left:' + r.map_x + '%;top:' + r.map_y + '%">' + esc(r.name.split(/[·(]/)[0].trim()) + "<small>" + (st === "full" ? "پر" : st === "partial" ? "بخشی پر" : "آزاد") + "</small></button>";
@@ -275,7 +276,12 @@
     $("pins").innerHTML = html;
   }
   function renderGrid() {
-    var rs = S.day.resources; if (!rs.length) { $("grid").innerHTML = ""; return; } var n = rs[0].slots.length, h = '<div class="corner" style="grid-column:1">اتاق / ساعت</div>';
+    if (!S.day || !Array.isArray(S.day.resources)) {
+      $("grid").innerHTML = "";
+      $("grid").removeAttribute("data-date");
+      return;
+    }
+    var rs = S.day.resources; if (!rs.length) { $("grid").innerHTML = ""; $("grid").removeAttribute("data-date"); return; } var n = rs[0].slots.length, h = '<div class="corner" style="grid-column:1">اتاق / ساعت</div>';
     $("grid").style.gridTemplateColumns = "var(--namew,170px) repeat(" + n + ",minmax(44px,1fr))";
     rs[0].slots.forEach(function (s) { h += '<div class="hh">' + (s.local.slice(3) === "00" ? fa(+s.local.slice(0, 2)) : "·") + "</div>"; });
     rs.forEach(function (r) {
