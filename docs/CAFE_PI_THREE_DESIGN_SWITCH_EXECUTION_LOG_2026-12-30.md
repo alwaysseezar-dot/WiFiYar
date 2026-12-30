@@ -19,6 +19,7 @@
 - Luxe Shamseh is the default. The visitor's choice is stored in browser local storage and shared across Home, About and Terms.
 - The selector uses native buttons, `aria-pressed`, keyboard focus styling and a polite live region.
 - Exactly one design stylesheet is enabled at a time. Hero SVGs mount/unmount with the active style.
+- The shared Luxe base stylesheet had a view-timeline reveal animation that left non-hero sections at partial opacity in full-page captures. Blue Glaze and Pi Sun now disable that inherited reveal and assert computed opacity is `1`; Luxe Shamseh retains its original reveal behavior.
 - Reservation availability, server quotes, tariff data, map pins, chair selection, account, booking, payment and order links continue to be driven by existing application scripts and WiFiYar APIs. No prices or sample booking data were added to design files.
 - Hero SVGs are decorative and hidden from assistive technology; existing page content and legal wording are preserved.
 - `local-preview/` remains a developer simulation and is not active on the live HTTPS website.
@@ -32,19 +33,21 @@
 
 ## Validation checklist
 
-- [ ] Public-content regression tests pass (initial run exposed two exact-string checks that assumed no extra `<html>` attributes; corrected in the follow-up commit).
-- [ ] Chromium test switches all three looks, checks only the chosen stylesheet is enabled, verifies SVG switching, and confirms persistence on About and Terms.
+- [x] Public-content/accessibility/consistency/API regression modules passed within the 102-test focused run on `4b057723d7b8a0496b4fb717f7a6065b6b405dc3`; two older exact-string assertions were made attribute-order tolerant in `4b057723`.
+- [x] Chromium test switched all three looks, checked the active stylesheet/SVG, persistent selection across About and Terms, the 40-digit/40-ray Shamseh contract, floorplan pins and responsive overflow in run `52774046604`.
+- [ ] Re-run the new Blue Glaze/Pi Sun full-opacity assertion and final mobile/desktop screenshots after the inherited scroll-reveal correction (commit `8416d285e9a7d8e589198658f63a9405c18e1f10`; run `52774997996` is waiting in Chromium installation).
 - [ ] Browser screenshots cover Home at 320px, 360px and 1440px for all three designs; About and Terms document-width checks cover 320px and 1440px for each design.
 - [ ] Existing floorplan pins remain present after a style switch.
-- [ ] Required PR checks pass on the exact final PR head; Chromium browser test is not skipped.
+- [ ] Final exact-head PR gate passes on the visual-correction head; Chromium browser test is not skipped.
 - [ ] Final diff is reviewed for unintended edits to booking/app/API/portal/payment/legal content.
 - [ ] PR is marked ready only after exact-head checks pass. Merge remains outside this task's authorization.
 
 ## Exact-head evidence
 
-Implementation commit: `3dc50ca59cf94eccd0fb896722dd19eea8a65078` (site integration), followed by test/CI corrections.  
+Site integration: `3dc50ca59cf94eccd0fb896722dd19eea8a65078`. Visual correction: `8416d285e9a7d8e589198658f63a9405c18e1f10`.  
 Draft PR: [#75](https://github.com/alwaysseezar-dot/WiFiYar/pull/75).  
-First focused run: [52773190162](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52773190162) — audit/security/static checks passed; regression gate found two pre-existing strict HTML assertions, now corrected; final exact-head run pending.
+Successful prior focused run: [52774046604](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52774046604), 102 tests and all four gate jobs passed; screenshot artifact: [browser evidence](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52774046604/artifacts/18250977448).  
+Final visual-fix run: [52774997996](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52774997996) — three static/security/audit jobs passed; focused Chromium install still in progress when this log was updated.
 
 ## Explicitly not performed
 

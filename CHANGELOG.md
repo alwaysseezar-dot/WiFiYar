@@ -7,7 +7,7 @@
 - Add three independently switchable public looks: Luxe Shamseh (default), Blue Glaze and Pi Sun. The previous base appearance is not exposed as a fourth option.
 - Add an accessible, persistent selector to Home, About and Terms; the active choice is retained between those pages.
 - Keep existing WiFiYar reservation/API scripts, server-sourced availability and prices, customer accounts, reservations, payment and order links unchanged. Design-specific JavaScript creates decorative SVG artwork.
-- Exact-head focused content and browser validation is pending. The candidate remains unmerged and undeployed.
+- Prevent the legacy Luxe scroll-reveal animation from fading lower sections in Blue Glaze and Pi Sun; the new browser regression checks the content opacity. Candidate remains unmerged and undeployed pending the latest Chromium run.
 
 ### Final ordered source-PR integration — 2026-12-29
 

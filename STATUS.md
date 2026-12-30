@@ -1,11 +1,10 @@
 # Cafe Pi three-design public-site candidate — 2026-12-30
 
-- Work is isolated on `feat/cafe-pi-three-independent-sites-2026-12-30`, based on `main` SHA `fa74324dc0ac70f4ae3c72a60b4c14c7379c29b1`. The starting branch includes both original design archives, defensive extraction workflow, and SHA/file manifest.
-- Home, About and Terms offer exactly three selectable public designs: Luxe Shamseh (default), Blue Glaze and Pi Sun. The previous look is not exposed as a fourth option.
-- Selection is stored in browser local storage and follows the visitor between the three pages. Design styles and hero artwork remain separate from reservation/API scripts.
-- Initial focused CI run `52773190162` passed dependency audit, static/style/JS checks and static security scan, but its 102-test regression job found two older exact-HTML-string assertions that rejected the new `data-site-design` attribute. Both assertions have been made attribute-order tolerant in this follow-up; final exact-head verification is pending.
-- No merge to `main` or production deploy has been performed. See `docs/CAFE_PI_THREE_DESIGN_SWITCH_EXECUTION_LOG_2026-12-30.md`.
-
+- **Work branch:** `feat/cafe-pi-three-independent-sites-2026-12-30`; based on `main` SHA `fa74324dc0ac70f4ae3c72a60b4c14c7379c29b1`. Source ZIPs, guarded extraction workflow and SHA/file manifest are retained on this branch.
+- **Three styles:** Luxe Shamseh (default), Blue Glaze and Pi Sun. The original base appearance is not an exposed fourth choice. Home, About and Terms each provide the persistent style selector.
+- **Functional boundary:** the existing Home/About/Terms content, booking scripts, server-backed availability/quotes/prices, chair selection, accounts, reservations, payments and order links remain the shared foundation. Only presentation styles and decorative SVG artwork are switched.
+- **Validation:** run [52774046604](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52774046604) passed all four PR-gate jobs and all 102 selected tests on code head `4b057723d7b8a0496b4fb717f7a6065b6b405dc3`. Visual review of its uploaded screenshots then found that the legacy Luxe scroll-reveal animation faded sections in Blue Glaze/Pi Sun. That visual defect was fixed in `8416d285e9a7d8e589198658f63a9405c18e1f10`; the new opacity regression assertion is in the pending run [52774997996](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52774997996), whose Chromium-install step has not completed yet.
+- **Review state:** draft PR [#75](https://github.com/alwaysseezar-dot/WiFiYar/pull/75), not merged. No VPS or production deploy was performed. Keep draft until the final opacity/browser check is green.
 
 # وضعیت WiFiYar — Alpha 7.2.0
 
