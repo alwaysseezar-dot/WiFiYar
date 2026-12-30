@@ -152,3 +152,10 @@ Final browser evidence: [13 desktop/mobile screenshots](https://github.com/alway
 ## Explicitly not performed
 
 No merge to `main`, VPS change, deployment, migration, database write, production reservation/payment, RouterOS operation, customer-data access, hardware test or release.
+
+
+## Follow-up: Pi Sun canvas activation race — 2026-12-30
+
+- Exact failing run: [#52832174351](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52832174351), tested head `63f68dd75f9bf793a66ec4554d8586621e6bbe04`. Static/style/compile/JavaScript, dependency audit and Bandit jobs passed; the focused regression job ran 104 tests and failed only `test_three_public_designs_switch_persist_and_keep_booking_live` at the immediate Pi Sun canvas backing-width assertion.
+- Cause: Pi Sun decorative canvases are deliberately hidden while another design is active. The initial sizing pass can therefore observe a zero-sized canvas before the design switch makes it visible. The canvas now observes its transition back into layout and recalculates its backing dimensions/drawing when active. The browser test waits up to five seconds for nonzero backing dimensions before asserting them; this preserves the real behavior requirement rather than weakening it.
+- Validation for this correction is pending on the next exact-head focused CI run. No preview deployment, production change, merge, booking, or payment was performed.

@@ -1581,6 +1581,11 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                     p.locator(".hero canvas.pool-water").evaluate("(el) => getComputedStyle(el).position"),
                     "absolute"
                 )
+                p.wait_for_function(
+                    "() => { const canvas = document.querySelector('.hero canvas.pool-water'); "
+                    "return canvas && canvas.width > 0 && canvas.height > 0; }",
+                    timeout=5000
+                )
                 self.assertGreater(p.locator('.hero canvas.pool-water').evaluate("(el) => el.width"), 0)
                 self.assertEqual(p.locator('.hero .stars span').count(), 7)
             self.assertEqual(

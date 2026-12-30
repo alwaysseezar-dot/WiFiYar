@@ -141,6 +141,18 @@
       g.beginPath(); g.ellipse(item.x, item.y, item.r, item.r * .34, 0, 0, 7); g.stroke();
     });
   }
+  // The canvas is intentionally display:none while Pi Sun is inactive. Its first
+  // size() call can therefore see a zero-width box. Observe its transition back
+  // into layout so activation always initializes the backing bitmap dimensions.
+  if (window.ResizeObserver) {
+    var canvasLayoutObserver = new ResizeObserver(function (entries) {
+      if (active() && entries.some(function (entry) { return entry.contentRect.width > 0; })) {
+        size(); draw(window.performance.now());
+      }
+    });
+    canvasLayoutObserver.observe(cv);
+  }
+
   function frame(t) {
     frameId = 0;
     if (!active() || !seen || document.hidden) { running = false; return; }
