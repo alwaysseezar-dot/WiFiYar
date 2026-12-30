@@ -71,7 +71,7 @@
     node(centre,"path",{"class":"luxe-pi-sun__rosette","d":points.join(" ")});
     node(centre,"circle",{"class":"luxe-pi-sun__core-ring","cx":"500","cy":"500","r":"154","fill":"#030407","stroke":"#F2C84F","stroke-width":"2.6"});
     node(centre,"circle",{"class":"luxe-pi-sun__core-inner","cx":"500","cy":"500","r":"142","fill":"none","stroke":"#3E7FF0","stroke-width":"1.1","opacity":".62"});
-    node(centre,"image",{"class":"luxe-pi-sun__logo","href":"img/logo.webp","x":"405","y":"410","width":"190","height":"180","preserveAspectRatio":"xMidYMid meet"});
+    node(centre, "image", {"class": "luxe-pi-sun__logo", "href": "img/logo.webp", "x": "405", "y": "410", "width": "190", "height": "180", "preserveAspectRatio": "xMidYMid meet"});
     return svg;
   }
   function removeSun(){
@@ -79,8 +79,8 @@
     currentSun=null;
   }
   function syncDesign(){
-    var selected=document.documentElement.getAttribute("data-site-design");
-    if(selected!==DESIGN){removeSun();return;}
+    var selected = document.documentElement.getAttribute("data-site-design");
+    if (selected !== DESIGN) { removeSun(); return; }
     if(currentSun&&currentSun.parentNode===page)return;
     removeSun();currentSun=buildSun();
     while(page.firstChild)page.removeChild(page.firstChild);
