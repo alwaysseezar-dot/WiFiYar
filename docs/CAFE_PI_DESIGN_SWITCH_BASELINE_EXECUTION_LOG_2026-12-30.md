@@ -40,6 +40,15 @@
 - Final commit SHA: pending.
 - PR: pending.
 
+## First PR CI result and narrow corrections — 2026-12-30
+
+- PR [#73](https://github.com/alwaysseezar-dot/WiFiYar/pull/73), initial candidate head `543263125f77f7de08dc3eca76739decb17b7b81`, was checked in workflow [run 52713108644](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52713108644).
+- **Passed:** Python style/compile/website JavaScript, Bandit, and locked dependency audit.
+- **Browser execution:** Chromium installed and the focused selector/persistence/viewport browser test completed without a reported failure. The selected five modules ran 102 tests total; the job reported three content/accessibility assertion failures.
+- **Failures identified:** the existing homepage and Terms accessibility/content checks require the exact original `<html lang="fa" dir="rtl">` root tag, and the new empty-slot test compared the placeholder comment with case-sensitive capitalization.
+- **Correction:** preserve the original exact root element and let `design-switch.js` set `data-site-design` at runtime; make the empty-slot check case-insensitive. The design CSS placeholders remain comment-only.
+- Revalidation on the corrected head: pending. No full suite, merge, deployment, booking, payment or live-system change was performed.
+
 ## Validation
 
 - Browser test: pending. It must cover default slot, selecting each option, storage persistence across index/About/Terms, stylesheet activation, and switch fit at 320px, 360px and 1440px.

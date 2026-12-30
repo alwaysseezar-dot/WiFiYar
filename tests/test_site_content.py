@@ -17,8 +17,13 @@ class TestCafePiPublicContent(unittest.TestCase):
             stylesheet = read_site_file(
                 "design-slots", f"design-{slot}.css"
             )
-            self.assertIn("Intentionally empty", stylesheet)
+            self.assertIn("intentionally empty", stylesheet.lower())
             self.assertNotIn("{", stylesheet)
+        switch_script = read_site_file("design-switch.js")
+        self.assertIn(
+            'document.documentElement.setAttribute("data-site-design", design);',
+            switch_script
+        )
         for page in ("index.html", "about.html", "terms.html"):
             html = read_site_file(page)
             with self.subTest(page=page):
@@ -26,7 +31,6 @@ class TestCafePiPublicContent(unittest.TestCase):
                 self.assertIn('src="design-switch.js"', html)
                 self.assertEqual(html.count('data-design-slot="design-'), 3)
                 self.assertEqual(html.count('data-design-choice="design-'), 3)
-                self.assertIn('data-site-design="design-1"', html)
 
     def test_about_pages_show_address_and_closing_time(self):
         for path in (("about.html",), ("local-preview", "about.html")):
