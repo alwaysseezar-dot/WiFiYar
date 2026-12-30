@@ -29,6 +29,7 @@ class TestCafePiPublicContent(unittest.TestCase):
             self.assertNotIn("{", stylesheet)
 
         sun_script = read_site_file("design-slots", "design-1.js")
+        self.assertIn('var digits = "31415926535897932384626433832795";', sun_script)
         for marker in (
             "luxe-pi-sun__digit",
             "luxe-pi-sun__digit-frame",

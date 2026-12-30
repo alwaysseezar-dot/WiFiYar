@@ -1440,7 +1440,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p.goto(self.origin + "/index.html")
         p.wait_for_selector(".luxe-pi-sun")
         self.assertEqual(p.evaluate("document.documentElement.dataset.siteDesign"), "design-1")
-        self.assertGreaterEqual(p.locator(".luxe-pi-sun__digit").count(), 90)
+        self.assertEqual(p.locator(".luxe-pi-sun__digit").count(), 32)
         self.assertEqual(p.locator(".luxe-pi-sun__logo").get_attribute("href"), "img/logo.webp")
         self.assertEqual(
             p.locator(".luxe-pi-sun__logo").evaluate(
@@ -1454,7 +1454,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             "the logo must not rotate with the π digits"
         )
         digit_frame = p.locator(".luxe-pi-sun__digit-frame").nth(1)
-        self.assertIn("rotate(-3.6", digit_frame.get_attribute("transform"))
+        self.assertIn("rotate(-11.25", digit_frame.get_attribute("transform"))
         animation = p.locator(".luxe-pi-sun__orbit").evaluate(
             "el => getComputedStyle(el).animationName"
         )
