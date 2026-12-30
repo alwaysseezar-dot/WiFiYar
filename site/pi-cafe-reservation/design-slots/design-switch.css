@@ -29,6 +29,9 @@ html[data-site-design="design-3"] .site-design-switch__choice[aria-pressed="true
 html[data-site-design="design-2"] .luxe-pi-sun,html[data-site-design="design-3"] .luxe-pi-sun,
 html[data-site-design="design-1"] .glaze-pi-sun,html[data-site-design="design-3"] .glaze-pi-sun,
 html[data-site-design="design-1"] .pi-sun-mark,html[data-site-design="design-2"] .pi-sun-mark{display:none!important}
+/* Original animated hero assets are mounted once but visible only for their own design. */
+html:not([data-site-design="design-2"]) [data-design-art="design-2"],
+html:not([data-site-design="design-3"]) [data-design-art="design-3"]{display:none!important}
 @media(max-width:600px){
   header.top>.site-design-switch{flex:0 1 auto;width:max-content;max-width:100%;margin:4px auto}
   .site-design-switch{gap:2px;padding:3px}
