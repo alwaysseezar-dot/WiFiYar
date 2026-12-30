@@ -1539,12 +1539,20 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 shamseh = p.locator('.hero-photo svg[data-design-art="design-1"]')
                 self.assertEqual(shamseh.get_attribute("data-pi-digit-count"), "40")
                 self.assertEqual(shamseh.get_attribute("data-pi-ray-count"), "40")
-            self.assertEqual(p.locator(f'[data-design-choice="{design}"]').get_attribute("aria-pressed"), "true")
             self.assertEqual(
-                p.evaluate("Array.from(document.querySelectorAll('link[data-design-slot]')).filter(x => !x.disabled).map(x => x.dataset.designSlot)"),
+                p.locator(f'[data-design-choice="{design}"]').get_attribute("aria-pressed"),
+                "true"
+            )
+            self.assertEqual(
+                p.evaluate(
+                    "Array.from(document.querySelectorAll('link[data-design-slot]')).filter(x => !x.disabled).map(x => x.dataset.designSlot)"
+                ),
                 [design]
             )
-            self.assertEqual(p.locator("#pins .pin").count(), 7, "design switch must not replace server-fed pins")
+            self.assertEqual(
+                p.locator("#pins .pin").count(), 7,
+                "design switch must not replace server-fed pins"
+            )
             backgrounds[design] = p.evaluate("getComputedStyle(document.body).backgroundColor")
             for width, label in ((320, "mobile-320"), (360, "mobile-360"), (1440, "desktop-1440")):
                 p.set_viewport_size({"width": width, "height": 900})
@@ -1558,10 +1566,15 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 p.goto(self.origin + "/" + page_name)
                 self.assertEqual(p.locator("#siteDesignSwitch").count(), 1)
                 self.assertEqual(p.locator("html").get_attribute("data-site-design"), design)
-                self.assertEqual(p.locator(f'[data-design-choice="{design}"]').get_attribute("aria-pressed"), "true")
+                self.assertEqual(
+                    p.locator(f'[data-design-choice="{design}"]').get_attribute("aria-pressed"),
+                    "true"
+                )
                 for width in (320, 1440):
                     p.set_viewport_size({"width": width, "height": 900})
-                    metrics = p.evaluate("() => ({client_width: document.documentElement.clientWidth, scroll_width: document.documentElement.scrollWidth})")
+                    metrics = p.evaluate(
+                        "() => ({client_width: document.documentElement.clientWidth, scroll_width: document.documentElement.scrollWidth})"
+                    )
                     self.assertLessEqual(
                         metrics["scroll_width"], metrics["client_width"] + 1,
                         f"{design} {page_name} overflows at {width}px: {metrics}"
