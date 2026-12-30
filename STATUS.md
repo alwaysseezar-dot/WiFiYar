@@ -1,10 +1,11 @@
 # Cafe Pi three-design public-site candidate — 2026-12-30
 
-- Work is isolated on `feat/cafe-pi-three-independent-sites-2026-12-30`, based on `main` SHA `fa74324dc0ac70f4ae3c72a60b4c14c7379c29b1`. The starting branch includes the source-archive extraction commit.
-- Home, About and Terms have three selectable public designs: Luxe Shamseh, Blue Glaze and Pi Sun. The previous base appearance is not a fourth selectable design; Luxe Shamseh is the default.
-- Visitor choice is stored in browser local storage and shared across the three public pages. Design styles and hero artwork are separate from reservation/API scripts.
-- Exact-head focused content and browser CI are pending. No merge or production deploy has been performed.
-- See `docs/CAFE_PI_THREE_DESIGN_SWITCH_EXECUTION_LOG_2026-12-30.md` for sources, integration decisions, evidence and limitations.
+- Work is isolated on `feat/cafe-pi-three-independent-sites-2026-12-30`, based on `main` SHA `fa74324dc0ac70f4ae3c72a60b4c14c7379c29b1`. The starting branch includes both original design archives, defensive extraction workflow, and SHA/file manifest.
+- Home, About and Terms offer exactly three selectable public designs: Luxe Shamseh (default), Blue Glaze and Pi Sun. The previous look is not exposed as a fourth option.
+- Selection is stored in browser local storage and follows the visitor between the three pages. Design styles and hero artwork remain separate from reservation/API scripts.
+- Initial focused CI run `52773190162` passed dependency audit, static/style/JS checks and static security scan, but its 102-test regression job found two older exact-HTML-string assertions that rejected the new `data-site-design` attribute. Both assertions have been made attribute-order tolerant in this follow-up; final exact-head verification is pending.
+- No merge to `main` or production deploy has been performed. See `docs/CAFE_PI_THREE_DESIGN_SWITCH_EXECUTION_LOG_2026-12-30.md`.
+
 
 # وضعیت WiFiYar — Alpha 7.2.0
 

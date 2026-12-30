@@ -32,9 +32,9 @@
 
 ## Validation checklist
 
-- [ ] Public-content regression tests pass.
+- [ ] Public-content regression tests pass (initial run exposed two exact-string checks that assumed no extra `<html>` attributes; corrected in the follow-up commit).
 - [ ] Chromium test switches all three looks, checks only the chosen stylesheet is enabled, verifies SVG switching, and confirms persistence on About and Terms.
-- [ ] Browser screenshots/document-width checks cover 320px, 360px and 1440px on Home, plus 320px and 1440px on About and Terms.
+- [ ] Browser screenshots cover Home at 320px, 360px and 1440px for all three designs; About and Terms document-width checks cover 320px and 1440px for each design.
 - [ ] Existing floorplan pins remain present after a style switch.
 - [ ] Required PR checks pass on the exact final PR head; Chromium browser test is not skipped.
 - [ ] Final diff is reviewed for unintended edits to booking/app/API/portal/payment/legal content.
@@ -42,9 +42,9 @@
 
 ## Exact-head evidence
 
-Implementation commit: pending.  
-Draft PR: pending.  
-GitHub Actions run IDs and artifact links: pending.
+Implementation commit: `3dc50ca59cf94eccd0fb896722dd19eea8a65078` (site integration), followed by test/CI corrections.  
+Draft PR: [#75](https://github.com/alwaysseezar-dot/WiFiYar/pull/75).  
+First focused run: [52773190162](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52773190162) — audit/security/static checks passed; regression gate found two pre-existing strict HTML assertions, now corrected; final exact-head run pending.
 
 ## Explicitly not performed
 

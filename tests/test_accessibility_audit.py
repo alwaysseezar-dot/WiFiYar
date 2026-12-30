@@ -34,7 +34,7 @@ def site_tokens(source):
 class AccessibilityAudit(unittest.TestCase):
     def test_public_site_has_rtl_language_skip_link_and_landmarks(self):
         source = read("site/pi-cafe-reservation/index.html")
-        self.assertIn('<html lang="fa" dir="rtl">', source)
+        self.assertRegex(source, r'<html\b[^>]*\blang="fa"[^>]*\bdir="rtl"')
         self.assertIn('<a class="skip-link" href="#main-content">', source)
         self.assertIn('<main class="wrap" id="main-content" tabindex="-1">', source)
         self.assertIn('<nav aria-label="ناوبری اصلی">', source)

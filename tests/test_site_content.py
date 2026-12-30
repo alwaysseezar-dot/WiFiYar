@@ -64,7 +64,7 @@ class TestCafePiPublicContent(unittest.TestCase):
             with self.subTest(placeholder=placeholder):
                 self.assertIn(placeholder, terms)
                 self.assertIn(placeholder, original)
-        self.assertIn('<html lang="fa" dir="rtl">', terms)
+        self.assertRegex(terms, r'<html\b[^>]*\blang="fa"[^>]*\bdir="rtl"')
         self.assertIn('id="main-content"', terms)
         self.assertIn('href="#main-content"', terms)
         for path, link in (
