@@ -9,6 +9,13 @@
 - Keep existing WiFiYar reservation/API scripts, server-sourced availability and prices, customer accounts, reservations, payment and order links unchanged. Design-specific JavaScript creates decorative SVG artwork.
 - Prevent the legacy Luxe scroll-reveal animation from fading lower sections in Blue Glaze and Pi Sun; the browser regression checks full content opacity. Add a null-safe shared grid/pin render guard for account actions before initial availability arrives, with a delayed-response regression. Correct Pi Sun footer contact-link contrast against the navy background. All four exact-head PR-gate jobs and 103 selected tests passed in run [52778693136](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52778693136). PR #75 is ready for review; it remains unmerged and undeployed.
 
+### Public Cafe Pi preview deployment plan — 2026-12-30
+
+- Document the proposed public preview at `https://preview.cafe-pi.ir` as a separate Nginx static root, using the exact public-site files from PR #75 and the existing `portal.cafe-pi.ir` API.
+- No second WiFiYar backend, worker, database or watchdog is planned. The API and booking submissions therefore use the current WiFiYar database; visual review should avoid submitting a reservation unless deliberately testing with synthetic details. Payments remain disabled.
+- The preview is intentionally public with HTTPS but no password, VPN or visitor tunnel. A separate vhost and certificate preserve the existing site and portal.
+- Step-by-step procedure and rollback are documented in `docs/CAFE_PI_PREVIEW_DEPLOYMENT_RUNBOOK_2026-12-30.md`. This is documentation only: no DNS or VPS operation, deployment, API configuration, service restart or database action has occurred.
+
 ### Final ordered source-PR integration — 2026-12-29
 
 - PR #58 live CORS evidence merged to protected main at `18fe95766210bc7523c59bf4a1b31f652c870818`; all four required jobs passed on exact source head `b5ccde4abaf3c4caf454b789d6f843567b148037`.
