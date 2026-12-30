@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Cafe Pi public three-design switch baseline — 2026-12-30
+
+- Add a shared three-choice appearance selector to the public home, About and Terms pages, with browser-persisted selection across those pages.
+- Reserve three independent stylesheet slots as comment-only placeholders. Their visual designs remain empty until the owner supplies the three references; existing styles are not reused as any of the new options.
+- Keep current rendering as a temporary fallback and leave booking, pricing, account, API and payment behavior unchanged. Testing and review are pending; no merge, deployment or release is implied.
+
+
 ### Final ordered source-PR integration — 2026-12-29
 
 - PR #58 live CORS evidence merged to protected main at `18fe95766210bc7523c59bf4a1b31f652c870818`; all four required jobs passed on exact source head `b5ccde4abaf3c4caf454b789d6f843567b148037`.

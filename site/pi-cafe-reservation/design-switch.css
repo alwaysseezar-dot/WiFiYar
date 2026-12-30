@@ -1,0 +1,74 @@
+/* Shared neutral controls for the three future site-design slots. No theme is defined here. */
+.site-design-switch{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  width:max-content;
+  max-width:100%;
+  padding:4px;
+  border:1px solid #94a3b866;
+  border-radius:12px;
+  color:#e2e8f0;
+  background:#1e293b;
+  direction:rtl;
+  font:inherit;
+  flex:0 0 auto;
+}
+.site-design-switch__label{
+  padding-inline:8px;
+  color:inherit;
+  font-size:12px;
+  white-space:nowrap;
+}
+.site-design-switch__choice{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:38px;
+  min-height:36px;
+  padding:0 10px;
+  border:1px solid transparent;
+  border-radius:8px;
+  color:inherit;
+  background:transparent;
+  font:inherit;
+  font-size:13px;
+  cursor:pointer;
+}
+.site-design-switch__choice:hover{background:#475569}
+.site-design-switch__choice[aria-pressed="true"]{
+  color:#0f172a;
+  background:#f1f5f9;
+  border-color:#cbd5e1;
+  font-weight:800;
+}
+.site-design-switch__choice:focus-visible{
+  outline:3px solid #f8fafc;
+  outline-offset:2px;
+}
+.site-design-switch__status{
+  position:absolute;
+  width:1px;
+  height:1px;
+  padding:0;
+  margin:-1px;
+  overflow:hidden;
+  clip:rect(0,0,0,0);
+  white-space:nowrap;
+  border:0;
+}
+@media(max-width:850px){
+  body > header.top > .site-design-switch{
+    order:2;
+    flex:0 0 100%;
+  }
+  body > header.top > nav{order:3}
+}
+@media(max-width:720px){
+  header.top > .site-design-switch{
+    grid-column:1 / -1;
+    grid-row:2;
+    justify-self:start;
+  }
+  header.top > nav{grid-row:3}
+}

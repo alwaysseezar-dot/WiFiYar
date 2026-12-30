@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" data-site-design="design-1">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -32,11 +32,22 @@
     .terms-footer{display:flex;justify-content:center;align-items:center;gap:12px 24px;flex-wrap:wrap;text-align:center;padding:24px 12px;color:#c6b995;font-size:12px}
     @media(max-width:850px){.top{gap:12px;flex-wrap:wrap}.top nav{order:3;width:100%;justify-content:center;gap:16px}}\n    @media(max-width:600px){.top{padding:10px 12px}.brand{font-size:17px}.brand small{display:none}.brand .mark{width:42px}.top nav{gap:8px 13px;font-size:10px}.terms-shell{padding:16px 12px 40px}.terms-card{padding:16px 14px;border-radius:16px}.terms-card p,.terms-card li{font-size:14px}.terms-footer{align-items:flex-start}}
   </style>
+  <link rel="stylesheet" href="design-switch.css">
+<link rel="stylesheet" href="design-slots/design-1.css" data-design-slot="design-1" disabled>
+<link rel="stylesheet" href="design-slots/design-2.css" data-design-slot="design-2" disabled>
+<link rel="stylesheet" href="design-slots/design-3.css" data-design-slot="design-3" disabled>
 </head>
 <body>
 <a class="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
 <header class="top">
   <a class="brand" href="index.html"><img class="mark" src="img/mark.webp" alt=""> کافه پای <small>قوانین خرید و بازپرداخت</small></a>
+  <div class="site-design-switch" id="siteDesignSwitch" role="group" aria-label="انتخاب طراحی سایت">
+  <span class="site-design-switch__label">ظاهر سایت</span>
+  <button type="button" class="site-design-switch__choice" data-design-choice="design-1" aria-label="طرح ۱" aria-pressed="true" title="طرح ۱">۱</button>
+  <button type="button" class="site-design-switch__choice" data-design-choice="design-2" aria-label="طرح ۲" aria-pressed="false" title="طرح ۲">۲</button>
+  <button type="button" class="site-design-switch__choice" data-design-choice="design-3" aria-label="طرح ۳" aria-pressed="false" title="طرح ۳">۳</button>
+  <span class="site-design-switch__status" data-design-status aria-live="polite">طرح ۱ انتخاب شده</span>
+</div>
   <nav aria-label="ناوبری اصلی">
     <a href="index.html">صفحهٔ اصلی و رزرو</a>
     <a href="about.html">درباره ما</a>
@@ -133,5 +144,6 @@
   if(link)link.href=target;
 })();
 </script>
+<script src="design-switch.js"></script>
 </body>
 </html>

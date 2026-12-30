@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" data-site-design="design-1">
 <head>
 <link rel="icon" href="img/mark.webp">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -53,10 +53,20 @@
 
 </style>
 <link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="luxe.css">
+  <link rel="stylesheet" href="design-switch.css">
+<link rel="stylesheet" href="design-slots/design-1.css" data-design-slot="design-1" disabled>
+<link rel="stylesheet" href="design-slots/design-2.css" data-design-slot="design-2" disabled>
+<link rel="stylesheet" href="design-slots/design-3.css" data-design-slot="design-3" disabled>
 </head>
 <body>
 <a class="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
-<header class="top"><a class="brand" href="#"><img class="mark" src="img/mark.webp" alt=""> کافه پای <small>فضای اشتراکی</small></a><nav aria-label="ناوبری اصلی"><a href="#book">رزرو فضا</a><a id="menuNavLink" href="/order">منو و سفارش</a><a href="#spaces">تعرفه‌ها</a><a href="#track">پیگیری رزرو</a><a href="about.html">درباره ما</a><a href="terms.html">قوانین خرید</a></nav><div class="who"><span class="nm" id="whoName"></span><button class="btn alt" id="accountBtn" type="button">ورود / ثبت‌نام</button></div></header>
+<header class="top"><a class="brand" href="#"><img class="mark" src="img/mark.webp" alt=""> کافه پای <small>فضای اشتراکی</small></a><div class="site-design-switch" id="siteDesignSwitch" role="group" aria-label="انتخاب طراحی سایت">
+  <span class="site-design-switch__label">ظاهر سایت</span>
+  <button type="button" class="site-design-switch__choice" data-design-choice="design-1" aria-label="طرح ۱" aria-pressed="true" title="طرح ۱">۱</button>
+  <button type="button" class="site-design-switch__choice" data-design-choice="design-2" aria-label="طرح ۲" aria-pressed="false" title="طرح ۲">۲</button>
+  <button type="button" class="site-design-switch__choice" data-design-choice="design-3" aria-label="طرح ۳" aria-pressed="false" title="طرح ۳">۳</button>
+  <span class="site-design-switch__status" data-design-status aria-live="polite">طرح ۱ انتخاب شده</span>
+</div><nav aria-label="ناوبری اصلی"><a href="#book">رزرو فضا</a><a id="menuNavLink" href="/order">منو و سفارش</a><a href="#spaces">تعرفه‌ها</a><a href="#track">پیگیری رزرو</a><a href="about.html">درباره ما</a><a href="terms.html">قوانین خرید</a></nav><div class="who"><span class="nm" id="whoName"></span><button class="btn alt" id="accountBtn" type="button">ورود / ثبت‌نام</button></div></header>
 <main class="wrap" id="main-content" tabindex="-1">
 <div class="banner preview-notice" id="previewNotice" hidden>حالت پیش‌نمایش محلی فعال است: نقشه، ۱۳ صندلی و بازه‌های ۱۰:۰۰ تا ۲۲:۳۰ قابل مشاهده و آزمایش هستند؛ قیمت‌ها نمونه‌اند و ثبت رزرو یا پرداخت واقعی انجام نمی‌شود.</div>
 <div class="banner" id="apiError" role="status" aria-live="polite" aria-atomic="true" hidden></div><div class="banner" id="payBanner" role="status" aria-live="polite" aria-atomic="true" hidden></div>
@@ -101,4 +111,5 @@
   links.forEach(function(a){a.href=target;a.setAttribute("aria-label","بازکردن منوی زنده و ثبت سفارش از طریق WiFiYar");});
 })();
 </script><script src="pie.js"></script><script src="about.js"></script><script src="preview-data.js"></script><script src="app.js"></script>
-<script src="jdate.js"></script></body></html>
+<script src="jdate.js"></script><script src="design-switch.js"></script>
+</body></html>

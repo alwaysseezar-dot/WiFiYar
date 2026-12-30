@@ -1361,6 +1361,79 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         for bad in ("piCafePrices", "نمایشی", "toggleAdmin", "onclick="):
             self.assertNotIn(bad, without_expected_label)
 
+    def test_three_design_switch_persists_across_public_pages_and_fits_mobile(self):
+        p = self.page
+        p.goto(self.origin + "/index.html")
+        p.wait_for_selector("#siteDesignSwitch [data-design-choice='design-1']")
+        self.assertEqual(
+            p.get_attribute("#siteDesignSwitch [data-design-choice='design-1']", "aria-pressed"),
+            "true"
+        )
+        self.assertEqual(p.locator("#siteDesignSwitch [data-design-choice]").count(), 3)
+        self.assertEqual(
+            p.evaluate("document.documentElement.dataset.siteDesign"),
+            "design-1"
+        )
+        p.click("#siteDesignSwitch [data-design-choice='design-2']")
+        self.assertEqual(
+            p.evaluate("localStorage.getItem('cafePiSiteDesign')"),
+            "design-2"
+        )
+        for slot in ("design-1", "design-2", "design-3"):
+            disabled = p.locator(
+                'link[data-design-slot="' + slot + '"]'
+            ).evaluate("(el) => el.disabled")
+            self.assertEqual(disabled, slot != "design-2")
+
+        for path in ("/about.html", "/terms.html"):
+            p.goto(self.origin + path)
+            p.wait_for_selector("#siteDesignSwitch [data-design-choice='design-2']")
+            self.assertEqual(
+                p.evaluate("document.documentElement.dataset.siteDesign"),
+                "design-2"
+            )
+            self.assertEqual(
+                p.get_attribute(
+                    "#siteDesignSwitch [data-design-choice='design-2']",
+                    "aria-pressed"
+                ),
+                "true"
+            )
+
+        p.click("#siteDesignSwitch [data-design-choice='design-3']")
+        p.goto(self.origin + "/index.html")
+        p.wait_for_selector("#siteDesignSwitch [data-design-choice='design-3']")
+        self.assertEqual(
+            p.evaluate("document.documentElement.dataset.siteDesign"),
+            "design-3"
+        )
+        self.assertEqual(
+            p.evaluate("localStorage.getItem('cafePiSiteDesign')"),
+            "design-3"
+        )
+
+        for label, width in (("mobile-320", 320), ("mobile-360", 360), ("desktop-1440", 1440)):
+            p.set_viewport_size({"width": width, "height": 900})
+            p.wait_for_function(
+                "document.documentElement.clientWidth >= " + str(width - 2)
+            )
+            box = p.locator("#siteDesignSwitch").bounding_box()
+            self.assertIsNotNone(box)
+            self.assertGreater(box["height"], 0)
+            self.assertGreaterEqual(box["x"], 0)
+            self.assertLessEqual(
+                box["x"] + box["width"],
+                width + 1,
+                f"design switch must fit at {width}px: {box}"
+            )
+            metrics = p.evaluate(
+                "() => ({client: document.documentElement.clientWidth, "
+                "scroll: document.documentElement.scrollWidth})"
+            )
+            self.assertLessEqual(metrics["scroll"], metrics["client"] + 1)
+            if label != "mobile-320":
+                self.capture_visual(p, "design-switch-" + label + ".png")
+
     def test_visual_acceptance_screenshots_for_mobile_and_desktop(self):
         """Capture the customer reservation site at 360px and desktop width; reject document-level horizontal overflow."""
         for label, width in (("mobile-360", 360), ("desktop-1440", 1440)):

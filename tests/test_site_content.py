@@ -12,6 +12,22 @@ def read_site_file(*parts):
 
 
 class TestCafePiPublicContent(unittest.TestCase):
+    def test_three_design_slots_are_empty_and_switch_is_shared(self):
+        for slot in (1, 2, 3):
+            stylesheet = read_site_file(
+                "design-slots", f"design-{slot}.css"
+            )
+            self.assertIn("Intentionally empty", stylesheet)
+            self.assertNotIn("{", stylesheet)
+        for page in ("index.html", "about.html", "terms.html"):
+            html = read_site_file(page)
+            with self.subTest(page=page):
+                self.assertIn('href="design-switch.css"', html)
+                self.assertIn('src="design-switch.js"', html)
+                self.assertEqual(html.count('data-design-slot="design-'), 3)
+                self.assertEqual(html.count('data-design-choice="design-'), 3)
+                self.assertIn('data-site-design="design-1"', html)
+
     def test_about_pages_show_address_and_closing_time(self):
         for path in (("about.html",), ("local-preview", "about.html")):
             with self.subTest(path=path):

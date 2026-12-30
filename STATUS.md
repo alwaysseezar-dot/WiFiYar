@@ -1,5 +1,13 @@
 # وضعیت WiFiYar — Alpha 7.2.0
 
+## Cafe Pi three-design switch baseline — 2026-12-30
+
+- A clean testing branch, `feat/cafe-pi-three-design-switch-baseline-2026-12-30`, is being prepared from `main` at `fa74324dc0ac70f4ae3c72a60b4c14c7379c29b1`.
+- Scope: public static pages `index.html`, `about.html` and `terms.html`; shared three-choice selector; browser-persisted selection; three independent empty stylesheet slots.
+- The three design slots intentionally contain no visual rules. The owner will supply the three references later; no existing site stylesheet is being reused as one of those choices.
+- Current styles remain only as a temporary fallback so the pages remain readable before the new references are supplied. Booking, price, account, API and payment behavior are unchanged.
+- Validation and a draft PR are pending. No merge, deployment or production release is part of this baseline task.
+
 ## Current repository checkpoint — 2026-12-30
 
 - PR [#60](https://github.com/alwaysseezar-dot/WiFiYar/pull/60), the project audit/Beta handoff documentation PR, was squash-merged to protected `main` at `f299e49275ddbdbdda658b06405947dc0498d005`. All four required jobs passed on its exact head `f3bac069256697d7b7f4998f80a93eb64e1d6535` in [run 52598247715](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52598247715).
