@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Owner-approved 40-ray Luxe Shamseh fire-wave refinement — 2026-12-30
+
+- Replace the earlier 16-digit/16-ray production ring with **40 π digits and 40 corresponding rays on desktop and mobile** (9° spacing); mobile scales the complete sun without changing the ray count.
+- Each ray length follows its π digit (tip radius = 244 + 16.2 × digit); the longest ray stops just short of its own digit. The existing logo is smaller and fixed at the centre.
+- Rays exchange metallic gold and royal blue through a smooth, phase-staggered CSS color/length wave. One shared keyframe is reused by all 40 ray groups; no JavaScript animation loop, per-ray gradient, ray filter or animated shadow.
+- Added regressions for the 40-ray/40-digit count, digit-to-ray mapping, upright labels, animation behavior, stationary logo, reduced-motion orbit behavior and responsive overflow at 320px, 360px and 1440px.
+- Implementation commit `0c8477f247671e8de3c8601abfde2fe3db591633`; focused workflow [#52757704259](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52757704259) was **in progress** when this entry was recorded. No result is claimed yet. Booking, pricing, reservation, account, API and payment behavior remain untouched.
+
+### Cafe Pi Luxe Design 1 — 2026-12-30
+
 ### Cafe Pi Luxe Design 1 — 2026-12-30
 
 - Fill only Design 1 with the Luxe Shamseh treatment: black lacquer and layered gold, locally hosted Lalezar/Vazirmatn fonts, a slowly rotating π digit ring with upright numerals, and the existing Cafe Pi logo fixed at its centre.

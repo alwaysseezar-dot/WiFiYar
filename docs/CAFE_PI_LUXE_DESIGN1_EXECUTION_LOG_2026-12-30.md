@@ -1,5 +1,26 @@
 # Cafe Pi Luxe Design 1 — execution log
 
+## Owner-approved final refinement — 40-ray fire wave — 2026-12-30
+
+**Implementation commit:** `0c8477f247671e8de3c8601abfde2fe3db591633` on `feat/cafe-pi-luxe-design1-animated-shamseh-2026-12-30`. **Base:** `feat/cafe-pi-three-design-switch-baseline-2026-12-30` at `0741b09c6f9999f9ed42ee427dfb89587abb14d4`.
+
+### Approved visual contract
+
+- Exactly **40 π digits and 40 individual rays** at all viewport widths. Angular spacing is 9°; mobile scales the complete sun but never substitutes a lower count.
+- π digit value determines beam length: tip radius = 244 + 16.2 × digit. A zero ends at radius 244; a nine ends at radius 389.8, just short of the numeral at radius 408. The synchronized length morph is deliberately small and cannot change digit-length ordering.
+- The centre rosette is reduced to a 171-unit outer radius, the centre ring to 154, and the original Cafe Pi logo to a 190×180 SVG image. The logo remains stationary and unchanged.
+- Rays alternate initial gold/blue identity and smoothly trade those colors through the opposite color. A 20-second shared CSS keyframe, with phase-staggered negative delays, synchronizes color and subtle scaleY length change into the approved live-fire effect.
+- All 40 digits remain upright while the complete ray/digit ring rotates slowly. No connector threads are rendered.
+- Performance guardrails: one shared keyframe definition; CSS-only animation (no requestAnimationFrame/setInterval loop); no per-ray SVG gradients, ray filters, animated filter primitives or animated shadows; ray geometry/count are generated once on page initialization. Reduced-motion preference stops orbital rotation; the approved gentle color/length wave remains.
+- Responsive acceptance checks exactly 40 digits and 40 rays at 320px, 360px and 1440px, with no document horizontal overflow.
+
+### Implementation and validation checkpoint
+
+- Source/test/workflow files updated: `design-slots/design-1.js`, `design-slots/design-1.css`, `tests/test_site_content.py`, `tests/test_site_browser.py`, `.github/workflows/alpha9-site-focused.yml`.
+- Documentation updated: `README_FA.md`, `STATUS.md`, `CHANGELOG.md` and this execution log.
+- Focused run [#52757704259](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52757704259) on exact source commit `0c8477f247671e8de3c8601abfde2fe3db591633` was **in progress** when this checkpoint was written. Record its final per-step status and screenshot artifact after completion.
+- Scope is visual-only: no booking/calendar/chair/table/pricing/account/API/payment logic, local-preview, portal app, database, VPS, deployment, merge or production changes.
+
 **Date:** 2026-12-30  
 **Repository:** alwaysseezar-dot/WiFiYar  
 **Work branch:** `feat/cafe-pi-luxe-design1-animated-shamseh-2026-12-30`  

@@ -1,12 +1,11 @@
 ## Cafe Pi Luxe Design 1 — 2026-12-30
 
-- **Implementation branch:** `feat/cafe-pi-luxe-design1-animated-shamseh-2026-12-30`, stacked on baseline branch `feat/cafe-pi-three-design-switch-baseline-2026-12-30` at `0741b09c6f9999f9ed42ee427dfb89587abb14d4`; draft PR [#74](https://github.com/alwaysseezar-dot/WiFiYar/pull/74).
-- **Final visual density:** the homepage π sun now displays **16 digits and 16 matching rays**, evenly spaced at 22.5° around the ring (down from 100 in the initial iteration). The prior 32-digit iteration passed tests but visual review still showed crowding at mobile width, so it was reduced further.
-- **Final tested code commit:** `f90e40556980da7c837c3abfc8a3ef9192f5cca4`. Focused public-site workflow [#52725660915](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52725660915) passed on that exact commit: content tests, Terms-page Chromium coverage, and the Luxe π sun browser regression.
-- Browser screenshot artifact [18229208554](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52725660915/artifacts/18229208554) contains updated 360px and 1440px screenshots. The browser test confirms exactly 16 digits and 22.5° spacing, stationary central logo, upright numerals, design switching, reduced-motion behavior, locally hosted fonts on About/Terms, and no horizontal overflow at 320px, 360px or 1440px.
-- This is focused site validation, not the four-job main PR gate, full suite or production acceptance. PR #74 remains draft and targets the baseline feature branch.
-- Booking/calendar/seat/quote/account/API/payment behavior is unchanged. Design 2 and Design 3 remain empty. Local previews, portal order app, inspiration upload branch, VPS and production remain untouched. No merge or deployment.
-
+- **Implementation branch:** `feat/cafe-pi-luxe-design1-animated-shamseh-2026-12-30`, stacked on `feat/cafe-pi-three-design-switch-baseline-2026-12-30` at `0741b09c6f9999f9ed42ee427dfb89587abb14d4`; draft PR [#74](https://github.com/alwaysseezar-dot/WiFiYar/pull/74).
+- **Owner-approved final density:** **40 π digits and 40 matching rays on desktop and mobile**, evenly spaced at 9°. Mobile scales the whole sun; the ray/digit count never changes.
+- The original Cafe Pi logo is smaller and stationary at the centre. Each π digit controls its own beam length; the longest ray stops just short of its digit. All 40 numerals counter-rotate to remain upright.
+- Rays exchange metallic gold and royal electric blue through one shared 20-second CSS keyframe with phase-staggered delays; the same wave gently changes each ray's length. No connector lines, per-ray gradients, per-ray filters, animated SVG filters or JavaScript animation loops.
+- **Source commit:** `0c8477f247671e8de3c8601abfde2fe3db591633`. Focused workflow run `52757704259` is currently **in progress**; earlier 16-ray validation is historical and does not validate this refinement.
+- Booking/calendar/seat/quote/account/API/payment behavior is unchanged. Design 2 and Design 3 remain untouched. No local-preview, portal app, VPS, production, merge or deployment action.
 # وضعیت WiFiYar — Alpha 7.2.0
 
 ## Cafe Pi three-design switch baseline — 2026-12-30
