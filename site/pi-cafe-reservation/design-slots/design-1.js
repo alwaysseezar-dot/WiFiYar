@@ -7,7 +7,7 @@
   var page = document.querySelector(".hero-photo");
   if (!page || !document.createElementNS) return;
 
-  var digits = "31415926535897932384626433832795";
+  var digits = "3141592653589793";
   var currentSun = null;
 
   function node(parent, tag, attrs, text) {
