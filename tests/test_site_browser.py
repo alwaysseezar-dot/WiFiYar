@@ -1607,6 +1607,9 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             for width, label in ((320, "mobile-320"), (360, "mobile-360"), (1440, "desktop-1440")):
                 p.set_viewport_size({"width": width, "height": 900})
                 p.evaluate("window.scrollTo(0, 0)")
+                if design == "design-2" and width == 320:
+                    self.assertTrue(p.locator("#welcome").is_visible(), "Blue Glaze welcome copy stays visible on mobile")
+                    self.assertTrue(p.locator(".sun-note[data-design-art='design-2']").is_visible(), "Blue Glaze note stays visible on mobile")
                 metrics = self.capture_visual(p, f"cafe-pi-{slug}-{label}.png")
                 self.assertLessEqual(
                     metrics["scroll_width"], metrics["client_width"] + 1,
