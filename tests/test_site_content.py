@@ -19,6 +19,8 @@ class TestCafePiPublicContent(unittest.TestCase):
         self.assertIn("luxe-pi-sun-orbit", design_one)
         self.assertIn("luxe-pi-sun-counter", design_one)
         self.assertIn("prefers-reduced-motion", design_one)
+        self.assertIn("luxe-pi-sun-fire-wave", design_one)
+        self.assertIn("20s ease-in-out", design_one)
         self.assertIn("../fonts/Vazirmatn-Regular.woff2", design_one)
         self.assertNotIn("fonts.googleapis.com", design_one)
         self.assertNotIn("#1b2b5e", design_one.lower())
@@ -29,10 +31,13 @@ class TestCafePiPublicContent(unittest.TestCase):
             self.assertNotIn("{", stylesheet)
 
         sun_script = read_site_file("design-slots", "design-1.js")
-        self.assertIn('var digits = "3141592653589793";', sun_script)
+        self.assertIn('var digits = "3141592653589793238462643383279502884197";', sun_script)
         for marker in (
             "luxe-pi-sun__digit",
             "luxe-pi-sun__digit-frame",
+            "luxe-pi-sun__ray-pulse",
+            "luxe-pi-sun__ray-path",
+            "data-pi-ray-count",
             '"href": "img/logo.webp"',
             "MutationObserver",
             "selected !== DESIGN",

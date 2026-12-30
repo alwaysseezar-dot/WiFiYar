@@ -1440,7 +1440,19 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p.goto(self.origin + "/index.html")
         p.wait_for_selector(".luxe-pi-sun")
         self.assertEqual(p.evaluate("document.documentElement.dataset.siteDesign"), "design-1")
-        self.assertEqual(p.locator(".luxe-pi-sun__digit").count(), 16)
+        self.assertEqual(p.locator(".luxe-pi-sun__digit").count(), 40)
+        self.assertEqual(p.locator(".luxe-pi-sun__ray-pulse").count(), 40)
+        self.assertEqual(p.locator(".luxe-pi-sun__ray-path").count(), 40)
+        self.assertEqual(p.locator(".luxe-pi-sun").get_attribute("data-pi-digit-count"), "40")
+        self.assertEqual(p.locator(".luxe-pi-sun").get_attribute("data-pi-ray-count"), "40")
+        self.assertEqual(p.locator(".luxe-pi-sun__ray-pulse").first.get_attribute("data-pi-digit"), "3")
+        self.assertEqual(p.locator(".luxe-pi-sun__ray-pulse").last.get_attribute("data-pi-digit"), "7")
+        self.assertEqual(p.locator(".luxe-pi-sun__ray-pulse").first.evaluate("el => getComputedStyle(el).animationName"), "luxe-pi-sun-fire-wave")
+        self.assertEqual(p.locator(".luxe-pi-sun__ray-pulse").first.evaluate("el => getComputedStyle(el).animationDuration"), "20s")
+        self.assertEqual(p.locator(".luxe-pi-sun__ray-path").first.evaluate("el => getComputedStyle(el).filter"), "none")
+        self.assertEqual(p.locator(".luxe-pi-sun__core-ring").get_attribute("r"), "154")
+        self.assertEqual(p.locator(".luxe-pi-sun__logo").get_attribute("width"), "190")
+
         self.assertEqual(p.locator(".luxe-pi-sun__logo").get_attribute("href"), "img/logo.webp")
         self.assertEqual(
             p.locator(".luxe-pi-sun__logo").evaluate(
@@ -1454,7 +1466,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             "the logo must not rotate with the π digits"
         )
         digit_frame = p.locator(".luxe-pi-sun__digit-frame").nth(1)
-        self.assertIn("rotate(-22.5", digit_frame.get_attribute("transform"))
+        self.assertIn("rotate(-9.00", digit_frame.get_attribute("transform"))
         animation = p.locator(".luxe-pi-sun__orbit").evaluate(
             "el => getComputedStyle(el).animationName"
         )
@@ -1463,6 +1475,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         )
         self.assertEqual(animation, "luxe-pi-sun-orbit")
         self.assertEqual(counter_animation, "luxe-pi-sun-counter")
+        self.assertEqual(p.locator(".luxe-pi-sun__ray-pulse").first.evaluate("el => getComputedStyle(el).animationName"), "luxe-pi-sun-fire-wave")
 
         p.emulate_media(reduced_motion="reduce")
         self.assertEqual(
@@ -1471,6 +1484,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             ),
             "none"
         )
+        self.assertEqual(p.locator(".luxe-pi-sun__ray-pulse").first.evaluate("el => getComputedStyle(el).animationName"), "luxe-pi-sun-fire-wave")
         p.emulate_media(reduced_motion="no-preference")
         p.click("#siteDesignSwitch [data-design-choice='design-2']")
         p.wait_for_function("!document.querySelector('.luxe-pi-sun')")
@@ -1484,7 +1498,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             )
             self.assertEqual(
                 p.evaluate("getComputedStyle(document.body).backgroundColor"),
-                "rgb(8, 7, 6)"
+                "rgb(3, 4, 7)"
             )
             p.wait_for_function("document.fonts.status === 'loaded'")
             self.assertTrue(p.evaluate("document.fonts.check('16px Lalezar')"))
@@ -1502,6 +1516,8 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 f"Luxe Design 1 must not overflow horizontally at {width}px"
             )
             self.assertGreater(p.locator(".luxe-pi-sun").bounding_box()["width"], 0)
+            self.assertEqual(p.locator(".luxe-pi-sun__digit").count(), 40)
+            self.assertEqual(p.locator(".luxe-pi-sun__ray-path").count(), 40)
             if width in (360, 1440):
                 self.capture_visual(p, "luxe-design1-" + label + ".png")
 

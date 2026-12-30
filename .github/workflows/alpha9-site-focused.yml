@@ -1,18 +1,22 @@
-name: WiFiYar Alpha 9 focused public-site regressions
+name: WiFiYar focused Cafe Pi public-site regressions
 
 on:
   push:
     branches:
       - integration/alpha9-consolidation-2026-12-28
+      - feat/cafe-pi-luxe-design1-animated-shamseh-2026-12-30
     paths:
       - "site/pi-cafe-reservation/terms.html"
       - "site/pi-cafe-reservation/cafe-pi-terms-final-FA.md"
       - "site/pi-cafe-reservation/index.html"
+      - "site/pi-cafe-reservation/design-slots/design-1.css"
+      - "site/pi-cafe-reservation/design-slots/design-1.js"
       - "site/pi-cafe-reservation/about.html"
       - "site/pi-cafe-reservation/local-preview/**"
       - "wifiyar/web/templates/portal/order.html"
       - "wifiyar/web/templates/portal/order_status.html"
       - "tests/test_site_content.py"
+      - ".github/workflows/alpha9-site-focused.yml"
       - "tests/test_site_browser.py"
   workflow_dispatch:
 permissions:
@@ -55,14 +59,14 @@ jobs:
 
       - name: Verify public terms page in Chromium at mobile and desktop widths
         run: python -m unittest -v tests.test_site_browser.TestSiteInBrowser.test_public_terms_page_is_reachable_and_responsive
-      - name: Verify Luxe Shamseh sun, upright π digits and design switching in Chromium
+      - name: Verify 40-ray Luxe Shamseh fire wave, upright π digits and design switching in Chromium
         run: python -m unittest -v tests.test_site_browser.TestSiteInBrowser.test_luxe_design_one_has_a_spinning_pi_sun_with_upright_digits
 
       - name: Upload site browser screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: wifiyar-alpha9-site-terms-evidence-${{ github.event.pull_request.head.sha }}
+          name: wifiyar-cafe-pi-site-evidence-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/alpha9-site-browser-evidence/
           if-no-files-found: ignore
           retention-days: 14
