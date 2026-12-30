@@ -21,9 +21,19 @@
 ## Source designs and provenance
 
 - **Design 1 — Luxe Shamseh:** final design-one stylesheet and SVG generator from `feat/cafe-pi-luxe-design1-animated-shamseh-2026-12-30`; 40 digits and 40 rays; Cafe Pi logo remains in the centre.
-- **Design 2 — Blue Glaze:** CSS, tile asset and hero-art direction from the imported `wifiyar-glaze-site-files.zip`. The supplied canvas script was reviewed; this integration uses a small SVG renderer and CSS styling rather than its continuous canvas animation loop.
-- **Design 3 — Pi Sun:** CSS and ray/digit design from the imported `wifiyar-pi-sun.zip`. Its perpetual canvas/water loop was reviewed; this integration keeps sun/ray artwork as SVG and applies a CSS orbit that respects reduced-motion preferences.
+- **Design 2 — Blue Glaze:** CSS, tile asset and hero-art direction from the imported `wifiyar-glaze-site-files.zip`. The first integration incorrectly replaced the supplied canvas renderer; the correction restores its mosaic canvas, 32-ray π sun, live Tehran-time sky transitions, 12 selectable hour controls and explanatory note.
+- **Design 3 — Pi Sun:** CSS and ray/digit design from the imported `wifiyar-pi-sun.zip`. The first integration incorrectly removed the supplied pool-water canvas, animated sky, stars and pointer ripples. The correction restores those original effects alongside the SVG π ring, pauses the animation when the design is inactive or the hero is off-screen, and respects reduced-motion preferences.
 - Both original ZIPs, the defensive import workflow and SHA/file-count manifest remain in the task branch for source provenance. Portal CSS/templates from those archives are intentionally not applied to the customer or admin portals.
+
+## Visual-fidelity correction — restore the supplied Blue Glaze and Pi Sun artwork
+
+The first integration had preserved much of the source CSS but substituted simplified static SVG artwork for two supplied canvas-based hero systems. That was not faithful to the supplied sources and the selector-only browser assertions did not catch the loss.
+
+- Blue Glaze now restores the source mosaic canvas, 32-ray π sun, live Tehran-hour sky palette, 12 selectable hour controls and explanatory note. The mobile stylesheet no longer hides the welcome copy or note.
+- Pi Sun now restores the source sky interpolation, night stars, animated pool-water canvas and pointer ripple response alongside its SVG π ring.
+- Both scripts tag their decorative nodes by design and pause animation when their design is inactive. The shared reservation/API shell is unchanged.
+- Browser coverage now asserts the actual canvas layers, selectable-hour controls, star nodes and ray artwork rather than accepting a stylesheet toggle as sufficient evidence.
+- This correction is not yet visually accepted or deployed. The new exact-head browser evidence must be inspected before any preview deployment.
 
 ## Customer-facing behavior
 
