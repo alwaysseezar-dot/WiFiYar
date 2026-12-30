@@ -1,8 +1,8 @@
 # GitHub-to-VPS Operations Bridge
 
-**Status (verified 2026-12-30):** installed and working. Private controller and both workflows are active; the GitHub App installation is restricted to exactly `WiFiYar` and `WiFiYar-ops`; runner `wifiyar-test-vps` is online as a system service and has completed read-only diagnostics successfully in [run #7](https://github.com/alwaysseezar-dot/WiFiYar-ops/actions/runs/52632967963).
+**Status (verified 2026-12-30):** the connection, health diagnostics and unprivileged deployment preflight are installed and live-verified. Private controller `WiFiYar-ops` contains the manual health and unprivileged preflight workflows, plus a newly merged root-owned preflight package/workflow. Latest health diagnostic [run #8](https://github.com/alwaysseezar-dot/WiFiYar-ops/actions/runs/52639373331) passed; latest unprivileged preflight [run #2](https://github.com/alwaysseezar-dot/WiFiYar-ops/actions/runs/52640333136) passed. The root-owned read-only helper/installer passed CI in [run 52642003142](https://github.com/alwaysseezar-dot/WiFiYar-ops/actions/runs/52642003142) but is **not installed on the VPS**; its first install needs one root-authorized invocation. The `vps-test` Environment is created with only exact `main` allowed and no manual approval gate. GitHub App access remains restricted to exactly `WiFiYar` and `WiFiYar-ops`.
 **Purpose:** let an approved GitHub Actions workflow run a small, controlled set of commands on the WiFiYar testing VPS, then let the connected GitHub integration retrieve the workflow result for review.
-**Scope:** testing/Beta preparation only. This is not production go-live approval and does not authorize payments, customer-data changes, RouterOS changes, migrations, or deployment.
+**Scope:** testing/Beta preparation only. The current test VPS and test data are disposable. This does not authorize actions against external merchant/payment accounts, real routers, customer networks or live customer systems. No application deployment/migration/data reset/service restart has yet been performed through this bridge.
 
 ## 1. Chosen architecture
 
@@ -121,9 +121,9 @@ The first extraction was incomplete even though the archive checksum passed; reg
 
 Do not repeat registration while this runner remains online. GitHub's generic instructions remain available at [Adding self-hosted runners](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/add-runners).
 
-### Phase D — run the read-only workflow
+### Phase D — run the read-only health workflow
 
-**Complete — latest successful run [#7](https://github.com/alwaysseezar-dot/WiFiYar-ops/actions/runs/52632967963), 2026-12-30.** The workflow `.github/workflows/vps-diagnostics.yml` is manual-only, runs only from controller `main`, and calls the fixed root-owned health helper. It reports these checks:
+**Complete — latest successful run [#8](https://github.com/alwaysseezar-dot/WiFiYar-ops/actions/runs/52639373331), 2026-12-30.** The workflow `.github/workflows/vps-diagnostics.yml` is manual-only, runs only from controller `main`, and calls the fixed root-owned health helper. It reports these checks:
 
 - runner connectivity and runner label;
 - Ubuntu/kernel identity, uptime, CPU/RAM/disk summary;
@@ -132,38 +132,44 @@ Do not repeat registration while this runner remains online. GitHub's generic in
 - deployed repository commit SHA and a safe dirty-state summary;
 - confirmation that the helper did not read or print credentials, environment values, database contents, or customer data.
 
-The workflow has been manually dispatched from `main` through an authenticated GitHub browser session; the connected GitHub integration retrieved its run, job, steps and sanitized logs. Run #7 passed on `wifiyar-test-vps`. It confirmed `overall=ok`, active web/worker/Nginx, and HTTP 200 liveness. The working-tree classifier explained 116 deleted tracked test files as the production-excluded `tests/` tree; 3 tracked modifications and 4 untracked unknown entries remain preserved. A successful diagnostic proves only that the restricted read-only check ran—not that deployment, database migration, RouterOS, payment, backup restoration, or Beta acceptance has passed.
+The workflow was manually dispatched from `main` through the authenticated GitHub browser session; connected GitHub access retrieved the run, job, steps and sanitized logs. Run #8 passed on `wifiyar-test-vps`. It confirmed `overall=ok`, active web/worker/Nginx and HTTP 200 liveness. The working-tree classifier reports 116 deleted tracked test files as the production-excluded `tests/` tree; 3 tracked modifications and 4 untracked unknown entries remain untouched. This is diagnostic evidence only—not deployment, migration, RouterOS, payment, restore or Beta acceptance.
 
-### Phase E — extend diagnostics carefully
+### Phase E — unprivileged deployment preflight
 
-The existing diagnostic now also reports metadata-only working-tree status counts, production-excluded test deletions, tracked file paths, line counts/hunk locations, boolean change categories and coarse untracked artifact classes. It does not print diffs, untracked names, configuration values or file contents. Keep any further diagnostic changes narrowly allow-listed.
+**Complete and live-verified.** The helper scripts/wifiyar-vps-preflight and workflow .github/workflows/vps-preflight.yml are merged. The corrected run [#2](https://github.com/alwaysseezar-dot/WiFiYar-ops/actions/runs/52640333136) passed on wifiyar-test-vps.
 
-Only after the current read-only diagnostic passes:
+It reports systemd unit states and selected properties, service identities/executables/working directories, EnvironmentFile path references, application venv version, path ownership/modes and Git SHA/dirty counts. It refuses root execution. It does not read EnvironmentFile contents, DB rows, backup contents or service logs. It confirms the runner cannot access /etc/wifiyar or /var/lib/wifiyar; actual DB_PATH/BACKUP_DIR remain unresolved from this account. See the private execution log for exact findings.
 
-1. add one fixed operation at a time (for example, a short redacted service-log extract);
-2. inspect the helper and its output allow-list before enabling it;
-3. test with synthetic data and verify that no secret or customer information enters Actions logs;
-4. keep every operation read-only unless separately approved.
+### Phase F — privileged read-only deployment preflight (prepared; installation pending)
 
-The runner is not an unrestricted interactive terminal. For an operation outside the allow-list, create and review a specific helper rather than accepting arbitrary shell input.
+Private controller PR [#17](https://github.com/alwaysseezar-dot/WiFiYar-ops/pull/17) merged the root-owned helper scripts/wifiyar-ops-preflight.py, one-time installer scripts/install-wifiyar-ops-preflight.sh, workflow .github/workflows/vps-ops-preflight.yml, and 9 unit tests. Exact reviewed PR head 5cbbcae7a74d82e9b3277bf399df21d75038360a passed validation in [run 52642003142](https://github.com/alwaysseezar-dot/WiFiYar-ops/actions/runs/52642003142).
 
-### Phase F — controlled test deployment (later, separate approval)
+The helper will inspect only allow-listed systemd metadata and selected nonsecret configuration identifiers/boolean presence flags. It never prints secret values or external destination values. It does not open SQLite or read database rows; DB/backup paths are constrained to the resolved /var/lib/wifiyar tree and only file metadata/sidecar presence is emitted. It performs no mutation, package installation, service restart or external integration call.
 
-Do not include deployment in the first runner installation or first workflow. When the owner separately authorizes deployment, prepare a dedicated deploy helper and a separate manual workflow using a protected GitHub Actions environment (for example, `vps-test`) with required owner approval.
+**It is not installed on the VPS.** The existing runner can sudo only the original health helper; it cannot grant itself additional privileges or edit sudoers. The one-time installer must be invoked as root from a trusted, root-owned WiFiYar-ops/main checkout/archive:
 
-That deployment must:
+~~~bash
+bash scripts/install-wifiyar-ops-preflight.sh
+~~~
 
-1. name and validate the exact approved WiFiYar source commit SHA from public `main`;
-2. confirm the target checkout, service units, Python interpreter, `APP_ENV`, and `DB_PATH` without printing secrets;
-3. preserve the current environment file and database unless the owner explicitly approves a test-data reset;
-4. use the project's locked dependencies and documented migration process;
-5. create and verify an appropriate backup before any database migration or reset;
-6. restart only the intended services and verify health afterward;
-7. record the deployed SHA and provide a rollback path.
+The installer verifies source ownership/path permissions, runner/service identity, exact target path ownership, visudo syntax and the no-argument sudo boundary; it refuses runner-writable sources, tests that arguments are denied and preserves the original health helper. It adds only /usr/local/sbin/wifiyar-ops-preflight and /etc/sudoers.d/wifiyar-actions-preflight. This is a single initial root authorization, not a recurring task. Do not dispatch the privileged workflow until this installation is independently evidenced.
 
-Do **not** blindly rerun `deploy/install-server.sh`: it also handles package setup, environment modes, migrations, site patching, systemd, Nginx, TLS and firewall behavior. It is not a simple code updater. A PR merge is not a deployment, and a successful deployment is not Beta acceptance.
+### Phase G — controlled disposable test deployment (not implemented)
 
-Automatic deployment after every merge to source `main` is deliberately out of scope until manual deployment has been tested and approved.
+The vps-test GitHub Environment is already created in private WiFiYar-ops:
+- branch/tag mode: Selected branches and tags;
+- only exact main branch allowed (no tags);
+- no secrets, variables, required reviewers, wait timers or manual approval gates.
+
+No separate owner approval should be added for routine test deployments. Use this Environment with a manual-only workflow on controller main, an exact full 40-character SHA validated as reachable from public WiFiYar/main, and a fixed root-owned deployment helper—not an arbitrary shell command.
+
+The test application checkout and test-only database/configuration may be replaced or recreated under the owner’s disposable-test decision. The deployment helper must still constrain all writes to fixed application/test-data paths and must never touch actual merchant/payment accounts, real routers, customer networks, live external webhooks or other real customer systems. Keep live payments disabled and router operations out of the application deployment workflow.
+
+Do **not** use deploy/install-server.sh as a blind code updater: it also handles packages, environment modes, migrations, site patches, systemd, Nginx, TLS and firewall. The source installer and deployment plan must be reviewed as a whole before a separate fixed deployment action is enabled. No deploy helper/workflow currently exists.
+
+### Phase H — post-deployment and Beta acceptance
+
+Only after a verified exact-SHA test deployment, continue through docs/BETA_MILESTONES_FA.md: security/access tests, disposable DB migration/recreation tests, backup/restore, separately scoped RouterOS test environment, Cafe Pi reservation lifecycle with synthetic users/test notifications, payment sandbox with live disabled, printer/cashier and load/pilot acceptance. A green CI or successful deployment alone does not accept Beta or authorize go-live.
 
 ## 4. Reuse the existing connection in future sessions
 
