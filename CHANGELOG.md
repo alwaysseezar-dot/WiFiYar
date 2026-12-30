@@ -369,3 +369,13 @@ All notable project changes are documented here. Historical Alpha notes remain i
 - Clarified the cashier and floor-map override controls: they apply only to future-reservation warnings; current occupancy and physical capacity remain non-overridable.
 - Added a current Bandit triage report with exact run metrics, B324 removal, and reviewed B608/B104/B704 classifications.
 - Added a UI regression test that preserves the distinction between a future reservation warning and a hard occupancy/capacity rejection.
+
+## [Unreleased — workflow documentation] - 2026-12-31
+
+### Added
+- Added a repeatable AI collaboration workflow covering live-state session resumption, branch/PR discipline, focused test selection, exact-SHA evidence, bounded VPS operations, separate acceptance gates and concise handoffs.
+- Codified the strict boundary between the main WiFiYar application and the existing private preview/operations environment, including the documented shared-database reservation caveat and payment-disabled state.
+- Reinforced the owner-confirmed testing/Beta-preparation policy: the test deployment may be rebuilt from an approved GitHub SHA, but real customer/financial activity and live external systems remain protected.
+
+### Notes
+- Documentation/process changes only. No application behavior, database, VPS, preview deployment, payment, router or production state was changed by this work.
