@@ -1,0 +1,254 @@
+# Cafe Pi public preview deployment runbook
+
+**Status:** documented plan only. No DNS, VPS, Nginx, certificate, environment, service or database changes have been made.  
+**Date:** 2026-12-30  
+**Repository:** `alwaysseezar-dot/WiFiYar`  
+**Source branch:** `feat/cafe-pi-three-independent-sites-2026-12-30`  
+**Reviewed source commit:** `fa4fb42fca9d9612cb46917b674b5de122bf674a`  
+**Related implementation:** [PR #75](https://github.com/alwaysseezar-dot/WiFiYar/pull/75)
+
+## 1. Goal and public access
+
+Publish the three-design Cafe Pi public website at:
+
+**https://preview.cafe-pi.ir**
+
+This preview is intentionally public:
+- No HTTP password.
+- No VPN or visitor tunnel.
+- HTTPS is still required.
+- `noindex` discourages indexing but is not access control. Anyone who knows or discovers the address can open it.
+
+Existing addresses remain:
+
+| Address | Purpose |
+|---|---|
+| `https://cafe-pi.ir` | Current public Cafe Pi site; leave it unchanged. |
+| `https://portal.cafe-pi.ir` | Existing WiFiYar API and portal; keep its application service and staff access policy unchanged. |
+| `https://preview.cafe-pi.ir` | Public static preview of the three designs from PR #75. |
+
+## 2. Architecture: static site, shared API
+
+Use the smallest arrangement that meets the visual-comparison goal. This is a static-site preview, **not** a second WiFiYar installation.
+
+```text
+Visitor browser
+    |
+    | HTTPS
+    v
+preview.cafe-pi.ir
+    |
+    | Nginx serves static files only
+    v
+/var/www/cafe-pi-preview
+    |
+    | Browser API requests to API_BASE
+    v
+portal.cafe-pi.ir/api/v1
+    |
+    v
+Existing wifiyar-web service and current WiFiYar database
+```
+
+- Copy only `site/pi-cafe-reservation/` from the approved source commit to `/var/www/cafe-pi-preview`.
+- Keep this directory separate from the current site root under `/opt/wifiyar/site/pi-cafe-reservation`.
+- In the copied preview's `config.js` only, set `API_BASE` to `https://portal.cafe-pi.ir/api/v1`. Do not commit a VPS-specific hostname into the source branch.
+- Add `https://preview.cafe-pi.ir` to the existing comma-separated `SITE_ORIGINS` allow-list. Preserve every currently allowed origin.
+- The existing portal API serves the preview. Do not create another Python web service, worker, database, watchdog, systemd unit or loopback listener.
+- Add a separate Nginx virtual host and a certificate for the preview hostname. Do not edit the existing Cafe Pi/portal virtual host or replace the live site root.
+- The preview hostname serves static files only. Do not proxy `/admin` or `/api/v1` from it; those remain on the portal hostname.
+
+### Important: preview booking requests use the current database
+
+The preview uses the existing portal API, so any booking submitted from the preview writes to the **current WiFiYar database** and may appear in the existing portal. This is not a separate sandbox database.
+
+The owner has said the VPS is still in its testing phase and current test data do not need preservation. Even so:
+- Use synthetic test names/contact details, not real customer data.
+- Verify that payments remain disabled before opening the preview.
+- Do not configure or invoke a real payment merchant, router, live webhook, Telegram destination or other external customer-facing integration for this preview.
+- Treat a successful booking submission as a write to the current database—not as an isolated preview record.
+- For visual comparison, it is fine to switch designs, navigate pages, inspect availability and obtain read-only quotes. Do not submit a reservation unless deliberately testing the shared database.
+
+If the owner later wants booking submissions to be isolated, change the architecture first: use a separate preview API/backend and synthetic database, or make the preview read-only. Do not imply isolation while it points at the current API.
+
+## 3. Deployment sequence
+
+### Step 1 — pin and verify the source commit
+
+The current reviewed design candidate is `fa4fb42fca9d9612cb46917b674b5de122bf674a` on `feat/cafe-pi-three-independent-sites-2026-12-30`. PR #75 is open and unmerged. Its exact-head PR gate passed in [Actions run #52779626047](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52779626047), including all four jobs and 103 selected tests.
+
+Immediately before deployment:
+1. Re-read PR #75 and the live feature-branch head.
+2. Record the full 40-character source SHA approved for preview.
+3. If the branch has moved since `fa4fb42fca9d9612cb46917b674b5de122bf674a`, inspect the additional commits and ensure the public-site files are still the intended version.
+4. Deploy the pinned SHA, not a floating branch name or current `main`.
+
+Example source-export procedure (run only after the final SHA is confirmed):
+
+```bash
+set -euo pipefail
+SOURCE_BRANCH='feat/cafe-pi-three-independent-sites-2026-12-30'
+SOURCE_SHA='fa4fb42fca9d9612cb46917b674b5de122bf674a'
+WORKDIR="$(mktemp -d)"
+
+git clone --no-checkout https://github.com/alwaysseezar-dot/WiFiYar.git "$WORKDIR/repo"
+git -C "$WORKDIR/repo" fetch --no-tags origin "$SOURCE_BRANCH"
+git -C "$WORKDIR/repo" cat-file -e "${SOURCE_SHA}^{commit}"
+git -C "$WORKDIR/repo" checkout --detach "$SOURCE_SHA"
+test "$(git -C "$WORKDIR/repo" rev-parse HEAD)" = "$SOURCE_SHA"
+
+mkdir "$WORKDIR/export"
+git -C "$WORKDIR/repo" archive --format=tar "$SOURCE_SHA" site/pi-cafe-reservation |
+  tar -xf - -C "$WORKDIR/export"
+
+test -f "$WORKDIR/export/site/pi-cafe-reservation/index.html"
+test -f "$WORKDIR/export/site/pi-cafe-reservation/config.js"
+```
+
+### Step 2 — add the preview DNS record
+
+In ArvanCloud DNS, add:
+
+| Field | Value |
+|---|---|
+| Type | `A` |
+| Name | `preview` |
+| IPv4 | `185.128.166.36` |
+| TTL | Default/automatic |
+
+Do not change the existing root or portal records. Do not create an AAAA record unless IPv6 is intentionally configured on the VPS.
+
+Verify that `preview.cafe-pi.ir` resolves to the VPS before requesting the certificate. The HTTP-01 challenge also needs public port 80 to reach the VPS.
+
+### Step 3 — perform a read-only server preflight
+
+Before writing anything, use the installed private-controller read-only VPS preflight and inspect the live configuration. Confirm:
+- `wifiyar-web` systemd `WorkingDirectory`, `ExecStart` and `EnvironmentFile`;
+- current Nginx server names, enabled site files, current Cafe Pi document root and ACME challenge webroot;
+- current certificate names/expiry;
+- portal API health;
+- payment gateway remains disabled.
+
+The source installer defaults its ACME webroot to `/var/www/letsencrypt`, but verify the **live** Nginx configuration rather than assuming that path.
+
+**Do not run `deploy/install-server.sh` for this task.** It is a whole-application installer/updater that can change packages, application files, environment handling, database initialization, systemd services, Nginx, certificates and firewall settings. It is not a static-preview deployment tool.
+
+### Step 4 — export and install the static preview
+
+After confirming the dedicated target path is not an existing symlink or a path used by another site, create the preview root and copy only the exported public-site files:
+
+```bash
+sudo install -d -o root -g root -m 0755 /var/www/cafe-pi-preview
+
+sudo rsync -a --delete --exclude='local-preview/' \
+  "$WORKDIR/export/site/pi-cafe-reservation/" \
+  /var/www/cafe-pi-preview/
+
+sudo chown -R root:root /var/www/cafe-pi-preview
+sudo find /var/www/cafe-pi-preview -type d -exec chmod 0755 {} +
+sudo find /var/www/cafe-pi-preview -type f -exec chmod 0644 {} +
+```
+
+The `rsync --delete` destination must be exactly the dedicated preview directory—not `/opt/wifiyar`, the current Cafe Pi document root, or a parent directory.
+
+The source `config.js` points to the example host `portal.example.com`. Update only the copied preview file:
+
+```bash
+grep -F 'https://portal.example.com/api/v1' /var/www/cafe-pi-preview/config.js
+sudo sed -i 's#https://portal.example.com/api/v1#https://portal.cafe-pi.ir/api/v1#' \
+  /var/www/cafe-pi-preview/config.js
+grep -F 'https://portal.cafe-pi.ir/api/v1' /var/www/cafe-pi-preview/config.js
+```
+
+Do not put `local-preview/` into the public web root. It is a developer simulation, not the live API-backed site.
+
+### Step 5 — allow the preview origin in the existing API
+
+The source `deploy/.env.example` defines `SITE_ORIGINS` as a comma-separated list. The public/customer API uses this list for browser-origin checks and CORS.
+
+Inspect the current `SITE_ORIGINS` value without printing the complete environment file. Edit only that setting in the actual `EnvironmentFile` identified in Step 3:
+- preserve all currently configured origins;
+- append exactly `https://preview.cafe-pi.ir`;
+- do not change `SECRET_KEY`, `MASTER_KEY`, `DB_PATH`, `BACKUP_DIR`, `ADMIN_ACCESS_MODE`, payment settings or other integrations.
+
+Illustrative resulting line (preserve any additional existing origins):
+
+```dotenv
+SITE_ORIGINS=https://cafe-pi.ir,https://preview.cafe-pi.ir
+```
+
+Restart **only** `wifiyar-web` to reload this environment setting, then verify the existing portal API remains healthy. Do not restart the worker or run database migrations for a static-site preview.
+
+### Step 6 — add a separate Nginx site and HTTPS certificate
+
+Create a new file such as `/etc/nginx/sites-available/cafe-pi-preview`. Do not rewrite the existing `wifiyar` Nginx file.
+
+1. Initially configure an HTTP server for `preview.cafe-pi.ir` that serves the verified ACME challenge path and returns 404 for other paths.
+2. Request a certificate for **only** `preview.cafe-pi.ir` using the verified webroot. Do not replace or expand the existing portal/Cafe Pi certificate.
+3. Configure the final preview HTTPS server to serve `root /var/www/cafe-pi-preview;` with `index index.html;`.
+4. Redirect ordinary HTTP requests to HTTPS but continue serving the ACME challenge.
+5. Use `try_files $uri $uri/ =404;`; deny hidden-file paths.
+6. Set `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `X-Robots-Tag: noindex, nofollow`.
+7. Use `access_log off` for this static preview vhost. The public site must not create a new log containing visitor query strings.
+8. Do not add `proxy_pass` or application locations for `/admin` or `/api/v1`.
+
+Run `nginx -t` before each Nginx reload. Reload Nginx only after the config test succeeds. Do not change UFW, the VPS provider firewall or listening ports; HTTP/HTTPS are already used by the existing site.
+
+### Step 7 — verify the preview and the unchanged existing sites
+
+- `http://preview.cafe-pi.ir` redirects to HTTPS.
+- `https://preview.cafe-pi.ir` presents a valid certificate for the preview hostname.
+- Home, About and Terms load; local fonts, images, design stylesheets, scripts and SVG artwork return successfully.
+- Preview `config.js` points to `https://portal.cafe-pi.ir/api/v1`.
+- A browser request from the preview origin to `/api/v1/public/config` returns the exact CORS allow-origin value `https://preview.cafe-pi.ir`.
+- Availability, tariff data and the floor-plan pins load without CORS or JavaScript errors.
+- All three design choices switch correctly and persist across Home, About and Terms.
+- Verify at 320px, 360px and desktop widths.
+- `/admin` and `/api/v1` on the preview hostname return 404; they are not proxied there.
+- `cafe-pi.ir` still serves its existing site and `portal.cafe-pi.ir` still serves the existing API/portal.
+- The portal public configuration still reports payments disabled.
+
+Do not make a real payment or connect a live integration. Use synthetic details for any deliberately submitted test booking, remembering it writes to the current database.
+
+### Step 8 — update or remove the preview
+
+To update, repeat Step 1 with a newly reviewed, pinned source SHA and Step 4 to replace only the dedicated static preview files. An ordinary static-site update requires no Python service restart.
+
+To remove the preview:
+1. Remove the preview Nginx symlink/config and run `nginx -t`; reload Nginx only when valid.
+2. Remove `/var/www/cafe-pi-preview`.
+3. Remove only `https://preview.cafe-pi.ir` from `SITE_ORIGINS`, preserving every other origin; restart only `wifiyar-web`.
+4. Remove the preview DNS A record.
+5. Remove the preview-only certificate only after verifying that it contains no other hostnames.
+
+The existing root site, portal virtual host, app services, worker, database and other certificates are not part of preview cleanup. Any test bookings already submitted remain in the shared database and must be handled separately.
+
+## 4. Deployment automation boundary
+
+The private `WiFiYar-ops` runner currently provides read-only health and preflight operations only. It has no deployment helper/workflow and no general shell, Docker or arbitrary sudo permission.
+
+For the normal hands-off deployment path, first add a separate manual-only action in private `WiFiYar-ops`. It must:
+- run only from the private controller's `main` and the existing `vps-test` environment;
+- accept a full 40-character source SHA and verify it is reachable from the approved WiFiYar PR branch;
+- write only to the fixed preview document root and fixed preview Nginx file;
+- add/remove only the exact preview origin in `SITE_ORIGINS`;
+- validate Nginx before reload and restart only `wifiyar-web` when the CORS environment changes;
+- never accept shell text, arbitrary paths, service names, database commands or user-supplied commands;
+- use its own reviewed, root-owned fixed-purpose helper and tests. Do not widen the existing diagnostics helper into an arbitrary command runner.
+
+DNS configuration in ArvanCloud is a separate step. Visitors do not need a password, VPN or tunnel.
+
+## 5. Explicitly out of scope
+
+- Merge PR #75 into `main`.
+- Replace the production site at `cafe-pi.ir` or files under `/opt/wifiyar`.
+- Install a second WiFiYar backend, worker, database or watchdog.
+- Copy, migrate, reset or restore the current database.
+- Enable live payments or connect real merchant, router, Telegram, webhook or customer systems.
+- Add a firewall port, WireGuard requirement, visitor password or tunnel.
+- Change the existing portal/admin access policy.
+
+Related documents:
+- [GitHub-to-VPS operations bridge](GITHUB_VPS_OPERATIONS_BRIDGE.md)
+- [Isolated same-host staging design](STAGING_SAME_HOST_FA.md) — a different approach for a separate API/database, not needed for this static preview.
+- [Cafe Pi public-site guide](../site/pi-cafe-reservation/README_FA.md)
