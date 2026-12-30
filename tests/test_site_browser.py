@@ -1531,10 +1531,14 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 arg=[design, expected_background]
             )
             p.wait_for_function(
-                "(d) => document.querySelector('.hero-photo svg[data-design-art=\\"' + d + '\\"]') !== null",
+                "(d) => document.querySelector('.hero-photo svg[data-design-art=' + d + ']') !== null",
                 arg=design
             )
             self.assertEqual(p.locator(".hero-photo svg[data-design-art]").count(), 1)
+            if design == "design-1":
+                shamseh = p.locator('.hero-photo svg[data-design-art="design-1"]')
+                self.assertEqual(shamseh.get_attribute("data-pi-digit-count"), "40")
+                self.assertEqual(shamseh.get_attribute("data-pi-ray-count"), "40")
             self.assertEqual(p.locator(f'[data-design-choice="{design}"]').get_attribute("aria-pressed"), "true")
             self.assertEqual(
                 p.evaluate("Array.from(document.querySelectorAll('link[data-design-slot]')).filter(x => !x.disabled).map(x => x.dataset.designSlot)"),
@@ -1557,7 +1561,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 self.assertEqual(p.locator(f'[data-design-choice="{design}"]').get_attribute("aria-pressed"), "true")
                 for width in (320, 1440):
                     p.set_viewport_size({"width": width, "height": 900})
-                    metrics = self.capture_visual(p, f"cafe-pi-{slug}-{page_name[:-5]}-{width}.png")
+                    metrics = p.evaluate("() => ({client_width: document.documentElement.clientWidth, scroll_width: document.documentElement.scrollWidth})")
                     self.assertLessEqual(
                         metrics["scroll_width"], metrics["client_width"] + 1,
                         f"{design} {page_name} overflows at {width}px: {metrics}"
