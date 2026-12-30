@@ -194,6 +194,72 @@ Create a new file such as `/etc/nginx/sites-available/cafe-pi-preview`. Do not r
 
 Run `nginx -t` before each Nginx reload. Reload Nginx only after the config test succeeds. Do not change UFW, the VPS provider firewall or listening ports; HTTP/HTTPS are already used by the existing site.
 
+Example vhost layout (replace the ACME webroot only if Step 3 found a different live path):
+
+```nginx
+server {
+    listen 80;
+    server_name preview.cafe-pi.ir;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+    location / { return 404; }
+}
+```
+
+After enabling this HTTP-only vhost and confirming the challenge path is reachable, issue a certificate for this hostname alone:
+
+```bash
+sudo certbot certonly --webroot \
+  -w /var/www/letsencrypt \
+  -d preview.cafe-pi.ir \
+  --non-interactive --agree-tos -m <CERT_EMAIL>
+```
+
+Then replace the HTTP-only server with the redirect/challenge server and add the HTTPS static server:
+
+```nginx
+server {
+    listen 80;
+    server_name preview.cafe-pi.ir;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl;
+    server_name preview.cafe-pi.ir;
+
+    ssl_certificate     /etc/letsencrypt/live/preview.cafe-pi.ir/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/preview.cafe-pi.ir/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+    root /var/www/cafe-pi-preview;
+    index index.html;
+    access_log off;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Robots-Tag "noindex, nofollow" always;
+
+    location ~ /\\. { deny all; }
+    location / { try_files $uri $uri/ =404; }
+}
+```
+
+The sample deliberately contains no upstream proxy. Confirm that the Certbot include files exist on this VPS before enabling those include lines; use the current host's standard TLS include paths if they differ. Keep the ACME challenge available on port 80 for renewals.
+
 ### Step 7 — verify the preview and the unchanged existing sites
 
 - `http://preview.cafe-pi.ir` redirects to HTTPS.
