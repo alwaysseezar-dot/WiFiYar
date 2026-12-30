@@ -55,6 +55,8 @@ jobs:
 
       - name: Verify public terms page in Chromium at mobile and desktop widths
         run: python -m unittest -v tests.test_site_browser.TestSiteInBrowser.test_public_terms_page_is_reachable_and_responsive
+      - name: Verify Luxe Shamseh sun, upright π digits and design switching in Chromium
+        run: python -m unittest -v tests.test_site_browser.TestSiteInBrowser.test_luxe_design_one_has_a_spinning_pi_sun_with_upright_digits
 
       - name: Upload site browser screenshots
         if: always()
