@@ -58,18 +58,21 @@ Existing wifiyar-web service and current WiFiYar database
 - Add a separate Nginx virtual host and a certificate for the preview hostname. Do not edit the existing Cafe Pi/portal virtual host or replace the live site root.
 - The preview hostname serves static files only. Do not proxy `/admin` or `/api/v1` from it; those remain on the portal hostname.
 
-### Important: preview booking requests use the current database
+### Public, fully functional booking flow — owner approved
 
-The preview uses the existing portal API, so any booking submitted from the preview writes to the **current WiFiYar database** and may appear in the existing portal. This is not a separate sandbox database.
+The preview is intentionally public and fully functional. Customer account creation/sign-in, availability, quotes, seat selection, reservation submission, reservation history and the other existing customer-site API behavior remain enabled.
 
-The owner has said the VPS is still in its testing phase and current test data do not need preservation. Even so:
-- Use synthetic test names/contact details, not real customer data.
-- Verify that payments remain disabled before opening the preview.
-- Do not configure or invoke a real payment merchant, router, live webhook, Telegram destination or other external customer-facing integration for this preview.
-- Treat a successful booking submission as a write to the current database—not as an isolated preview record.
-- For visual comparison, it is fine to switch designs, navigate pages, inspect availability and obtain read-only quotes. Do not submit a reservation unless deliberately testing the shared database.
+The preview uses the existing portal API, so a successful reservation submitted from `preview.cafe-pi.ir` writes to the **current WiFiYar database** and appears in the same system/portal as bookings from `cafe-pi.ir`. This is an intentional testing-phase decision by the owner; there is no separate preview database.
 
-If the owner later wants booking submissions to be isolated, change the architecture first: use a separate preview API/backend and synthetic database, or make the preview read-only. Do not imply isolation while it points at the current API.
+Because the hostname has no password, VPN or tunnel, anyone who knows or discovers it can use the reservation flow. `noindex` is only a search-engine hint, not access control. The site must not be linked from the live homepage unless separately requested.
+
+- Use synthetic/test contact details for deliberately created test accounts and reservations; do not impersonate customers.
+- Reservation submissions are allowed and expected to reach the current database.
+- Before publication, verify the existing portal config still reports `payments_enabled=false`. Do not enable a payment merchant or perform a real charge as part of this preview.
+- Do not configure or invoke a real router, live webhook, Telegram destination or other external customer-facing integration for preview testing.
+- Any test reservation can be reviewed and handled through the existing portal. It is not isolated data and must not be described as a sandbox record.
+
+If the owner later wants preview bookings isolated from the current WiFiYar database, that requires a separate preview API/backend and synthetic database; it is not part of this approved static-preview design.
 
 ## 3. Deployment sequence
 
@@ -274,7 +277,7 @@ The sample deliberately contains no upstream proxy. Confirm that the Certbot inc
 - `cafe-pi.ir` still serves its existing site and `portal.cafe-pi.ir` still serves the existing API/portal.
 - The portal public configuration still reports payments disabled.
 
-Do not make a real payment or connect a live integration. Use synthetic details for any deliberately submitted test booking, remembering it writes to the current database.
+Reservation submission is intentionally enabled. For an end-to-end check, create one clearly identifiable test booking using synthetic contact details, then verify that it appears in the existing portal/current database and handle or cancel it there. This verifies the shared API path; do not claim the test record is isolated. Payments must remain disabled, and no real payment or external integration may be invoked.
 
 ### Step 8 — update or remove the preview
 
