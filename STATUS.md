@@ -1,5 +1,12 @@
 # وضعیت WiFiYar — Alpha 7.2.0
 
+## Collaboration workflow and project boundary checkpoint — 2026-12-31
+
+- The repeatable AI collaboration routine is documented in [`docs/AI_COLLABORATION_WORKFLOW.md`](docs/AI_COLLABORATION_WORKFLOW.md) and linked from the mandatory repository rules. New/resumed sessions must verify live GitHub state, resume from the first unfinished execution-log item, use focused tests, preserve exact-SHA evidence and report completed/pending/blocked states.
+- Preview and the WiFiYar application remain strictly separate. The existing private preview/operations repository is the established preview boundary; no preview-only implementation, assets, configuration, data, infrastructure or deployment workflow is to be merged into WiFiYar `main`.
+- The preview's currently documented reservation path can write to the shared current WiFiYar database; payments are disabled. It must not be described as isolated staging or have its data reset without verifying the actual data target and absence of real customer/financial activity.
+- These are workflow/documentation rules only; this checkpoint does not claim a product release, deployment, public go-live or preview visual acceptance.
+
 ## Current repository checkpoint — 2026-12-30
 
 - PR [#60](https://github.com/alwaysseezar-dot/WiFiYar/pull/60), the project audit/Beta handoff documentation PR, was squash-merged to protected `main` at `f299e49275ddbdbdda658b06405947dc0498d005`. All four required jobs passed on its exact head `f3bac069256697d7b7f4998f80a93eb64e1d6535` in [run 52598247715](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52598247715).
