@@ -234,3 +234,11 @@ html body main .hero .btn.alt{background:#0a1c46a6}
 @keyframes glaze-sun-turn{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.glaze-pi-sun .glaze-rays{animation:none}}
 @media(max-width:720px){.glaze-pi-sun .glaze-digit{font-size:32px}.site-design-switch__choice{min-width:44px;padding-inline:7px}}
+
+
+/* Do not inherit Luxe's scroll-reveal opacity on the Blue Glaze skin. */
+html[data-site-design="design-2"] main>section:not(.hero){
+  animation:none!important;
+  opacity:1!important;
+  translate:none!important;
+}

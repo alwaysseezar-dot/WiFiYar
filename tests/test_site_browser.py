@@ -1553,6 +1553,11 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 p.locator("#pins .pin").count(), 7,
                 "design switch must not replace server-fed pins"
             )
+            if design in ("design-2", "design-3"):
+                self.assertEqual(
+                    p.locator("#spaces").evaluate("(el) => getComputedStyle(el).opacity"),
+                    "1"
+                )
             backgrounds[design] = p.evaluate("getComputedStyle(document.body).backgroundColor")
             for width, label in ((320, "mobile-320"), (360, "mobile-360"), (1440, "desktop-1440")):
                 p.set_viewport_size({"width": width, "height": 900})

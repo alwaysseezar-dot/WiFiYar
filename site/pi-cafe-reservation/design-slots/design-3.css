@@ -66,3 +66,11 @@ html[data-site-design="design-3"] body main .hero>*{position:relative;z-index:2}
 html[data-site-design="design-3"] body main .hero>div:first-child{z-index:3}
 html[data-site-design="design-3"] body main .hero .hero-photo{z-index:2}
 @media(max-width:720px){.site-design-switch__choice{min-width:44px;padding-inline:7px}}
+
+
+/* Do not inherit Luxe's scroll-reveal opacity on the Pi Sun skin. */
+html[data-site-design="design-3"] main>section:not(.hero){
+  animation:none!important;
+  opacity:1!important;
+  translate:none!important;
+}

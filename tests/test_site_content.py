@@ -112,6 +112,10 @@ class TestCafePiPublicContent(unittest.TestCase):
                 self.assertIn('data-design-slot="design-3" disabled', page)
                 self.assertIn('src="design-switch.js"', page)
                 self.assertNotIn('data-site-design="legacy"', page)
+        for design in ("design-2", "design-3"):
+            css = read_site_file(f"design-slots/{design}.css")
+            self.assertIn(f'html[data-site-design="{design}"] main>section:not(.hero)', css)
+            self.assertIn("opacity:1!important", css)
         for path in (
             "design-slots/design-1.css", "design-slots/design-2.css",
             "design-slots/design-3.css", "design-slots/design-switch.css",
