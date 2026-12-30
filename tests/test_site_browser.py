@@ -1550,15 +1550,31 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 "getComputedStyle(document.body).backgroundColor === values[1]",
                 arg=[design, expected_background]
             )
-            p.wait_for_function(
-                "(d) => document.querySelector('.hero-photo svg[data-design-art=' + d + ']') !== null",
-                arg=design
-            )
-            self.assertEqual(p.locator(".hero-photo svg[data-design-art]").count(), 1)
             if design == "design-1":
+                p.wait_for_selector('.hero-photo svg[data-design-art="design-1"]')
+                self.assertEqual(p.locator(".hero-photo svg[data-design-art]").count(), 1)
                 shamseh = p.locator('.hero-photo svg[data-design-art="design-1"]')
                 self.assertEqual(shamseh.get_attribute("data-pi-digit-count"), "40")
                 self.assertEqual(shamseh.get_attribute("data-pi-ray-count"), "40")
+            elif design == "design-2":
+                p.wait_for_selector('.hero-photo canvas.glaze-sun[data-design-art="design-2"]')
+                p.wait_for_selector('.hero canvas.glaze[data-design-art="design-2"]')
+                self.assertEqual(p.locator(".skyhours button").count(), 12)
+                self.assertTrue(p.locator(".sun-note[data-design-art='design-2']").is_visible())
+                p.locator('.skyhours button[data-h="19"]').click()
+                self.assertEqual(
+                    p.locator('.skyhours button[data-h="19"]').get_attribute("aria-pressed"),
+                    "true"
+                )
+                self.assertGreater(p.locator('.hero canvas.glaze-sun').evaluate("(el) => el.width"), 0)
+                self.assertGreater(p.locator('.hero canvas.glaze').evaluate("(el) => el.width"), 0)
+            else:
+                p.wait_for_selector('.hero canvas.pool-water[data-design-art="design-3"]')
+                p.wait_for_selector('.hero .stars[data-design-art="design-3"]')
+                p.wait_for_selector('.hero-photo svg[data-design-art="design-3"]')
+                self.assertTrue(p.locator(".hero").evaluate("(el) => el.classList.contains('alive')"))
+                self.assertGreater(p.locator('.hero canvas.pool-water').evaluate("(el) => el.width"), 0)
+                self.assertEqual(p.locator('.hero .stars span').count(), 7)
             self.assertEqual(
                 p.locator(f'[data-design-choice="{design}"]').get_attribute("aria-pressed"),
                 "true"
