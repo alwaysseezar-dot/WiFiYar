@@ -126,5 +126,50 @@ class TestCafePiPublicContent(unittest.TestCase):
                 self.assertTrue(read_site_file(path))
 
 
+    def test_original_blue_glaze_and_pi_sun_hero_systems_are_preserved(self):
+        blue_js = read_site_file("design-slots", "design-2.js")
+        blue_css = read_site_file("design-slots", "design-2.css")
+        pi_js = read_site_file("design-slots", "design-3.js")
+        pi_css = read_site_file("design-slots", "design-3.css")
+        switch_css = read_site_file("design-slots", "design-switch.css")
+
+        for feature in (
+            'getContext("2d")',
+            "skyhours",
+            "Intl.DateTimeFormat",
+            "Asia/Tehran",
+            "function mosaic()",
+            "data-design-art"
+        ):
+            with self.subTest(design="Blue Glaze", feature=feature):
+                self.assertIn(feature, blue_js)
+        for feature in (".glaze{", "@keyframes glint", ".skyhours button", ".sun-note"):
+            with self.subTest(design="Blue Glaze CSS", feature=feature):
+                self.assertIn(feature, blue_css)
+        self.assertNotIn(
+            "main .hero p:not(.sun-note),.sun-note{display:none!important}",
+            blue_css,
+            "mobile Blue Glaze must retain its original welcome copy and explanatory note"
+        )
+
+        for feature in (
+            'getContext("2d")',
+            "pool-water",
+            "stars",
+            "createLinearGradient",
+            "requestAnimationFrame",
+            "--sky1",
+            "data-design-art"
+        ):
+            with self.subTest(design="Pi Sun", feature=feature):
+                self.assertIn(feature, pi_js)
+        for feature in (".pool-water{", ".stars{", "@keyframes pispin"):
+            with self.subTest(design="Pi Sun CSS", feature=feature):
+                self.assertIn(feature, pi_css)
+
+        self.assertIn('html:not([data-site-design="design-2"]) [data-design-art="design-2"]', switch_css)
+        self.assertIn('html:not([data-site-design="design-3"]) [data-design-art="design-3"]', switch_css)
+
+
 if __name__ == "__main__":
     unittest.main()
