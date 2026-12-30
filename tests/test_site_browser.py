@@ -1602,11 +1602,11 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 p.locator("#pins .pin").count(), 7,
                 "design switch must not replace server-fed pins"
             )
-            if design in ("design-2", "design-3"):
-                self.assertEqual(
-                    p.locator("#spaces").evaluate("(el) => getComputedStyle(el).opacity"),
-                    "1"
-                )
+            self.assertEqual(
+                p.locator("#spaces").evaluate("(el) => getComputedStyle(el).opacity"),
+                "1",
+                f"{design} content must remain fully readable before scrolling"
+            )
             if design == "design-3":
                 self.assertEqual(
                     p.locator("#contact span").first.evaluate("(el) => getComputedStyle(el).color"),

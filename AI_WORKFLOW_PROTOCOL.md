@@ -55,6 +55,7 @@ Before triggering any workflow:
 - Inspect the workflow definition and confirm its trigger, branch filters, path filters, job matrix, dependencies, permissions, concurrency group, cancellation policy, timeouts, runner types, and artifact behavior.
 - Match the workflow to the request. A test request is not permission to run packaging, deployment, release, migration, or unrelated benchmark workflows.
 - Run only the requested targeted tests when the owner asks for a targeted run. Use broader regression coverage when the code change requires it or the owner requests it.
+- Before every CI run, inspect changed paths and the selector's exact module list; calculate selected and excluded test counts before pushing. Select by changed behavior, not broad module adjacency. Front-end-only Cafe Pi asset changes must not run reservation public-API tests unless API source or API tests changed. Verify selector regression tests before claiming the policy is implemented.
 - Do not assume that a workflow's name, green badge, or successful YAML parse proves that the intended test ran.
 - Confirm that the workflow checked out the exact commit SHA under review. If the run tested another SHA, it is not evidence for the current commit.
 - Check path filters carefully. A documentation-only change may not trigger CI; state clearly when no CI run was triggered and why.

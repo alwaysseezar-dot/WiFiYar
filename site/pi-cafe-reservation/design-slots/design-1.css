@@ -488,3 +488,16 @@ html[data-site-design="design-1"] body textarea:focus-visible{
   html[data-site-design="design-1"] body .btn,
   html[data-site-design="design-1"] body header.top nav a{transition:none!important}
 }
+
+
+/* Keep Luxe content fully readable in full-page captures and before scrolling.
+   The shared reveal animation starts at 20% opacity, which leaves long-page
+   content visually dim until the visitor scrolls through each section. */
+@supports (animation-timeline:view()){
+  html[data-site-design="design-1"] main>section:not(.hero){
+    animation:none!important;
+    animation-timeline:auto!important;
+    opacity:1!important;
+    translate:none!important;
+  }
+}

@@ -159,3 +159,12 @@ No merge to `main`, VPS change, deployment, migration, database write, productio
 - Exact failing run: [#52832174351](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52832174351), tested head `63f68dd75f9bf793a66ec4554d8586621e6bbe04`. Static/style/compile/JavaScript, dependency audit and Bandit jobs passed; the focused regression job ran 104 tests and failed only `test_three_public_designs_switch_persist_and_keep_booking_live` at the immediate Pi Sun canvas backing-width assertion.
 - Cause: Pi Sun decorative canvases are deliberately hidden while another design is active. The initial sizing pass can therefore observe a zero-sized canvas before the design switch makes it visible. The canvas now observes its transition back into layout and recalculates its backing dimensions/drawing when active. The browser test waits up to five seconds for nonzero backing dimensions before asserting them; this preserves the real behavior requirement rather than weakening it.
 - Validation for this correction is pending on the next exact-head focused CI run. No preview deployment, production change, merge, booking, or payment was performed.
+
+
+## Follow-up: Luxe Shamseh full-page readability — 2026-12-31
+
+- Visual inspection of exact-head browser artifact [18274488189](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52833568380/artifacts/18274488189) found Luxe Shamseh lower sections rendered at the inherited `rise` animation's starting opacity (0.2). The browser assertion checked full opacity only for Blue Glaze and Pi Sun, so this defect passed CI.
+- The Luxe design now disables that scroll-reveal animation for non-hero sections and explicitly preserves full opacity/normal position. The browser regression asserts full opacity for all three designs.
+- The changed-path selector previously mapped every `site/` path to all five site modules, including 41 unrelated reservation public-API tests. Static public-site work now selects browser, content, consistency and accessibility modules; the API module remains selected for API source/test changes.
+- Expected next regression selection: five modules — `tests.test_accessibility_audit`, `tests.test_ci_test_selection`, `tests.test_site_browser`, `tests.test_site_consistency`, and `tests.test_site_content`. The 41-test `tests.test_site_public_api` module is excluded.
+- No preview/VPS update, production change, merge, booking or payment is performed by this correction.
