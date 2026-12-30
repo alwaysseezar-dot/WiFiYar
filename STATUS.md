@@ -1,11 +1,12 @@
 ## Cafe Pi Luxe Design 1 — 2026-12-30
 
-- **Implementation branch:** `feat/cafe-pi-luxe-design1-animated-shamseh-2026-12-30`, stacked on `feat/cafe-pi-three-design-switch-baseline-2026-12-30` at `0741b09c6f9999f9ed42ee427dfb89587abb14d4`; draft PR [#74](https://github.com/alwaysseezar-dot/WiFiYar/pull/74).
+- **Implementation branch:** `feat/cafe-pi-luxe-design1-animated-shamseh-2026-12-30`, stacked on `feat/cafe-pi-three-design-switch-baseline-2026-12-30` at `0741b09c6f9999f9ed42ee427dfb89587abb14d4`; Draft PR [#74](https://github.com/alwaysseezar-dot/WiFiYar/pull/74).
 - **Owner-approved final density:** **40 π digits and 40 matching rays on desktop and mobile**, evenly spaced at 9°. Mobile scales the whole sun; the ray/digit count never changes.
-- The original Cafe Pi logo is smaller and stationary at the centre. Each π digit controls its own beam length; the longest ray stops just short of its digit. All 40 numerals counter-rotate to remain upright.
+- The original Cafe Pi logo is smaller and stationary at the centre. Each π digit controls its own beam length; digit 9 reaches radius 389.8, just short of the number ring at radius 408. All 40 numerals counter-rotate to remain upright.
 - Rays exchange metallic gold and royal electric blue through one shared 20-second CSS keyframe with phase-staggered delays; the same wave gently changes each ray's length. No connector lines, per-ray gradients, per-ray filters, animated SVG filters or JavaScript animation loops.
-- **Source commit:** `0c8477f247671e8de3c8601abfde2fe3db591633`. Focused workflow run `52757704259` is currently **in progress**; earlier 16-ray validation is historical and does not validate this refinement.
-- Booking/calendar/seat/quote/account/API/payment behavior is unchanged. Design 2 and Design 3 remain untouched. No local-preview, portal app, VPS, production, merge or deployment action.
+- The reduced-motion regression confirms that orbital rotation stops while the fire wave continues at 20 seconds with its stagger delay preserved.
+- **Final source/test commit:** `e8d93e7b73c34f01352724449b1140d59890580c`. Focused workflow [#52758581686](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52758581686) **passed** on that exact commit: 5 public-site content tests, 1 Terms Chromium test, and 1 Luxe sun Chromium test; all workflow steps passed. Browser screenshots: [artifact 18244537106](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52758581686/artifacts/18244537106).
+- This is focused public-site validation, not the full Python/Chromium suite or the four-job main PR gate. Booking/calendar/seat/quote/account/API/payment behavior is unchanged. Design 2 and Design 3 remain untouched. No local-preview, portal app, VPS, production, merge or deployment action.
 # وضعیت WiFiYar — Alpha 7.2.0
 
 ## Cafe Pi three-design switch baseline — 2026-12-30

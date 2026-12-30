@@ -4,12 +4,12 @@
 
 ### Owner-approved 40-ray Luxe Shamseh fire-wave refinement — 2026-12-30
 
-- Replace the earlier 16-digit/16-ray production ring with **40 π digits and 40 corresponding rays on desktop and mobile** (9° spacing); mobile scales the complete sun without changing the ray count.
-- Each ray length follows its π digit (tip radius = 244 + 16.2 × digit); the longest ray stops just short of its own digit. The existing logo is smaller and fixed at the centre.
+- Replace the earlier 16-digit/16-ray production ring with **40 π digits and 40 corresponding rays on desktop and mobile** (9° spacing); mobile scales the complete sun without changing its ray count.
+- Each ray length follows its π digit (tip radius = 244 + 16.2 × digit); the longest ray stops just short of its own digit. The original Cafe Pi logo is smaller and fixed at the centre.
 - Rays exchange metallic gold and royal blue through a smooth, phase-staggered CSS color/length wave. One shared keyframe is reused by all 40 ray groups; no JavaScript animation loop, per-ray gradient, ray filter or animated shadow.
-- Added regressions for the 40-ray/40-digit count, digit-to-ray mapping, upright labels, animation behavior, stationary logo, reduced-motion orbit behavior and responsive overflow at 320px, 360px and 1440px.
-- Implementation commit `0c8477f247671e8de3c8601abfde2fe3db591633`; focused workflow [#52757704259](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52757704259) was **in progress** when this entry was recorded. No result is claimed yet. Booking, pricing, reservation, account, API and payment behavior remain untouched.
-
+- The reduced-motion exception now preserves this gentle ray wave while stopping orbit/digit rotation; the regression checks the 20-second duration and a retained phase delay.
+- **PASS** on final source/test commit `e8d93e7b73c34f01352724449b1140d59890580c`: focused workflow [#52758581686](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52758581686), all steps successful; 5 content tests, 1 Terms Chromium test, 1 40-ray Luxe Chromium test. Mobile/desktop browser screenshots: [artifact 18244537106](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52758581686/artifacts/18244537106). This is focused site validation, not the full suite or main PR gate.
+- Booking, pricing, reservation, account, API and payment behavior remain untouched; no merge, deployment, VPS or production changes.
 ### Cafe Pi Luxe Design 1 — 2026-12-30
 
 ### Cafe Pi Luxe Design 1 — 2026-12-30

@@ -16,11 +16,14 @@
 
 ### Implementation and validation checkpoint
 
-- Source/test/workflow files updated: `design-slots/design-1.js`, `design-slots/design-1.css`, `tests/test_site_content.py`, `tests/test_site_browser.py`, `.github/workflows/alpha9-site-focused.yml`.
-- Documentation updated: `README_FA.md`, `STATUS.md`, `CHANGELOG.md` and this execution log.
-- Focused run [#52757704259](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52757704259) on exact source commit `0c8477f247671e8de3c8601abfde2fe3db591633` was **in progress** when this checkpoint was written. Record its final per-step status and screenshot artifact after completion.
-- Scope is visual-only: no booking/calendar/chair/table/pricing/account/API/payment logic, local-preview, portal app, database, VPS, deployment, merge or production changes.
-
+- **Final implementation/test commit:** `e8d93e7b73c34f01352724449b1140d59890580c` on `feat/cafe-pi-luxe-design1-animated-shamseh-2026-12-30` (follows the initial implementation, formatting/test-marker fixes, and reduced-motion override fix).
+- Updated source/test/workflow files: `design-slots/design-1.js`, `design-slots/design-1.css`, `tests/test_site_content.py`, `tests/test_site_browser.py`, `.github/workflows/alpha9-site-focused.yml`.
+- Documentation updated in `README_FA.md`, `STATUS.md`, `CHANGELOG.md` and this execution log.
+- **PASS — focused workflow [#52758581686](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52758581686)** on exact source/test commit `e8d93e7b73c34f01352724449b1140d59890580c`: all steps passed. `tests.test_site_content`: 5 tests; public Terms page Chromium regression: 1 test; `test_luxe_design_one_has_a_spinning_pi_sun_with_upright_digits`: 1 test. The browser test verified 40 digits and 40 ray paths at 320px, 360px and 1440px, 20 gold and 20 blue phase classes, 9° placement, fixed smaller logo, upright digits, design switching, no overflow, and reduced-motion behavior (orbit stops; fire wave remains active with 20s duration and -0.25s phase delay).
+- Browser screenshot artifact: [18244537106](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52758581686/artifacts/18244537106), uploaded from the passing run.
+- Earlier failed focused runs are preserved in Actions history: run `52757704259` exposed a source-marker formatting mismatch; `52758015039` exposed two more formatting-sensitive test markers; run `52758235700` exposed the shared Luxe reduced-motion universal `animation:none!important` rule overriding the ray wave. Those causes were corrected; the final exact commit passed.
+- Full Python/Chromium suite and four-job main PR gate were **not run**; this bounded static-site change used the focused workflow only.
+- Scope is visual-only: no booking/calendar/chair/table/pricing/account/API/payment logic, local preview, portal app, database, VPS, deployment, merge or production changes.
 **Date:** 2026-12-30  
 **Repository:** alwaysseezar-dot/WiFiYar  
 **Work branch:** `feat/cafe-pi-luxe-design1-animated-shamseh-2026-12-30`  
