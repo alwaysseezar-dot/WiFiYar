@@ -1578,6 +1578,15 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                     p.locator("#spaces").evaluate("(el) => getComputedStyle(el).opacity"),
                     "1"
                 )
+            if design == "design-3":
+                self.assertEqual(
+                    p.locator("#contact span").first.evaluate("(el) => getComputedStyle(el).color"),
+                    "rgb(245, 232, 203)"
+                )
+                self.assertEqual(
+                    p.locator("#contact a").first.evaluate("(el) => getComputedStyle(el).color"),
+                    "rgb(255, 215, 132)"
+                )
             backgrounds[design] = p.evaluate("getComputedStyle(document.body).backgroundColor")
             for width, label in ((320, "mobile-320"), (360, "mobile-360"), (1440, "desktop-1440")):
                 p.set_viewport_size({"width": width, "height": 900})

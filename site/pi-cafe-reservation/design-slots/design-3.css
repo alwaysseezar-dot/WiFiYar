@@ -74,3 +74,19 @@ html[data-site-design="design-3"] main>section:not(.hero){
   opacity:1!important;
   translate:none!important;
 }
+
+
+/* The shared #contact link rule is more specific than the base footer rule; restore contrast for this navy footer. */
+html[data-site-design="design-3"] #contact,
+html[data-site-design="design-3"] #contact span{
+  color:#F5E8CB!important;
+}
+html[data-site-design="design-3"] #contact b,
+html[data-site-design="design-3"] #contact strong,
+html[data-site-design="design-3"] #contact a{
+  color:#FFD784!important;
+}
+html[data-site-design="design-3"] #contact a{
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
