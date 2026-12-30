@@ -1,0 +1,35 @@
+/* Guest pages only (portal and menu), matching the public site. Linked from portal/base.html; staff pages never load it. */
+@font-face{font-family:Lalezar;src:url(/static/portal-lalezar.woff2) format("woff2");font-display:swap}
+body.portal,body.portal.cafe-order{--ink:#14203f;--mut:#4a5675;--bg:#FFF9EE;--card:#fff;--line:#c5d5da;--acc:#0b6f6d;--acc2:#1b56c4;--card2:#eaf1f2;--warn:#7a5200;--bad:#a81c38;--ok:#14704a;color-scheme:light;background:var(--bg);color:var(--ink);font-size:16px}
+body.portal h1,body.portal h2,body.portal h3,body.portal .cafe-order-brand b{font-family:Lalezar,Vazirmatn,sans-serif;font-weight:400;color:#1b56c4}
+body.portal:not(.cafe-order) h1.brand{background:#1b56c4;color:#fff;border-bottom:6px solid #3fd0c9;border-radius:16px;padding:28px 16px 18px;font-size:2.2rem}
+body.portal h1.brand img{width:130px;height:auto;background:#0f1b45;border-radius:16px;padding:6px}
+body.portal .card{background:var(--card);border:1px solid var(--line);border-top:5px solid #1b56c4;border-radius:12px;box-shadow:0 14px 30px -26px #1b56c4}
+body.portal input,body.portal select,body.portal textarea{background:#fff;color:var(--ink);border:1px solid #7f98a3}
+body.portal button:not(.step):not(.link):not(.alt),body.portal a.btn:not(.alt){background:#FFB020;border-color:#FFB020;color:#14203f}
+body.portal button.alt,body.portal a.btn.alt{background:#fff;border:2px solid #1b56c4;color:#1b56c4}
+body.portal .door{border:2px solid #1b56c4;border-radius:16px;background:#fff;color:var(--ink)}
+body.cafe-order .cafe-order-header{background:#1b56c4;border-bottom:6px solid #3fd0c9}
+body.cafe-order .cafe-order-header a,body.cafe-order .cafe-order-header b,body.cafe-order .cafe-order-header small,body.cafe-order .cafe-order-header span{color:#fff}
+body.cafe-order .cats a{background:#fff;color:#1b56c4;border:2px solid #1b56c4}
+body.cafe-order .cartbar{background:#1b56c4;color:#fff;border-top:4px solid #3fd0c9}
+body.cafe-order .cartbar b,body.cafe-order .cartbar div{color:#fff}
+/* the menu page carries its own dark-gold rules in app.css; these outrank them */
+html body.portal.cafe-order .card,html body.portal.cafe-order .cats{background:#fff!important;color:#14203f!important;border-color:#c5d5da!important}
+html body.portal.cafe-order .card *:not(button){color:#14203f!important}
+html body.portal.cafe-order .card h2,html body.portal.cafe-order .card h3,html body.portal.cafe-order .cafe-order-title h1,html body.portal.cafe-order .cafe-order-title>span{color:#1b56c4!important}
+html body.portal.cafe-order .card.cat h3{background:#d9f3f1!important;border-radius:12px}
+html body.portal.cafe-order .cafe-order-header{background:#1b56c4!important;border:0!important;border-bottom:6px solid #3fd0c9!important}
+html body.portal.cafe-order .cafe-order-header nav a{background:transparent!important;color:#fff!important;border:2px solid #fff!important}
+html body.portal.cafe-order .cafe-order-header nav a[aria-current=page]{background:#fff!important;color:#1b56c4!important}
+html body.portal.cafe-order .step{background:#fff!important;color:#1b56c4!important;border:2px solid #1b56c4!important}
+html body.portal.cafe-order .cartbar{background:#1b56c4!important;border:0!important;border-top:4px solid #3fd0c9!important}
+html body.portal.cafe-order .cartbar *:not(button){color:#fff!important}
+html body.portal.cafe-order input{background:#fff!important;color:#14203f!important;border:1px solid #7f98a3!important}
+body.cafe-order>header.wrap{display:none}
+@media(prefers-color-scheme:dark){
+html body.portal,html body.portal.cafe-order{--ink:#c3cde4;--mut:#8d9abb;--bg:#0a1022;--card:#121b33;--line:#27345a;--acc:#6dbcb8;--acc2:#93acdf;--card2:#19233f;color-scheme:dark}
+html body.portal .card,html body.portal .door,html body.portal input,html body.portal select,html body.portal textarea,html body.portal.cafe-order .card,html body.portal.cafe-order .cats,html body.portal.cafe-order input,html body.portal.cafe-order .step{background:#121b33!important;color:#c3cde4!important;border-color:#27345a!important}
+html body.portal h1,html body.portal h2,html body.portal h3,html body.portal.cafe-order .card *:not(button){color:#a9bce6!important}
+html body.portal h1.brand,html body.portal.cafe-order .cafe-order-header,html body.portal.cafe-order .cartbar,html body.portal.cafe-order .card.cat h3{background:#14234a!important}
+}

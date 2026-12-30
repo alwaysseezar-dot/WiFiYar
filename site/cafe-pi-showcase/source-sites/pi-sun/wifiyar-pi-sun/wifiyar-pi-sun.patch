@@ -1,0 +1,215 @@
+diff --git a/site/pi-cafe-reservation/about.html b/site/pi-cafe-reservation/about.html
+index 09966c3..2e8b7d8 100644
+--- a/site/pi-cafe-reservation/about.html
++++ b/site/pi-cafe-reservation/about.html
+@@ -114,7 +114,7 @@ h1{font-size:clamp(38px,6vw,68px);line-height:1.3}h2{font-size:30px}.tag{display
+ .visit-cta{display:inline-block;margin-top:16px;padding:9px 16px;border-radius:10px;background:#e4b458;color:#17120a;font-weight:800;font-size:12px}
+ @media(max-width:720px){.visit-grid{grid-template-columns:1fr}.visit-panel{padding:16px}}
+ 
+-</style></head><body>
++</style><link rel="stylesheet" href="pisun.css"></head><body>
+ <header class="top"><a class="brand" href="index.html"><span class="pi">π</span> کافه پای <small>فضای اشتراکی</small></a>
+ <nav aria-label="ناوبری اصلی"><a href="index.html#book">رزرو فضا</a><a id="menuNavLink" href="menu-preview.html">منو و سفارش</a><a href="index.html#spaces">تعرفه‌ها</a><a href="index.html#track">پیگیری رزرو</a><a href="about.html" aria-current="page">درباره ما</a><a href="terms.html">قوانین خرید</a></nav></header>
+ <main class="about-page"><div class="about-topline"><a class="about-back" href="index.html">← بازگشت به صفحهٔ اصلی</a><span class="tag">PI CAFE · OUR STORY</span></div>
+diff --git a/site/pi-cafe-reservation/index.html b/site/pi-cafe-reservation/index.html
+index 116ce28..7be9389 100644
+--- a/site/pi-cafe-reservation/index.html
++++ b/site/pi-cafe-reservation/index.html
+@@ -53,7 +53,7 @@
+ 
+ </style>
+ <link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="luxe.css">
+-</head>
++<link rel="stylesheet" href="pisun.css"></head>
+ <body>
+ <a class="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
+ <header class="top"><a class="brand" href="#"><img class="mark" src="img/mark.webp" alt=""> کافه پای <small>فضای اشتراکی</small></a><nav aria-label="ناوبری اصلی"><a href="#book">رزرو فضا</a><a id="menuNavLink" href="/order">منو و سفارش</a><a href="#spaces">تعرفه‌ها</a><a href="#track">پیگیری رزرو</a><a href="about.html">درباره ما</a><a href="terms.html">قوانین خرید</a></nav><div class="who"><span class="nm" id="whoName"></span><button class="btn alt" id="accountBtn" type="button">ورود / ثبت‌نام</button></div></header>
+@@ -101,4 +101,4 @@
+   links.forEach(function(a){a.href=target;a.setAttribute("aria-label","بازکردن منوی زنده و ثبت سفارش از طریق WiFiYar");});
+ })();
+ </script><script src="pie.js"></script><script src="about.js"></script><script src="preview-data.js"></script><script src="app.js"></script>
+-<script src="jdate.js"></script></body></html>
++<script src="jdate.js"></script><script src="pisun.js"></script></body></html>
+diff --git a/site/pi-cafe-reservation/pisun.css b/site/pi-cafe-reservation/pisun.css
+new file mode 100644
+index 0000000..06d7143
+--- /dev/null
++++ b/site/pi-cafe-reservation/pisun.css
+@@ -0,0 +1,45 @@
++/* Pi sun over the pool. Visual only. */
++:root{color-scheme:only light;--bg:#FFF6E6;--sf:#FFFDF8;--tx:#142A55;--mu:#4B5F82;--pr:#C02A4B;--on:#fff;--ln:#F0D9A8;--so:#FDEBC4;--wa:#CFE9F4;--hi:#FFE08A;--hd:#1D3766;
++ --ink:var(--tx);--muted:var(--mu);--cream:var(--bg);--paper:var(--sf);--green:var(--pr);--soft:var(--so);--line:var(--ln);--gold:var(--pr);--red:#A3232F;--lx-ink:var(--bg);--lx-surf:var(--sf);--lx-line:var(--ln);--lx-gold:var(--pr);--lx-light:var(--tx);--lx-cream:var(--tx);--lx-shadow:0 18px 40px -26px #14204599}
++
++html body{background:var(--bg);color:var(--tx);font-size:16px}
++html header.top{background:var(--hd);border-bottom:3px solid #FFC04D}html .brand,html .top nav,html header.top nav a{color:#FFF4DA}html header.top nav a:hover{background:#ffffff1c;color:#FFC04D}
++html header.top .btn{background:#FFB22B;color:#14204A;border:0}
++html .btn,html #sumGo,html .dchip.on,html .pie button.sel,html #sheet button.on,html #sheet [data-next],html .pierooms button[aria-pressed=true],html .about-tab[aria-selected=true]{background:var(--pr);color:var(--on);border-color:var(--pr)}
++html .btn.alt{background:var(--sf);color:var(--tx);border:2px solid #FFC04D}
++html .dchip.on small,html .dchip.on b{color:var(--on)}
++html .map-shell,html .piecol,html .card,html .about-teaser,html .track,html .dialog,html #sheet .box,html .summary,html .about-section,html .gridwrap,html .sgrid .rname,html .sgrid .hh,html .sgrid .corner,html .ticketcard{background:var(--sf);color:var(--tx);border-color:var(--ln)}
++html .dchip,html .pierooms button,html .pienext,html input,html select,html textarea,html .tabs button,html .about-tab{background:var(--sf);color:var(--tx);border-color:var(--ln)}
++html .dchip{border-radius:18px;border-width:2px}html .dchip small{color:var(--mu)}
++html .map-shell{border:4px solid #FFC04D;border-radius:28px}
++html .pie{filter:none;box-shadow:0 0 0 7px var(--hi),0 0 0 10px #1768B0,0 0 34px 10px #FFC04D55}
++html .pie button:not(.sel):not(:disabled){background:linear-gradient(200deg,#6EC3E6,#1C74B8 58%,#123F7A)}html .pie button.hi:not(.sel):not(:disabled){background:linear-gradient(200deg,#FFE7A3,#E89B2C)}
++html .pie button:disabled{background:repeating-linear-gradient(45deg,var(--so) 0 6px,var(--ln) 6px 9px)}
++html .pie span{color:#fff;text-shadow:0 1px 4px #061a44}html .pie button.sel+span{color:var(--on);text-shadow:none}
++html .pie .hub{background:radial-gradient(circle at 50% 35%,#FFFBE8,#FFD66E);color:#14204A;border:4px solid #fff}
++html .slot.free,html .gleg span:nth-child(1) i{background:var(--wa)!important}html .slot.free.hi,html .gleg span:nth-child(2) i{background:var(--hi)!important}html .slot.free.sel{background:var(--pr)!important}
++html h2::after{width:92px;height:10px;border-radius:0;background:radial-gradient(circle,#FFB22B 0 3.5px,#FFB22B44 4px 5px,#0000 6px) 0 0/23px 10px}
++html .pienote,html .muted,html .about-teaser p{color:var(--mu)}html .about-teaser h2{color:var(--tx)}
++html footer{background:var(--hd);color:#D7E0F5;border-top:3px solid #FFC04D}html footer a,html footer b,html footer strong{color:#FFD784}
++html body .terms-placeholder{background:var(--so)!important;color:var(--tx)!important;border-color:#E89B2C!important}
++@media(max-width:720px){html header.top nav a{background:#ffffff14;border-radius:99px;white-space:nowrap}}
++html body .hero{--sky1:#1f74cc;--sky2:#a5d8fb;--prime:#ffc24b;--ray:#fff;position:relative;isolation:isolate;overflow:hidden;border-radius:32px;background:linear-gradient(var(--sky1),var(--sky2) 72%);color:#fff;min-height:0!important;margin-bottom:18px;padding:24px 28px 150px!important}
++html body .hero h1{background:none;color:#fff;-webkit-text-fill-color:#fff;font-size:clamp(34px,4.4vw,58px)!important;text-shadow:0 2px 14px #04163aaa}
++html body .hero p{color:#fff;opacity:1;text-shadow:0 1px 8px #04163a}
++html body .hero>div:first-child{position:relative;z-index:3}
++html body .hero .hero-actions .btn{background:#ffc24b!important;color:#241600!important;border:0!important}html body .hero .hero-actions .btn.alt{background:#fffdf6!important;color:#142a55!important}
++html body .hero-photo{position:relative;width:100%;height:330px!important;border:0;box-shadow:none;animation:none;filter:none;background:url(img/logo.webp) center/44% no-repeat!important}
++html body .hero.alive .hero-photo{background:none!important}
++.hero-photo svg{position:absolute;inset:0;width:100%;height:100%}.hero-photo img{position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px;padding:8px;box-sizing:border-box;object-fit:contain;border-radius:50%;background:#14204a;box-shadow:0 0 44px 14px var(--prime)}
++.ring{transform-origin:200px 200px;animation:pispin 240s linear infinite}.ring text{font:700 21px Vazirmatn,sans-serif;fill:#fff6d0;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#14204a99;stroke-width:3px;transform-box:fill-box;transform-origin:center;animation:pispin 240s linear infinite reverse}.ring text.first{fill:#ffc24b;font-size:27px}
++.ring line{stroke-linecap:round;stroke-width:4;stroke:var(--ray)}.ring line.p{stroke-width:7;stroke:var(--prime)}@keyframes pispin{to{transform:rotate(360deg)}}
++.pool-water{position:absolute;left:0;bottom:0;width:100%;height:150px;z-index:2;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
++.stars{position:absolute;inset:0;z-index:1;opacity:0;pointer-events:none;direction:ltr}.stars span{position:absolute;font:italic 12px Georgia,serif;color:#e4ebf7;text-shadow:0 0 6px #a9c1ee;white-space:nowrap;animation:pitw 2.8s ease-in-out infinite alternate}.stars span::before{content:"✦ ";font-size:8px}@keyframes pitw{to{opacity:.35}}
++@media(max-width:720px){html body .hero{display:flex;flex-direction:column;text-align:center;gap:6px;padding:8px 12px 18px!important;border-radius:26px}html body .hero-photo{display:block!important;order:-1;height:270px!important}.hero-photo img{width:104px;height:104px;margin:-52px}.pool-water{height:auto}html body .hero #welcome{display:block!important}html body .hero .hero-actions{display:flex!important;justify-content:center}html body .hero .hero-actions .btn{font-size:14px;white-space:nowrap}html body .hero h1{font-size:34px!important;margin-top:14px}}
++@media(prefers-reduced-motion:reduce){.ring,.ring text,.stars span{animation:none}}
++.ring text{direction:ltr;unicode-bidi:isolate}
++html body select,html body .jd select{background-color:var(--sf)!important;color:var(--tx)!important;border-color:var(--ln)!important}
++@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0B1736;--sf:#142650;--tx:#FFF1D2;--mu:#B9C6E4;--pr:#FFC04D;--on:#241600;--ln:#2D467C;--so:#1C3263;--wa:#1B4578;--hi:#6D5320;--red:#FF9C8F;--hd:#0A1534}}
++/* night: a soft sun that never dazzles */
++@media(prefers-color-scheme:dark){.hero-photo img{box-shadow:0 0 22px 4px #c9933f66;filter:brightness(.84)}.ring line{opacity:.7}.ring text{opacity:.85}
++html body .hero .hero-actions .btn{background:#d9a94e!important}html body .hero .hero-actions .btn.alt{background:#1c3263!important;color:#fff1d2!important}}
+diff --git a/site/pi-cafe-reservation/pisun.js b/site/pi-cafe-reservation/pisun.js
+new file mode 100644
+index 0000000..41d68c0
+--- /dev/null
++++ b/site/pi-cafe-reservation/pisun.js
+@@ -0,0 +1,70 @@
++/* Pi sun over the pool: decoration only. Booking rules stay in app.js. */
++(function () {
++  var hero = document.querySelector('.hero'), box = hero && hero.querySelector('.hero-photo');
++  if (!box) return;
++  var NS = 'http://www.w3.org/2000/svg', calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
++  function el(p, t, a, x) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); if (x) e.textContent = x; p.appendChild(e); return e; }
++  var svg = el(box, 'svg', { viewBox: '0 0 400 400', 'aria-hidden': 'true' }), ring = el(svg, 'g', { 'class': 'ring' });
++  var PI = '31415926535897932384626433832795', N = PI.length;
++  function at(i, r) { var a = i / N * 2 * Math.PI - Math.PI / 2; return [200 + r * Math.cos(a), 200 + r * Math.sin(a)]; }
++  for (var i = 0; i < N; i++) {
++    var d = +PI[i], k = i + 1, prime = k > 1, j, a = at(i, 103), b = at(i, 112 + d * 5.2), c = at(i, 181);
++    for (j = 2; j < k; j++) if (k % j === 0) prime = false;
++    el(ring, 'line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], 'class': prime ? 'p' : 'r' });
++    el(ring, 'text', { x: c[0], y: c[1], 'class': i ? '' : 'first' }, i ? PI[i] : '3.');
++  }
++  var img = document.createElement('img'); img.src = 'img/logo.webp'; img.alt = ''; box.appendChild(img);
++  var cv = document.createElement('canvas'); cv.className = 'pool-water'; cv.setAttribute('aria-hidden', 'true'); hero.appendChild(cv);
++  var stars = document.createElement('div'); stars.className = 'stars'; stars.setAttribute('aria-hidden', 'true'); hero.appendChild(stars);
++  [['e<sup>iπ</sup>+1=0', 4, 14], ['πr²', 70, 8], ['√π', 42, 34], ['π²/6', 8, 74], ['2πr', 82, 62], ['sin π=0', 76, 118], ['2π√(L/g)', 3, 140]].forEach(function (s, n) {
++    var t = document.createElement('span'); t.innerHTML = s[0]; t.style.left = s[1] + '%'; t.style.top = s[2] + 'px'; t.style.animationDelay = -n * .7 + 's'; stars.appendChild(t);
++  });
++  // hour: top sky, low sky, water, deep water, rays, gold rays
++  var K = [[10, '#2f86d8', '#a9dbf7', '#2aa5b5', '#0d5c80', '#ffffff', '#ffc24b'], [14, '#1f74cc', '#a5d8fb', '#22a2bd', '#0a577f', '#fff6d8', '#ffc24b'],
++    [17, '#3468ae', '#ffc469', '#2a8ea6', '#0c466d', '#ffe3b8', '#ff9d3d'], [19, '#353a78', '#ff8b55', '#3d5f8f', '#14305a', '#ffc9cc', '#ff7d5c'], [22, '#060f36', '#20336f', '#143a6b', '#06142f', '#d5e0ff', '#ffd98a']];
++  var dm = matchMedia('(prefers-color-scheme:dark)');
++  var V = ['--sky1', '--sky2', '--w1', '--w2', '--ray', '--prime'], col = [], night = 0, cur = dm.matches ? (calm ? 21.5 : 17) : 13, vel = 0, target = dm.matches ? 21.5 : 13, picked = false;
++  function mix(a, b, t) { return '#' + [1, 3, 5].map(function (i) { return ('0' + Math.round(parseInt(a.substr(i, 2), 16) * (1 - t) + parseInt(b.substr(i, 2), 16) * t).toString(16)).slice(-2); }).join(''); }
++  function sky(h) {
++    var n = 1; while (n < K.length - 1 && K[n][0] < h) n++;
++    var a = K[n - 1], b = K[n], t = Math.max(0, Math.min(1, (h - a[0]) / (b[0] - a[0])));
++    V.forEach(function (v, i) { col[i] = mix(a[i + 1], b[i + 1], t); if (dm.matches) col[i] = mix(col[i], '#050c28', i < 4 ? .42 : .18); hero.style.setProperty(v, col[i]); });
++    night = Math.max(0, Math.min(1, (h - 18.5) / 2)); stars.style.opacity = night;
++    var set = Math.max(0, Math.min(1, (h - 14) / 7)); box.style.transform = 'translateY(' + set * set * 100 + 'px)';
++  }
++  var g = cv.getContext('2d'), rings = [], W = 0, H = 0, last = 0, seen = true, running = false;
++  function size() { var top = box.offsetTop + box.offsetHeight - 2, wide = innerWidth > 720; cv.style.top = wide ? "" : top + "px"; cv.style.height = wide ? "" : (hero.clientHeight - top) + "px"; W = cv.width = cv.clientWidth; H = cv.height = cv.clientHeight; }
++  function draw(t) {
++    var gr = g.createLinearGradient(0, 0, 0, H), i, y, w, x, cx = box.offsetLeft + box.offsetWidth / 2 - cv.offsetLeft;
++    gr.addColorStop(0, col[2]); gr.addColorStop(1, col[3]); g.globalAlpha = 1; g.fillStyle = gr; g.fillRect(0, 0, W, H);
++    g.strokeStyle = col[5]; g.lineCap = 'round'; g.lineWidth = 3;
++    for (i = 0, y = 8; y < H && i < 18; i++, y += 8) {
++      w = (30 + i * 5) * (.55 + .45 * Math.sin(t / 850 + i * 1.7)); x = cx + Math.sin(t / 1400 + i * .9) * (6 + i * 1.6);
++      g.globalAlpha = Math.max(0, .8 - i * .045) * (W < 720 ? .55 : 1); g.beginPath(); g.moveTo(x - w / 2, y); g.lineTo(x + w / 2, y); g.stroke();
++    }
++    g.lineWidth = 2;
++    rings = rings.filter(function (o) { o.r += 3.2; return o.r < 130; });
++    rings.forEach(function (o) { if (o.r < 0) return; g.globalAlpha = 1 - o.r / 130; g.beginPath(); g.ellipse(o.x, o.y, o.r, o.r * .34, 0, 0, 7); g.stroke(); });
++  }
++  function frame(t) {
++    if (!seen || document.hidden) { running = false; return; }
++    requestAnimationFrame(frame);
++    var dt = (t - last) / 1000; if (dt < .032) return; last = t; dt = Math.min(dt, .05);
++    if (!picked) target = dm.matches ? 21.5 : 15.5 - 5.5 * Math.cos(t / 12000 + 1.1);
++    var q = !picked && dm.matches ? .7 : 2;
++    vel += (q * q * (target - cur) - 2 * q * vel) * dt; cur += vel * dt; sky(cur); draw(t);
++  }
++  function run() { if (!running && !calm) { running = true; requestAnimationFrame(frame); } }
++  cv.addEventListener('pointerdown', function (e) { [0, -18, -36].forEach(function (r) { rings.push({ x: e.offsetX, y: e.offsetY, r: r }); }); });
++  document.addEventListener('click', function (e) {
++    var b = e.target.closest && e.target.closest('#pie button'), s = b && (b.querySelector('span') || (b.previousElementSibling && b.previousElementSibling.querySelector('span'))); if (!s) return;
++    var h = parseInt(s.textContent.replace(/[۰-۹]/g, function (c) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(c); }), 10);
++    if (h >= 0) { picked = true; target = h; if (calm) { sky(h); draw(0); } run(); }
++  }, true);
++  hero.classList.add('alive'); size(); sky(cur); draw(0); run();
++  addEventListener('resize', function () { size(); draw(0); });
++  addEventListener('load', function () { size(); draw(0); });
++  document.addEventListener('visibilitychange', run);
++  if (dm.addEventListener) dm.addEventListener('change', function () { if (!picked) { target = dm.matches ? 21.5 : 13; if (calm) cur = target; } sky(cur); draw(0); run(); });
++  if (window.IntersectionObserver) new IntersectionObserver(function (e) { seen = e[0].isIntersecting; if (seen) run(); }).observe(hero);
++})();
+diff --git a/site/pi-cafe-reservation/terms.html b/site/pi-cafe-reservation/terms.html
+index 25533cb..3e12745 100644
+--- a/site/pi-cafe-reservation/terms.html
++++ b/site/pi-cafe-reservation/terms.html
+@@ -32,7 +32,7 @@
+     .terms-footer{display:flex;justify-content:center;align-items:center;gap:12px 24px;flex-wrap:wrap;text-align:center;padding:24px 12px;color:#c6b995;font-size:12px}
+     @media(max-width:850px){.top{gap:12px;flex-wrap:wrap}.top nav{order:3;width:100%;justify-content:center;gap:16px}}\n    @media(max-width:600px){.top{padding:10px 12px}.brand{font-size:17px}.brand small{display:none}.brand .mark{width:42px}.top nav{gap:8px 13px;font-size:10px}.terms-shell{padding:16px 12px 40px}.terms-card{padding:16px 14px;border-radius:16px}.terms-card p,.terms-card li{font-size:14px}.terms-footer{align-items:flex-start}}
+   </style>
+-</head>
++<link rel="stylesheet" href="pisun.css"></head>
+ <body>
+ <a class="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
+ <header class="top">
+diff --git a/wifiyar/web/static/pisun-portal.css b/wifiyar/web/static/pisun-portal.css
+new file mode 100644
+index 0000000..3ae922b
+--- /dev/null
++++ b/wifiyar/web/static/pisun-portal.css
+@@ -0,0 +1,27 @@
++/* Guest Wi-Fi and order pages in the pi-sun colours. Scoped to body.portal: the staff panel is untouched. CSS only. */
++body.portal{--ink:#142a55;--mut:#4b5f82;--bg:#fff6e6;--card:#fffdf8;--card2:#fdebc4;--line:#f0d9a8;--acc:#1c6f9c;--acc2:#135578;--gold:#b7791f;color-scheme:only light;color:var(--ink);background:linear-gradient(#2f86d8,#a9dbf7 190px,#2aa5b5 191px,#fff6e6 300px) no-repeat var(--bg);min-height:100vh}
++
++body.portal header .brand{color:#fff;text-shadow:0 2px 10px #04163a}
++body.portal header .brand img{padding:22px;border-radius:50%;background:radial-gradient(circle,#14204a 0 58%,#0000 59%),repeating-conic-gradient(#ffc24b 0 3deg,#0000 3deg 11.25deg);box-sizing:content-box;width:96px;height:96px;object-fit:contain}
++body.portal.cafe-order{background:var(--bg)}
++/* app.css paints these espresso and gold; follow the theme instead */
++html body.portal.cafe-order,html body.portal{--ink:#142a55;--mut:#4b5f82;--card:#fffdf8;--card2:#fdebc4;--line:#f0d9a8;--bg:#fff6e6}
++html body.portal .card,html body.portal .cafe-order-header,html body.portal .cartbar,html body.portal .ticket,html body.portal .flash,html body.portal .cats,html body.portal details{background:var(--card)!important;color:var(--ink)!important;border-color:var(--line)!important}
++html body.portal input,html body.portal select,html body.portal textarea,html body.portal .btn.alt,html body.portal button.alt{background:var(--card)!important;color:var(--ink)!important;border-color:var(--line)!important}
++html body.portal main :is(h1,h2,h3,p,label,summary,.muted,small){color:var(--ink)!important;-webkit-text-fill-color:currentColor}
++html body.portal .cafe-order-header *:not(.btn):not(a){color:var(--ink)!important}
++html body.portal .flash.error{color:#a3232f!important}
++html body.portal.cafe-order{background:var(--bg)!important;color:var(--ink)}
++
++/* cream and pale-gold text from the old look is unreadable on light cards */
++html body.portal.cafe-order .cafe-order-header a,html body.portal.cafe-order .cats a,html body.portal.cafe-order .cats button,html body.portal.cafe-order main :is(li,div,span,strong,b){color:var(--ink)!important;-webkit-text-fill-color:currentColor}
++html body.portal.cafe-order main button:not(.alt):not([type=submit]),html body.portal.cafe-order .cats a{background:var(--card2)!important;color:var(--ink)!important;border-color:#e0a93c!important}
++html body.portal.cafe-order .cafe-order-header .btn:not(.alt),html body.portal.cafe-order .cafe-order-header a[aria-current]{background:#ffc24b!important;color:#241600!important}
++html body.portal.cafe-order .cafe-order-header img{background:#14204a;border-radius:50%;padding:4px}
++/* night */
++@media(prefers-color-scheme:dark){html body.portal.cafe-order,html body.portal{--ink:#fff1d2;--mut:#b9c6e4;--card:#142650;--card2:#1c3263;--line:#2d467c;--bg:#0b1736;--acc:#ffc24b;--acc2:#ffdd92;color-scheme:dark}
++html body.portal:not(.cafe-order){background:linear-gradient(#060f36,#20336f 190px,#143a6b 191px,#0b1736 300px) no-repeat #0b1736!important}
++html body.portal .flash.error{color:#ff9c8f!important}html body.portal header .brand img{filter:brightness(.82)}}
++/* gold surfaces keep dark text in both themes */
++html body.portal.cafe-order main .card.cat h3{color:#241600!important}
++html body.portal.cafe-order main #pay-btn{background:#ffc24b!important;color:#241600!important;border:0!important}
+diff --git a/wifiyar/web/templates/portal/base.html b/wifiyar/web/templates/portal/base.html
+index 76815dc..b0d8bdd 100644
+--- a/wifiyar/web/templates/portal/base.html
++++ b/wifiyar/web/templates/portal/base.html
+@@ -1,4 +1,4 @@
+-<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ cfg.BRAND }}</title><link rel="stylesheet" href="/static/app.css"><link rel="icon" href="/static/mark.webp"></head>{# Layout of the guest Wi-Fi pages (phone first, no staff menu). Flash messages are shown here. #}
++<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ cfg.BRAND }}</title><link rel="stylesheet" href="/static/app.css"><link rel="stylesheet" href="/static/pisun-portal.css"><link rel="icon" href="/static/mark.webp"></head>{# Layout of the guest Wi-Fi pages (phone first, no staff menu). Flash messages are shown here. #}
+ <body class="portal{% if request.endpoint in ('order.order_page', 'order.order_submit', 'order.order_status', 'order.order_state') %} cafe-order{% endif %}"><a class="skip-link" href="#main-content">رفتن به محتوای اصلی</a><header class="wrap narrow"><h1 class="brand"><img src="/static/logo.webp" alt="" width="150" height="141">{{ cfg.BRAND }}</h1></header><main id="main-content" class="wrap narrow" tabindex="-1">
+ {% for c,m in get_flashed_messages(with_categories=true) %}<div class="flash {{ c }}" role="{% if c == 'error' %}alert{% else %}status{% endif %}" aria-live="{% if c == 'error' %}assertive{% else %}polite{% endif %}" aria-atomic="true">{{ m }}</div>{% endfor %}
+ {% block body %}{% endblock %}</main>{% block scripts %}{% endblock %}<script src="/static/fadigits.js"></script></body></html>

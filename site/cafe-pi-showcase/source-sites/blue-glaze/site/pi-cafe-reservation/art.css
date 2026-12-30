@@ -1,0 +1,217 @@
+/* "Blue Mosque of Tabriz": cobalt and turquoise tile, glaze-white reading surfaces, the logo's cherry. */
+@font-face{font-family:Lalezar;src:url(fonts/lalezar-arabic-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Vazirmatn;font-weight:400;font-display:swap;src:url(fonts/Vazirmatn-Regular.woff2) format("woff2")}
+@font-face{font-family:Vazirmatn;font-weight:600 900;font-display:swap;src:url(fonts/Vazirmatn-Bold.woff2) format("woff2")}
+:root{color-scheme:light;--glaze:#FFF9EE;--white:#fff;--text:#14203f;--soft:#eaf1f2;--line:#c5d5da;--cobalt:#1b56c4;--night:#123a9c;--turq:#0b6f6d;--bright:#3fd0c9;--cherry:#a81c38;--saffron:#FFB020;
+ --ink:#14203f;--muted:#4a5675;--cream:#f7f5ee;--paper:#fff;--green:#1b56c4;--gold:#0b6f6d;--red:#a81c38;--lx-cream:#14203f;--lx-light:#1b56c4;--lx-gold:#0b6f6d;--lx-line:#c5d5da}
+html body{background:var(--glaze);color:var(--text);font-family:Vazirmatn,Tahoma,sans-serif;font-size:17px;line-height:2}
+body h1,body h2,body h3,body .brand{font-family:Lalezar,Vazirmatn,sans-serif;font-weight:400}
+body h2{font-size:clamp(32px,4vw,52px);line-height:1.5;color:var(--cobalt)}
+body h2::after{content:"";display:block;width:72px;height:8px;border-radius:0;background:linear-gradient(90deg,var(--bright) 0 50%,var(--cherry) 0 75%,var(--saffron) 0)}
+body .muted,body .map-note,body .pienote,body .status-legend,body .gleg,body .dother,body .hint{font-size:15px;color:var(--muted)}
+body .price,body .cd,body .okmsg,body .who .nm{color:var(--turq)}
+body .err{color:var(--cherry)}
+body .wrap{max-width:1360px;padding-top:0}
+/* header */
+body header.top{background:var(--night);border:0;border-bottom:5px solid var(--bright);backdrop-filter:none}
+body header.top a{text-decoration:none;color:#fff}
+body header.top nav a{font-size:15px}
+body header.top nav a:hover{background:var(--cobalt);color:var(--bright)}
+body header.top .brand small,body header.top .nm{color:#fff}
+body header.top .btn{background:var(--saffron);border-color:var(--saffron);color:var(--night)}
+/* buttons and fields */
+body .btn,body .hero .btn,body #sumGo{background:var(--cherry);color:#fff;border:2px solid var(--cherry);border-radius:6px;min-height:50px;box-shadow:none;font-size:17px}
+body .btn.alt{background:var(--white);color:var(--cobalt);border-color:var(--cobalt)}
+body input,body select,body textarea,body .jd select{background:var(--white);color:var(--text);border:1px solid #7f98a3;border-radius:6px}
+body .dialog input,body .dialog select,body .dialog textarea{background:var(--white)!important;color:var(--text)!important;border:1px solid #7f98a3!important}
+body .dialog .close{color:var(--cobalt)!important;border-color:var(--cobalt)!important}
+/* hero: a full-width tiled wall */
+main .hero{display:grid!important;grid-template-columns:1fr 1.05fr;align-items:center;gap:40px;margin:0 calc(50% - 50vw) 40px;padding:48px max(20px,calc(50vw - 660px)) 64px!important;background:url(tile.svg),radial-gradient(90% 120% at 25% 50%,#3a62a6,#2c4f8c);color:#fff;border:0;border-bottom:10px double var(--bright);text-align:start}
+main .hero h1{font-size:clamp(52px,7.6vw,118px)!important;line-height:1.3;color:#fff;background:none;margin:0}
+main .hero h1 br{display:inline}
+main .hero p{font-size:22px;color:#fff;max-width:24em;margin-block:14px 28px;opacity:1}
+main .hero .btn.alt{background:transparent;color:#fff;border-color:#fff}
+main .hero .hero-photo{display:block!important;width:100%!important;max-width:640px;height:auto!important;aspect-ratio:1!important;background:none;border:0;box-shadow:none;border-radius:0;justify-self:center}
+/* booking */
+body .datebar{gap:8px}
+body .dchip{border-radius:14px;min-width:78px;padding:18px 8px 12px;background:var(--white);border:2px solid var(--line);color:var(--text)}
+body .dchip b{font:36px/1.3 Lalezar,sans-serif;color:var(--cobalt)}
+body .dchip small{font-size:14px;color:var(--muted)}
+body .dchip.on{background:var(--cobalt);border-color:var(--cobalt);box-shadow:0 0 0 3px var(--bright)}
+body .dchip.on b,body .dchip.on small{color:#fff}
+body .map-shell,body .piecol,body .gridwrap,body .track,body .summary,body .ticketcard,body .dialog,body #sheet .box{background:var(--white);color:var(--text);border:1px solid var(--line);border-top:6px solid var(--cobalt);border-radius:10px;box-shadow:0 18px 40px -30px #2c4f8c59}
+body .pierooms button{color:var(--cobalt);border:2px solid var(--line);font-size:15px;background:var(--white)}
+body .pierooms button[aria-pressed=true]{background:var(--cobalt);border-color:var(--cobalt);color:#fff}
+body .pie{box-shadow:0 0 0 4px var(--white),0 0 0 8px var(--cobalt),0 0 0 14px var(--bright);filter:none;margin-block:20px}
+body .pie button{background:#cdeeeb;color:var(--night)}
+body .pie button.hi{background:#ffe3a1}
+body .pie button:disabled{background:repeating-linear-gradient(45deg,#e4e4e4 0 6px,#a9adb8 6px 9px)}
+body .pie button.sel{background:var(--cherry);color:#fff}
+body .pie button:focus-visible{background:var(--saffron);color:var(--night)}
+body .pie .hub{background:var(--night);border:4px solid var(--bright);color:#fff}
+body .gridwrap{padding:10px;margin-top:40px}
+body .sgrid{--namew:188px}
+body .sgrid .corner,body .sgrid .hh,body .sgrid .rname{background:var(--white);border:0;font-size:14px;color:var(--text)}
+body .sgrid .rname.hl{background:#d9f3f1}
+body .sgrid .slot{border:1px solid var(--white);border-radius:9px;min-height:54px;color:var(--night);background:#cdeeeb}
+body .sgrid .slot.free{background:#cdeeeb}
+body .sgrid .slot.free.hi{background:#ffe3a1}
+body .sgrid .slot.free.lo{background:#cfdcff}
+body .sgrid .slot.free:hover{background:var(--bright)}
+body .sgrid .slot.taken{background:repeating-linear-gradient(45deg,#b23a53 0 4px,#d9798b 4px 8px)}
+body .sgrid .slot.past{background:#e6e6e3}
+body .sgrid .slot.free.sel{background:var(--cherry);color:#fff}
+body .gleg span:nth-child(1) i{background:#cdeeeb!important}
+body .gleg span:nth-child(2) i{background:#ffe3a1!important}
+body .gleg span:nth-child(3) i{background:#cfdcff!important}
+body .gleg span:nth-child(4) i{background:#b23a53!important}
+body .gleg span:nth-child(5) i{background:var(--cherry)!important}
+body #sheet button,body #sheet select{color:var(--cobalt);border-color:var(--cobalt)}
+body #sheet button.on,body #sheet [data-next]{background:var(--cobalt);color:#fff}
+body #sheet .chairs i{color:#fff}
+body .tabs button{background:var(--white);color:var(--cobalt)}
+body .tabs button.on{background:var(--cobalt);color:#fff}
+body .notice,body .banner,body .toast,body .preview-notice,body .tk-net,body .tk-code{background:#fff3d1!important;color:#3d2c00;border-color:#d9a425}
+body .banner,body .toast.err{color:#7d1029}
+body .badge{color:var(--text)!important}
+/* price list: one cobalt wall of tiles */
+body #spaces{margin:72px calc(50% - 50vw);padding:56px max(20px,calc(50vw - 660px));background:url(tile.svg),var(--cobalt);color:#fff}
+body #spaces h2,body #spaces .muted,body #spaces ul{color:#fff}
+body #cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:22px}
+body #cards .card{background:var(--white);color:var(--text);border:0;border-radius:16px;box-shadow:0 0 0 4px var(--bright);text-align:center;padding:26px 22px;transform:none}
+body #cards .card h3{font-size:30px;color:var(--cobalt)}
+body #cards .card p{font-size:15px;color:var(--muted)}
+body #cards .card-foot{justify-content:center;gap:8px;border-top:1px solid var(--line);font-size:14px}
+body #cards .card-foot b{font:30px Lalezar,sans-serif;color:var(--cherry)}
+body .about-teaser{background:var(--white);border:0;border-inline-start:10px solid var(--bright);border-radius:0;box-shadow:none;padding:28px}
+body .about-teaser p{color:var(--muted);font-size:17px}
+body footer{background:var(--night);color:#fff;border:0;border-top:5px solid var(--bright);font-size:15px}
+body footer .footer-contact,body footer .footer-contact b,body footer a,body footer #contact a{color:#fff;font-size:15px}
+/* about and terms */
+body main.about-page h1{font-size:clamp(48px,8vw,108px);color:var(--cobalt)}
+body main.about-page .about-intro p{font-size:20px;color:var(--muted)}
+body main.about-page .about-back{color:var(--cobalt);border-color:var(--cobalt)}
+body main.about-page .about-tile{background:var(--white);color:var(--text);border:3px solid var(--cobalt);border-radius:16px;text-align:center;padding-top:44px;box-shadow:none}
+body main.about-page .about-tile[aria-selected=true],body main.about-page .about-tile.active{background:var(--cobalt)}
+body main.about-page .about-tile[aria-selected=true] *,body main.about-page .about-tile.active *{color:#fff!important}
+body main.about-page .about-tile *{color:var(--cobalt)}
+body main.about-page .tile-no{display:none}
+body main.about-page .about-content,body main.about-page .visit-panel,body .terms-shell .terms-card{background:var(--white);border:1px solid var(--line);border-top:8px solid var(--cobalt);border-radius:10px;box-shadow:none;padding:clamp(20px,5vw,56px)}
+body main.about-page .about-panel,body main.about-page .about-copy,body main.about-page .visit-card{background:none;border-color:var(--line);box-shadow:none}
+body main.about-page .about-panel[hidden]{display:none}
+body main.about-page .about-copy h3,body main.about-page .visit-panel h2,body main.about-page .visit-card *,body .terms-shell .terms-card h1,body .terms-shell .terms-card h2{color:var(--cobalt)}
+body main.about-page .about-copy p,body main.about-page .visit-panel p,body .terms-shell .terms-card p,body .terms-shell .terms-card li{color:var(--text)!important;font-size:18px;line-height:2.3}
+body main.about-page .about-caveat,body .terms-shell .terms-warning,body .terms-shell .terms-placeholder{background:#fff3d1;color:#3d2c00}
+body main.about-page .about-copy a,body .terms-shell .terms-card a{color:var(--turq)}
+body main.about-page .about-facts span{background:var(--soft);border-color:var(--line)}
+body main.about-page .about-facts b{color:var(--cobalt)}
+body main.about-page .about-facts small,body main.about-page figcaption,body .terms-updated{color:var(--muted)!important;font-size:14px}
+body main.about-page .about-figure{background:var(--soft);border-color:var(--line)}
+body .terms-footer{color:#fff}
+@media(max-width:720px){
+ body header.top{position:static}
+ body header.top nav{order:3;width:100%;display:grid!important;grid-template-columns:repeat(3,1fr);overflow:visible}
+ body header.top nav a{justify-content:center;padding:0;display:flex;font-size:13px}
+ main .hero{grid-template-columns:1fr;gap:0;text-align:center;padding-block:16px 24px!important;margin-bottom:20px}
+ main .hero .hero-photo{order:-1;max-width:270px}
+ main .hero h1{font-size:42px!important}
+}
+@media(prefers-reduced-motion:reduce){.ray{animation:none}}
+body .about-teaser h2{color:var(--cobalt)}
+body .field input,body .field select,body .field textarea,body .track input{background:var(--white)!important;color:var(--text)!important;border:1px solid #7f98a3!important}
+body #sheet header,body #sheet footer{color:var(--text)}
+/* saffron is kept for the one main action */
+body .btn,body .hero .btn,body #sumGo{background:var(--saffron);border-color:var(--saffron);color:#14203f}
+body .btn.alt{background:var(--white);border-color:var(--cobalt);color:var(--cobalt)}
+body main .hero .btn.alt{background:transparent;border-color:#fff;color:#fff}
+body .price,body .about-content .about-facts span{color:var(--cobalt)}
+/* the sun */
+main .hero .hero-photo{aspect-ratio:auto!important;max-width:620px}
+.sun-note{margin:14px 0 0!important;text-align:center;font-size:15px!important;color:#fff!important;max-width:none!important}
+body .dchip{border-radius:14px}
+@media(max-width:720px){main .hero .hero-photo{max-width:290px}.sun-note{font-size:13px!important}}
+@media(prefers-reduced-motion:reduce){.hero-photo path.p{animation:none;fill:#FFB020}}
+.sun-note{margin-top:0!important}
+@media(max-width:720px){.hero-photo text{display:inline;font-size:27px}}
+
+/* the hour pie belongs to the same family as the sun */
+body .pie{box-shadow:0 0 0 3px var(--cobalt);margin-block:34px 26px;isolation:isolate}
+body .pie::before{content:"";position:absolute;inset:-24px;border-radius:50%;z-index:-1;pointer-events:none;background:repeating-conic-gradient(var(--saffron) 0 1.2deg,transparent 0 14.4deg);-webkit-mask:radial-gradient(closest-side,transparent 90%,#000 91%);mask:radial-gradient(closest-side,transparent 90%,#000 91%)}
+body .pie button.sel{background:var(--saffron);color:#14203f;transform:translate(var(--dx),var(--dy));filter:drop-shadow(0 6px 6px #14203f55);z-index:2;animation:lift .35s ease-out}
+@keyframes lift{from{transform:translate(0,0)}}
+body .pie .hub{z-index:3}
+/* the ticket: your slice */
+body .ticketcard{border:2px solid var(--cobalt);border-radius:18px;padding:96px 20px 20px;position:relative;text-align:center}
+body .ticketcard::before{content:"";position:absolute;top:16px;left:calc(50% - 36px);width:72px;height:72px;border-radius:50%;background:conic-gradient(from -35deg,var(--saffron) 0 70deg,#dbe6f7 0)}
+body .ticketcard::after{content:"π";position:absolute;top:32px;left:calc(50% - 20px);width:40px;height:40px;border-radius:50%;background:var(--cobalt);color:#fff;font:30px/36px Lalezar,serif}
+body .ticketcard .tk-code{font-size:24px;letter-spacing:2px;border-block:2px dashed var(--cobalt);background:transparent!important;padding-block:8px}
+/* phones: the dates must be on the first screen */
+@media(max-width:720px){
+ main .hero{padding-block:8px 12px!important}
+ main .hero .hero-photo{max-width:210px}
+ .sun-note{font-size:11px!important;line-height:1.6!important}
+ main .hero h1{font-size:30px!important}
+ main .hero h1 br{display:none}
+}
+@media(prefers-reduced-motion:reduce){body .pie button.sel{animation:none}}
+body .pie{width:min(calc(100% - 52px),380px)}
+
+/* ===== glaze hero ===== */
+@property --sky1{syntax:"<color>";inherits:false;initial-value:#2a86da}
+@property --sky2{syntax:"<color>";inherits:false;initial-value:#c9ecff}
+main .hero{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2));transition:--sky1 1.6s ease,--sky2 1.6s ease;border:0}
+.glaze{position:absolute;inset:0;width:100%;height:100%;z-index:-1;transition:opacity 1.2s}
+main .hero::after{content:"";position:absolute;inset:-20% auto -20% 0;width:30%;background:linear-gradient(100deg,transparent,#ffffff2e,transparent);animation:glint 9s linear infinite;pointer-events:none;z-index:-1;will-change:transform}
+@keyframes glint{from{transform:translateX(-120%)}60%,to{transform:translateX(460%)}}
+main .hero h1,main .hero p{text-shadow:0 2px 8px #06143a,0 0 26px #06143a99}
+main .hero .hero-photo canvas{display:block;width:100%;aspect-ratio:1}
+.skyhours{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:center;gap:7px}
+.skyhours button{width:48px;height:44px;border-radius:14px;border:1.5px solid #ffc24baa;background:#0a1c46cc;color:#fff;font:700 15px Vazirmatn,Tahoma,sans-serif;cursor:pointer;transition:background-color .4s,transform .4s,box-shadow .4s}
+.skyhours button[aria-pressed=true]{background:#ffc24b;color:#2a1800;box-shadow:0 0 20px 3px #ffc24b80;transform:translateY(-4px)}
+.moon{width:44px;height:44px;border-radius:50%;border:1.5px solid #ffffff80;background:transparent;color:#fff;font-size:20px;cursor:pointer}
+@media(max-width:720px){main .hero{gap:10px}.skyhours{gap:5px}.skyhours button{width:44px;height:40px}}
+.rip{position:fixed;z-index:99;width:180px;height:180px;margin:-90px 0 0 -90px;border-radius:50%;pointer-events:none;border:2px solid #3fd0c9;box-shadow:inset 0 0 24px #3fd0c966;animation:rip .9s ease-out forwards}
+.rip::after{content:"";position:absolute;inset:28px;border-radius:50%;border:1px solid #7cc4f2}
+@keyframes rip{from{transform:scale(.1);opacity:.9}to{transform:scale(1);opacity:0}}
+html.shift body,html.shift body *{transition:background-color 1.2s,color 1.2s,border-color 1.2s,opacity 1.2s!important}
+html.shift .hero{transition:--sky1 1.6s,--sky2 1.6s!important}
+/* ===== night: dim, low glare ===== */
+html[data-night]{color-scheme:dark;--white:#121b33;--glaze:#0a1022;--text:#c3cde4;--ink:#c3cde4;--muted:#8d9abb;--cobalt:#93acdf;--turq:#6dbcb8;--soft:#19233f;--line:#27345a;--night:#0b1430;--cherry:#e08a9b;--cream:#0a1022;--paper:#121b33;--lx-cream:#c3cde4;--lx-light:#93acdf;--lx-gold:#6dbcb8;--lx-line:#27345a}
+html[data-night] .glaze{opacity:.3}
+html[data-night] main .hero::after{opacity:.25}
+html[data-night] main .hero h1{color:#dbe3f6}
+html[data-night] body .btn,html[data-night] body .hero .btn,html[data-night] body #sumGo,html[data-night] body header.top .btn{background:#b98a3c;border-color:#b98a3c;color:#0a1022}
+html[data-night] body .btn.alt,html[data-night] body main .hero .btn.alt{background:transparent;border-color:#56679a;color:#c3cde4}
+html[data-night] body .dchip.on,html[data-night] body .pierooms button[aria-pressed=true],html[data-night] body .tabs button.on,html[data-night] body #sheet button.on,html[data-night] body #sheet [data-next],html[data-night] body main.about-page .about-tile[aria-selected=true]{background:#2a4480;border-color:#2a4480;color:#fff}
+html[data-night] body #spaces{background:#0d1736}
+html[data-night] body header.top{border-color:#27505c}
+html[data-night] body .pie button{background:#1b2b47;color:#c3cde4}
+html[data-night] body .pie button.hi{background:#3a3020}
+html[data-night] body .pie button.sel,html[data-night] body .sgrid .slot.free.sel{background:#b98a3c;color:#0a1022}
+html[data-night] body .pie button:disabled{background:#1a1f30}
+html[data-night] body .sgrid .slot,html[data-night] body .sgrid .slot.free{background:#1b2b47;border-color:var(--white)}
+html[data-night] body .sgrid .slot.free.hi{background:#3a3020}
+html[data-night] body .sgrid .slot.free.lo{background:#202c55}
+html[data-night] body .sgrid .slot.taken{background:repeating-linear-gradient(45deg,#4a2331 0 4px,#321823 4px 8px)}
+html[data-night] body .sgrid .slot.past{background:#141928}
+html[data-night] body .sgrid .rname.hl{background:#19233f}
+html[data-night] body .map-shell img,html[data-night] body .about-figure img,html[data-night] body .floor img{filter:brightness(.7)}
+html[data-night] body .notice,html[data-night] body .banner,html[data-night] body .toast,html[data-night] body .preview-notice,html[data-night] body .tk-net,html[data-night] body .about-caveat,html[data-night] body .terms-warning,html[data-night] body .terms-placeholder{background:#2a2417!important;color:#dcc58e!important;border-color:#5c4c25}
+html[data-night] body input,html[data-night] body select,html[data-night] body textarea,html[data-night] body .dialog input,html[data-night] body .dialog select,html[data-night] body .field input,html[data-night] body .track input{background:#0d1530!important;color:#c3cde4!important;border-color:#3b4a75!important}
+@media(prefers-reduced-motion:reduce){main .hero::after{display:none}}
+main .hero{padding-block:24px!important;row-gap:10px}
+main .hero .hero-photo{max-width:440px}
+main .hero h1{font-size:clamp(48px,6.4vw,96px)!important}
+.sun-note{margin-top:4px!important}
+@media(max-width:720px){
+ main .hero{padding-block:6px 10px!important;row-gap:4px}
+ main .hero .hero-photo{max-width:190px}
+ main .hero h1{font-size:28px!important;margin:0}
+ main .hero p:not(.sun-note),.sun-note{display:none!important}
+ main .hero .hero-actions{margin:0}
+ .skyhours{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;width:100%;min-width:0;padding-block:6px}
+ .skyhours button{flex:0 0 44px}
+ .moon{width:36px;height:36px}
+}
+@media(max-width:720px){body header.top nav{overflow-x:auto}}
+html body main .hero .btn.alt{background:#0a1c46a6}

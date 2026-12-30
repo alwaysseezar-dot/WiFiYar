@@ -1,0 +1,54 @@
+{
+  "purpose": "Original archives extracted separately; source files are not merged.",
+  "limits": {
+    "entries_per_archive": 5000,
+    "expanded_bytes_per_archive": 52428800
+  },
+  "archives": [
+    {
+      "archive": "design-inputs/wifiyar-glaze-site-files.zip",
+      "sha256": "c47254a88966b3da2ba2cc3996005c6bccd1e3061b43c8ee5907cc93dd90170d",
+      "destination": "site/cafe-pi-showcase/source-sites/blue-glaze",
+      "file_count": 11,
+      "expanded_bytes": 576300,
+      "members": [
+        "site/pi-cafe-reservation/about.html",
+        "site/pi-cafe-reservation/art.css",
+        "site/pi-cafe-reservation/art.js",
+        "site/pi-cafe-reservation/index.html",
+        "site/pi-cafe-reservation/pie.js",
+        "site/pi-cafe-reservation/terms.html",
+        "site/pi-cafe-reservation/theme.js",
+        "site/pi-cafe-reservation/tile.svg",
+        "wifiyar/web/static/portal-lalezar.woff2",
+        "wifiyar/web/static/portal.css",
+        "wifiyar/web/templates/portal/base.html"
+      ]
+    },
+    {
+      "archive": "design-inputs/wifiyar-pi-sun.zip",
+      "sha256": "acf53cc4dd00c4c183a5c23930438aa9e44b59b5064e8149d2fce1e2d8dff6d9",
+      "destination": "site/cafe-pi-showcase/source-sites/pi-sun",
+      "file_count": 8,
+      "expanded_bytes": 524731,
+      "members": [
+        "wifiyar-pi-sun/",
+        "wifiyar-pi-sun/site/",
+        "wifiyar-pi-sun/site/pi-cafe-reservation/",
+        "wifiyar-pi-sun/site/pi-cafe-reservation/about.html",
+        "wifiyar-pi-sun/site/pi-cafe-reservation/index.html",
+        "wifiyar-pi-sun/site/pi-cafe-reservation/pisun.css",
+        "wifiyar-pi-sun/site/pi-cafe-reservation/pisun.js",
+        "wifiyar-pi-sun/site/pi-cafe-reservation/terms.html",
+        "wifiyar-pi-sun/wifiyar/",
+        "wifiyar-pi-sun/wifiyar/web/",
+        "wifiyar-pi-sun/wifiyar/web/static/",
+        "wifiyar-pi-sun/wifiyar/web/static/pisun-portal.css",
+        "wifiyar-pi-sun/wifiyar/web/templates/",
+        "wifiyar-pi-sun/wifiyar/web/templates/portal/",
+        "wifiyar-pi-sun/wifiyar/web/templates/portal/base.html",
+        "wifiyar-pi-sun/wifiyar-pi-sun.patch"
+      ]
+    }
+  ]
+}

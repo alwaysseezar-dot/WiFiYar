@@ -1,0 +1,27 @@
+/* Guest Wi-Fi and order pages in the pi-sun colours. Scoped to body.portal: the staff panel is untouched. CSS only. */
+body.portal{--ink:#142a55;--mut:#4b5f82;--bg:#fff6e6;--card:#fffdf8;--card2:#fdebc4;--line:#f0d9a8;--acc:#1c6f9c;--acc2:#135578;--gold:#b7791f;color-scheme:only light;color:var(--ink);background:linear-gradient(#2f86d8,#a9dbf7 190px,#2aa5b5 191px,#fff6e6 300px) no-repeat var(--bg);min-height:100vh}
+
+body.portal header .brand{color:#fff;text-shadow:0 2px 10px #04163a}
+body.portal header .brand img{padding:22px;border-radius:50%;background:radial-gradient(circle,#14204a 0 58%,#0000 59%),repeating-conic-gradient(#ffc24b 0 3deg,#0000 3deg 11.25deg);box-sizing:content-box;width:96px;height:96px;object-fit:contain}
+body.portal.cafe-order{background:var(--bg)}
+/* app.css paints these espresso and gold; follow the theme instead */
+html body.portal.cafe-order,html body.portal{--ink:#142a55;--mut:#4b5f82;--card:#fffdf8;--card2:#fdebc4;--line:#f0d9a8;--bg:#fff6e6}
+html body.portal .card,html body.portal .cafe-order-header,html body.portal .cartbar,html body.portal .ticket,html body.portal .flash,html body.portal .cats,html body.portal details{background:var(--card)!important;color:var(--ink)!important;border-color:var(--line)!important}
+html body.portal input,html body.portal select,html body.portal textarea,html body.portal .btn.alt,html body.portal button.alt{background:var(--card)!important;color:var(--ink)!important;border-color:var(--line)!important}
+html body.portal main :is(h1,h2,h3,p,label,summary,.muted,small){color:var(--ink)!important;-webkit-text-fill-color:currentColor}
+html body.portal .cafe-order-header *:not(.btn):not(a){color:var(--ink)!important}
+html body.portal .flash.error{color:#a3232f!important}
+html body.portal.cafe-order{background:var(--bg)!important;color:var(--ink)}
+
+/* cream and pale-gold text from the old look is unreadable on light cards */
+html body.portal.cafe-order .cafe-order-header a,html body.portal.cafe-order .cats a,html body.portal.cafe-order .cats button,html body.portal.cafe-order main :is(li,div,span,strong,b){color:var(--ink)!important;-webkit-text-fill-color:currentColor}
+html body.portal.cafe-order main button:not(.alt):not([type=submit]),html body.portal.cafe-order .cats a{background:var(--card2)!important;color:var(--ink)!important;border-color:#e0a93c!important}
+html body.portal.cafe-order .cafe-order-header .btn:not(.alt),html body.portal.cafe-order .cafe-order-header a[aria-current]{background:#ffc24b!important;color:#241600!important}
+html body.portal.cafe-order .cafe-order-header img{background:#14204a;border-radius:50%;padding:4px}
+/* night */
+@media(prefers-color-scheme:dark){html body.portal.cafe-order,html body.portal{--ink:#fff1d2;--mut:#b9c6e4;--card:#142650;--card2:#1c3263;--line:#2d467c;--bg:#0b1736;--acc:#ffc24b;--acc2:#ffdd92;color-scheme:dark}
+html body.portal:not(.cafe-order){background:linear-gradient(#060f36,#20336f 190px,#143a6b 191px,#0b1736 300px) no-repeat #0b1736!important}
+html body.portal .flash.error{color:#ff9c8f!important}html body.portal header .brand img{filter:brightness(.82)}}
+/* gold surfaces keep dark text in both themes */
+html body.portal.cafe-order main .card.cat h3{color:#241600!important}
+html body.portal.cafe-order main #pay-btn{background:#ffc24b!important;color:#241600!important;border:0!important}
