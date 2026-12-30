@@ -4,8 +4,18 @@
 **Date:** 2026-12-30  
 **Repository:** `alwaysseezar-dot/WiFiYar`  
 **Source branch:** `feat/cafe-pi-three-independent-sites-2026-12-30`  
-**Reviewed source commit:** `fa4fb42fca9d9612cb46917b674b5de122bf674a`  
+**Previously deployed preview source:** `b4a8eda4e810161694af23209a224798f5b7023b`  
+**Current visual-correction candidate:** `bc151e3076654c2b6e751c9daf6e8b4d4b75fb5e` (PR #75 draft; validation pending; not approved for deployment)  
 **Related implementation:** [PR #75](https://github.com/alwaysseezar-dot/WiFiYar/pull/75)
+
+## Visual-fidelity hold — 2026-12-30
+
+The earlier preview deployment proved static hosting and API connectivity, but the owner rejected the rendered designs as not faithful to the supplied originals. The earlier implementation had replaced Blue Glaze's supplied mosaic/time-of-day canvas and Pi Sun's supplied sky/stars/pool-water animation with simplified artwork. PR #75 is being corrected from the archived sources.
+
+- The currently deployed preview still serves source SHA `b4a8eda4e810161694af23209a224798f5b7023b`; it does not contain the restored effects.
+- The current candidate is PR #75 draft head `bc151e3076654c2b6e751c9daf6e8b4d4b75fb5e`. Its exact-head CI is pending.
+- **Do not deploy this candidate yet.** First require all exact-head checks to pass, inspect the new desktop/mobile browser screenshots against the original source references, and record visual acceptance. Only then replace the source pin below with the accepted exact SHA and schedule a preview-only deployment.
+- The production `cafe-pi.ir` root and portal must remain untouched.
 
 ## 1. Goal and public access
 
@@ -78,7 +88,7 @@ If the owner later wants preview bookings isolated from the current WiFiYar data
 
 ### Step 1 — pin and verify the source commit
 
-The current reviewed design candidate is `fa4fb42fca9d9612cb46917b674b5de122bf674a` on `feat/cafe-pi-three-independent-sites-2026-12-30`. PR #75 is open and unmerged. Its exact-head PR gate passed in [Actions run #52779626047](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52779626047), including all four jobs and 103 selected tests.
+The earlier source candidate `fa4fb42fca9d9612cb46917b674b5de122bf674a` is superseded. The currently deployed preview source is `b4a8eda4e810161694af23209a224798f5b7023b`. The current visual-correction candidate is `bc151e3076654c2b6e751c9daf6e8b4d4b75fb5e`; its validation and visual acceptance are pending. Do not use the previous green run as evidence for this correction.
 
 Immediately before deployment:
 1. Re-read PR #75 and the live feature-branch head.
