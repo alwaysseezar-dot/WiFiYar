@@ -43,7 +43,7 @@
       var pulse=node(rayFrame,"g",{
         "class":"luxe-pi-sun__ray-pulse "+(index%2===0?"luxe-pi-sun__ray-pulse--gold":"luxe-pi-sun__ray-pulse--blue"),
         "data-pi-digit":String(value),"data-ray-index":String(index),"data-base-tip":outer.toFixed(1),
-        "style":"animation-delay:"+delay.toFixed(3)+"s"
+        "style":"animation-delay:"+delay.toFixed(3)+"s!important"
       });
       var d=[
         "M",(500-halfWidth).toFixed(2),(500-inner).toFixed(2),

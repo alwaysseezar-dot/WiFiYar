@@ -473,9 +473,18 @@ html[data-site-design="design-1"] body textarea:focus-visible{
   html[data-site-design="design-1"] body .terms-shell .terms-card{padding:24px 17px}
 }
 @media(prefers-reduced-motion:reduce){
-  /* Keep the approved gentle fire wave; stop only full orbital travel. */
+  /* The shared Luxe base has a universal animation:none!important rule. Override only for the approved ray wave. */
   html[data-site-design="design-1"] .luxe-pi-sun__orbit,
   html[data-site-design="design-1"] .luxe-pi-sun__digit{animation:none!important}
+  html[data-site-design="design-1"] .luxe-pi-sun__ray-pulse{
+    animation-name:luxe-pi-sun-fire-wave!important;
+    animation-duration:20s!important;
+    animation-timing-function:ease-in-out!important;
+    animation-iteration-count:infinite!important;
+    animation-direction:normal!important;
+    animation-fill-mode:both!important;
+    animation-play-state:running!important;
+  }
   html[data-site-design="design-1"] body .btn,
   html[data-site-design="design-1"] body header.top nav a{transition:none!important}
 }

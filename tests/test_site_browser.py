@@ -1487,6 +1487,8 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             "none"
         )
         self.assertEqual(p.locator(".luxe-pi-sun__ray-pulse").first.evaluate("el => getComputedStyle(el).animationName"), "luxe-pi-sun-fire-wave")
+        self.assertEqual(p.locator(".luxe-pi-sun__ray-pulse").first.evaluate("el => getComputedStyle(el).animationDuration"), "20s")
+        self.assertEqual(p.locator(".luxe-pi-sun__ray-pulse").nth(1).evaluate("el => getComputedStyle(el).animationDelay"), "-0.25s")
         p.emulate_media(reduced_motion="no-preference")
         p.click("#siteDesignSwitch [data-design-choice='design-2']")
         p.wait_for_function("!document.querySelector('.luxe-pi-sun')")
