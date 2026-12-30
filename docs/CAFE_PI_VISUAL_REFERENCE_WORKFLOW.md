@@ -53,3 +53,13 @@ A preview must be separate from the production site and must not silently modify
 - The first Luxe 2 reference uses a larger π digit ring independent from the sun rays. Its starting proposal is 64 digits and 24 rays, with controls for 48/64/80 digits and 16/24/32 rays. These are review settings, not approved production values.
 - The current standalone prototype shows sample date, room, seat and time choices only. It is not connected to WiFiYar and cannot make bookings or payments.
 - No production implementation, merge, deployment, or VPS change is implied by creation or review of a reference file.
+
+
+## First reference: Luxe 2 — 2026-12-30
+
+- Repository path: `site/pi-cafe-reservation/design-references/luxe-2-preview.html`.
+- This is a visual revision of Design 1, not the reserved Design 2 slot.
+- Initial settings: 64 π digits and 24 separate rays. The reference allows 48/64/80 digit choices and 16/24/32 ray choices so the owner can compare visual density.
+- It reproduces the homepage's booking-first content hierarchy and provides desktop/mobile preview modes.
+- Date, room, Table 7 seat and time controls are simulated for visual review only; no live API or booking/payment action is called.
+- The reference uses CSS and inline SVG for its ornamental geometry. It does not contain generated raster artwork.
