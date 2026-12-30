@@ -15,25 +15,24 @@
 
 ## GitHub-to-VPS operations bridge
 
-The bridge is already installed and verified. Do not repeat one-time installation steps unless the runner is actually offline/unregistered.
+The connection and unprivileged read-only diagnostics are installed and live-verified. Do not ask the owner to repeat runner setup, WinSCP, token generation, terminal commands or routine workflow dispatch.
 
-Before using it in a resumed session:
+Before VPS work in a resumed session:
 
-- [ ] Read the private controller's `docs/REUSABLE_CONNECTION_RUNBOOK.md` in `WiFiYar-ops`; it records the exact successful method and troubleshooting.
-- [ ] Verify `WiFiYar-ops` is private and the connected GitHub App installation is restricted to exactly `WiFiYar` and `WiFiYar-ops`.
-- [ ] Confirm the VPS runner `wifiyar-test-vps` is Online/Idle under the private controller repository. Its dedicated account is `wifiyar-actions`, label `wifiyar-test`.
-- [ ] Confirm the `VPS diagnostics` workflow exists on controller `main`, has manual-only `workflow_dispatch`, and targets the dedicated runner label.
-- [ ] Use the authenticated GitHub browser session to open **WiFiYar-ops → Actions → VPS diagnostics**, select branch `main`, and dispatch exactly one run.
-- [ ] Capture the GitHub run URL/number, then retrieve run metadata, jobs, steps and sanitized job logs through the connected GitHub integration.
-- [ ] Verify the job ran on `wifiyar-test-vps`; do not rely only on the green conclusion.
-- [ ] Keep diagnostic output sanitized. Never emit environment files, tokens, credentials, database rows, customer details or unrestricted service logs.
-- [ ] Record the controller SHA, run URL, deployed application SHA, result and findings in the durable project log.
+- [ ] Read the private controller's reusable runbook: https://github.com/alwaysseezar-dot/WiFiYar-ops/blob/main/docs/REUSABLE_CONNECTION_RUNBOOK.md.
+- [ ] Read its chronological execution evidence: https://github.com/alwaysseezar-dot/WiFiYar-ops/blob/main/docs/VPS_OPERATIONS_EXECUTION_LOG_2026-12-30.md and next-steps plan: https://github.com/alwaysseezar-dot/WiFiYar-ops/blob/main/docs/TEST_VPS_NEXT_STEPS.md.
+- [ ] Check the private controller main SHA, runner Online/Idle state and latest successful run before assuming connectivity.
+- [ ] Use the authenticated GitHub browser session to dispatch the required manual workflow from controller main, then retrieve its run, jobs, steps and sanitized logs through connected GitHub access.
+- [ ] The current installed capabilities are health diagnostics and unprivileged deployment preflight. Their latest accepted runs are health run #8 and unprivileged preflight run #2, linked in the execution log.
+- [ ] The root-owned preflight helper/installer/workflow are merged and CI-validated, and Environment vps-test exists with exact main-only deployment restriction. **The root helper is not yet installed on the VPS.** The runner still has sudo only for the original no-argument health helper.
+- [ ] Do not dispatch VPS privileged read-only preflight until the new root-owned helper and exact no-argument sudoers rule have been installed and verified.
+- [ ] The one-time installation requires root authorization from a trusted root-owned WiFiYar-ops main checkout/archive. It installs only read-only configuration inspection; it does not provide deployment or mutation permissions.
+- [ ] Keep the private controller private and owner-write-only because its branch protection is unavailable. The public WiFiYar source repository's required checks remain mandatory and must never be bypassed.
+- [ ] Keep diagnostic output allow-listed. Never emit environment secrets, DB rows, backups, customer details or unrestricted logs.
 
-Connection design: the VPS runner initiates outbound HTTPS/443 to GitHub; no inbound runner port is needed. The assistant uses connected GitHub access to inspect repository/Actions data and an authenticated GitHub browser session to press the manual Run workflow control. The assistant does not use a direct SSH connection to the VPS.
+Connection design: the VPS runner initiates outbound HTTPS/443 to GitHub. The assistant uses connected GitHub access to inspect repo/Actions data and an authenticated GitHub browser session to dispatch the manual workflow. The assistant has no direct SSH connection to the VPS.
 
-The owner reports GitHub branch protection is unavailable for the private controller. Keep it private and write/admin access owner-only; manually review its changes. Do not ask the owner to protect the private controller branch or claim it is protected. The public `WiFiYar` source repository remains protected with its required checks, which must not be bypassed.
-
-The runner is not an unrestricted remote shell. The current workflow runs only the fixed read-only health helper and metadata-only checkout classification. Deployment, migration, database reset, payments, router actions and other mutations require separate reviewed helpers/workflows and explicit approval.
+The user's standing instruction is a hands-off workflow. Do not ask the owner to perform routine setup/dispatch/inspection. Escalate only for a genuine one-time root privilege boundary or a decision involving an external/live system. After the root preflight install, any mutating capabilities must be separately implemented as fixed allow-listed operations; never give the runner arbitrary root shell access.
 
 ## Establish repository state
 
