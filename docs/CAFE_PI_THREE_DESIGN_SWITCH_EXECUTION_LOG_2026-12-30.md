@@ -37,20 +37,19 @@
 - [x] Chromium test switched all three looks, checked the active stylesheet/SVG, persistent selection across About and Terms, the 40-digit/40-ray Shamseh contract, floorplan pins and responsive overflow in run `52774046604`.
 - [x] The scroll-reveal visual correction was browser-checked in run `52776034608`: opacity assertions passed, and fresh full-page screenshots showed Blue Glaze and Pi Sun sections/cards at full opacity.
 - [x] The account-switch renderer race was covered and fixed in `b5011c4`; run `52777384558` passed all 103 selected tests, including the deterministic delayed-availability case.
-- [ ] Final browser recheck for the Pi Sun footer contrast correction in `3f3660d` (computed address/link colors) and refreshed screenshots.
-- [ ] Browser screenshots cover Home at 320px, 360px and 1440px for all three designs; About and Terms document-width checks cover 320px and 1440px for each design.
-- [ ] Existing floorplan pins remain present after a style switch.
-- [ ] Final exact-head PR gate passes on the latest footer-contrast head; Chromium browser test is not skipped.
-- [ ] Final diff is reviewed for unintended edits to booking/app/API/portal/payment/legal content.
-- [ ] PR is marked ready only after exact-head checks pass. Merge remains outside this task's authorization.
+- [x] Final browser check for Pi Sun footer contrast: computed address/link colors match the cream/gold palette; exact-head test passed in run `52778693136`.
+- [x] Browser screenshots cover Home at 320px, 360px and 1440px for all three designs; About and Terms document-width checks cover 320px and 1440px for each design. Final artifact includes 13 desktop/mobile captures (`18253695311`).
+- [x] Existing seven floorplan pins remain present after each design switch.
+- [x] Final exact-head PR gate passed on `09ed2b54a95e5d22fe553e87ebdeac690975d018`: four of four jobs passed; Chromium browser test ran (not skipped), 103 tests passed.
+- [x] Final diff reviewed: reservation/API/payment/legal content and portal templates/styles remain unchanged, aside from the shared `app.js` null-state renderer guard; no pricing or booking data was introduced into design assets.
+- [x] PR #75 marked ready for review after exact-head checks passed. Merge remains outside this task's authorization.
 
 ## Exact-head evidence
 
 Site integration: `3dc50ca59cf94eccd0fb896722dd19eea8a65078`. Visual correction: `8416d285e9a7d8e589198658f63a9405c18e1f10`. Shared null-renderer guard and deterministic regression: `b5011c4e54b5780f0a0d498f752490566d7a1d74`.  
-Draft PR: [#75](https://github.com/alwaysseezar-dot/WiFiYar/pull/75).  
-Prior successful focused run: [52774046604](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52774046604), all four gate jobs and 102 tests passed; artifact: [browser evidence](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52774046604/artifacts/18250977448).  
-Visual-fix run: [52776034608](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52776034608) — opacity assertion passed, screenshot artifact [18251147828](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52776034608/artifacts/18251147828); the 102-test run exposed a transient day-load renderer null race. Shared-renderer guard: `b5011c4...`.  
-Race/visual run: [52777384558](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52777384558) — all four jobs passed, 103 tests passed including delayed-day/sign-in regression; artifact [18250854510](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52777384558/artifacts/18250854510). This run's final screenshot review then found the Pi Sun footer contact-link specificity issue, now corrected in `3f3660d...`; final exact-head browser run pending.
+PR: [#75](https://github.com/alwaysseezar-dot/WiFiYar/pull/75), ready for review; unmerged.  
+Final implementation head: `09ed2b54a95e5d22fe553e87ebdeac690975d018`. Final gate: [52778693136](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52778693136) — all four jobs green, all 103 selected tests passed; includes the null-state availability guard and Pi Sun footer-color assertions.  
+Final browser evidence: [13 desktop/mobile screenshots](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52778693136/artifacts/18253695311).
 
 ## Explicitly not performed
 
