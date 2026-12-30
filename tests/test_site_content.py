@@ -166,6 +166,11 @@ class TestCafePiPublicContent(unittest.TestCase):
         for feature in (".pool-water{", ".stars{", "@keyframes pispin"):
             with self.subTest(design="Pi Sun CSS", feature=feature):
                 self.assertIn(feature, pi_css)
+        self.assertIn(
+            'main .hero>*:not(.stars):not(.pool-water)',
+            pi_css,
+            "Pi Sun decorative layers must retain absolute positioning"
+        )
 
         self.assertIn('html:not([data-site-design="design-2"]) [data-design-art="design-2"]', switch_css)
         self.assertIn('html:not([data-site-design="design-3"]) [data-design-art="design-3"]', switch_css)

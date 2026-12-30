@@ -1573,6 +1573,14 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 p.wait_for_selector('.hero .stars[data-design-art="design-3"]')
                 p.wait_for_selector('.hero-photo svg[data-design-art="design-3"]')
                 self.assertTrue(p.locator(".hero").evaluate("(el) => el.classList.contains('alive')"))
+                self.assertEqual(
+                    p.locator(".hero .stars").evaluate("(el) => getComputedStyle(el).position"),
+                    "absolute"
+                )
+                self.assertEqual(
+                    p.locator(".hero canvas.pool-water").evaluate("(el) => getComputedStyle(el).position"),
+                    "absolute"
+                )
                 self.assertGreater(p.locator('.hero canvas.pool-water').evaluate("(el) => el.width"), 0)
                 self.assertEqual(p.locator('.hero .stars span').count(), 7)
             self.assertEqual(

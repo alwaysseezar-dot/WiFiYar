@@ -5,7 +5,7 @@
 **Repository:** `alwaysseezar-dot/WiFiYar`  
 **Source branch:** `feat/cafe-pi-three-independent-sites-2026-12-30`  
 **Previously deployed preview source:** `b4a8eda4e810161694af23209a224798f5b7023b`  
-**Current visual-correction candidate:** `399f47e1195c765765595c4b4e7bf0c4d5fd1fe6` (PR #75 draft; validation pending; not approved for deployment)  
+**Current visual-correction candidate:** `e4dd54fd9855202cb4f830f7cb5864a3fbdd7635` (PR #75 draft; validation pending; not approved for deployment)  
 **Related implementation:** [PR #75](https://github.com/alwaysseezar-dot/WiFiYar/pull/75)
 
 ## Visual-fidelity hold — 2026-12-30
