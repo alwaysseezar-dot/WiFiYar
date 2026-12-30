@@ -35,11 +35,12 @@
 
 - [x] Public-content/accessibility/consistency/API regression modules passed within the 102-test focused run on `4b057723d7b8a0496b4fb717f7a6065b6b405dc3`; two older exact-string assertions were made attribute-order tolerant in `4b057723`.
 - [x] Chromium test switched all three looks, checked the active stylesheet/SVG, persistent selection across About and Terms, the 40-digit/40-ray Shamseh contract, floorplan pins and responsive overflow in run `52774046604`.
-- [x] The visual correction was browser-checked in run `52776034608`: the opacity assertion passed, and fresh full-page design screenshots were captured at 320/360/1440px; Blue Glaze and Pi Sun lower sections/cards are visibly full-opacity in the uploaded artifact.
-- [ ] The account-switch browser regression then exposed a transient `S.day === null` renderer race. Fixed in `b5011c4`; new deterministic delayed-availability test and rerun are pending.
+- [x] The scroll-reveal visual correction was browser-checked in run `52776034608`: opacity assertions passed, and fresh full-page screenshots showed Blue Glaze and Pi Sun sections/cards at full opacity.
+- [x] The account-switch renderer race was covered and fixed in `b5011c4`; run `52777384558` passed all 103 selected tests, including the deterministic delayed-availability case.
+- [ ] Final browser recheck for the Pi Sun footer contrast correction in `3f3660d` (computed address/link colors) and refreshed screenshots.
 - [ ] Browser screenshots cover Home at 320px, 360px and 1440px for all three designs; About and Terms document-width checks cover 320px and 1440px for each design.
 - [ ] Existing floorplan pins remain present after a style switch.
-- [ ] Final exact-head PR gate passes on the latest race-guard head; Chromium browser test is not skipped.
+- [ ] Final exact-head PR gate passes on the latest footer-contrast head; Chromium browser test is not skipped.
 - [ ] Final diff is reviewed for unintended edits to booking/app/API/portal/payment/legal content.
 - [ ] PR is marked ready only after exact-head checks pass. Merge remains outside this task's authorization.
 
@@ -48,8 +49,8 @@
 Site integration: `3dc50ca59cf94eccd0fb896722dd19eea8a65078`. Visual correction: `8416d285e9a7d8e589198658f63a9405c18e1f10`. Shared null-renderer guard and deterministic regression: `b5011c4e54b5780f0a0d498f752490566d7a1d74`.  
 Draft PR: [#75](https://github.com/alwaysseezar-dot/WiFiYar/pull/75).  
 Prior successful focused run: [52774046604](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52774046604), all four gate jobs and 102 tests passed; artifact: [browser evidence](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52774046604/artifacts/18250977448).  
-Visual-fix run: [52776034608](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52776034608) — three non-browser jobs passed; the 102-test run passed the new design/opacity coverage but failed on the pre-existing transient account/day-load race. Its screenshot artifact [18251147828](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52776034608/artifacts/18251147828) shows the corrected Blue Glaze/Pi Sun designs.  
-Final shared-renderer guard commit: `b5011c4...`; exact-head browser/PR gate pending.
+Visual-fix run: [52776034608](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52776034608) — opacity assertion passed, screenshot artifact [18251147828](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52776034608/artifacts/18251147828); the 102-test run exposed a transient day-load renderer null race. Shared-renderer guard: `b5011c4...`.  
+Race/visual run: [52777384558](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52777384558) — all four jobs passed, 103 tests passed including delayed-day/sign-in regression; artifact [18250854510](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52777384558/artifacts/18250854510). This run's final screenshot review then found the Pi Sun footer contact-link specificity issue, now corrected in `3f3660d...`; final exact-head browser run pending.
 
 ## Explicitly not performed
 
