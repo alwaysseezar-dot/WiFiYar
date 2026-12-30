@@ -1526,8 +1526,8 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         ):
             p.locator(f'[data-design-choice="{design}"]').click()
             p.wait_for_function(
-                "(d, expected) => document.documentElement.getAttribute('data-site-design') === d && "
-                "getComputedStyle(document.body).backgroundColor === expected",
+                "(values) => document.documentElement.getAttribute('data-site-design') === values[0] && "
+                "getComputedStyle(document.body).backgroundColor === values[1]",
                 arg=[design, expected_background]
             )
             p.wait_for_function(
@@ -1566,8 +1566,6 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             p.wait_for_selector("#grid .slot")
         self.assertEqual(len(set(backgrounds.values())), 3)
 
-
-if __name__ == "__main__":
 
 if __name__ == "__main__":
     unittest.main()

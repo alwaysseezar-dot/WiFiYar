@@ -44,7 +44,7 @@ jobs:
 
       - name: Check public website JavaScript syntax
         run: |
-          for file in site/pi-cafe-reservation/*.js; do
+          for file in site/pi-cafe-reservation/*.js site/pi-cafe-reservation/design-slots/*.js; do
             node --check "$file"
           done
 
