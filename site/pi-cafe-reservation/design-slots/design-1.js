@@ -5,7 +5,8 @@
   var page=document.querySelector(".hero-photo");
   if(!page||!document.createElementNS)return;
   /* First 40 digits of π: one ray and one upright numeral per digit. */
-  var digits="3141592653589793238462643383279502884197", currentSun=null;
+  var digits = "3141592653589793238462643383279502884197";
+  var currentSun = null;
   function node(parent,tag,attrs,text){
     var el=document.createElementNS(NS,tag);
     Object.keys(attrs||{}).forEach(function(k){el.setAttribute(k,attrs[k]);});

@@ -1443,6 +1443,8 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertEqual(p.locator(".luxe-pi-sun__digit").count(), 40)
         self.assertEqual(p.locator(".luxe-pi-sun__ray-pulse").count(), 40)
         self.assertEqual(p.locator(".luxe-pi-sun__ray-path").count(), 40)
+        self.assertEqual(p.locator(".luxe-pi-sun__ray-pulse--gold").count(), 20)
+        self.assertEqual(p.locator(".luxe-pi-sun__ray-pulse--blue").count(), 20)
         self.assertEqual(p.locator(".luxe-pi-sun").get_attribute("data-pi-digit-count"), "40")
         self.assertEqual(p.locator(".luxe-pi-sun").get_attribute("data-pi-ray-count"), "40")
         self.assertEqual(p.locator(".luxe-pi-sun__ray-pulse").first.get_attribute("data-pi-digit"), "3")
