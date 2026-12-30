@@ -357,6 +357,12 @@
         ? "هر ۱۳ صندلی برای این بازه آزاد هستند."
         : "رزرو کل میز در این بازه در دسترس نیست.";
     }
+    var continueButton = document.querySelector('#sheet [data-next]');
+    if (continueButton && state.mode === "chairs") {
+      continueButton.disabled = !(state.seats.length && chairModeAvailable());
+    } else if (continueButton && state.mode === "whole") {
+      continueButton.disabled = !wholeModeAvailable();
+    }
   }
   function refreshSheetPrices() {
     if (!K || K.code !== "s7" || K.start == null) return;
@@ -420,7 +426,7 @@
     } else if (K.start == null) {
       next = '<button type="button" data-next disabled>ابتدا ساعت را انتخاب کنید</button>';
     } else if (K.mode === "chairs") {
-      next = '<button type="button" data-next' + (K.seats.length ? "" : " disabled") + '>ادامه با ' + fa(K.seats.length) + ' صندلی</button>';
+      next = '<button type="button" data-next' + (K.seats.length && chairModeAvailable() ? "" : " disabled") + '>ادامه با ' + fa(K.seats.length) + ' صندلی</button>';
     } else if (K.mode === "whole") {
       next = '<button type="button" data-next' + (wholeModeAvailable() ? "" : " disabled") + '>ادامه با کل میز</button>';
     } else {
@@ -456,6 +462,9 @@
       if (K.start !== nextStart) K.seats = [];
       K.start = nextStart;
       K.priceKey = null;
+      K.pricesLoaded = false;
+      K.chairQuote = null;
+      K.wholeQuote = null;
       focusSelector = '[data-t="' + b.dataset.t + '"]';
     } else if (b.dataset.c) {
       var at = K.seats.indexOf(+b.dataset.c);
@@ -474,6 +483,9 @@
       K.len = +e.target.value;
       filterSelectedChairs();
       K.priceKey = null;
+      K.pricesLoaded = false;
+      K.chairQuote = null;
+      K.wholeQuote = null;
       drawSheet("#sheetLen");
     }
   });
