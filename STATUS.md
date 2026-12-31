@@ -7,6 +7,18 @@
 - The preview's currently documented reservation path can write to the shared current WiFiYar database; payments are disabled. It must not be described as isolated staging or have its data reset without verifying the actual data target and absence of real customer/financial activity.
 - These are workflow/documentation rules only; this checkpoint does not claim a product release, deployment, public go-live or preview visual acceptance.
 
+
+## Source merge and operations checkpoint — 2026-12-31
+
+- WiFiYar PR [#79](https://github.com/alwaysseezar-dot/WiFiYar/pull/79) merged to protected `main` at `acdcace84d81a72540c19371bc52daf806e75874`. It fixes the installer ACME webroot expansion and changes the Cafe Pi customer API endpoint to `https://portal.cafe-pi.ir/api/v1`. All four required jobs passed on exact PR head `04460a05f8da386d7e31224c562cc5cf6219359b` in [run #52937821347](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52937821347): 12 focused modules, 157 tests, 0 failures, Chromium evidence uploaded. `CHANGELOG.md` records this source-only correction.
+- No VPS deployment followed the merge. The last inspected VPS checkout remains `b4fe2fdf0f16d3cbaacd134b67cf78391af50626`; its three local tracked modifications and four unknown untracked files remain preserved. The 116 tracked deletions under `tests/` remain expected production-checkout exclusions. No reset, clean, file deletion, migration or service restart was performed.
+- Private operations PR [#32](https://github.com/alwaysseezar-dot/WiFiYar-ops/pull/32) merged the archive-only extraction workflow at `d6fd7855ea33ab51b22d874e66dbe289f1aed188`. The extracted Cafe Pi archive had 61 entries and all 59 listed file checksums passed. This did not deploy a preview.
+- The current private static-preview builder rewrites preview adapters/configuration/navigation in Blue Glaze and Pi Sun. This conflicts with the owner's explicit requirement to keep all supplied designs—including their behavior—unchanged. Do not deploy that build. Preserve the archive and prepare a byte-preserving design-serving approach with isolated mock data before any preview deployment.
+- Private operations PR [#42](https://github.com/alwaysseezar-dot/WiFiYar-ops/pull/42) merged preflight report-key corrections at `eaa11866acf8713ed62166c22fbc3a40efb655da`; its focused CI run [#52941389905](https://github.com/alwaysseezar-dot/WiFiYar-ops/actions/runs/52941389905) passed 11 tests. The VPS-installed root-owned helper remains the older copy until its separate fixed-purpose update and new privileged read-only verification.
+- Same-host staging is designed in source documentation but has not been provisioned. Payment sandbox, physical RouterOS, printer, real-device and pilot acceptance remain outstanding. Beta B0–B11 and go-live remain unaccepted.
+- Testing permission and testing status remain unchanged as explicitly directed by the owner.
+
+
 ## Current repository checkpoint — 2026-12-30
 
 - PR [#60](https://github.com/alwaysseezar-dot/WiFiYar/pull/60), the project audit/Beta handoff documentation PR, was squash-merged to protected `main` at `f299e49275ddbdbdda658b06405947dc0498d005`. All four required jobs passed on its exact head `f3bac069256697d7b7f4998f80a93eb64e1d6535` in [run 52598247715](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/52598247715).
