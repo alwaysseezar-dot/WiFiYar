@@ -651,6 +651,7 @@ def public_service_call():
     ).hexdigest()
 
     def replay(row):
+        """Return the existing call for an identical key, or refuse a conflicting retry."""
         if row["request_hash"] != fingerprint:
             return err(
                 409, "idempotency_conflict", "This request key was already used for a different request"

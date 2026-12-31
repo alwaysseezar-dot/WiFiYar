@@ -12,7 +12,7 @@ class BlueprintRegistry(unittest.TestCase):
             api_rules = [rule for rule in rules if rule.rule.startswith("/api/v1")]
             admin_rules = [rule for rule in rules if rule.rule.startswith("/admin")]
 
-            self.assertEqual(len(api_rules), 107, "the API route inventory changed")
+            self.assertEqual(len(api_rules), 108, "the API route inventory changed")
             self.assertEqual(len(admin_rules), 91, "the admin route inventory changed")
 
             for label, selected in (("API", api_rules), ("admin", admin_rules)):

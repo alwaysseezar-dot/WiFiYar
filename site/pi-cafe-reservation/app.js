@@ -225,10 +225,15 @@
   function wholeOnlyResource(resource) {
     return !!resource.whole_only || (resource.code === "s7" && !policy().chair_booking_enabled);
   }
+  function displayResourceName(resource) {
+    var name = String(resource && resource.name || "");
+    if (!wholeOnlyResource(resource)) return name;
+    return name.replace(/\s*[（(]\s*[0-9۰-۹٠-٩]+\s*نفره\s*[)）]\s*$/, "").trim();
+  }
   function renderCards() {
     $("cards").innerHTML = (S.config.resources || []).map(function (s) {
       var cap = wholeOnlyResource(s) ? (s.kind === "event" ? "رزرو یک‌جای کل میز" : "رزرو یک‌جای فضا") : "ظرفیت " + fa(s.capacity) + " نفر";
-      return '<article class="card ' + (s.needs_approval ? "event-card" : "") + '"><h3>' + esc(s.name) + "</h3><p>" + esc(s.description || "") + " " + esc(cap) + '</p><div class="card-foot"><span>' + (s.code === "s7" ? "کل میز " : "") + 'از <b>' + money(s.price_per_hour) + "</b> / ساعت</span></div></article>";
+      return '<article data-resource-code="' + esc(s.code || s.id) + '" class="card ' + (s.needs_approval ? "event-card" : "") + '"><h3>' + esc(displayResourceName(s)) + "</h3><p>" + esc(s.description || "") + " " + esc(cap) + '</p><div class="card-foot"><span>' + (s.code === "s7" ? "کل میز " : "") + 'از <b>' + money(s.price_per_hour) + "</b> / ساعت</span></div></article>";
     }).join("");
     $("rules").innerHTML = (S.config.price_rules || []).map(function (q) { return "<li>" + esc(q.text) + "</li>"; }).join("");
   }
@@ -244,7 +249,7 @@
     select.innerHTML = '<option value="">میز یا فضای خود را انتخاب کنید</option>' +
       resources.map(function (r) {
         var value = r.code || r.id;
-        return '<option value="' + esc(value) + '">' + esc(r.name) + '</option>';
+        return '<option value="' + esc(value) + '">' + esc(displayResourceName(r)) + '</option>';
       }).join("");
     if (resources.some(function (r) { return String(r.code || r.id) === current; })) select.value = current;
   }
@@ -284,7 +289,7 @@
   function renderPins() {
     var resources = S.day.resources.filter(function (r) { return r.code !== "s7" && r.map_x != null && r.map_y != null; });
     var html = resources.map(function (r) {
-      var st = statusOf(r); return '<button type="button" class="pin ' + (r.kind === "event" ? "event " : "") + (st === "full" ? "full" : st === "partial" ? "partial" : "") + '" data-code="' + esc(r.code || r.id) + '" style="left:' + r.map_x + '%;top:' + r.map_y + '%">' + esc(r.name.split(/[·(]/)[0].trim()) + "<small>" + (st === "full" ? "پر" : st === "partial" ? "بخشی پر" : "آزاد") + "</small></button>";
+      var st = statusOf(r); return '<button type="button" class="pin ' + (r.kind === "event" ? "event " : "") + (st === "full" ? "full" : st === "partial" ? "partial" : "") + '" data-code="' + esc(r.code || r.id) + '" style="left:' + r.map_x + '%;top:' + r.map_y + '%">' + esc(displayResourceName(r).split(/[·(]/)[0].trim()) + "<small>" + (st === "full" ? "پر" : st === "partial" ? "بخشی پر" : "آزاد") + "</small></button>";
     }).join("");
     var table = resOf("s7");
     if (table) {
@@ -300,11 +305,11 @@
     rs.forEach(function (r) {
       var code = r.code || r.id, sel = S.sel && S.sel.code === code;
       var wholeOnly = wholeOnlyResource(r);
-      h += '<div class="rname' + (sel ? " hl" : "") + '" data-rowcode="' + esc(code) + '"><b>' + esc(r.name) + "</b><small>" + (wholeOnly ? "رزرو یک‌جا · " : "تا " + fa(r.capacity) + " نفر · ") + "از " + money(r.base_rate) + "</small></div>";
+      h += '<div class="rname' + (sel ? " hl" : "") + '" data-rowcode="' + esc(code) + '"><b>' + esc(displayResourceName(r)) + "</b><small>" + (wholeOnly ? "رزرو یک‌جا · " : "تا " + fa(r.capacity) + " نفر · ") + "از " + money(r.base_rate) + "</small></div>";
       r.slots.forEach(function (s, i) {
         var cls = "slot " + s.state + (s.state === "free" ? (s.rate > r.base_rate ? " hi" : s.rate < r.base_rate ? " lo" : "") : "") + (sel && i >= S.sel.start && i <= S.sel.end ? " sel" : "");
         var label = s.local + " · " + (s.state === "free" ? money(s.rate) + " در ساعت" + (s.rule ? " (" + s.rule + ")" : "") : s.state === "taken" ? "پر است" : "گذشته");
-        h += '<button type="button" class="' + cls + '" data-code="' + esc(code) + '" data-i="' + i + '"' + (s.state !== "free" ? " disabled" : "") + ' title="' + esc(label) + '" aria-label="' + esc(r.name + " " + label) + '"></button>';
+        h += '<button type="button" class="' + cls + '" data-code="' + esc(code) + '" data-i="' + i + '"' + (s.state !== "free" ? " disabled" : "") + ' title="' + esc(label) + '" aria-label="' + esc(displayResourceName(r) + " " + label) + '"></button>';
       });
     });
     $("grid").innerHTML = h; $("grid").dataset.date = S.day.date;      // which day the grid shows (lets tests and scripts wait for the right one)
@@ -404,7 +409,7 @@
       : (!isTable
         ? '<button type="button" data-next' + (K.start != null ? "" : " disabled") + '>ادامه</button>'
         : (K.start == null ? '<button type="button" data-next disabled>ابتدا ساعت را انتخاب کنید</button>' : ""));
-    el.innerHTML = '<div class="box"><header><b id="sheetTitle">' + esc(r.name) + '</b><button type="button" data-x aria-label="بستن">✕</button></header>' + h + '<footer>' + back + next + '</footer></div>';
+    el.innerHTML = '<div class="box"><header><b id="sheetTitle">' + esc(displayResourceName(r)) + '</b><button type="button" data-x aria-label="بستن">✕</button></header>' + h + '<footer>' + back + next + '</footer></div>';
     var focusTarget = focusSelector ? el.querySelector(focusSelector) : null;
     if (!focusTarget || focusTarget.disabled) {
       focusTarget = K.step === 1
@@ -444,7 +449,7 @@
   function renderSummary() {
     var i = selInfo(), box = $("summary"); box.hidden = !i; if (!i) return;
     var chairLabel = i.r.code === "s7" ? (S.selectedSeats.length ? " · صندلی‌های " + S.selectedSeats.map(fa).join("، ") : " · روی میز ۷ بزنید و صندلی انتخاب کنید") : "";
-    $("sumWhat").textContent = i.r.name + chairLabel + " · " + S.day.weekday + " " + persianDay(S.date, { day: "numeric", month: "long" }); $("sumSub").textContent = "از " + i.start.replace(/\d/g, function (d) { return fa(d); }) + " تا " + i.end.replace(/\d/g, function (d) { return fa(d); }) + " (" + fa(i.minutes / 60) + " ساعت)";
+    $("sumWhat").textContent = displayResourceName(i.r) + chairLabel + " · " + S.day.weekday + " " + persianDay(S.date, { day: "numeric", month: "long" }); $("sumSub").textContent = "از " + i.start.replace(/\d/g, function (d) { return fa(d); }) + " تا " + i.end.replace(/\d/g, function (d) { return fa(d); }) + " (" + fa(i.minutes / 60) + " ساعت)";
     var q = S.quote;
     var sumPrice = q ? (q.valid ? money(q.amount) : "—") : (i.r.code === "s7" ? (S.selectedSeats.length ? "در حال محاسبه…" : "—") : money(i.estimate));
     $("sumPrice").textContent = sumPrice; $("sumGo").disabled = !(q && q.valid && q.available && (i.r.code !== "s7" || S.selectedSeats.length));
@@ -463,7 +468,7 @@
   /* ---------- booking dialog ---------- */
   function payMode() { var p = policy(); return S.config && S.config.payments_enabled && p.prepay_mode ? { mode: p.prepay_mode, pct: p.deposit_percent || 100 } : null; }
   function openBooking() {
-    var i = selInfo(); if (!i || !S.quote || !S.quote.valid) return; S.gen++; $("modalTitle").textContent = i.r.name; $("modalWhen").textContent = S.day.weekday + " " + persianDay(S.date, { day: "numeric", month: "long" }) + " · " + i.start + " تا " + i.end;
+    var i = selInfo(); if (!i || !S.quote || !S.quote.valid) return; S.gen++; $("modalTitle").textContent = displayResourceName(i.r); $("modalWhen").textContent = S.day.weekday + " " + persianDay(S.date, { day: "numeric", month: "long" }) + " · " + i.start + " تا " + i.end;
     var pp = ""; for (var k = 1; k <= i.r.capacity; k++) pp += '<option value="' + k + '">' + fa(k) + " نفر</option>"; $("people").innerHTML = pp; $("peopleBox").hidden = i.r.code === "s7"; if (i.r.code !== "s7") $("people").value = "1";
     if (S.customer) { $("customer").value = S.customer.name || ""; $("phone").value = S.customer.phone || ""; }
     var pm = payMode(), note; if (pm && pm.mode === 2) note = "برای قطعی‌شدن رزرو " + (pm.pct >= 100 ? "کل مبلغ" : fa(pm.pct) + "٪ مبلغ") + " را آنلاین پرداخت می‌کنید؛ تا " + fa(policy().pay_hold_minutes || 15) + " دقیقه جای شما نگه داشته می‌شود."; else if (pm) note = "می‌توانید پیش‌پرداخت آنلاین کنید یا در کافه پرداخت کنید."; else note = "درخواست شما برای کافه ارسال می‌شود و پس از تأیید با شما تماس گرفته می‌شود. پرداخت هنگام حضور در کافه است.";
@@ -488,7 +493,7 @@
     var resource = resources.find(function (x) {
       return String(x.code || x.id) === id || String(x.id) === id;
     });
-    return resource ? resource.name : id;
+    return resource ? displayResourceName(resource) : id;
   }
   function recoverPendingBooking() {
     var p = pendingBookingLoad();
@@ -594,7 +599,7 @@
       if (useWallet) body.pay_with = "wallet";
       path = S.token ? "/customer/reservations" : "/public/reservations";
       auth = !!S.token;
-      resourceName = i.r.name;
+      resourceName = displayResourceName(i.r);
       var pendingBody = {
         name: name,
         phone: phone,

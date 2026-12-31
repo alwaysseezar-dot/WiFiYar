@@ -1517,9 +1517,6 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         table_name = self.e.conn.execute(
             "SELECT name FROM resources WHERE code='s7'"
         ).fetchone()["name"]
-        room_name = self.e.conn.execute(
-            "SELECT name FROM resources WHERE code='s6'"
-        ).fetchone()["name"]
         p = self.open(self.tomorrow())
         self.assertTrue(
             p.evaluate("document.documentElement.hasAttribute('data-night')"),
@@ -1530,15 +1527,21 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             table_name,
             "Table 7 is the initial room selected in the booking view"
         )
+        card = p.locator('#cards article[data-resource-code="s6"]')
         self.assertNotIn(
             "نفر",
-            p.locator("#cards article").filter(has_text=room_name).first.inner_text(),
-            "a whole-only room card must not show a seat count"
+            card.inner_text(),
+            "a whole-only room card and title must not show a seat count"
         )
         self.assertNotIn(
             "نفر",
-            p.locator('.rname[data-rowcode="s6"] small').inner_text(),
+            p.locator('.rname[data-rowcode="s6"]').inner_text(),
             "a whole-only availability row must not show a seat count"
+        )
+        self.assertNotIn(
+            "نفر",
+            p.locator('#waiterResource option[value="s6"]').inner_text(),
+            "the waiter selector must use the same cleaned whole-only room label"
         )
         self.assertTrue(p.locator("#gallery .gallery-empty").is_visible())
         self.assertIn("cafe-pi-additions.css", p.locator('link[rel="stylesheet"]').evaluate_all(
