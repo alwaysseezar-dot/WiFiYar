@@ -18,6 +18,9 @@ class TestCiTestSelection(unittest.TestCase):
             "tests.test_portal_browser",
             "tests.test_site_browser",
             "tests.test_site_content",
+            "tests.test_site_consistency",
+            "tests.test_accessibility_audit",
+            "tests.test_site_public_api",
             "tests.test_api_branch_access",
             "tests.test_web_helpers",
             "tests.test_routeros_limits",
@@ -62,9 +65,23 @@ class TestCiTestSelection(unittest.TestCase):
         )
         self.assertFalse(full)
         self.assertEqual(
-            ["tests.test_site_browser", "tests.test_site_content"], modules
+            [
+                "tests.test_accessibility_audit",
+                "tests.test_site_browser",
+                "tests.test_site_consistency",
+                "tests.test_site_content",
+            ],
+            modules,
         )
+        self.assertNotIn("tests.test_site_public_api", modules)
         self.assertTrue(requires_browser(modules, full))
+
+    def test_reservation_api_change_still_selects_public_api_regressions(self):
+        modules, full = select_tests(
+            ["wifiyar/web/api_reservations.py"], self.available
+        )
+        self.assertFalse(full)
+        self.assertIn("tests.test_site_public_api", modules)
 
     def test_docs_and_workflow_changes_skip_product_tests(self):
         modules, full = select_tests(
