@@ -1191,7 +1191,7 @@ class TestCafeServiceCalls(Base):
         row = self.e.conn.execute(
             "SELECT status,completed_by FROM cafe_service_calls WHERE id=?", (call_id,)
         ).fetchone()
-owner_id = self.e.conn.execute("SELECT id FROM staff WHERE username='own'").fetchone()["id"]
+        owner_id = self.e.conn.execute("SELECT id FROM staff WHERE username='own'").fetchone()["id"]
         self.assertEqual((row["status"], row["completed_by"]), ("completed", owner_id))
         self.assertEqual(
             self.e.conn.execute(
