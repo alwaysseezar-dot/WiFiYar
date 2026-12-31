@@ -1,5 +1,16 @@
 # وضعیت WiFiYar — Alpha 7.2.0
 
+## Cafe Pi Pi Sun website candidate — 2026-12-31
+
+- **Work branch:** `feat/cafe-pi-night-coworking-site-2026-12-31`; base `main` SHA `60b809bb92d56ad67ec908eec026e1f0e546998a`. The user-supplied `new-web-design` branch and protected `main` have not been modified.
+- The owner-supplied `cafe-pi-pisun-glow.zip` was extracted with path/type/size/duplicate-name checks. Extraction passed in [run #53009597828](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53009597828); selected Pi Sun artwork/CSS/JavaScript import passed in [run #53013996818](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53013996818).
+- Candidate source now applies the Pi Sun design to the current reservation site, defaults the room selector to Table 7 and hides capacity counts for whole-only spaces. Coworking copy, a real-photo gallery placeholder, and an approximate Google Maps search panel are added. The About and Terms pages use the same night-mode switch.
+- Waiter requests use migration `0041_cafe_service_calls.sql`, public endpoint `POST /api/v1/public/service-calls`, the durable Telegram outbox when Telegram is configured, and staff queue `/admin/service-calls` with `queue.manage`.
+- **Not yet validated at this checkpoint:** focused Python/Chromium tests and required PR checks have not been run on the final candidate SHA; the PR is not yet open. The browser test covers the new flow, Table 7 default, whole-only labels, night mode, gallery placeholder and map panel.
+- **Not deployed or merged:** no writes to `main`, VPS, production database, site hosting configuration, payment settings or customer data. The gallery intentionally contains no photos until owner-approved real images are available. The map uses an approximate area search, not a confirmed precise pin.
+
+## Collaboration workflow and project boundary checkpoint — 2026-12-31
+
 ## Collaboration workflow and project boundary checkpoint — 2026-12-31
 
 ## Latest source/CI outcome — 2026-12-31
