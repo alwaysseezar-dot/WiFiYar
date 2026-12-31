@@ -75,14 +75,23 @@ class RBAC(unittest.TestCase):
                 and getattr(app.view_functions[r.endpoint], "_public", False)
             )
         )
-        self.assertEqual(set(public),
-                         {"/admin/login", "/admin/logout", "/api/v1/csrf", "/api/v1/auth/login", "/api/v1/auth/logout",
-                          "/api/v1/public/plans", "/api/v1/public/config", "/api/v1/public/availability",
-                          "/api/v1/public/availability/summary", "/api/v1/public/quote",
-                          "/api/v1/public/reservations", "/api/v1/public/reservations/<public_id>",
-                          "/api/v1/public/reservations/<public_id>/cancel",
-                          "/api/v1/public/reservations/<public_id>/pay",
-                          "/api/v1/public/day", "/api/v1/public/login", "/api/v1/public/register", "/api/v1/public/service-calls", "/api/v1/customer/login"})
+        self.assertEqual(
+            set(public),
+            {
+                "/admin/login", "/admin/logout", "/api/v1/csrf",
+                "/api/v1/auth/login", "/api/v1/auth/logout",
+                "/api/v1/public/plans", "/api/v1/public/config",
+                "/api/v1/public/availability",
+                "/api/v1/public/availability/summary", "/api/v1/public/quote",
+                "/api/v1/public/reservations",
+                "/api/v1/public/reservations/<public_id>",
+                "/api/v1/public/reservations/<public_id>/cancel",
+                "/api/v1/public/reservations/<public_id>/pay",
+                "/api/v1/public/day", "/api/v1/public/login",
+                "/api/v1/public/register", "/api/v1/public/service-calls",
+                "/api/v1/customer/login",
+            },
+        )
 
     def test_admin_page_matrix(self):
         for path, allowed in PAGES.items():
