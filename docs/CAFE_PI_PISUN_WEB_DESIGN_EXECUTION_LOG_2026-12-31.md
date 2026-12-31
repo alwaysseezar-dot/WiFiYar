@@ -83,9 +83,16 @@
 
 ### Validation
 
-- V4 exact-head validation is pending; run #53033852413 applies only to its tested SHA `fd9c8a2a5acf1b90f5fd6922432b3634aceb31cb`.
-- The PR changed-path selector will determine the final list; do not assume a full suite. Static Cafe Pi site changes require browser/content/consistency/accessibility coverage, and portal template changes add their owning portal/security regressions.
+- The initial V4 candidate run [#53044402139](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53044402139) completed the same browser suite successfully but its static job stopped at one reflow-only line. The assertion was reformatted in a separate style-only commit. Final exact-head validation is [run #53045514202](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53045514202).
+- **Final selector output:** tests.test_accessibility_audit tests.test_api_branch_access tests.test_api_input_checks tests.test_blueprint_registry tests.test_branch_isolation tests.test_ci_test_selection tests.test_guest_internet tests.test_portal_browser tests.test_r12_migration_acceptance tests.test_reservation_internet tests.test_security_rbac tests.test_security_review tests.test_site_browser tests.test_site_consistency tests.test_site_content tests.test_site_public_api tests.test_ui_levels tests.test_waiting_connect tests.test_web_helpers tests.test_web_liveness tests.test_web_supervisor tests.test_web_watchdog. 22 selected / 81 of the repository's 103 Python test modules excluded; Chromium enabled; full-suite fallback false.
 - PR #88 remains draft/open. No merge, VPS operation, migration, deployment, payment, router or production data operation is included.
+
+
+- **Exact-head final result:** commit `1868eb756ceec6e46b18f8b4f856114c3f77f0d6`; [Actions run #53045514202](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53045514202). All four required jobs passed (static/style/compile/website JavaScript, Bandit, dependency audit and focused Python/Chromium regressions).
+- Focused run: **310 tests, 0 failures**, 22 selected modules, 81 excluded, Chromium true; full-suite step skipped. The homepage cloud motion/stacking test, mobile pool ripple test, portal visual test and order-status test (paid/preparing/ready/delivered) all passed.
+- Browser evidence: [artifact 18363795800](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53045514202/artifacts/18363795800), 27 PNGs, 4,014,946 bytes, SHA-256 `474c22329770a41a93be4722ba425fe1a664bd7b419aaf232df3cc66980cefb5`. Includes `site-pisun-clouds-behind-sun-mobile-360.png`, `site-pisun-clouds-behind-sun-desktop-1440.png`, three customer portal sizes and the four order progress states.
+- The prior V4 run #53044402139 had the same 310-test browser success; its only failure was `tools/reflow.py --check` requesting the split of one 111-character assertion. That formatting-only change is in the final commit, and the final exact-head gate is green.
+- PR #88 remains open and draft; no merge or deployment.
 
 ## Deployment and acceptance boundary
 
