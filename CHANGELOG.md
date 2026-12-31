@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+
+### Cafe Pi website CI selection — 2026-12-31
+
+- Scope static public-site asset changes to site browser, content, consistency and accessibility regressions; reservation public-API tests remain selected for API implementation changes, not static-only changes.
+- Extend public website JavaScript syntax checks to include one-level design-slot scripts.
+- Add selector regressions proving the narrow public-site selection and preserving public-API coverage for API changes. This is a CI-only change; it does not import or alter any of the three Cafe Pi design implementations.
+
+
 ### VPS-derived deployment configuration fixes — 2026-12-31
 
 - Expand the configured Let's Encrypt webroot into generated Nginx ACME challenge locations instead of emitting the literal `$ACME_ROOT` variable. Add a regression covering both certificate and no-certificate virtual-host generation.

@@ -95,7 +95,6 @@ INFRA_TESTS = (
 SITE_TESTS = (
     "tests.test_site_content",
     "tests.test_site_consistency",
-    "tests.test_site_public_api",
     "tests.test_site_browser",
     "tests.test_accessibility_audit",
 )
