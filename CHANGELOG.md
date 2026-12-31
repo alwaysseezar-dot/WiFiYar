@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Cafe Pi customer copy — 2026-12-31
+
+- Clarify Table 7's base whole-table hourly rate separately from the per-chair/per-hour pricing unit; the selected-time quote remains authoritative and no numeric tariff values change.
+- Replace the SafeBox technical availability wording with a clear customer-facing statement.
+- Remove the technical image-fallback note from the About page.
+- Add content regressions for all three changes. This does not alter legal policy, contact placeholders, menu availability, live payments or the original three-design preview sources.
+
+
 
 ### Cafe Pi website CI selection — 2026-12-31
 
