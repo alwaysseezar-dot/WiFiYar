@@ -1169,6 +1169,13 @@ class TestCafeServiceCalls(Base):
         self.assertEqual(trapped.status_code, 422, trapped.get_data(as_text=True))
         self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM cafe_service_calls").fetchone()[0], 0)
 
+    def test_guest_service_calls_are_limited_per_device(self):
+        codes = [
+            self.call_request(key=f"cafe-waiter-rate-limit-{i:02d}").status_code
+            for i in range(4)
+        ]
+        self.assertEqual(codes, [201, 201, 201, 429])
+
     def test_queue_authorized_staff_can_complete_service_request(self):
         created = self.call_request(key="cafe-waiter-call-key-0004")
         self.assertEqual(created.status_code, 201, created.get_data(as_text=True))
