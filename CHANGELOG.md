@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Cafe Pi Pi Sun website and waiter calls — 2026-12-31
+
+- Integrated the owner-supplied Pi Sun visual layer and artwork into the current Cafe Pi website while retaining the current reservation/API implementation and the existing mobile navigation fixes. The default display mode is night; visitors can still choose light or automatic mode.
+- Set Table 7 as the initial room in the reservation-view selector. Whole-only resources no longer display seat/person counts in price cards or availability rows.
+- Added coworking-focused introduction copy, an empty gallery section ready for owner-approved real photos, and a Google Maps address-search panel near the page footer. The current map query uses the approximate published area and is not an owner-confirmed exact pin.
+- Added a public, rate-limited, idempotent waiter-call endpoint with durable request records, optional Telegram outbox notification when Telegram is configured, and a staff queue protected by `queue.manage`.
+- Applied the Pi Sun night-mode layer to the About and Terms pages. No production deployment or merge to `main` is part of this branch.
+
+
 
 ### Cafe Pi website CI selection — 2026-12-31
 
