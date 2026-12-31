@@ -44,9 +44,8 @@ jobs:
 
       - name: Check public website JavaScript syntax
         run: |
-          for file in site/pi-cafe-reservation/*.js; do
-            node --check "$file"
-          done
+          find site/pi-cafe-reservation -maxdepth 2 -type f -name '*.js' -print0 |
+            xargs -0 -r -n1 node --check
 
   python-test-suite:
     name: Focused Python and Chromium regression tests
