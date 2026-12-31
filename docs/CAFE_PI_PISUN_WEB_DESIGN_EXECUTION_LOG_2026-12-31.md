@@ -1,0 +1,52 @@
+# Cafe Pi Pi Sun website integration — execution log
+
+**Date:** 2026-12-31  
+**Repository:** `alwaysseezar-dot/WiFiYar`  
+**Work branch:** `feat/cafe-pi-night-coworking-site-2026-12-31`  
+**Base branch/SHA:** `main` / `60b809bb92d56ad67ec908eec026e1f0e546998a`  
+**Design source:** `new-web-design` / `c5d3b3ed4b10dff4eaeb992654bb76ddba9191a9`  
+**Owner archive:** `cafe-pi-pisun-glow.zip`, blob `ed44af3b64ade4ebfb11644b35f6aadfd16e0145`, SHA-256 `856f2877ff86ab22ea9bd7858d7146a45dc60a322ef528542c63af345f8d70a4`.
+
+## Design-source verification
+
+- The design branch contains one ZIP, not an already-integrated source tree.
+- Safe archive extraction and manifest validation: **PASS**, Actions [run #53009597828](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53009597828).
+- Selected Pi Sun asset import into this feature branch: **PASS**, Actions [run #53013996818](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53013996818).
+- Imported design assets: `pisun.css`, `pimode.js`, `pisun.js`, `ripple.svg`, `ripple-night.svg`, and the selected local logo/mark/Pi/history artwork under `site/pi-cafe-reservation/img/`.
+- The original `new-web-design` branch and archive remain unchanged. The temporary extraction/import workflow was removed after the source import; no permanent archive-extraction workflow is retained.
+
+## Implementation
+
+- Preserved the current main-site reservation implementation, mobile-first-screen behavior, current API base `https://portal.cafe-pi.ir/api/v1`, floor-plan flow, server quotes, customer account/booking logic, chair selection and payment return behavior. The older reservation app/config from the supplied archive was not copied over these newer source contracts.
+- Applied Pi Sun presentation and dark-by-default mode to the booking, About and Terms pages. The visitor can still change between dark, light and automatic modes.
+- Defaulted the booking-view room selector to Table 7, without automatically selecting a time or creating a booking.
+- Suppressed capacity/person counts on price cards and availability rows for whole-only resources; chair-selling resources retain capacity information.
+- Added coworking-focused introduction copy.
+- Added an intentionally empty gallery section and navigation item. No stock, generated or unapproved photos were added; real photos remain owner-supplied.
+- Added a Google Maps embed/search and directions link near the end of the page. It searches the currently published approximate area around Food Court Borj-e Bolour / University Square, Tabriz. It is not represented as a verified exact pin or postal address; precise map placement requires owner-confirmed location data.
+- Added a waiter-request UI. Requests require a selected public room/table and support an optional short note. No customer account, phone number or OTP is required.
+- Added migration `0041_cafe_service_calls.sql`, public `POST /api/v1/public/service-calls`, per-device rate limiting (3 per 15 minutes plus existing IP ceilings), a required `Idempotency-Key`, honeypot validation, durable request records and optional Telegram outbox notification when Telegram is configured.
+- Added staff queue `/admin/service-calls`, restricted by existing `queue.manage`, with branch scoping, CSRF-protected completion action and audit logging. Saved requests remain visible in the queue even when Telegram is not configured.
+
+## Changed areas
+
+- Public site: `site/pi-cafe-reservation/index.html`, `app.js`, `pie.js`, `pimode.js`, `about.html`, `terms.html`, `cafe-pi-additions.css`, imported Pi Sun styles/scripts and local artwork.
+- API/data: `wifiyar/migrations/0041_cafe_service_calls.sql`, `wifiyar/web/api_reservations.py`.
+- Staff: `wifiyar/web/admin_cafe.py`, `wifiyar/web/templates/admin/base.html`, new `wifiyar/web/templates/admin/service_calls.html`.
+- Tests: `tests/test_site_public_api.py`, `tests/test_site_browser.py`.
+- Docs: `site/pi-cafe-reservation/README_FA.md`, `docs/SITE_INTEGRATION_FA.md`, `CHANGELOG.md`, `STATUS.md`, this log.
+
+## Validation and CI selection
+
+- The required PR workflow is `.github/workflows/main-pr-full-gate.yml`, triggered by pull requests targeting `main`. Its four required jobs are static/style/compile/website JavaScript, Bandit, locked dependency audit, and changed-path Python/Chromium regressions.
+- Selector review: `tools/ci_select_tests.py` deliberately enables the full suite when any `wifiyar/migrations/` path changes. This feature includes migration `0041`, so the PR regression job is expected to run **all 103 Python test modules**, with Chromium enabled, and no test modules excluded. This broad fallback is required by the repository's existing policy; it is not being substituted with a narrower run.
+- Added API regressions for persisted request records, Telegram outbox enqueue, idempotent replay/conflict, walk-in-only rejection, honeypot rejection, rate limiting, staff completion/audit and support-role denial.
+- Added browser regressions for dark default, Table 7 initial selector, whole-only capacity labels, gallery placeholder, Maps embed and waiter request persistence.
+- **Not run yet:** final candidate PR checks and the 103-module Python/Chromium regression suite. Record exact final SHA, run URL, per-job states, test count, skipped/failed tests and browser artifact here after the PR gate completes.
+- Local source was not tested by a local repository checkout; all Git source changes were made through the connected GitHub integration.
+
+## Deployment and acceptance boundary
+
+- No merge to `main`, VPS operation, deployment, static-host configuration change, database migration, production data write, payment, router action or customer-data operation was performed.
+- Do not report the feature as live. Merge and production deployment remain separate owner decisions after PR review and the required CI result.
+- Gallery photos and exact map location remain pending owner-approved source material.
