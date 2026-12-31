@@ -97,3 +97,33 @@ POST /api/v1/customers/register      (کلید با customers:write)
 * **سیاست‌ها (`/public/config` ▸ `policies`):** `prepay_mode` (۰/۱/۲)، `deposit_percent`، `pay_hold_minutes`؛ `payments_enabled` نشان می‌دهد درگاه تنظیم است. بدون درگاه هرگز پرداخت اجباری نمی‌شود.
 * **قیمت‌گذاری شناور برای سایت‌ساز:** `GET /public/config` ▸ `price_rules` فهرست قانون‌ها را به‌صورت جمله‌های فارسی می‌دهد؛ مبلغ نهایی را فقط از `/public/quote` یا `/public/day` بگیرید. مدیریت قانون‌ها با کلید `resources:write`: `GET/POST /price-rules`، `PATCH/DELETE /price-rules/{id}`، و `GET /price-preview` (چرا این مبلغ؟).
 * **برگشت وجه:** `GET /reservation-refunds?status=due` و `POST /reservation-refunds/{id}/done` (نیاز به دسترسی بازپرداخت).
+
+
+## ۱۰) درخواست گارسون از سایت کافه پای
+
+این مسیر عمومی است و به حساب مشتری، شمارهٔ تماس یا OTP نیاز ندارد. مشتری فضای فعلی را انتخاب می‌کند و یک توضیح کوتاه اختیاری می‌فرستد؛ درخواست در پایگاه داده ثبت می‌شود و کارکنان مجاز آن را در پنل رسیدگی می‌کنند.
+
+```http
+POST /api/v1/public/service-calls
+Content-Type: application/json
+X-Wifiyar-Device: <stable browser device id>
+Idempotency-Key: <unique request key>
+Origin: https://cafe-pi.ir
+```
+
+```json
+{
+  "resource": "s7",
+  "note": "آب لطفاً",
+  "website": ""
+}
+```
+
+- `resource` باید کد یا شناسهٔ یک فضای عمومیِ فعال و قابل رزرو باشد؛ منابع فقط حضوری رد می‌شوند.
+- `note` اختیاری است و حداکثر ۱۶۰ نویسه دارد. فیلد مخفی `website` باید خالی بماند.
+- پاسخ نخست `201` و شامل `public_id`، نام فضا و وضعیت `open` است. تکرار همان درخواست با همان دستگاه و کلید، همان شناسه را برمی‌گرداند؛ استفادهٔ دوباره از کلید برای محتوای متفاوت `409` می‌دهد.
+- محدودیت درخواست عمومی ۳ درخواست در هر ۱۵ دقیقه برای شناسهٔ دستگاه (به‌علاوهٔ محدودیت سراسری IP) است. ورودی نامعتبر `422` و عبور از سقف `429` می‌دهد.
+- درخواست در جدول `cafe_service_calls` ثبت می‌شود. در صورت فعال بودن Telegram، پیام در `notify_outbox` قرار می‌گیرد و Worker آن را ارسال می‌کند؛ عدم تنظیم تلگرام مانع ثبت درخواست یا مشاهدهٔ آن در پنل نمی‌شود.
+- کارکنان دارای `queue.manage` در `/admin/service-calls` درخواست‌های باز را می‌بینند و پس از رسیدگی «انجام‌شده» ثبت می‌کنند. تغییر وضعیت در audit log ثبت می‌شود.
+- کلید API مدیریتی در مرورگر قرار ندهید؛ این مسیر از `/public/*` است و با Origin مجاز، شناسهٔ دستگاه، کلید تکرار امن، honeypot و rate limit محافظت می‌شود.
+
