@@ -1201,7 +1201,7 @@ owner_id = self.e.conn.execute("SELECT id FROM staff WHERE username='own'").fetc
         )
 
         support = self.e.client()
-        support_id = self.e.add_staff("svc-support", "support")
+        self.e.add_staff("svc-support", "support")
         support.staff_login("svc-support")
         self.assertEqual(support.get("/admin/service-calls").status_code, 403)
 
