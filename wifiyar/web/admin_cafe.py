@@ -804,3 +804,62 @@ def pricing_hours():
         (r, price_grid.shown(g.conn, r, days), _bs() is not None and r["branch_id"] != _bs()) for r in spaces
     ]
     return render_template("admin/pricing_hours.html", rows=rows, hours=hours, day=day, days=pricing_svc.DAYS)
+
+
+# ---------------- public Cafe Pi service-call queue ----------------
+@bp.get("/service-calls")
+@staff_page("queue.manage")
+def service_calls():
+    """Open and recent public waiter calls, visible only to staff assigned to the resource branch."""
+    sql = (
+        "SELECT c.*,r.name resource_name,s.username completed_by_name "
+        "FROM cafe_service_calls c JOIN resources r ON r.id=c.resource_id "
+        "LEFT JOIN staff s ON s.id=c.completed_by "
+        "WHERE 1=1"
+    )
+    params = []
+    if _bs() is not None:
+        sql += " AND (r.branch_id IS NULL OR r.branch_id=?)"
+        params.append(_bs())
+    rows = g.conn.execute(
+        sql + " ORDER BY CASE WHEN c.status='open' THEN 0 ELSE 1 END, c.created_at DESC LIMIT 100",
+        params
+    ).fetchall()
+    return render_template("admin/service_calls.html", rows=rows)
+
+
+@bp.post("/service-calls/<int:call_id>/complete")
+@staff_page("queue.manage")
+def service_call_complete(call_id):
+    """Mark a public waiter request handled, without exposing requests from another branch."""
+    target = g.conn.execute(
+        "SELECT r.branch_id FROM cafe_service_calls c JOIN resources r ON r.id=c.resource_id WHERE c.id=?",
+        (call_id,)
+    ).fetchone()
+    if not target or (_bs() is not None and target["branch_id"] not in (None, _bs())):
+        abort(404)
+    with tx(g.conn):
+        row = g.conn.execute(
+            "SELECT c.public_id,c.status,c.resource_id FROM cafe_service_calls c WHERE c.id=?",
+            (call_id,)
+        ).fetchone()
+        if not row:
+            abort(404)
+        if row["status"] == "open":
+            completed_at = util.iso()
+            g.conn.execute(
+                "UPDATE cafe_service_calls SET status='completed',completed_at=?,completed_by=? "
+                "WHERE id=? AND status='open'",
+                (completed_at, g.staff["id"], call_id)
+            )
+            audit.log(
+                g.conn,
+                "cafe.service_call.completed",
+                "cafe_service_call",
+                call_id,
+                {"public_id": row["public_id"], "resource_id": row["resource_id"]}
+            )
+            flash("درخواست انجام‌شده ثبت شد.", "success")
+        else:
+            flash("این درخواست قبلاً انجام‌شده ثبت شده است.", "success")
+    return redirect(url_for("admin.service_calls"))
