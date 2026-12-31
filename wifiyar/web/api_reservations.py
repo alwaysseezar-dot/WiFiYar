@@ -652,7 +652,9 @@ def public_service_call():
 
     def replay(row):
         if row["request_hash"] != fingerprint:
-            return err(409, "idempotency_conflict", "This request key was already used for a different request")
+            return err(
+                409, "idempotency_conflict", "This request key was already used for a different request"
+            )
         return ok({
             "public_id": row["public_id"],
             "resource": row["resource_name"],
