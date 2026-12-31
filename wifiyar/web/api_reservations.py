@@ -681,12 +681,11 @@ def public_service_call():
             return replay(previous)
         public_id = "svc_" + secrets.token_urlsafe(12)
         created_at = util.iso()
-        cursor = g.conn.execute(
+        g.conn.execute(
             "INSERT INTO cafe_service_calls(public_id,resource_id,note,status,device_id,idempotency_key,"
             "request_hash,created_at) VALUES(?,?,?,'open',?,?,?,?)",
             (public_id, resource["id"], note, device, idem, fingerprint, created_at)
         )
-        call_id = cursor.lastrowid
         summary = "🛎 درخواست گارسون کافه پای\nفضا: " + resource["name"]
         if note:
             summary += "\nتوضیح: " + note
