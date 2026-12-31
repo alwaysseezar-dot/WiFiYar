@@ -1184,7 +1184,8 @@ class TestCafeServiceCalls(Base):
         row = self.e.conn.execute(
             "SELECT status,completed_by FROM cafe_service_calls WHERE id=?", (call_id,)
         ).fetchone()
-        self.assertEqual((row["status"], row["completed_by"]), ("completed", self.e.staff("own")))
+owner_id = self.e.conn.execute("SELECT id FROM staff WHERE username='own'").fetchone()["id"]
+        self.assertEqual((row["status"], row["completed_by"]), ("completed", owner_id))
         self.assertEqual(
             self.e.conn.execute(
                 "SELECT COUNT(*) FROM audit_log WHERE action='cafe.service_call.completed'"
