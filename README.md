@@ -16,6 +16,12 @@ WiFiYar is a Python/Flask application for managing MikroTik hotspot access, cust
 
 Merging code into main does not itself create a version tag, GitHub Release, production deployment, or claim of production readiness. See the branch-specific status and acceptance documents for the exact software, virtual-hardware, and physical-hardware evidence.
 
+## Current project references
+
+- [Condensed project overview](docs/PROJECT_OVERVIEW.md) — purpose, architecture, project boundaries and verified limitations.
+- [Condensed project roadmap](docs/PROJECT_ROADMAP.md) — prioritized remaining work and acceptance gates.
+- [Live status](STATUS.md) — always verify the current GitHub and VPS state; this README is not a live branch pointer.
+
 ## Documentation and development
 
 - فارسی: [راهنمای اصلی پروژه](README_FA.md)
