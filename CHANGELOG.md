@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### VPS-derived deployment configuration fixes — 2026-12-31
+
+- Expand the configured Let's Encrypt webroot into generated Nginx ACME challenge locations instead of emitting the literal `$ACME_ROOT` variable. Add a regression covering both certificate and no-certificate virtual-host generation.
+- Set the Cafe Pi customer site's public API endpoint to `https://portal.cafe-pi.ir/api/v1` and add a regression preventing the deployment placeholder from returning.
+- These are source fixes only; no VPS deployment, service reload, or data operation is included.
+
 ### Final ordered source-PR integration — 2026-12-29
 
 - PR #58 live CORS evidence merged to protected main at `18fe95766210bc7523c59bf4a1b31f652c870818`; all four required jobs passed on exact source head `b5ccde4abaf3c4caf454b789d6f843567b148037`.

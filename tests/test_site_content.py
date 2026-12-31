@@ -85,6 +85,11 @@ class TestCafePiPublicContent(unittest.TestCase):
                 with open(portal_template, encoding="utf-8") as handle:
                     self.assertIn("terms.html", handle.read())
 
+    def test_customer_site_api_uses_cafe_pi_portal(self):
+        config = read_site_file("config.js")
+        self.assertIn('API_BASE: "https://portal.cafe-pi.ir/api/v1"', config)
+        self.assertNotIn("portal.example.com", config)
+
     def test_local_preview_keeps_private_cancellation_fee_out_of_public_config(self):
         preview = read_site_file("preview-data.js")
         self.assertNotIn("cancel_late_fee_percent", preview)
