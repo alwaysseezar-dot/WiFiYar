@@ -29,11 +29,13 @@ CERT_OK=$CERT_OK_VALUE
 write_nginx
 cat "$NGINX_AVAIL/wifiyar"
 """
+        acme_root = os.path.join(temp, "acme")
+        self.acme_root = acme_root
         env = dict(
             os.environ,
             INSTALLER=INSTALLER,
             TMP=temp,
-            LE_WEBROOT=os.path.join(temp, "acme"),
+            LE_WEBROOT=acme_root,
             CERT_OK_VALUE=str(cert_ok),
             ADMIN_ACCESS_MODE_VALUE=admin_access_mode,
         )
@@ -88,6 +90,13 @@ grep -qx 'SECRET_KEY=keep-me' "$ENV_FILE"
     def test_installer_shell_syntax_is_valid(self):
         result = subprocess.run(["bash", "-n", INSTALLER], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_acme_challenge_uses_resolved_webroot(self):
+        for cert_ok in (0, 1):
+            with self.subTest(cert_ok=cert_ok):
+                rendered = self.render(cert_ok)
+                self.assertIn(f"root {self.acme_root};", rendered)
+                self.assertNotIn("root $ACME_ROOT;", rendered)
 
     def test_without_certificate_only_acme_challenge_is_open(self):
         rendered = self.render(0)
