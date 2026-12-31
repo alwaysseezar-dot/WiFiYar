@@ -8,7 +8,7 @@ on:
       - .github/workflows/extract-cafe-pi-design-source.yml
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   inspect-and-extract:
@@ -105,3 +105,29 @@ jobs:
           path: ${{ runner.temp }}/cafe-pi-design-extracted/
           if-no-files-found: error
           retention-days: 1
+      - name: Import only the required Pi Sun visual assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          extracted="$RUNNER_TEMP/cafe-pi-design-extracted"
+          site="site/pi-cafe-reservation"
+          for file in pisun.css pimode.js pisun.js ripple.svg ripple-night.svg; do
+            test -s "$extracted/$file"
+            install -m 0644 "$extracted/$file" "$site/$file"
+          done
+          for file in logo.webp mark.webp ancient-bakery.svg pi-history.svg pie.svg; do
+            test -s "$extracted/img/$file"
+            install -m 0644 "$extracted/img/$file" "$site/img/$file"
+          done
+          git add "$site/pisun.css" "$site/pimode.js" "$site/pisun.js" \
+            "$site/ripple.svg" "$site/ripple-night.svg" \
+            "$site/img/logo.webp" "$site/img/mark.webp" "$site/img/ancient-bakery.svg" \
+            "$site/img/pi-history.svg" "$site/img/pie.svg"
+          if git diff --cached --quiet; then
+            echo "All selected Pi Sun assets already match the imported source."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "feat(site): import owner-supplied Pi Sun visual assets"
+          git push origin HEAD:feat/cafe-pi-night-coworking-site-2026-12-31
