@@ -1511,6 +1511,73 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 f"public site overflows at {width}px: {metrics}"
             )
 
+
+    def test_pi_sun_defaults_to_night_and_table_seven_and_hides_whole_room_capacity(self):
+        self.e.conn.execute("UPDATE resources SET whole_only=1 WHERE code='s6'")
+        table_name = self.e.conn.execute(
+            "SELECT name FROM resources WHERE code='s7'"
+        ).fetchone()["name"]
+        room_name = self.e.conn.execute(
+            "SELECT name FROM resources WHERE code='s6'"
+        ).fetchone()["name"]
+        p = self.open(self.tomorrow())
+        self.assertTrue(
+            p.evaluate("document.documentElement.hasAttribute('data-night')"),
+            "night mode is the default when no visitor preference has been saved"
+        )
+        self.assertEqual(
+            p.locator('#pieRooms button[aria-pressed="true"]').inner_text(),
+            table_name,
+            "Table 7 is the initial room selected in the booking view"
+        )
+        self.assertNotIn(
+            "نفر",
+            p.locator("#cards article").filter(has_text=room_name).first.inner_text(),
+            "a whole-only room card must not show a seat count"
+        )
+        self.assertNotIn(
+            "نفر",
+            p.locator('.rname[data-rowcode="s6"] small').inner_text(),
+            "a whole-only availability row must not show a seat count"
+        )
+        self.assertTrue(p.locator("#gallery .gallery-empty").is_visible())
+        self.assertIn("cafe-pi-additions.css", p.locator('link[rel="stylesheet"]').evaluate_all(
+            "(links) => links.map(link => link.getAttribute('href')).join(' ')"
+        ))
+        self.assertTrue(
+            p.locator("#visit iframe").get_attribute("src").startswith("https://maps.google.com/maps?")
+        )
+
+    def test_waiter_request_is_persisted_and_visible_to_staff(self):
+        p = self.open(self.tomorrow())
+        p.click("#waiterCallBtn")
+        p.wait_for_function(
+            "document.getElementById('waiterModal').style.display === 'block' && " 
+            "document.querySelector('#waiterResource option[value=\\\"s7\\\"]')"
+        )
+        p.select_option("#waiterResource", "s7")
+        p.fill("#waiterNote", "آب لطفاً")
+        p.click("#waiterSubmit")
+        p.wait_for_function(
+            "document.getElementById('waiterToast').textContent.includes('ارسال شد')"
+        )
+        row = self.e.conn.execute(
+            "SELECT * FROM cafe_service_calls WHERE status='open' ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        self.assertIsNotNone(row)
+        self.assertEqual(row["note"], "آب لطفاً")
+        self.assertEqual(
+            self.e.conn.execute(
+                "SELECT COUNT(*) FROM notify_outbox WHERE ref=?", (row["public_id"],)
+            ).fetchone()[0],
+            1
+        )
+        staff_page = self.e.client()
+        staff_page.staff_login("own")
+        queue = staff_page.get("/admin/service-calls")
+        self.assertEqual(queue.status_code, 200)
+        self.assertIn(row["public_id"], queue.get_data(as_text=True))
+
 if __name__ == "__main__":
     unittest.main()
 
