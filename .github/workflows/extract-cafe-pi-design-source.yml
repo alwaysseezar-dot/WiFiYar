@@ -1,0 +1,107 @@
+name: Temporary Cafe Pi design archive inspection
+
+on:
+  push:
+    branches:
+      - feat/cafe-pi-night-coworking-site-2026-12-31
+    paths:
+      - .github/workflows/extract-cafe-pi-design-source.yml
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-and-extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout task branch
+        uses: actions/checkout@v4
+      - name: Fetch the owner-supplied design branch archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin new-web-design
+          git show FETCH_HEAD:cafe-pi-pisun-glow.zip > "$RUNNER_TEMP/cafe-pi-pisun-glow.zip"
+          sha256sum "$RUNNER_TEMP/cafe-pi-pisun-glow.zip"
+      - name: Validate archive and extract
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path, PurePosixPath
+          import hashlib
+          import json
+          import os
+          import stat
+          import zipfile
+
+          source = Path(os.environ["RUNNER_TEMP"]) / "cafe-pi-pisun-glow.zip"
+          output = Path(os.environ["RUNNER_TEMP"]) / "cafe-pi-design-extracted"
+          output.mkdir(parents=True, exist_ok=False)
+          max_entries = 250
+          max_total = 100 * 1024 * 1024
+          max_file = 20 * 1024 * 1024
+          seen = set()
+          total = 0
+          manifest = []
+
+          with zipfile.ZipFile(source) as archive:
+              entries = archive.infolist()
+              if not entries or len(entries) > max_entries:
+                  raise SystemExit(f"Rejected archive entry count: {len(entries)}")
+              for item in entries:
+                  name = item.filename
+                  if not name or "\\\\" in name or name.startswith("/"):
+                      raise SystemExit(f"Rejected unsafe archive path: {name!r}")
+                  parts = PurePosixPath(name).parts
+                  if any(part in ("", ".", "..") for part in parts) or (parts and ":" in parts[0]):
+                      raise SystemExit(f"Rejected unsafe archive path: {name!r}")
+                  key = name.casefold()
+                  if key in seen:
+                      raise SystemExit(f"Rejected duplicate/case-colliding path: {name!r}")
+                  seen.add(key)
+                  mode = (item.external_attr >> 16) & 0o170000
+                  if mode not in (0, stat.S_IFREG, stat.S_IFDIR):
+                      raise SystemExit(f"Rejected symlink/special archive entry: {name!r}")
+                  if item.file_size > max_file:
+                      raise SystemExit(f"Rejected oversized file: {name!r}")
+                  total += item.file_size
+                  if total > max_total:
+                      raise SystemExit("Rejected archive expanded size over 100 MiB")
+                  target = output.joinpath(*parts)
+                  if item.is_dir():
+                      target.mkdir(parents=True, exist_ok=True)
+                      continue
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  digest = hashlib.sha256()
+                  copied = 0
+                  with archive.open(item) as src, target.open("xb") as dst:
+                      while True:
+                          chunk = src.read(1024 * 1024)
+                          if not chunk:
+                              break
+                          copied += len(chunk)
+                          if copied > max_file or copied > item.file_size:
+                              raise SystemExit(f"Rejected expanding entry: {name!r}")
+                          digest.update(chunk)
+                          dst.write(chunk)
+                  if copied != item.file_size:
+                      raise SystemExit(f"Size mismatch for {name!r}")
+                  manifest.append({"path": name, "size": copied, "sha256": digest.hexdigest()})
+
+          (output / "EXTRACTION-MANIFEST.json").write_text(
+              json.dumps({"entry_count": len(manifest), "files": manifest}, ensure_ascii=False, indent=2) + "\\n",
+              encoding="utf-8"
+          )
+          print(f"Extracted {len(manifest)} regular files; expanded bytes={total}")
+          for row in manifest:
+              print(f'{row["sha256"]}  {row["path"]}')
+          PY
+      - name: Upload extracted source for inspection only
+        uses: actions/upload-artifact@v4
+        with:
+          name: cafe-pi-design-source-inspection
+          path: ${{ runner.temp }}/cafe-pi-design-extracted/
+          if-no-files-found: error
+          retention-days: 1
