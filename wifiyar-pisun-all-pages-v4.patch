@@ -1,0 +1,508 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 1d8ffa1..35d137a 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,5 +1,13 @@
+ # Changelog
+ 
++## هماهنگی صفحه‌های مشتری با طرح خورشید π — 2027-01-01
++
++- صفحه‌های پورتال، سفارش، حساب، خطا، «درباره ما» و «قوانین» با طرح صفحهٔ اصلی هماهنگ شدند؛ پنل مدیریت تغییر نکرده است.
++- حالت روشن/تاریک پیش‌فرض تابع تنظیم گوشی است.
++- لمس آب روی موبایل از زیر متن هم موج می‌سازد؛ کنتراست متن معرفی و دکمهٔ بستن اصلاح شد.
++- ابرهای متحرک، نیلوفرهای آبی، رنگ آسمان بر اساس ساعت، فرمول‌های π در حالت تاریک و خورشیدِ وضعیت سفارش.
++- صفحهٔ ورود وای‌فای جمع‌وجورتر شد، سربرگ سفارش فشرده شد و در موبایل همهٔ لینک‌های منوی سایت دیده می‌شوند.
++
+ ## [Unreleased]
+ 
+ ### Cafe Pi Pi Sun website and waiter calls — 2026-12-31
+diff --git a/site/pi-cafe-reservation/about.html b/site/pi-cafe-reservation/about.html
+index 1fd38b3..7db38e6 100644
+--- a/site/pi-cafe-reservation/about.html
++++ b/site/pi-cafe-reservation/about.html
+@@ -115,8 +115,7 @@ h1{font-size:clamp(38px,6vw,68px);line-height:1.3}h2{font-size:30px}.tag{display
+ @media(max-width:720px){.visit-grid{grid-template-columns:1fr}.visit-panel{padding:16px}}
+ 
+ </style><link rel="stylesheet" href="pisun.css"><script src="pimode.js"></script></head><body>
+-<header class="top"><a class="brand" href="index.html"><span class="pi">π</span> کافه پای <small>فضای اشتراکی</small></a>
+-<nav aria-label="ناوبری اصلی"><a href="index.html#book">رزرو فضا</a><a id="menuNavLink" href="menu-preview.html">منو و سفارش</a><a href="index.html#spaces">تعرفه‌ها</a><a href="index.html#track">پیگیری رزرو</a><a href="about.html" aria-current="page">درباره ما</a><a href="terms.html">قوانین خرید</a></nav></header>
++<header class="top"><a class="brand" href="index.html"><img class="mark" src="img/mark.webp" alt=""> کافه پای <small>فضای اشتراکی</small></a><nav aria-label="ناوبری اصلی"><a href="index.html#book">رزرو فضا</a><a id="menuNavLink" href="menu-preview.html">منو و سفارش</a><a href="index.html#spaces">تعرفه‌ها</a><a href="index.html#gallery">گالری</a><a href="index.html#waiter">درخواست گارسون</a><a href="index.html#track">پیگیری رزرو</a><a href="about.html" aria-current="page">درباره ما</a><a href="terms.html">قوانین خرید</a></nav></header>
+ <main class="about-page"><div class="about-topline"><a class="about-back" href="index.html">← بازگشت به صفحهٔ اصلی</a><span class="tag">PI CAFE · OUR STORY</span></div>
+ <section class="about-intro"><span class="tag">دربارهٔ کافه پای</span><h1>سه روایت؛ یک هویت</h1><p>کافه پای جایی برای کار، یادگیری و همکاری است؛ و نامش ما را به دو جهان دیگر هم وصل می‌کند: تاریخ شیرینی و عدد π. یکی از روایت‌ها را انتخاب کن و بیشتر بخوان.</p></section>
+ <div class="about-tiles" role="tablist" aria-label="سه بخش درباره ما">
+diff --git a/site/pi-cafe-reservation/index.html b/site/pi-cafe-reservation/index.html
+index 08dc06b..c78a9ac 100644
+--- a/site/pi-cafe-reservation/index.html
++++ b/site/pi-cafe-reservation/index.html
+@@ -106,4 +106,4 @@
+   links.forEach(function(a){a.href=target;a.setAttribute("aria-label","بازکردن منوی زنده و ثبت سفارش از طریق WiFiYar");});
+ })();
+ </script><script src="pie.js"></script><script src="about.js"></script><script src="preview-data.js"></script><script src="app.js"></script>
+-<script src="jdate.js"></script><script src="pisun.js"></script></body></html>
++<script src="jdate.js"></script><script src="pisun.js"></script><script src="pisun-sky.js"></script></body></html>
+diff --git a/site/pi-cafe-reservation/pimode.js b/site/pi-cafe-reservation/pimode.js
+index d48105b..ff6f565 100644
+--- a/site/pi-cafe-reservation/pimode.js
++++ b/site/pi-cafe-reservation/pimode.js
+@@ -1,8 +1,8 @@
+ /* Display mode (auto, light, always dark) and the one-time arrival frame. Loaded in <head> to avoid a flash. */
+ (function () {
+-  var root = document.documentElement, mq = matchMedia("(prefers-color-scheme: dark)"), mode = "dark";
++  var root = document.documentElement, mq = matchMedia("(prefers-color-scheme: dark)"), mode = "auto";
+   var names = { auto: "خودکار", light: "روشن", dark: "همیشه تاریک" }, order = ["auto", "light", "dark"];
+-  try { mode = localStorage.getItem("pi-mode") || "dark"; } catch (e) {}
++  try { mode = localStorage.getItem("pi-mode") || "auto"; } catch (e) {}
+   if (!names[mode]) mode = "auto";
+   function apply() { root.toggleAttribute("data-night", mode === "dark" || (mode === "auto" && mq.matches)); document.dispatchEvent(new Event("pi-mode")); }
+   apply(); mq.addEventListener("change", apply);
+diff --git a/site/pi-cafe-reservation/pisun-sky.js b/site/pi-cafe-reservation/pisun-sky.js
+new file mode 100644
+index 0000000..6178bf0
+--- /dev/null
++++ b/site/pi-cafe-reservation/pisun-sky.js
+@@ -0,0 +1,82 @@
++/* Drifting, slowly reshaping clouds and (on the portal) a strip of water with the sun's reflection. Decoration only. */
++(function () {
++  var calm = matchMedia('(prefers-reduced-motion:reduce)').matches, dm = matchMedia('(prefers-color-scheme:dark)');
++  var hero = document.querySelector('.hero'), brand = document.querySelector('body.pi:not(.cafe-order) > header .brand');
++  var host = hero || (document.body.classList.contains('pi') && document.body);
++  if (!host) return;
++  function night() { return hero ? document.documentElement.hasAttribute('data-night') : dm.matches; }
++  function canvas(cls, parent, before) { var c = document.createElement('canvas'); c.className = cls; c.setAttribute('aria-hidden', 'true'); parent.insertBefore(c, before); return c; }
++  var sky = canvas('pi-clouds', host, hero ? hero.firstElementChild.nextSibling : host.firstChild), water = brand && canvas('pi-water', brand.parentNode, brand.nextSibling), rings = [];
++  var N = 24, C = [[.12, 30, 4.6, 0], [.62, 74, 3.6, 1], [.86, 18, 3, 2]];   // start, height, speed px/s, shape
++  function shape(k, i) {   // the pictures a cloud slowly gathers into: pi, heart, crescent
++    var u = i / N, a = u * 2 * Math.PI;
++    if (k === 0) return i < 10 ? [-24 + i * 5.3, -15 + (i ? 0 : 4)] : i < 17 ? [-11 - (i - 10) * (i > 14 ? 1.6 : .4), -10 + (i - 10) * 5] : [11 + (i > 21 ? (i - 21) * 3 : 0), -10 + (i - 17) * 5 - (i > 21 ? 4 : 0)];
++    if (k === 1) return [1.5 * 16 * Math.pow(Math.sin(a), 3), -1.5 * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a))];
++    var h = i % 12 / 11 * 4.4 + .94, out = i < 12;
++    return [(out ? 23 : 17) * Math.cos(h) + (out ? 0 : 9), (out ? 23 : 17) * Math.sin(h)];
++  }
++  function sm(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
++  function cloud(g, t, c, x) {
++    var p = (t / 1000 + 36 - 16 - c[3] * 12) % 36, m = calm ? 0 : sm((p - 18) / 6) * (1 - sm((p - 30) / 6)), i;
++    g.beginPath();
++    for (i = 0; i < N; i++) {
++      var w = Math.sin(t / 2600 + i * 1.9 + c[3]), q = shape(c[3], i);
++      var nx = (i % 8 - 3.5) * 6 + 3 * Math.sin(i * 2.4 + t / 4100), ny = (i < 8 ? 3 : i < 16 ? -2 : 0) - (i % 8 > 1 && i % 8 < 6 ? (i >> 3) * 3 : 0) + 1.5 * w;
++      var px = x + nx + (q[0] * .85 - nx) * m, py = c[1] + ny + (q[1] * .85 - ny) * m, r = (i % 8 > 1 && i % 8 < 6 ? 6.5 : 4.5) * (1 + .18 * w) * (1 - m) + 2.9 * m;
++      g.moveTo(px + r, py); g.arc(px, py, r, 0, 7);
++    }
++    g.fill();
++  }
++  function tint(g, w, dark) {   // the sky follows the real hour, very gently
++    var h = new Date().getHours(), col = dark ? (h >= 17 && h < 21 ? '150,80,140' : null) : h >= 5 && h < 10 ? '255,190,140' : h >= 16 && h < 19 ? '255,150,90' : h >= 19 || h < 5 ? '150,140,215' : null;
++    if (!col) return;
++    var gr = g.createLinearGradient(0, 0, 0, 230); gr.addColorStop(0, 'rgba(' + col + ',.12)'); gr.addColorStop(.45, 'rgba(' + col + ',.34)'); gr.addColorStop(1, 'rgba(' + col + ',0)');
++    g.fillStyle = gr; g.fillRect(0, 0, w, 230);
++  }
++  function stars(g, w, t) {   // a few small silver pi formulas at night
++    g.fillStyle = '#d5e0ff'; g.font = '11px Georgia,serif'; g.direction = 'ltr';
++    [['cos π=−1', .04, 34], ['πr²', .84, 22], ['√π', .76, 108], ['π²/6', .09, 120]].forEach(function (f, i) { g.globalAlpha = .28 + .22 * Math.sin(t / 1600 + i * 2.1); g.fillText(f[0], f[1] * w, f[2]); });
++    [[.22, 70], [.3, 16], [.68, 48], [.93, 76], [.14, 92]].forEach(function (p, i) { g.globalAlpha = .4 + .3 * Math.sin(t / 900 + i * 3); g.fillRect(p[0] * w, p[1], 1.6, 1.6); });
++  }
++  window.piLily = function (g, x, y, k, color, t) {
++    y += calm ? 0 : Math.sin(t / 900 + x) * 1.2;
++    g.save(); g.translate(x, y); g.scale(k, k); g.globalAlpha = .95;
++    g.fillStyle = '#2f8f6b'; g.beginPath(); g.moveTo(0, 3); g.ellipse(0, 3, 14, 4.5, 0, .5, 6); g.fill();
++    g.fillStyle = color;
++    [-1.15, -.6, 0, .6, 1.15].forEach(function (a) { g.save(); g.rotate(a); g.beginPath(); g.ellipse(0, -5, 2.4, 6, 0, 0, 7); g.fill(); g.restore(); });
++    g.fillStyle = '#ffc24b'; g.beginPath(); g.arc(0, -1.5, 2, 0, 7); g.fill(); g.restore();
++  };
++  function fit(c) { var w = c.clientWidth, h = c.clientHeight, d = Math.min(devicePixelRatio || 1, 2); if (c.width !== w * d || c.height !== h * d) { c.width = w * d; c.height = h * d; } var g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); return { g: g, w: w, h: h }; }
++  function draw(t) {
++    var s = fit(sky), g = s.g, dark = night();
++    if (!hero) { tint(g, s.w, dark); if (dark) stars(g, s.w, t); }
++    g.fillStyle = dark ? '#9fb4e8' : '#ffffff'; g.globalAlpha = dark ? .16 : .72;
++    C.forEach(function (c) { cloud(g, t, c, (c[0] * s.w + t * c[2] / 1000) % (s.w + 110) - 55); });
++    if (!water) return;
++    var w = fit(water), q = w.g, x, y, i, mid = w.w / 2;
++    var gr = q.createLinearGradient(0, 0, 0, w.h);
++    gr.addColorStop(0, dark ? '#173f70' : '#35b0c2'); gr.addColorStop(.6, dark ? 'rgba(12,40,82,.75)' : 'rgba(33,130,170,.6)'); gr.addColorStop(1, 'rgba(20,110,150,0)');
++    q.fillStyle = gr; q.beginPath(); q.moveTo(0, w.h);
++    for (x = 0; x <= w.w + 8; x += 8) q.lineTo(x, 5 + 2.2 * Math.sin(x / 34 + t / 900) + 1.2 * Math.sin(x / 13 - t / 600));
++    q.lineTo(w.w, w.h); q.fill();
++    q.lineCap = 'round'; q.strokeStyle = '#ffd76e'; q.lineWidth = 2.5;
++    for (i = 0, y = 10; y < w.h - 6; i++, y += 6) {   // broken reflection of the sun
++      var len = (56 - i * 6) * (.6 + .4 * Math.sin(t / 700 + i * 1.7)), off = Math.sin(t / 1100 + i) * (4 + i * 2);
++      q.globalAlpha = .85 - i * .13; q.beginPath(); q.moveTo(mid + off - len / 2, y); q.lineTo(mid + off + len / 2, y); q.stroke();
++    }
++    q.strokeStyle = '#fff'; q.lineWidth = 1.2;
++    for (i = 0; i < 9; i++) { x = (i * 97 + t / 90) % w.w; y = 12 + (i * 13) % Math.max(1, w.h - 24); q.globalAlpha = .25 + .2 * Math.sin(t / 500 + i); q.beginPath(); q.moveTo(x, y); q.lineTo(x + 9, y); q.stroke(); }
++    rings = rings.filter(function (o) { return t - o.t < 1100; });
++    rings.forEach(function (o) { var a = (t - o.t) / 1100; q.globalAlpha = 1 - a; q.beginPath(); q.ellipse(o.x, o.y, 6 + 70 * a, 2 + 18 * a, 0, 0, 7); q.stroke(); });
++    [[.07, 24, 1, '#f48fb1'], [.19, 33, .7, '#fff5fb'], [.83, 30, .8, '#c6a6ff'], [.93, 20, .65, '#ffd35c']].forEach(function (l) { window.piLily(q, l[0] * w.w, l[1], l[2], l[3], t); });
++    q.globalAlpha = 1;
++  }
++  var last = -99;
++  function frame(t) { requestAnimationFrame(frame); if (document.hidden || t - last < 50) return; last = t; draw(t); }
++  if (water) water.addEventListener('pointerdown', function (e) { rings.push({ x: e.offsetX, y: e.offsetY, t: performance.now() }); });
++  draw(0);
++  if (!calm) requestAnimationFrame(frame);
++  addEventListener('resize', function () { draw(last); });
++  dm.addEventListener && dm.addEventListener('change', function () { draw(last); });
++  document.addEventListener('pi-mode', function () { draw(last); });
++})();
+diff --git a/site/pi-cafe-reservation/pisun.css b/site/pi-cafe-reservation/pisun.css
+index bf67f8c..563de81 100644
+--- a/site/pi-cafe-reservation/pisun.css
++++ b/site/pi-cafe-reservation/pisun.css
+@@ -75,3 +75,16 @@ html body .track input,html body .field input,html body .dialog input{background
+   html body .hero>div:first-child .hero-actions,
+   html body .hero>div:first-child .hero-actions *{pointer-events:auto}
+ }
++
++@font-face{font-family:Vazirmatn;font-display:swap;src:url("fonts/Vazirmatn-Regular.woff2") format("woff2")}
++html body{font-family:Vazirmatn,Tahoma,sans-serif;background:linear-gradient(#a9d8f4,#cfe9f4 600px,#e6f4f6) #e6f4f6}
++html[data-night] body{background:var(--bg)}
++html body .hero .coworking-intro{background:#082048cc;color:#fff;text-shadow:none}
++html body .dialog .close{background:var(--sf)!important;color:var(--tx)!important;border:2px solid #FFC04D!important}
++html body .hero{touch-action:manipulation;-webkit-user-select:none;user-select:none}
++html .brand img.mark{width:44px;height:44px;object-fit:contain;vertical-align:middle}
++/* phones: every menu link visible in two even rows, nothing cut off */
++@media(max-width:720px){html body header.top nav[aria-label]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;width:100%;overflow:visible}
++html body header.top nav[aria-label] a{display:flex;align-items:center;justify-content:center;text-align:center;min-height:40px;padding:2px;font-size:12px;line-height:1.4;white-space:normal;border-radius:12px;margin:0}}
++@media(max-width:720px){html body header.top nav[aria-label] a{min-height:34px}html body header.top{padding-top:8px;padding-bottom:8px;row-gap:6px}html body .hero .hero-photo{height:200px!important}}
++.hero>.pi-clouds{position:absolute;top:0;left:0;width:100%;height:230px;z-index:-1;pointer-events:none}
+diff --git a/site/pi-cafe-reservation/pisun.js b/site/pi-cafe-reservation/pisun.js
+index 46c3f5d..34d6926 100644
+--- a/site/pi-cafe-reservation/pisun.js
++++ b/site/pi-cafe-reservation/pisun.js
+@@ -42,6 +42,7 @@
+       w = (30 + i * 5) * (.55 + .45 * Math.sin(t / 850 + i * 1.7)); x = cx + Math.sin(t / 1400 + i * .9) * (6 + i * 1.6);
+       g.globalAlpha = Math.max(0, .8 - i * .045) * (W < 720 ? .55 : 1); g.beginPath(); g.moveTo(x - w / 2, y); g.lineTo(x + w / 2, y); g.stroke();
+     }
++    if (window.piLily) [[24, 16, .85, '#f48fb1'], [52, 28, .6, '#fff5fb'], [W - 28, 20, .75, '#c6a6ff']].forEach(function (l) { window.piLily(g, l[0], l[1], l[2], l[3], t); });
+     g.lineWidth = 2;
+     rings = rings.filter(function (o) { o.r += 3.2; return o.r < 130; });
+     rings.forEach(function (o) { if (o.r < 0) return; g.globalAlpha = 1 - o.r / 130; g.beginPath(); g.ellipse(o.x, o.y, o.r, o.r * .34, 0, 0, 7); g.stroke(); });
+@@ -55,7 +56,13 @@
+     vel += (q * q * (target - cur) - 2 * q * vel) * dt; cur += vel * dt; sky(cur); draw(t);
+   }
+   function run() { if (!running && !calm) { running = true; requestAnimationFrame(frame); } }
+-  cv.addEventListener('pointerdown', function (e) { [0, -18, -36].forEach(function (r) { rings.push({ x: e.offsetX, y: e.offsetY, r: r }); }); });
++  // listen on the whole hero: on phones the text lies over the water and would swallow the touch
++  hero.addEventListener('pointerdown', function (e) {
++    if (e.target.closest('a,button')) return;
++    var b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
++    if (y < 0 || y > b.height) return;
++    [0, -18, -36].forEach(function (r) { rings.push({ x: x, y: y, r: r }); });
++  });
+   document.addEventListener('click', function (e) {
+     var b = e.target.closest && e.target.closest('#pie button'), s = b && (b.querySelector('span') || (b.previousElementSibling && b.previousElementSibling.querySelector('span'))); if (!s) return;
+     var h = parseInt(s.textContent.replace(/[۰-۹]/g, function (c) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(c); }), 10);
+diff --git a/site/pi-cafe-reservation/terms.html b/site/pi-cafe-reservation/terms.html
+index 16284c5..61a8598 100644
+--- a/site/pi-cafe-reservation/terms.html
++++ b/site/pi-cafe-reservation/terms.html
+@@ -37,14 +37,7 @@
+ </head>
+ <body>
+ <a class="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
+-<header class="top">
+-  <a class="brand" href="index.html"><img class="mark" src="img/mark.webp" alt=""> کافه پای <small>قوانین خرید و بازپرداخت</small></a>
+-  <nav aria-label="ناوبری اصلی">
+-    <a href="index.html">صفحهٔ اصلی و رزرو</a>
+-    <a href="about.html">درباره ما</a>
+-    <a id="termsOrderLink" href="/order">منو و سفارش</a>
+-  </nav>
+-</header>
++<header class="top"><a class="brand" href="index.html"><img class="mark" src="img/mark.webp" alt=""> کافه پای <small>فضای اشتراکی</small></a><nav aria-label="ناوبری اصلی"><a href="index.html#book">رزرو فضا</a><a id="termsOrderLink" href="/order">منو و سفارش</a><a href="index.html#spaces">تعرفه‌ها</a><a href="index.html#gallery">گالری</a><a href="index.html#waiter">درخواست گارسون</a><a href="index.html#track">پیگیری رزرو</a><a href="about.html">درباره ما</a><a href="terms.html" aria-current="page">قوانین خرید</a></nav></header>
+ <main class="terms-shell" id="main-content" tabindex="-1">
+   <article class="terms-card">
+     <header>
+diff --git a/tests/test_site_browser.py b/tests/test_site_browser.py
+index 62c4a51..4bd8515 100644
+--- a/tests/test_site_browser.py
++++ b/tests/test_site_browser.py
+@@ -1415,9 +1415,12 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
+                 map_area["y"] + 1,
+                 "the alternate-date control must remain before the map and time picker"
+             )
+-            self.assertIn(
+-                p.locator("header.top nav").evaluate("(el) => getComputedStyle(el).overflowX"),
+-                ("auto", "scroll")
++            self.assertTrue(
++                p.evaluate(
++                    "[...document.querySelectorAll('header.top nav a')].every(a => {"
++                    "const r = a.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth})"
++                ),
++                "every menu link is fully on screen"
+             )
+             metrics = p.evaluate(
+                 "() => ({client: document.documentElement.clientWidth, "
+@@ -1512,16 +1515,16 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
+             )
+ 
+ 
+-    def test_pi_sun_defaults_to_night_and_table_seven_and_hides_whole_room_capacity(self):
++    def test_pi_sun_follows_the_phone_and_table_seven_and_hides_whole_room_capacity(self):
+         self.e.conn.execute("UPDATE resources SET whole_only=1 WHERE code='s6'")
+         table_name = self.e.conn.execute(
+             "SELECT name FROM resources WHERE code='s7'"
+         ).fetchone()["name"]
+         p = self.open(self.tomorrow())
+-        self.assertTrue(
+-            p.evaluate("document.documentElement.hasAttribute('data-night')"),
+-            "night mode is the default when no visitor preference has been saved"
+-        )
++        night = "document.documentElement.hasAttribute('data-night')"
++        self.assertFalse(p.evaluate(night), "a light phone shows the day design")
++        p.emulate_media(color_scheme="dark")
++        p.wait_for_function(night)
+         self.assertEqual(
+             p.locator('#pieRooms button[aria-pressed="true"]').inner_text(),
+             table_name,
+diff --git a/tests/test_ui_levels.py b/tests/test_ui_levels.py
+index 382e221..3b20d6b 100644
+--- a/tests/test_ui_levels.py
++++ b/tests/test_ui_levels.py
+@@ -227,7 +227,7 @@ class TestSeparationRules(unittest.TestCase):
+             )
+             pages.append(w.get("/portal/account").get_data(as_text=True))
+             for h in pages:
+-                self.assertRegex(h, r'<body class="portal( cafe-order)?">')
++                self.assertRegex(h, r'<body class="portal pi( cafe-order)?">')
+                 self.assertNotRegex(h, r'href="/admin')
+                 self.assertNotIn('class="top"', h)
+                 self.assertNotIn('class="nav"', h)
+diff --git a/wifiyar/web/static/pisun-portal.css b/wifiyar/web/static/pisun-portal.css
+new file mode 100644
+index 0000000..2c11f60
+--- /dev/null
++++ b/wifiyar/web/static/pisun-portal.css
+@@ -0,0 +1,79 @@
++/* Pi sun theme for the customer pages only (same palette as the website). Follows the phone's light/dark setting. */
++@font-face{font-family:Lalezar;font-display:swap;src:url("/static/fonts/lalezar-arabic-400-normal.woff2") format("woff2")}
++html body.pi.pi.pi{--ink:#142A55;--mut:#44597d;--bg:#cfe9f4;--card:#FFFDF8;--card2:#FDEBC4;--line:#F0D9A8;--acc:#C02A4B;--acc2:#9d1f3c;--gold:#9a5b00;--warn:#8a5200;--bad:#a3232f;--ok:#17663d;--on:#fff;color-scheme:light;color:var(--ink);background:linear-gradient(#7fc0ee,#cfe9f4 420px,#e6f4f6) #e6f4f6;min-height:100vh}
++@media(prefers-color-scheme:dark){html body.pi.pi.pi{--ink:#fff1d2;--mut:#bcc8e6;--bg:#081433;--card:#14244f;--card2:#1c3263;--line:#2f477d;--acc:#ffc04d;--acc2:#ffd784;--gold:#ffc04d;--warn:#ffc04d;--bad:#ff9d94;--ok:#7fdcaa;--on:#241600;color-scheme:dark;background:linear-gradient(#060f36,#0b1b45 420px,#081433) #081433}}
++html body.pi.pi.pi .card,html body.pi.pi.pi .door,html body.pi.pi.pi details.fold,html body.pi.pi.pi .flash,html body.pi.pi.pi .cartbar,html body.pi.pi.pi.cafe-order .cafe-order-header{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px}
++html body.pi.pi.pi h1,html body.pi.pi.pi h2,html body.pi.pi.pi h3,html body.pi.pi.pi .door b,html body.pi.pi.pi .brand,html body.pi.pi.pi .tnum,html body.pi.pi.pi .kpi{font-family:Lalezar,Vazirmatn,Tahoma,sans-serif;font-weight:400;color:var(--ink);background:none;-webkit-text-fill-color:currentColor}
++html body.pi.pi.pi a,html body.pi.pi.pi .door .ico{color:var(--acc)}
++html body.pi.pi.pi small,html body.pi.pi.pi .hint{color:var(--mut)}
++html body.pi.pi.pi input,html body.pi.pi.pi select,html body.pi.pi.pi textarea{background:var(--card);color:var(--ink);border:2px solid var(--line)}
++html body.pi.pi.pi button,html body.pi.pi.pi .btn,html body.pi.pi.pi a.btn{background:var(--acc);color:var(--on);border:2px solid var(--acc);box-shadow:none}
++html body.pi.pi.pi .step,html body.pi.pi.pi button.alt,html body.pi.pi.pi button.secondary,html body.pi.pi.pi button.ghost{background:var(--card);color:var(--ink);border-color:#FFC04D}
++html body.pi.pi.pi button:disabled{opacity:.55}
++html body.pi.pi.pi .card.cat h3{background:#FFC04D;color:#14204A;border-radius:99px;text-align:center;padding:8px}
++html body.pi.pi.pi .cats,html body.pi.pi.pi .cats{background:var(--card);border-radius:99px}
++html body.pi.pi.pi .cats a,html body.pi.pi.pi .cats a{background:var(--card);color:var(--ink);border-color:var(--line)}
++html body.pi.pi.pi .mrow{border-color:var(--line)}
++html body.pi.pi.pi.cafe-order>header.wrap{display:none}
++html body.pi.pi.pi.cafe-order .cafe-order-header a,html body.pi.pi.pi.cafe-order .cafe-order-brand,html body.pi.pi.pi.cafe-order .cafe-order-brand b,html body.pi.pi.pi.cafe-order .cafe-order-brand small{color:var(--ink);border-color:var(--line)}
++html body.pi.pi.pi.cafe-order .cafe-order-header nav a[aria-current]{background:var(--acc);color:var(--on)}
++html body.pi.pi.pi.cafe-order .cafe-order-title,html body.pi.pi.pi.cafe-order .cafe-order-title h1{color:var(--ink)}
++html body.pi.pi.pi header.wrap .brand{margin:.2rem 0 .8rem}
++html body.pi.pi.pi header.wrap .brand:after{display:none}
++.pi-sun{display:block;width:230px;height:230px;margin:0 auto}
++.pi-sun text{font:700 21px Vazirmatn,sans-serif;fill:#ffc24b;stroke:#14204a;stroke-width:4px;paint-order:stroke;text-anchor:middle;dominant-baseline:central;animation:piflame 2.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
++.pi-sun line{stroke:#ffc24b;stroke-width:5;stroke-linecap:round}.pi-sun circle{fill:#14204a;stroke:#ffc24b;stroke-width:5}
++@keyframes piflame{50%{transform:translateY(-4px) scale(1.08);fill:#ff9d3d}}
++@media(prefers-reduced-motion:reduce){.pi-sun text{animation:none}}
++html:has(body.pi){color-scheme:light dark}
++.pi-sun{direction:ltr}
++html body.pi.pi.pi .mrow,html body.pi.pi.pi .mrow :not(button):not(input):not(small),html body.pi.pi.pi .cartbar,html body.pi.pi.pi .cartbar *:not(button){color:var(--ink)}
++html body.pi.pi.pi header.wrap{padding-bottom:0}
++html body.pi.pi.pi main.wrap{padding-top:0}
++/* compact sun, so the choices are on the first screen */
++html body.pi.pi.pi .pi-sun{width:148px;height:148px}
++html body.pi.pi.pi header.wrap{padding-top:.5rem}
++html body.pi.pi.pi header.wrap .brand{margin:0;font-size:1.35rem;gap:0}
++/* a light strip of the pool under the sun (CSS only) */
++html body.pi.pi.pi:not(.cafe-order)>header.wrap:after{content:"";display:block;height:30px;margin:4px 0 12px;border-radius:16px;background:radial-gradient(ellipse 36% 1.5px at 50% 8px,#ffd76e 98%,#0000),radial-gradient(ellipse 26% 1.5px at 46% 15px,#ffd76ecc 98%,#0000),radial-gradient(ellipse 16% 1.5px at 54% 22px,#ffd76e99 98%,#0000),linear-gradient(#2aa5b5,#0d5c80);animation:piwater 3.2s ease-in-out infinite}
++@media(prefers-color-scheme:dark){html body.pi.pi.pi:not(.cafe-order)>header.wrap:after{filter:brightness(.6)}}
++@keyframes piwater{50%{background-position:14px 0,-12px 0,9px 0,0 0}}
++@media(prefers-reduced-motion:reduce){html body.pi.pi.pi>header.wrap:after{animation:none}}
++/* order pages: one-row menu, short intro */
++html body.pi.pi.pi .cafe-order-header{display:block;padding:8px 10px;margin:0 0 10px}
++html body.pi.pi.pi .cafe-order-brand{display:flex;gap:8px;justify-content:center;margin-bottom:6px}
++html body.pi.pi.pi .cafe-order-brand img{width:34px;height:auto}
++html body.pi.pi.pi .cafe-order-brand small{display:none}
++html body.pi.pi.pi .cafe-order-header nav{display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:6px;width:100%}
++html body.pi.pi.pi .cafe-order-header nav a{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:2px 4px;font-size:12px;line-height:1.5;margin:0}
++html body.pi.pi.pi .cafe-order-title{margin:4px 0 8px;text-align:center}
++html body.pi.pi.pi .cafe-order-title>span{display:none}
++html body.pi.pi.pi .cafe-order-title h1{font-size:28px;margin:0}
++html body.pi.pi.pi.cafe-order .card:not(.cat):not(.ticket){padding:10px 14px;margin:0 0 8px}
++html body.pi.pi.pi.cafe-order .card:not(.cat):not(.ticket) h2{display:none}
++html body.pi.pi.pi.cafe-order .card:not(.cat) .hint{margin:0;font-size:13px}
++html body.pi.pi.pi .cats{border-radius:16px;padding:6px}
++html body.pi.pi.pi .cartbar{margin-bottom:env(safe-area-inset-bottom,0px);box-shadow:0 -8px 24px #0005}
++html body.pi.pi.pi .ticket{text-align:center}
++html body.pi.pi.pi .ticket .tnum{font-size:4rem;line-height:1.3}
++html body.pi.pi.pi .tstatus{background:var(--card2);color:var(--ink);border-radius:99px;padding:6px 14px;display:inline-block}
++html body.pi.pi.pi .ticket ul{list-style:none;padding:0}
++/* first screen on a small phone: choices and the code box together */
++html body.pi.pi.pi .pi-sun{width:122px;height:122px}
++html body.pi.pi.pi header.wrap .brand{font-size:0}
++html body.pi.pi.pi:not(.cafe-order)>header.wrap:after{height:22px;margin:-6px 8px 10px;border-radius:50%;background-position:0 0}
++html body.pi.pi.pi .door{min-height:62px;padding:9px 14px}
++html body.pi.pi.pi .doors{gap:7px;margin-bottom:8px}
++html body.pi.pi.pi .cartbar{border:2px solid #FFC04D}
++/* sky and water canvases replace the old oval pool */
++html body.pi.pi.pi{position:relative}
++html body.pi.pi.pi:not(.cafe-order)>header.wrap:after{content:none}
++.pi-clouds{position:absolute;top:0;left:0;width:100%;height:230px;z-index:-1;pointer-events:none}
++.pi-water{display:block;width:100vw;height:44px;margin:-12px calc(50% - 50vw) 2px;touch-action:manipulation}
++.pi-progress{position:relative;width:190px;height:190px;margin:0 auto 8px;border-radius:50%}
++.pi-progress svg{width:100%;height:100%}
++.pi-progress line{stroke:var(--line);stroke-width:6;stroke-linecap:round;transition:stroke .8s}.pi-progress line.on{stroke:#f5a623}
++html body.pi.pi.pi .pi-progress .tnum{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0}
++.pi-progress.ready{animation:piready 2.4s ease-in-out infinite}
++@keyframes piready{50%{box-shadow:0 0 34px 8px #ffc04d66}}
++@media(prefers-reduced-motion:reduce){.pi-progress.ready{animation:none;box-shadow:0 0 24px 4px #ffc04d66}}
+diff --git a/wifiyar/web/static/pisun-portal.js b/wifiyar/web/static/pisun-portal.js
+new file mode 100644
+index 0000000..2548f3e
+--- /dev/null
++++ b/wifiyar/web/static/pisun-portal.js
+@@ -0,0 +1,40 @@
++/* Still pi sun around the logo; only the golden digits flicker like small flames. Decoration only. */
++(function () {
++  var img = document.querySelector('body.pi > header .brand img');
++  if (!img) return;
++  var NS = 'http://www.w3.org/2000/svg', PI = '31415926535897932384626433832795', N = PI.length;
++  function el(p, t, a) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; }
++  var svg = document.createElementNS(NS, 'svg');
++  svg.setAttribute('viewBox', '0 0 400 400'); svg.setAttribute('class', 'pi-sun'); svg.setAttribute('aria-hidden', 'true');
++  for (var i = 0; i < N; i++) {
++    var a = i / N * 2 * Math.PI - Math.PI / 2, c = Math.cos(a), s = Math.sin(a), r = 125 + +PI[i] * 4.5;
++    el(svg, 'line', { x1: 200 + 112 * c, y1: 200 + 112 * s, x2: 200 + r * c, y2: 200 + r * s });
++    var t = el(svg, 'text', { x: 200 + 183 * c, y: 200 + 183 * s });
++    t.textContent = i ? PI[i] : '۳٫'; t.style.animationDelay = -(i % 8) * 0.33 + 's';
++  }
++  el(svg, 'circle', { cx: 200, cy: 200, r: 100 });
++  el(svg, 'image', { href: img.getAttribute('src'), x: 115, y: 120, width: 170, height: 160 });
++  img.replaceWith(svg);
++})();
++
++/* Order ticket: the pi sun fills ray by ray as the order moves on, and glows when it is ready. */
++(function () {
++  var ticket = document.getElementById('ticket'), st = document.getElementById('tstatus');
++  if (!ticket || !st) return;
++  var NS = 'http://www.w3.org/2000/svg', box = document.createElement('div'), svg = document.createElementNS(NS, 'svg'), num = document.getElementById('tnum'), rays = [];
++  box.className = 'pi-progress'; svg.setAttribute('viewBox', '0 0 200 200'); svg.setAttribute('aria-hidden', 'true');
++  for (var i = 0; i < 32; i++) {
++    var a = i / 32 * 2 * Math.PI - Math.PI / 2, l = document.createElementNS(NS, 'line');
++    l.setAttribute('x1', 100 + 66 * Math.cos(a)); l.setAttribute('y1', 100 + 66 * Math.sin(a));
++    l.setAttribute('x2', 100 + 90 * Math.cos(a)); l.setAttribute('y2', 100 + 90 * Math.sin(a)); svg.appendChild(l); rays.push(l);
++  }
++  box.appendChild(svg); ticket.insertBefore(box, ticket.firstChild);
++  if (num) box.appendChild(num);
++  function paint() {
++    var s = (st.className.match(/st-(\w+)/) || [])[1], f = { paid: .3, preparing: .65, ready: 1, delivered: 1 }[s] || 0;
++    rays.forEach(function (l, i) { l.setAttribute('class', i < Math.round(f * 32) ? 'on' : ''); });
++    box.classList.toggle('ready', s === 'ready');
++  }
++  new MutationObserver(paint).observe(st, { attributes: true, attributeFilter: ['class'] });
++  paint();
++})();
+diff --git a/wifiyar/web/static/pisun-sky.js b/wifiyar/web/static/pisun-sky.js
+new file mode 100644
+index 0000000..6178bf0
+--- /dev/null
++++ b/wifiyar/web/static/pisun-sky.js
+@@ -0,0 +1,82 @@
++/* Drifting, slowly reshaping clouds and (on the portal) a strip of water with the sun's reflection. Decoration only. */
++(function () {
++  var calm = matchMedia('(prefers-reduced-motion:reduce)').matches, dm = matchMedia('(prefers-color-scheme:dark)');
++  var hero = document.querySelector('.hero'), brand = document.querySelector('body.pi:not(.cafe-order) > header .brand');
++  var host = hero || (document.body.classList.contains('pi') && document.body);
++  if (!host) return;
++  function night() { return hero ? document.documentElement.hasAttribute('data-night') : dm.matches; }
++  function canvas(cls, parent, before) { var c = document.createElement('canvas'); c.className = cls; c.setAttribute('aria-hidden', 'true'); parent.insertBefore(c, before); return c; }
++  var sky = canvas('pi-clouds', host, hero ? hero.firstElementChild.nextSibling : host.firstChild), water = brand && canvas('pi-water', brand.parentNode, brand.nextSibling), rings = [];
++  var N = 24, C = [[.12, 30, 4.6, 0], [.62, 74, 3.6, 1], [.86, 18, 3, 2]];   // start, height, speed px/s, shape
++  function shape(k, i) {   // the pictures a cloud slowly gathers into: pi, heart, crescent
++    var u = i / N, a = u * 2 * Math.PI;
++    if (k === 0) return i < 10 ? [-24 + i * 5.3, -15 + (i ? 0 : 4)] : i < 17 ? [-11 - (i - 10) * (i > 14 ? 1.6 : .4), -10 + (i - 10) * 5] : [11 + (i > 21 ? (i - 21) * 3 : 0), -10 + (i - 17) * 5 - (i > 21 ? 4 : 0)];
++    if (k === 1) return [1.5 * 16 * Math.pow(Math.sin(a), 3), -1.5 * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a))];
++    var h = i % 12 / 11 * 4.4 + .94, out = i < 12;
++    return [(out ? 23 : 17) * Math.cos(h) + (out ? 0 : 9), (out ? 23 : 17) * Math.sin(h)];
++  }
++  function sm(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
++  function cloud(g, t, c, x) {
++    var p = (t / 1000 + 36 - 16 - c[3] * 12) % 36, m = calm ? 0 : sm((p - 18) / 6) * (1 - sm((p - 30) / 6)), i;
++    g.beginPath();
++    for (i = 0; i < N; i++) {
++      var w = Math.sin(t / 2600 + i * 1.9 + c[3]), q = shape(c[3], i);
++      var nx = (i % 8 - 3.5) * 6 + 3 * Math.sin(i * 2.4 + t / 4100), ny = (i < 8 ? 3 : i < 16 ? -2 : 0) - (i % 8 > 1 && i % 8 < 6 ? (i >> 3) * 3 : 0) + 1.5 * w;
++      var px = x + nx + (q[0] * .85 - nx) * m, py = c[1] + ny + (q[1] * .85 - ny) * m, r = (i % 8 > 1 && i % 8 < 6 ? 6.5 : 4.5) * (1 + .18 * w) * (1 - m) + 2.9 * m;
++      g.moveTo(px + r, py); g.arc(px, py, r, 0, 7);
++    }
++    g.fill();
++  }
++  function tint(g, w, dark) {   // the sky follows the real hour, very gently
++    var h = new Date().getHours(), col = dark ? (h >= 17 && h < 21 ? '150,80,140' : null) : h >= 5 && h < 10 ? '255,190,140' : h >= 16 && h < 19 ? '255,150,90' : h >= 19 || h < 5 ? '150,140,215' : null;
++    if (!col) return;
++    var gr = g.createLinearGradient(0, 0, 0, 230); gr.addColorStop(0, 'rgba(' + col + ',.12)'); gr.addColorStop(.45, 'rgba(' + col + ',.34)'); gr.addColorStop(1, 'rgba(' + col + ',0)');
++    g.fillStyle = gr; g.fillRect(0, 0, w, 230);
++  }
++  function stars(g, w, t) {   // a few small silver pi formulas at night
++    g.fillStyle = '#d5e0ff'; g.font = '11px Georgia,serif'; g.direction = 'ltr';
++    [['cos π=−1', .04, 34], ['πr²', .84, 22], ['√π', .76, 108], ['π²/6', .09, 120]].forEach(function (f, i) { g.globalAlpha = .28 + .22 * Math.sin(t / 1600 + i * 2.1); g.fillText(f[0], f[1] * w, f[2]); });
++    [[.22, 70], [.3, 16], [.68, 48], [.93, 76], [.14, 92]].forEach(function (p, i) { g.globalAlpha = .4 + .3 * Math.sin(t / 900 + i * 3); g.fillRect(p[0] * w, p[1], 1.6, 1.6); });
++  }
++  window.piLily = function (g, x, y, k, color, t) {
++    y += calm ? 0 : Math.sin(t / 900 + x) * 1.2;
++    g.save(); g.translate(x, y); g.scale(k, k); g.globalAlpha = .95;
++    g.fillStyle = '#2f8f6b'; g.beginPath(); g.moveTo(0, 3); g.ellipse(0, 3, 14, 4.5, 0, .5, 6); g.fill();
++    g.fillStyle = color;
++    [-1.15, -.6, 0, .6, 1.15].forEach(function (a) { g.save(); g.rotate(a); g.beginPath(); g.ellipse(0, -5, 2.4, 6, 0, 0, 7); g.fill(); g.restore(); });
++    g.fillStyle = '#ffc24b'; g.beginPath(); g.arc(0, -1.5, 2, 0, 7); g.fill(); g.restore();
++  };
++  function fit(c) { var w = c.clientWidth, h = c.clientHeight, d = Math.min(devicePixelRatio || 1, 2); if (c.width !== w * d || c.height !== h * d) { c.width = w * d; c.height = h * d; } var g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); return { g: g, w: w, h: h }; }
++  function draw(t) {
++    var s = fit(sky), g = s.g, dark = night();
++    if (!hero) { tint(g, s.w, dark); if (dark) stars(g, s.w, t); }
++    g.fillStyle = dark ? '#9fb4e8' : '#ffffff'; g.globalAlpha = dark ? .16 : .72;
++    C.forEach(function (c) { cloud(g, t, c, (c[0] * s.w + t * c[2] / 1000) % (s.w + 110) - 55); });
++    if (!water) return;
++    var w = fit(water), q = w.g, x, y, i, mid = w.w / 2;
++    var gr = q.createLinearGradient(0, 0, 0, w.h);
++    gr.addColorStop(0, dark ? '#173f70' : '#35b0c2'); gr.addColorStop(.6, dark ? 'rgba(12,40,82,.75)' : 'rgba(33,130,170,.6)'); gr.addColorStop(1, 'rgba(20,110,150,0)');
++    q.fillStyle = gr; q.beginPath(); q.moveTo(0, w.h);
++    for (x = 0; x <= w.w + 8; x += 8) q.lineTo(x, 5 + 2.2 * Math.sin(x / 34 + t / 900) + 1.2 * Math.sin(x / 13 - t / 600));
++    q.lineTo(w.w, w.h); q.fill();
++    q.lineCap = 'round'; q.strokeStyle = '#ffd76e'; q.lineWidth = 2.5;
++    for (i = 0, y = 10; y < w.h - 6; i++, y += 6) {   // broken reflection of the sun
++      var len = (56 - i * 6) * (.6 + .4 * Math.sin(t / 700 + i * 1.7)), off = Math.sin(t / 1100 + i) * (4 + i * 2);
++      q.globalAlpha = .85 - i * .13; q.beginPath(); q.moveTo(mid + off - len / 2, y); q.lineTo(mid + off + len / 2, y); q.stroke();
++    }
++    q.strokeStyle = '#fff'; q.lineWidth = 1.2;
++    for (i = 0; i < 9; i++) { x = (i * 97 + t / 90) % w.w; y = 12 + (i * 13) % Math.max(1, w.h - 24); q.globalAlpha = .25 + .2 * Math.sin(t / 500 + i); q.beginPath(); q.moveTo(x, y); q.lineTo(x + 9, y); q.stroke(); }
++    rings = rings.filter(function (o) { return t - o.t < 1100; });
++    rings.forEach(function (o) { var a = (t - o.t) / 1100; q.globalAlpha = 1 - a; q.beginPath(); q.ellipse(o.x, o.y, 6 + 70 * a, 2 + 18 * a, 0, 0, 7); q.stroke(); });
++    [[.07, 24, 1, '#f48fb1'], [.19, 33, .7, '#fff5fb'], [.83, 30, .8, '#c6a6ff'], [.93, 20, .65, '#ffd35c']].forEach(function (l) { window.piLily(q, l[0] * w.w, l[1], l[2], l[3], t); });
++    q.globalAlpha = 1;
++  }
++  var last = -99;
++  function frame(t) { requestAnimationFrame(frame); if (document.hidden || t - last < 50) return; last = t; draw(t); }
++  if (water) water.addEventListener('pointerdown', function (e) { rings.push({ x: e.offsetX, y: e.offsetY, t: performance.now() }); });
++  draw(0);
++  if (!calm) requestAnimationFrame(frame);
++  addEventListener('resize', function () { draw(last); });
++  dm.addEventListener && dm.addEventListener('change', function () { draw(last); });
++  document.addEventListener('pi-mode', function () { draw(last); });
++})();
+diff --git a/wifiyar/web/templates/error.html b/wifiyar/web/templates/error.html
+index 16a05aa..69fa015 100644
+--- a/wifiyar/web/templates/error.html
++++ b/wifiyar/web/templates/error.html
+@@ -1,2 +1,2 @@
+-<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>خطا {{ code }}</title><link rel="stylesheet" href="/static/app.css"></head>{# Error page for 403, 404, 405, 413, 429 and 500; the 500 page shows only the request id, never the exception. #}
+-<body><div class="wrap narrow"><div class="card"><h1>{{ code }}</h1><p>{{ message }}</p><p><a href="/">بازگشت</a></p></div></div></body></html>
++<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>خطا {{ code }}</title><link rel="stylesheet" href="/static/app.css">{% if not request.path.startswith('/admin') %}<link rel="stylesheet" href="/static/pisun-portal.css">{% endif %}</head>{# Error page for 403, 404, 405, 413, 429 and 500; the 500 page shows only the request id, never the exception. #}
++<body{% if not request.path.startswith('/admin') %} class="portal pi"{% endif %}><div class="wrap narrow"><div class="card"><h1>{{ code }}</h1><p>{{ message }}</p><p><a href="/">بازگشت</a></p></div></div></body></html>
+diff --git a/wifiyar/web/templates/portal/base.html b/wifiyar/web/templates/portal/base.html
+index 76815dc..ce364b0 100644
+--- a/wifiyar/web/templates/portal/base.html
++++ b/wifiyar/web/templates/portal/base.html
+@@ -1,4 +1,4 @@
+-<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ cfg.BRAND }}</title><link rel="stylesheet" href="/static/app.css"><link rel="icon" href="/static/mark.webp"></head>{# Layout of the guest Wi-Fi pages (phone first, no staff menu). Flash messages are shown here. #}
+-<body class="portal{% if request.endpoint in ('order.order_page', 'order.order_submit', 'order.order_status', 'order.order_state') %} cafe-order{% endif %}"><a class="skip-link" href="#main-content">رفتن به محتوای اصلی</a><header class="wrap narrow"><h1 class="brand"><img src="/static/logo.webp" alt="" width="150" height="141">{{ cfg.BRAND }}</h1></header><main id="main-content" class="wrap narrow" tabindex="-1">
++<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ cfg.BRAND }}</title><link rel="stylesheet" href="/static/app.css"><link rel="stylesheet" href="/static/pisun-portal.css"><link rel="icon" href="/static/mark.webp"></head>{# Layout of the guest Wi-Fi pages (phone first, no staff menu). Flash messages are shown here. #}
++<body class="portal pi{% if request.endpoint in ('order.order_page', 'order.order_submit', 'order.order_status', 'order.order_state') %} cafe-order{% endif %}"><a class="skip-link" href="#main-content">رفتن به محتوای اصلی</a><header class="wrap narrow"><h1 class="brand"><img src="/static/logo.webp" alt="" width="150" height="141">{{ cfg.BRAND }}</h1></header><main id="main-content" class="wrap narrow" tabindex="-1">
+ {% for c,m in get_flashed_messages(with_categories=true) %}<div class="flash {{ c }}" role="{% if c == 'error' %}alert{% else %}status{% endif %}" aria-live="{% if c == 'error' %}assertive{% else %}polite{% endif %}" aria-atomic="true">{{ m }}</div>{% endfor %}
+-{% block body %}{% endblock %}</main>{% block scripts %}{% endblock %}<script src="/static/fadigits.js"></script></body></html>
++{% block body %}{% endblock %}</main>{% block scripts %}{% endblock %}<script src="/static/fadigits.js"></script><script src="/static/pisun-portal.js"></script><script src="/static/pisun-sky.js"></script></body></html>
