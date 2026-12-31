@@ -85,6 +85,23 @@ class TestCafePiPublicContent(unittest.TestCase):
                 with open(portal_template, encoding="utf-8") as handle:
                     self.assertIn("terms.html", handle.read())
 
+    def test_middle_table_card_explains_whole_table_and_per_chair_hourly_units(self):
+        app = read_site_file("app.js")
+        self.assertIn("نرخ پایهٔ کل میز", app)
+        self.assertIn("به‌ازای هر صندلی / ساعت", app)
+        self.assertIn("مبلغ نهایی پس از انتخاب روز و ساعت نمایش داده می‌شود", app)
+        self.assertIn('money(s.price_per_hour) + " / ساعت"', app)
+
+    def test_customer_site_uses_clear_safebox_booking_copy(self):
+        home = read_site_file("index.html")
+        self.assertIn("فضای SafeBox در حال حاضر برای رزرو آنلاین در دسترس نیست", home)
+        self.assertNotIn("SafeBox قابل رزرو نیست", home)
+
+    def test_about_page_does_not_show_technical_image_fallback_note(self):
+        about = read_site_file("about.html")
+        self.assertNotIn("در صورت نبود اینترنت", about)
+        self.assertNotIn("تصویر بازسازی‌شده نمایش داده می‌شود", about)
+
     def test_customer_site_api_uses_cafe_pi_portal(self):
         config = read_site_file("config.js")
         self.assertIn('API_BASE: "https://portal.cafe-pi.ir/api/v1"', config)
