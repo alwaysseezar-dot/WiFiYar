@@ -1,10 +1,20 @@
 # Changelog
 
+## هماهنگی صفحه‌های مشتری با طرح خورشید π — 2027-01-01
+
+- صفحه‌های پورتال، سفارش، حساب، خطا، «درباره ما» و «قوانین» با طرح صفحهٔ اصلی هماهنگ شدند؛ پنل مدیریت تغییر نکرده است.
+- حالت روشن/تاریک پیش‌فرض تابع تنظیم گوشی است.
+- تست مرورگر وجود و حرکت ابرها پشت خورشید را در نمای موبایل و دسکتاپ بررسی می‌کند و تصویر تازه می‌گیرد؛ وضعیت سفارش نیز در چهار مرحلهٔ پرداخت، آماده‌سازی، آماده و تحویل‌شده با تعداد پرتوهای مشخص خورشید ثبت می‌شود.
+- این تغییرات منطق پرداخت یا API پرداخت را عوض نمی‌کنند؛ گزارش یک خطای گذرای پرداخت هنوز به نام تست و لاگ دقیق نیاز دارد.
+- لمس آب روی موبایل از زیر متن هم موج می‌سازد؛ کنتراست متن معرفی و دکمهٔ بستن اصلاح شد.
+- ابرهای متحرک، نیلوفرهای آبی، رنگ آسمان بر اساس ساعت، فرمول‌های π در حالت تاریک و خورشیدِ وضعیت سفارش.
+- صفحهٔ ورود وای‌فای جمع‌وجورتر شد، سربرگ سفارش فشرده شد و در موبایل همهٔ لینک‌های منوی سایت دیده می‌شوند.
+
 ## [Unreleased]
 
 ### Cafe Pi Pi Sun website and waiter calls — 2026-12-31
 
-- Integrated the owner-supplied Pi Sun visual layer and artwork into the current Cafe Pi website while retaining the current reservation/API implementation and the existing mobile navigation fixes. The default display mode is night; visitors can still choose light or automatic mode.
+- Integrated the owner-supplied Pi Sun visual layer and artwork into the current Cafe Pi website while retaining the current reservation/API implementation and the existing mobile navigation fixes. The default display mode follows the device preference; visitors can still choose light or dark explicitly.
 - Set Table 7 as the initial room in the reservation-view selector. Whole-only resources no longer display seat/person counts in price cards or availability rows.
 - Added coworking-focused introduction copy, an empty gallery section ready for owner-approved real photos, and a Google Maps address-search panel near the page footer. The current map query uses the approximate published area and is not an owner-confirmed exact pin.
 - Added a public, rate-limited, idempotent waiter-call endpoint with durable request records, optional Telegram outbox notification when Telegram is configured, and a staff queue protected by `queue.manage`.

@@ -164,6 +164,30 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
             for page_name, route in (("customer-portal", "/portal/"), ("staff-login", "/admin/login")):
                 self.page.goto(f"{self.base}{route}")
                 self.page.wait_for_selector("body")
+                if page_name == "customer-portal":
+                    self.assertIn("pi", self.page.locator("body").get_attribute("class").split())
+                    self.assertEqual(self.page.locator("header .pi-sun").count(), 1)
+                    self.assertEqual(self.page.locator("body>.pi-clouds").count(), 1)
+                    self.assertEqual(self.page.locator("header .pi-water").count(), 1)
+                    self.page.wait_for_function("""() => {
+                        const c = document.querySelector("body.pi>.pi-clouds");
+                        if (!c || !c.width || !c.height) return false;
+                        const d = c.getContext("2d").getImageData(0,0,c.width,c.height).data;
+                        for (let i=3; i<d.length; i+=4) if (d[i] > 0) return true;
+                        return false;
+                    }""")
+                    self.assertEqual(
+                        self.page.locator("body.pi>.pi-clouds").evaluate(
+                            "(c) => getComputedStyle(c).zIndex"
+                        ),
+                        "-1",
+                        "portal clouds paint behind customer content"
+                    )
+                    self.assertEqual(
+                        self.page.locator("body.pi").evaluate("(b) => getComputedStyle(b).isolation"),
+                        "isolate",
+                        "portal sky has an isolated background stacking context"
+                    )
                 metrics = self.capture_visual(
                     self.page,
                     f"{page_name}-{label}.png"
@@ -299,6 +323,7 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
 
     def test_order_page_cart_bank_redirect_and_live_status(self):
         p = self.page
+        p.set_viewport_size({"width": 360, "height": 800})
         p.goto(f"{self.base}/order")
         p.wait_for_selector("#order-form")
         self.assertTrue(p.is_disabled("#pay-btn"), "nothing chosen yet")
@@ -328,13 +353,35 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
         self.assertEqual(p.inner_text("#tnum"), "۱")
         self.assertIn("علی", p.inner_text("#tname"))
         self.assertIn("ثبت شد", p.inner_text("#tstatus"))
+        self.until(
+            lambda: p.locator(".pi-progress line.on").count() == 10,
+            "the paid Pi sun to fill 10 of 32 rays"
+        )
+        self.capture_visual(p, "order-pisun-progress-paid.png")
         food.advance(self.e.conn, fo["id"], "preparing", self.srow("cash"))
         self.until(lambda: "در حال آماده" in self.text("#tstatus"), "status: preparing")
+        self.until(
+            lambda: p.locator(".pi-progress line.on").count() == 21,
+            "the preparing Pi sun to fill 21 of 32 rays"
+        )
+        self.capture_visual(p, "order-pisun-progress-preparing.png")
         food.advance(self.e.conn, fo["id"], "ready", self.srow("cash"))
         self.until(lambda: "آماده است" in self.text("#tstatus"), "status: ready")
         self.assertIn("st-ready", p.get_attribute("#tstatus", "class"))
+        self.until(
+            lambda: p.locator(".pi-progress line.on").count() == 32
+            and p.locator(".pi-progress.ready").count() == 1,
+            "the ready Pi sun to fill all rays and glow"
+        )
+        self.capture_visual(p, "order-pisun-progress-ready.png")
         food.advance(self.e.conn, fo["id"], "delivered", self.srow("cash"))
         self.until(lambda: "تحویل داده شد" in self.text("#tstatus"), "status: delivered")
+        self.until(
+            lambda: p.locator(".pi-progress line.on").count() == 32
+            and p.locator(".pi-progress.ready").count() == 0,
+            "the delivered Pi sun to remain full without the ready glow"
+        )
+        self.capture_visual(p, "order-pisun-progress-delivered.png")
     def test_sold_out_item_cannot_be_chosen(self):
         self.e.conn.execute("UPDATE menu_items SET sold_out=1 WHERE id=?", (self.cake,))
         try:

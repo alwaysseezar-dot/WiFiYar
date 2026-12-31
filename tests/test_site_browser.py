@@ -1415,9 +1415,12 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 map_area["y"] + 1,
                 "the alternate-date control must remain before the map and time picker"
             )
-            self.assertIn(
-                p.locator("header.top nav").evaluate("(el) => getComputedStyle(el).overflowX"),
-                ("auto", "scroll")
+            self.assertTrue(
+                p.evaluate(
+                    "[...document.querySelectorAll('header.top nav a')].every(a => {"
+                    "const r = a.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth})"
+                ),
+                "every menu link is fully on screen"
             )
             metrics = p.evaluate(
                 "() => ({client: document.documentElement.clientWidth, "
@@ -1512,16 +1515,16 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             )
 
 
-    def test_pi_sun_defaults_to_night_and_table_seven_and_hides_whole_room_capacity(self):
+    def test_pi_sun_follows_the_phone_and_table_seven_and_hides_whole_room_capacity(self):
         self.e.conn.execute("UPDATE resources SET whole_only=1 WHERE code='s6'")
         table_name = self.e.conn.execute(
             "SELECT name FROM resources WHERE code='s7'"
         ).fetchone()["name"]
         p = self.open(self.tomorrow())
-        self.assertTrue(
-            p.evaluate("document.documentElement.hasAttribute('data-night')"),
-            "night mode is the default when no visitor preference has been saved"
-        )
+        night = "document.documentElement.hasAttribute('data-night')"
+        self.assertFalse(p.evaluate(night), "a light phone shows the day design")
+        p.emulate_media(color_scheme="dark")
+        p.wait_for_function(night)
         self.assertEqual(
             p.locator('#pieRooms button[aria-pressed="true"]').inner_text(),
             table_name,
@@ -1636,6 +1639,55 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 os.makedirs(artifacts, exist_ok=True)
                 p.locator(".hero").screenshot(
                     path=os.path.join(artifacts, f"site-pisun-pool-mobile-{width}.png")
+                )
+
+
+    def test_pi_sun_clouds_render_behind_the_sun_and_are_captured(self):
+        """The animated cloud layer stays visible behind the Pi sun at desktop and phone widths."""
+        p = self.page
+        p.emulate_media(color_scheme="light", reduced_motion="no-preference")
+        artifacts = os.environ.get("WIFIYAR_BROWSER_ARTIFACTS")
+        for label, width in (("mobile-360", 360), ("desktop-1440", 1440)):
+            p.set_viewport_size({"width": width, "height": 900})
+            p.goto(self.origin + "/index.html")
+            p.wait_for_function(
+                "() => { const c=document.querySelector('.hero>.pi-clouds'); "
+                "return c && c.width>0 && c.height>0; }"
+            )
+            p.wait_for_function("""() => {
+                const c = document.querySelector(".hero>.pi-clouds");
+                if (!c) return false;
+                const d = c.getContext("2d").getImageData(0,0,c.width,c.height).data;
+                for (let i=3; i<d.length; i+=4) if (d[i] > 0) return true;
+                return false;
+            }""")
+            probe = p.evaluate("""() => {
+                const hero = document.querySelector(".hero");
+                const cloud = document.querySelector(".hero>.pi-clouds");
+                const sun = document.querySelector(".hero-photo");
+                const data = cloud.getContext("2d").getImageData(0,0,cloud.width,cloud.height).data;
+                let alpha = 0;
+                for (let i=3; i<data.length; i+=4) if (data[i] > 0) alpha++;
+                return {
+                    alphaPixels: alpha,
+                    cloudZ: getComputedStyle(cloud).zIndex,
+                    heroIsolation: getComputedStyle(hero).isolation,
+                    sunPosition: getComputedStyle(sun).position,
+                    sunZ: getComputedStyle(sun).zIndex
+                };
+            }""")
+            self.assertGreater(probe["alphaPixels"], 0, f"cloud canvas must actually draw: {probe}")
+            self.assertEqual(probe["cloudZ"], "-1", f"clouds belong behind the hero content: {probe}")
+            self.assertEqual(probe["heroIsolation"], "isolate", f"hero contains its stacking context: {probe}")
+            self.assertEqual(probe["sunPosition"], "relative", f"sun remains above the cloud layer: {probe}")
+            before = p.evaluate("document.querySelector('.hero>.pi-clouds').toDataURL()")
+            p.wait_for_timeout(550)
+            after = p.evaluate("document.querySelector('.hero>.pi-clouds').toDataURL()")
+            self.assertNotEqual(before, after, f"cloud artwork must move over time: {probe}")
+            if artifacts:
+                os.makedirs(artifacts, exist_ok=True)
+                p.locator(".hero").screenshot(
+                    path=os.path.join(artifacts, f"site-pisun-clouds-behind-sun-{label}.png")
                 )
 
     def test_waiter_request_retry_after_lost_response_does_not_duplicate(self):

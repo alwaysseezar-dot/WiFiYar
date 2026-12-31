@@ -1,8 +1,8 @@
 /* Display mode (auto, light, always dark) and the one-time arrival frame. Loaded in <head> to avoid a flash. */
 (function () {
-  var root = document.documentElement, mq = matchMedia("(prefers-color-scheme: dark)"), mode = "dark";
+  var root = document.documentElement, mq = matchMedia("(prefers-color-scheme: dark)"), mode = "auto";
   var names = { auto: "خودکار", light: "روشن", dark: "همیشه تاریک" }, order = ["auto", "light", "dark"];
-  try { mode = localStorage.getItem("pi-mode") || "dark"; } catch (e) {}
+  try { mode = localStorage.getItem("pi-mode") || "auto"; } catch (e) {}
   if (!names[mode]) mode = "auto";
   function apply() { root.toggleAttribute("data-night", mode === "dark" || (mode === "auto" && mq.matches)); document.dispatchEvent(new Event("pi-mode")); }
   apply(); mq.addEventListener("change", apply);

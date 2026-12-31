@@ -227,7 +227,7 @@ class TestSeparationRules(unittest.TestCase):
             )
             pages.append(w.get("/portal/account").get_data(as_text=True))
             for h in pages:
-                self.assertRegex(h, r'<body class="portal( cafe-order)?">')
+                self.assertRegex(h, r'<body class="portal pi( cafe-order)?">')
                 self.assertNotRegex(h, r'href="/admin')
                 self.assertNotIn('class="top"', h)
                 self.assertNotIn('class="nav"', h)

@@ -55,7 +55,37 @@
 - **Issue:** on mobile, the hero copy was above the water canvas in the paint/hit-test stack. Text therefore intercepted taps intended for the pool even though the canvas continued drawing below it.
 - **Change:** make the canvas explicitly pointer-enabled. At widths up to 720px, pass pointer events through the hero-copy subtree and re-enable them only on its action row/links. Text placement, wording, layering and current mobile layout remain unchanged.
 - **Regression:** Chromium checks widths 320px and 360px, verifies the canvas overlaps the copy region and is the hit target there, verifies the menu CTA remains the hit target, verifies successive canvas frames differ, then taps the copy area and confirms the canvas pointer handler and ripple ellipse drawing run. Two hero-only screenshots are captured into the CI browser artifact.
-- **Validation:** pending on the resulting commit; no full-suite run is planned for this focused UI repair.
+- **Validation:** the previous exact-head run #53033852413 passed the focused browser suite (309 tests, 0 failures) on the prior commit; V4 extends the UI and has its own pending exact-head run.
+
+
+## Owner Pi Sun V4 integration — 2027-01-01
+
+### Source provenance and scope
+
+- Owner source branch: `pisun-V4`, exact head `cbd29b97095af276db9434bcfbcb024d862e91f4`.
+- Uploaded files: `WiFiYar-pisun-all-pages-v4.zip` and `wifiyar-pisun-all-pages-v4.patch`. The patch was applied against the exact matching blob versions on the active PR branch; the ZIP and `pisun-V4` branch were not modified.
+- The patch expands Pi Sun presentation to customer portal/order/error shells, defaults mode to the device's color preference, makes all eight main-site mobile links visible in a four-column/two-row grid, and adds moving cloud/lily/water effects. The order-ticket sun follows live order states.
+- Portal and hero cloud canvases use negative z-index inside isolated stacking contexts so they paint above the background and behind page content/sun.
+- The V4 patch changes no payment service, gateway, callback, or payment API code.
+
+### V4 browser acceptance added
+
+- Home hero: Chromium at 360px and 1440px checks non-transparent cloud pixels, canvas z-index, hero isolation and sun position, confirms the cloud bitmap moves, and captures a fresh hero screenshot.
+- Customer portal: Chromium at 320px, 360px and 1440px confirms `body.pi`, portal sun, visible cloud pixels and isolated background stacking; portal screenshots are captured at those widths.
+- Customer order: the existing fake-bank payment round-trip then server status transitions are used to capture paid/preparing/ready/delivered ticket sun states; ray counts and the ready-only glow are asserted.
+- Expected ticket animation: paid 10/32; preparing 21/32; ready 32/32 and glow; delivered 32/32 without the ready glow.
+
+### Owner-reported intermittent payment-test failure
+
+- Owner reports a single payment test failed once and passed in two subsequent reruns.
+- Reviewed accessible PR Actions logs #53015928188 and #53019974480 (failed full-suite runs) and #53033852413 (successful focused run). Failures recorded in the two failed runs were route inventory, docstring, migration-test scope, RBAC allowlist, whole-only room label and style assertions. Payment cases visible in those logs passed.
+- No Actions run exists on `pisun-V4`, and the precise failing test/run was not identifiable from the uploaded patch. No evidence-based root cause can be assigned yet; keep the item open. Do not claim the payment flake is fixed or change payment code speculatively.
+
+### Validation
+
+- V4 exact-head validation is pending; run #53033852413 applies only to its tested SHA `fd9c8a2a5acf1b90f5fd6922432b3634aceb31cb`.
+- The PR changed-path selector will determine the final list; do not assume a full suite. Static Cafe Pi site changes require browser/content/consistency/accessibility coverage, and portal template changes add their owning portal/security regressions.
+- PR #88 remains draft/open. No merge, VPS operation, migration, deployment, payment, router or production data operation is included.
 
 ## Deployment and acceptance boundary
 

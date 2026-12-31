@@ -42,6 +42,7 @@
       w = (30 + i * 5) * (.55 + .45 * Math.sin(t / 850 + i * 1.7)); x = cx + Math.sin(t / 1400 + i * .9) * (6 + i * 1.6);
       g.globalAlpha = Math.max(0, .8 - i * .045) * (W < 720 ? .55 : 1); g.beginPath(); g.moveTo(x - w / 2, y); g.lineTo(x + w / 2, y); g.stroke();
     }
+    if (window.piLily) [[24, 16, .85, '#f48fb1'], [52, 28, .6, '#fff5fb'], [W - 28, 20, .75, '#c6a6ff']].forEach(function (l) { window.piLily(g, l[0], l[1], l[2], l[3], t); });
     g.lineWidth = 2;
     rings = rings.filter(function (o) { o.r += 3.2; return o.r < 130; });
     rings.forEach(function (o) { if (o.r < 0) return; g.globalAlpha = 1 - o.r / 130; g.beginPath(); g.ellipse(o.x, o.y, o.r, o.r * .34, 0, 0, 7); g.stroke(); });
@@ -55,7 +56,13 @@
     vel += (q * q * (target - cur) - 2 * q * vel) * dt; cur += vel * dt; sky(cur); draw(t);
   }
   function run() { if (!running && !calm) { running = true; requestAnimationFrame(frame); } }
-  cv.addEventListener('pointerdown', function (e) { [0, -18, -36].forEach(function (r) { rings.push({ x: e.offsetX, y: e.offsetY, r: r }); }); });
+  // listen on the whole hero: on phones the text lies over the water and would swallow the touch
+  hero.addEventListener('pointerdown', function (e) {
+    if (e.target.closest('a,button')) return;
+    var b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+    if (y < 0 || y > b.height) return;
+    [0, -18, -36].forEach(function (r) { rings.push({ x: x, y: y, r: r }); });
+  });
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('#pie button'), s = b && (b.querySelector('span') || (b.previousElementSibling && b.previousElementSibling.querySelector('span'))); if (!s) return;
     var h = parseInt(s.textContent.replace(/[۰-۹]/g, function (c) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(c); }), 10);

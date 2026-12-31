@@ -1,0 +1,79 @@
+/* Pi sun theme for the customer pages only (same palette as the website). Follows the phone's light/dark setting. */
+@font-face{font-family:Lalezar;font-display:swap;src:url("/static/fonts/lalezar-arabic-400-normal.woff2") format("woff2")}
+html body.pi.pi.pi{--ink:#142A55;--mut:#44597d;--bg:#cfe9f4;--card:#FFFDF8;--card2:#FDEBC4;--line:#F0D9A8;--acc:#C02A4B;--acc2:#9d1f3c;--gold:#9a5b00;--warn:#8a5200;--bad:#a3232f;--ok:#17663d;--on:#fff;color-scheme:light;color:var(--ink);background:linear-gradient(#7fc0ee,#cfe9f4 420px,#e6f4f6) #e6f4f6;min-height:100vh}
+@media(prefers-color-scheme:dark){html body.pi.pi.pi{--ink:#fff1d2;--mut:#bcc8e6;--bg:#081433;--card:#14244f;--card2:#1c3263;--line:#2f477d;--acc:#ffc04d;--acc2:#ffd784;--gold:#ffc04d;--warn:#ffc04d;--bad:#ff9d94;--ok:#7fdcaa;--on:#241600;color-scheme:dark;background:linear-gradient(#060f36,#0b1b45 420px,#081433) #081433}}
+html body.pi.pi.pi .card,html body.pi.pi.pi .door,html body.pi.pi.pi details.fold,html body.pi.pi.pi .flash,html body.pi.pi.pi .cartbar,html body.pi.pi.pi.cafe-order .cafe-order-header{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px}
+html body.pi.pi.pi h1,html body.pi.pi.pi h2,html body.pi.pi.pi h3,html body.pi.pi.pi .door b,html body.pi.pi.pi .brand,html body.pi.pi.pi .tnum,html body.pi.pi.pi .kpi{font-family:Lalezar,Vazirmatn,Tahoma,sans-serif;font-weight:400;color:var(--ink);background:none;-webkit-text-fill-color:currentColor}
+html body.pi.pi.pi a,html body.pi.pi.pi .door .ico{color:var(--acc)}
+html body.pi.pi.pi small,html body.pi.pi.pi .hint{color:var(--mut)}
+html body.pi.pi.pi input,html body.pi.pi.pi select,html body.pi.pi.pi textarea{background:var(--card);color:var(--ink);border:2px solid var(--line)}
+html body.pi.pi.pi button,html body.pi.pi.pi .btn,html body.pi.pi.pi a.btn{background:var(--acc);color:var(--on);border:2px solid var(--acc);box-shadow:none}
+html body.pi.pi.pi .step,html body.pi.pi.pi button.alt,html body.pi.pi.pi button.secondary,html body.pi.pi.pi button.ghost{background:var(--card);color:var(--ink);border-color:#FFC04D}
+html body.pi.pi.pi button:disabled{opacity:.55}
+html body.pi.pi.pi .card.cat h3{background:#FFC04D;color:#14204A;border-radius:99px;text-align:center;padding:8px}
+html body.pi.pi.pi .cats,html body.pi.pi.pi .cats{background:var(--card);border-radius:99px}
+html body.pi.pi.pi .cats a,html body.pi.pi.pi .cats a{background:var(--card);color:var(--ink);border-color:var(--line)}
+html body.pi.pi.pi .mrow{border-color:var(--line)}
+html body.pi.pi.pi.cafe-order>header.wrap{display:none}
+html body.pi.pi.pi.cafe-order .cafe-order-header a,html body.pi.pi.pi.cafe-order .cafe-order-brand,html body.pi.pi.pi.cafe-order .cafe-order-brand b,html body.pi.pi.pi.cafe-order .cafe-order-brand small{color:var(--ink);border-color:var(--line)}
+html body.pi.pi.pi.cafe-order .cafe-order-header nav a[aria-current]{background:var(--acc);color:var(--on)}
+html body.pi.pi.pi.cafe-order .cafe-order-title,html body.pi.pi.pi.cafe-order .cafe-order-title h1{color:var(--ink)}
+html body.pi.pi.pi header.wrap .brand{margin:.2rem 0 .8rem}
+html body.pi.pi.pi header.wrap .brand:after{display:none}
+.pi-sun{display:block;width:230px;height:230px;margin:0 auto}
+.pi-sun text{font:700 21px Vazirmatn,sans-serif;fill:#ffc24b;stroke:#14204a;stroke-width:4px;paint-order:stroke;text-anchor:middle;dominant-baseline:central;animation:piflame 2.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.pi-sun line{stroke:#ffc24b;stroke-width:5;stroke-linecap:round}.pi-sun circle{fill:#14204a;stroke:#ffc24b;stroke-width:5}
+@keyframes piflame{50%{transform:translateY(-4px) scale(1.08);fill:#ff9d3d}}
+@media(prefers-reduced-motion:reduce){.pi-sun text{animation:none}}
+html:has(body.pi){color-scheme:light dark}
+.pi-sun{direction:ltr}
+html body.pi.pi.pi .mrow,html body.pi.pi.pi .mrow :not(button):not(input):not(small),html body.pi.pi.pi .cartbar,html body.pi.pi.pi .cartbar *:not(button){color:var(--ink)}
+html body.pi.pi.pi header.wrap{padding-bottom:0}
+html body.pi.pi.pi main.wrap{padding-top:0}
+/* compact sun, so the choices are on the first screen */
+html body.pi.pi.pi .pi-sun{width:148px;height:148px}
+html body.pi.pi.pi header.wrap{padding-top:.5rem}
+html body.pi.pi.pi header.wrap .brand{margin:0;font-size:1.35rem;gap:0}
+/* a light strip of the pool under the sun (CSS only) */
+html body.pi.pi.pi:not(.cafe-order)>header.wrap:after{content:"";display:block;height:30px;margin:4px 0 12px;border-radius:16px;background:radial-gradient(ellipse 36% 1.5px at 50% 8px,#ffd76e 98%,#0000),radial-gradient(ellipse 26% 1.5px at 46% 15px,#ffd76ecc 98%,#0000),radial-gradient(ellipse 16% 1.5px at 54% 22px,#ffd76e99 98%,#0000),linear-gradient(#2aa5b5,#0d5c80);animation:piwater 3.2s ease-in-out infinite}
+@media(prefers-color-scheme:dark){html body.pi.pi.pi:not(.cafe-order)>header.wrap:after{filter:brightness(.6)}}
+@keyframes piwater{50%{background-position:14px 0,-12px 0,9px 0,0 0}}
+@media(prefers-reduced-motion:reduce){html body.pi.pi.pi>header.wrap:after{animation:none}}
+/* order pages: one-row menu, short intro */
+html body.pi.pi.pi .cafe-order-header{display:block;padding:8px 10px;margin:0 0 10px}
+html body.pi.pi.pi .cafe-order-brand{display:flex;gap:8px;justify-content:center;margin-bottom:6px}
+html body.pi.pi.pi .cafe-order-brand img{width:34px;height:auto}
+html body.pi.pi.pi .cafe-order-brand small{display:none}
+html body.pi.pi.pi .cafe-order-header nav{display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:6px;width:100%}
+html body.pi.pi.pi .cafe-order-header nav a{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:2px 4px;font-size:12px;line-height:1.5;margin:0}
+html body.pi.pi.pi .cafe-order-title{margin:4px 0 8px;text-align:center}
+html body.pi.pi.pi .cafe-order-title>span{display:none}
+html body.pi.pi.pi .cafe-order-title h1{font-size:28px;margin:0}
+html body.pi.pi.pi.cafe-order .card:not(.cat):not(.ticket){padding:10px 14px;margin:0 0 8px}
+html body.pi.pi.pi.cafe-order .card:not(.cat):not(.ticket) h2{display:none}
+html body.pi.pi.pi.cafe-order .card:not(.cat) .hint{margin:0;font-size:13px}
+html body.pi.pi.pi .cats{border-radius:16px;padding:6px}
+html body.pi.pi.pi .cartbar{margin-bottom:env(safe-area-inset-bottom,0px);box-shadow:0 -8px 24px #0005}
+html body.pi.pi.pi .ticket{text-align:center}
+html body.pi.pi.pi .ticket .tnum{font-size:4rem;line-height:1.3}
+html body.pi.pi.pi .tstatus{background:var(--card2);color:var(--ink);border-radius:99px;padding:6px 14px;display:inline-block}
+html body.pi.pi.pi .ticket ul{list-style:none;padding:0}
+/* first screen on a small phone: choices and the code box together */
+html body.pi.pi.pi .pi-sun{width:122px;height:122px}
+html body.pi.pi.pi header.wrap .brand{font-size:0}
+html body.pi.pi.pi:not(.cafe-order)>header.wrap:after{height:22px;margin:-6px 8px 10px;border-radius:50%;background-position:0 0}
+html body.pi.pi.pi .door{min-height:62px;padding:9px 14px}
+html body.pi.pi.pi .doors{gap:7px;margin-bottom:8px}
+html body.pi.pi.pi .cartbar{border:2px solid #FFC04D}
+/* sky and water canvases replace the old oval pool */
+html body.pi.pi.pi{position:relative;isolation:isolate}
+html body.pi.pi.pi:not(.cafe-order)>header.wrap:after{content:none}
+.pi-clouds{position:absolute;top:0;left:0;width:100%;height:230px;z-index:-1;pointer-events:none}
+.pi-water{display:block;width:100vw;height:44px;margin:-12px calc(50% - 50vw) 2px;touch-action:manipulation}
+.pi-progress{position:relative;width:190px;height:190px;margin:0 auto 8px;border-radius:50%}
+.pi-progress svg{width:100%;height:100%}
+.pi-progress line{stroke:var(--line);stroke-width:6;stroke-linecap:round;transition:stroke .8s}.pi-progress line.on{stroke:#f5a623}
+html body.pi.pi.pi .pi-progress .tnum{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0}
+.pi-progress.ready{animation:piready 2.4s ease-in-out infinite}
+@keyframes piready{50%{box-shadow:0 0 34px 8px #ffc04d66}}
+@media(prefers-reduced-motion:reduce){.pi-progress.ready{animation:none;box-shadow:0 0 24px 4px #ffc04d66}}
