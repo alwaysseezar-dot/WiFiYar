@@ -272,7 +272,8 @@ write_nginx() {
   fi
   local server_names=$PORTAL
   [[ -n $SITE ]] && server_names+=" $SITE"
-  local acme_loc=$'  location ^~ /.well-known/acme-challenge/ {\n    root $ACME_ROOT;\n    default_type text/plain;\n    try_files $uri =404;\n  }\n'
+  local acme_loc
+  printf -v acme_loc '  location ^~ /.well-known/acme-challenge/ {\n    root %s;\n    default_type text/plain;\n    try_files $uri =404;\n  }\n' "$ACME_ROOT"
   if [[ $CERT_OK -ne 1 ]]; then
     # Until a certificate is installed, port 80 serves ACME challenges only.
     cat > "$f" <<EOF
