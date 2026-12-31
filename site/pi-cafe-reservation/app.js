@@ -226,7 +226,7 @@
     $("cards").innerHTML = (S.config.resources || []).map(function (s) {
       var cap = s.whole_only ? (s.kind === "event" ? "رزرو یک‌جای کل میز · " : "رزرو یک‌جای اتاق · ") + "تا " + fa(s.capacity) + " نفر" : "ظرفیت " + fa(s.capacity) + " نفر";
       var rate = s.code === "s7"
-        ? '<div class="card-foot"><span>نرخ پایهٔ کل میز</span><b>' + money(s.price_per_hour) + " / ساعت</b></div><p class="card-rate-note">نرخ صندلی‌ها جداگانه و به‌ازای هر صندلی / ساعت محاسبه می‌شود؛ مبلغ نهایی پس از انتخاب روز و ساعت نمایش داده می‌شود.</p>'
+        ? '<div class="card-foot"><span>نرخ پایهٔ کل میز</span><b>' + money(s.price_per_hour) + ' / ساعت</b></div><p class="card-rate-note">نرخ صندلی‌ها جداگانه و به‌ازای هر صندلی / ساعت محاسبه می‌شود؛ مبلغ نهایی پس از انتخاب روز و ساعت نمایش داده می‌شود.</p>'
         : '<div class="card-foot"><span>از <b>' + money(s.price_per_hour) + "</b> / ساعت</span></div>";
       return '<article class="card ' + (s.needs_approval ? "event-card" : "") + '"><h3>' + esc(s.name) + "</h3><p>" + esc(s.description || "") + " " + esc(cap) + "</p>" + rate + "</article>";
     }).join("");
