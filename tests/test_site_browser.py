@@ -1551,29 +1551,56 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             p.locator("#visit iframe").get_attribute("src").startswith("https://maps.google.com/maps?")
         )
 
-    def test_waiter_request_is_persisted_and_visible_to_staff(self):
+    def test_waiter_request_retry_after_lost_response_does_not_duplicate(self):
         p = self.open(self.tomorrow())
+        p.evaluate("""() => {
+            const realFetch = window.fetch.bind(window);
+            window.__waiterIdemKeys = [];
+            let loseFirstResponse = true;
+            window.fetch = (url, options) => {
+                if (String(url).includes("/public/service-calls")) {
+                    window.__waiterIdemKeys.push(options.headers["Idempotency-Key"]);
+                    const response = realFetch(url, options);
+                    if (loseFirstResponse) {
+                        loseFirstResponse = false;
+                        return response.then(() => Promise.reject(new TypeError("simulated lost response")));
+                    }
+                    return response;
+                }
+                return realFetch(url, options);
+            };
+        }""")
         p.click("#waiterCallBtn")
         p.wait_for_function(
-            "document.getElementById('waiterModal').style.display === 'block' && " 
+            "document.getElementById('waiterModal').style.display === 'block' && "
             "Array.from(document.querySelectorAll('#waiterResource option')).some(option => option.value === 's7')"
         )
         p.select_option("#waiterResource", "s7")
         p.fill("#waiterNote", "آب لطفاً")
         p.click("#waiterSubmit")
         p.wait_for_function(
-            "document.getElementById('waiterToast').textContent.includes('ثبت شد')"
+            "document.getElementById('waiterToast').textContent.includes('ارتباط با سرور کافه برقرار نشد')"
         )
-        row = self.e.conn.execute(
+        first = self.e.conn.execute(
             "SELECT * FROM cafe_service_calls WHERE status='open' ORDER BY id DESC LIMIT 1"
         ).fetchone()
-        self.assertIsNotNone(row)
-        self.assertEqual(row["note"], "آب لطفاً")
+        self.assertIsNotNone(first, "the first request reached the server despite its lost response")
+        self.assertEqual(first["note"], "آب لطفاً")
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM cafe_service_calls").fetchone()[0], 1)
+        p.click("#waiterSubmit")
+        p.wait_for_function(
+            "document.getElementById('waiterToast').textContent.includes('ثبت شد')"
+        )
+        keys = p.evaluate("window.__waiterIdemKeys")
+        self.assertEqual(len(keys), 2)
+        self.assertEqual(keys[0], keys[1], "the retry must reuse the original idempotency key")
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM cafe_service_calls").fetchone()[0], 1)
         self.assertEqual(
             self.e.conn.execute(
-                "SELECT COUNT(*) FROM notify_outbox WHERE ref=?", (row["public_id"],)
+                "SELECT COUNT(*) FROM notify_outbox WHERE ref=?", (first["public_id"],)
             ).fetchone()[0],
-            1
+            1,
+            "a retry must not enqueue another staff notification"
         )
 
 if __name__ == "__main__":

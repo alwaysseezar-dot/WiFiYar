@@ -75,6 +75,23 @@
     return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() :
       String(Date.now()) + Math.random().toString(16).slice(2);
   }
+  var PENDING_WAITER_CALL_KEY = "piCafePendingWaiterCall";
+  var waiterCallKeyInMemory = null;
+  function getPendingWaiterCallKey() {
+    var key = waiterCallKeyInMemory || lsGet(PENDING_WAITER_CALL_KEY);
+    if (!/^[A-Za-z0-9_-]{16,64}$/.test(key || "")) key = newIdem();
+    waiterCallKeyInMemory = key;
+    lsSet(PENDING_WAITER_CALL_KEY, key);
+    return key;
+  }
+  function setPendingWaiterCallKey(key) {
+    waiterCallKeyInMemory = key;
+    lsSet(PENDING_WAITER_CALL_KEY, key);
+  }
+  function clearPendingWaiterCallKey(key) {
+    if (waiterCallKeyInMemory === key) waiterCallKeyInMemory = null;
+    if (lsGet(PENDING_WAITER_CALL_KEY) === key) lsSet(PENDING_WAITER_CALL_KEY, null);
+  }
   var PENDING_BOOKING_KEY = "piCafePendingBooking", PENDING_BOOKING_TTL_MS = 30 * 60 * 1000;
   function pendingBookingLoad() {
     var raw = lsGet(PENDING_BOOKING_KEY), p = lsJson(PENDING_BOOKING_KEY);
@@ -916,6 +933,19 @@
   }
 
   var waiterSubmitBusy = false;
+  function postWaiterCall(resource, note, idem, retriedConflict) {
+    return call("/public/service-calls", {
+      body: { resource: resource, note: note, website: $("waiterWebsite").value },
+      idem: idem
+    }).then(function (response) {
+      if (response.status === 409 && response.code === "idempotency_conflict" && !retriedConflict) {
+        var replacement = newIdem();
+        setPendingWaiterCallKey(replacement);
+        return postWaiterCall(resource, note, replacement, true);
+      }
+      return { response: response, idem: idem };
+    });
+  }
   function submitWaiterCall(e) {
     e.preventDefault();
     if (waiterSubmitBusy) return;
@@ -931,14 +961,9 @@
     $("waiterSubmit").disabled = true;
     status.className = "toast";
     status.textContent = "در حال ارسال درخواست…";
-    call("/public/service-calls", {
-      body: {
-        resource: resource,
-        note: $("waiterNote").value.trim(),
-        website: $("waiterWebsite").value
-      },
-      idem: newIdem()
-    }).then(function (r) {
+    var note = $("waiterNote").value.trim();
+    postWaiterCall(resource, note, getPendingWaiterCallKey(), false).then(function (result) {
+      var r = result.response;
       waiterSubmitBusy = false;
       $("waiterSubmit").disabled = false;
       status.className = "toast " + (r.ok ? "good" : "err");
@@ -946,6 +971,7 @@
         ? "درخواستت ثبت شد. تیم کافه آن را در صف درخواست‌ها می‌بیند و رسیدگی می‌کند."
         : (r.error || "ارسال درخواست انجام نشد. دوباره تلاش کن.");
       if (r.ok) {
+        clearPendingWaiterCallKey(result.idem);
         $("waiterNote").value = "";
         $("waiterWebsite").value = "";
       }

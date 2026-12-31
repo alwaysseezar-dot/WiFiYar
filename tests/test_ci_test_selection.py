@@ -25,6 +25,8 @@ class TestCiTestSelection(unittest.TestCase):
             "tests.test_web_helpers",
             "tests.test_routeros_limits",
             "tests.test_backup_restore",
+            "tests.test_blueprint_registry",
+            "tests.test_r12_migration_acceptance",
         }
 
     def test_cli_change_selects_cli_regressions(self):
@@ -98,6 +100,21 @@ class TestCiTestSelection(unittest.TestCase):
         )
         self.assertTrue(full)
         self.assertTrue(requires_browser(modules, full))
+
+    def test_cafe_service_call_migration_selects_owning_regressions(self):
+        modules, full = select_tests(
+            ["wifiyar/migrations/0041_cafe_service_calls.sql"], self.available
+        )
+        self.assertFalse(full)
+        self.assertEqual(
+            [
+                "tests.test_blueprint_registry",
+                "tests.test_r12_migration_acceptance",
+                "tests.test_site_public_api",
+            ],
+            modules,
+        )
+        self.assertFalse(requires_browser(modules, full))
 
     def test_dependency_changes_force_full_suite(self):
         _, full = select_tests(["requirements-lock.txt"], self.available)

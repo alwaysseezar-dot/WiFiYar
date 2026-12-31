@@ -98,6 +98,14 @@ SITE_TESTS = (
     "tests.test_site_browser",
     "tests.test_accessibility_audit",
 )
+MIGRATION_TESTS = {
+    # 0041 adds an isolated waiter-call table/index; owning migration/API tests cover it.
+    "0041_cafe_service_calls.sql": (
+        "tests.test_blueprint_registry",
+        "tests.test_r12_migration_acceptance",
+        "tests.test_site_public_api",
+    ),
+}
 DEPLOY_TESTS = (
     "tests.test_installer_https",
     "tests.test_windows_scripts",
@@ -180,22 +188,27 @@ def select_tests(
         if not path:
             continue
 
-        # Global runtime, dependency, schema and migration changes can affect all suites.
-        if (
-            path in {
-                "requirements-lock.txt",
-                "requirements.txt",
-                "pyproject.toml",
-                "setup.py",
-                "setup.cfg",
-                "wifiyar/db.py",
-                "wifiyar/config.py",
-                "wifiyar/settings.py",
-                "wifiyar/util.py",
-                "wifiyar/__init__.py",
-            }
-            or path.startswith("wifiyar/migrations/")
-        ):
+        # Migrations default to the full suite. Only an explicitly mapped isolated
+        # additive migration may use the tests that own its schema and feature behavior.
+        if path.startswith("wifiyar/migrations/"):
+            migration_tests = MIGRATION_TESTS.get(PurePosixPath(path).name)
+            if migration_tests is None or not _add_existing(selected, available, migration_tests):
+                full_suite = True
+            continue
+
+        # Global runtime and dependency changes can affect all suites.
+        if path in {
+            "requirements-lock.txt",
+            "requirements.txt",
+            "pyproject.toml",
+            "setup.py",
+            "setup.cfg",
+            "wifiyar/db.py",
+            "wifiyar/config.py",
+            "wifiyar/settings.py",
+            "wifiyar/util.py",
+            "wifiyar/__init__.py",
+        }:
             full_suite = True
             continue
 

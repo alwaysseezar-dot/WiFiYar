@@ -6,7 +6,7 @@ The automatic main PR gate is `.github/workflows/main-pr-full-gate.yml`. Its fil
 
 The selector is `tools/ci_select_tests.py`; its own tests are in `tests/test_ci_test_selection.py`. Directly changed test modules are run. Known application areas select their related tests. Chromium is installed only when a selected module requires browser coverage.
 
-The selector deliberately chooses the full Python/Chromium suite for dependency-lock changes, schema/database/migration changes, shared test-support changes, global runtime modules, and unclassified product-source changes. An uncertain change must not receive a green check merely because no test was selected.
+The selector deliberately chooses the full Python/Chromium suite for dependency-lock changes, schema/database changes, unmapped migrations, shared test-support changes, global runtime modules, and unclassified product-source changes. The isolated additive `0041_cafe_service_calls.sql` migration is mapped to migration acceptance, route registry and public site API regressions; every other migration remains a full-suite fallback. An uncertain change must not receive a green check merely because no test was selected.
 
 Static Cafe Pi presentation changes under `site/pi-cafe-reservation/` select browser, content, consistency and accessibility tests. They do not select `tests.test_site_public_api` unless reservation/API implementation or API tests changed. This keeps front-end-only changes from spending time on an unrelated API module while retaining site and accessibility coverage. JavaScript syntax checks include both root-level files and one-level design-slot files.
 

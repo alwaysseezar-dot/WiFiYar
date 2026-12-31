@@ -55,3 +55,17 @@
 - No merge to `main`, VPS operation, deployment, static-host configuration change, database migration, production data write, payment, router action or customer-data operation was performed.
 - Do not report the feature as live. Merge and production deployment remain separate owner decisions after PR review and the required CI result.
 - Gallery photos and exact map location remain pending owner-approved source material.
+
+## Root-cause correction — waiter retry and CI scope
+
+**Application defect:** the API already enforced idempotent replay for the same device/key and the database enforced uniqueness for that pair. The browser's `submitWaiterCall()` nevertheless generated a new key on every submit. The shared fetch wrapper converts a lost response into a normal error result, so the customer could retry after the first request had committed. The new key made the backend correctly treat that retry as a second request, creating a duplicate row and outbox notification. The defect was client retry identity, not missing backend uniqueness.
+
+**Fix:** the browser now stores one pending waiter-call key in local storage (with an in-memory fallback), reuses it after an ambiguous failure and across reloads, and clears it only after success. If the user changes resource/note while the prior key is pending, the explicit `idempotency_conflict` response rotates the key once and retries the new payload. No name, phone number or request note is stored.
+
+**Regression:** the browser test lets the first request commit in the isolated test server, simulates losing its response, retries, and checks that both attempts use the same key, only one service-call row exists, and only one outbox item exists.
+
+**CI selector cause:** every path under `wifiyar/migrations/` unconditionally selected the full Python/Chromium suite. Migration 0041 adds only an isolated waiter-call table and indexes, with migration acceptance and public API/route-registry tests already available. The selector now maps only `0041_cafe_service_calls.sql` to those owning tests. Every other migration, including 0040 and any future unmapped migration, still uses the full-suite fallback.
+
+**Validation plan:** the selector regression checks both the focused 0041 mapping and the unchanged full-suite fallback for 0040. The browser lost-response regression checks the actual duplicate-request failure path. No new full-suite run is requested.
+
+No production request was sent. No VPS, live database, customer record, site deployment, router or payment state was changed.

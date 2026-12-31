@@ -8,6 +8,8 @@
 - Set Table 7 as the initial room in the reservation-view selector. Whole-only resources no longer display seat/person counts in price cards or availability rows.
 - Added coworking-focused introduction copy, an empty gallery section ready for owner-approved real photos, and a Google Maps address-search panel near the page footer. The current map query uses the approximate published area and is not an owner-confirmed exact pin.
 - Added a public, rate-limited, idempotent waiter-call endpoint with durable request records, optional Telegram outbox notification when Telegram is configured, and a staff queue protected by `queue.manage`.
+- Fix waiter-call retries after a lost response by retaining the pending idempotency key until success. A changed payload rotates the key only after the backend explicitly reports an idempotency conflict, preventing duplicate staff calls and notifications.
+- Map only the isolated `0041_cafe_service_calls.sql` migration to focused acceptance tests; unrecognized migrations still require the full suite.
 - Applied the Pi Sun night-mode layer to the About and Terms pages. No production deployment or merge to `main` is part of this branch.
 
 
