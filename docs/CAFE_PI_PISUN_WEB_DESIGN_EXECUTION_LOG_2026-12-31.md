@@ -50,6 +50,13 @@
 - **Remediation in the current patch:** update the admin inventory expectation to 93 and wrap the unchanged public-route allowlist across style-compliant lines. Based on the existing CI selector and migration 0041 in the PR diff, the next gate will select all **103 test modules** (0 excluded) and install Chromium. Do not treat either failed run as acceptance.
 - Local source was not tested by a local repository checkout; all Git source changes were made through the connected GitHub integration.
 
+## Mobile Pi Sun pool interaction fix — 2026-12-31
+
+- **Issue:** on mobile, the hero copy was above the water canvas in the paint/hit-test stack. Text therefore intercepted taps intended for the pool even though the canvas continued drawing below it.
+- **Change:** make the canvas explicitly pointer-enabled. At widths up to 720px, pass pointer events through the hero-copy subtree and re-enable them only on its action row/links. Text placement, wording, layering and current mobile layout remain unchanged.
+- **Regression:** Chromium checks widths 320px and 360px, verifies the canvas overlaps the copy region and is the hit target there, verifies the menu CTA remains the hit target, verifies successive canvas frames differ, then taps the copy area and confirms the canvas pointer handler and ripple ellipse drawing run. Two hero-only screenshots are captured into the CI browser artifact.
+- **Validation:** pending on the resulting commit; no full-suite run is planned for this focused UI repair.
+
 ## Deployment and acceptance boundary
 
 - No merge to `main`, VPS operation, deployment, static-host configuration change, database migration, production data write, payment, router action or customer-data operation was performed.

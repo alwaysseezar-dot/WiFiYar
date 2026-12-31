@@ -11,6 +11,7 @@
 - Fix waiter-call retries after a lost response by retaining the pending idempotency key until success. A changed payload rotates the key only after the backend explicitly reports an idempotency conflict, preventing duplicate staff calls and notifications.
 - Map only the isolated `0041_cafe_service_calls.sql` migration to focused acceptance tests; unrecognized migrations still require the full suite.
 - Applied the Pi Sun night-mode layer to the About and Terms pages. No production deployment or merge to `main` is part of this branch.
+- Fixed mobile Pi Sun pool hit-testing: the text keeps its layout but no longer blocks pool taps; the hero booking/menu links retain pointer access. Added Chromium coverage for moving water frames and tap-generated ripples at 320px and 360px.
 
 
 

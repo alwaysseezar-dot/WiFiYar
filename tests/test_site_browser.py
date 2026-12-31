@@ -1551,6 +1551,93 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             p.locator("#visit iframe").get_attribute("src").startswith("https://maps.google.com/maps?")
         )
 
+
+    def test_mobile_pi_sun_pool_is_tappable_under_copy_and_wave_animation_runs(self):
+        """Mobile copy stays put while the pool beneath it keeps animating and responds to taps."""
+        p = self.page
+        p.emulate_media(reduced_motion="no-preference")
+        artifacts = os.environ.get("WIFIYAR_BROWSER_ARTIFACTS")
+        for width in (320, 360):
+            p.set_viewport_size({"width": width, "height": 800})
+            p.goto(self.origin + "/index.html")
+            p.wait_for_function(
+                "() => { const c=document.querySelector('.pool-water'); "
+                "return c && c.width>0 && c.height>0 && "
+                "document.querySelector('.coworking-intro'); }"
+            )
+            p.wait_for_function("document.fonts.status === 'loaded'")
+            probe = p.evaluate("""() => {
+                const canvas = document.querySelector(".pool-water");
+                const intro = document.querySelector(".coworking-intro");
+                const link = document.getElementById("heroMenuLink");
+                const cr = canvas.getBoundingClientRect();
+                const ir = intro.getBoundingClientRect();
+                const lr = link.getBoundingClientRect();
+                const top = Math.max(cr.top, ir.top);
+                const bottom = Math.min(cr.bottom, ir.bottom);
+                const x = ir.left + ir.width / 2;
+                const y = top + (bottom - top) / 2;
+                const hit = document.elementFromPoint(x, y);
+                const actionHit = document.elementFromPoint(
+                    lr.left + lr.width / 2, lr.top + lr.height / 2
+                );
+                return {
+                    overlap: bottom - top,
+                    tapX: x,
+                    tapY: y,
+                    tapTarget: hit && hit.classList.contains("pool-water"),
+                    actionTarget: actionHit === link,
+                    copyPointerEvents: getComputedStyle(intro).pointerEvents,
+                    actionPointerEvents: getComputedStyle(link).pointerEvents,
+                    canvasWidth: canvas.width,
+                    canvasHeight: canvas.height
+                };
+            }""")
+            self.assertGreater(
+                probe["overlap"], 0,
+                f"the pool canvas must extend behind the mobile intro at {width}px: {probe}"
+            )
+            self.assertTrue(
+                probe["tapTarget"],
+                f"taps on the copy area must hit the pool canvas at {width}px: {probe}"
+            )
+            self.assertEqual(probe["copyPointerEvents"], "none")
+            self.assertTrue(
+                probe["actionTarget"],
+                f"the menu CTA must remain the pointer target at {width}px: {probe}"
+            )
+            self.assertEqual(probe["actionPointerEvents"], "auto")
+
+            p.evaluate("""() => {
+                const canvas = document.querySelector(".pool-water");
+                const context = canvas.getContext("2d");
+                const originalEllipse = context.ellipse;
+                window.__poolTapCount = 0;
+                window.__poolRingDraws = 0;
+                context.ellipse = function () {
+                    window.__poolRingDraws += 1;
+                    return originalEllipse.apply(this, arguments);
+                };
+                canvas.addEventListener("pointerdown", () => {
+                    window.__poolTapCount += 1;
+                });
+            }""")
+            before = p.evaluate("document.querySelector('.pool-water').toDataURL()")
+            p.wait_for_timeout(140)
+            after = p.evaluate("document.querySelector('.pool-water').toDataURL()")
+            self.assertNotEqual(
+                before, after,
+                f"the pool water frame must keep animating at {width}px"
+            )
+            p.mouse.click(probe["tapX"], probe["tapY"])
+            p.wait_for_function("window.__poolTapCount === 1 && window.__poolRingDraws > 0")
+            self.assertEqual(p.evaluate("window.__poolTapCount"), 1)
+            if artifacts:
+                os.makedirs(artifacts, exist_ok=True)
+                p.locator(".hero").screenshot(
+                    path=os.path.join(artifacts, f"site-pisun-pool-mobile-{width}.png")
+                )
+
     def test_waiter_request_retry_after_lost_response_does_not_duplicate(self):
         p = self.open(self.tomorrow())
         p.evaluate("""() => {
