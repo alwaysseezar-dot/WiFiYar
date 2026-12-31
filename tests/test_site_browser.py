@@ -1559,7 +1559,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p.fill("#waiterNote", "آب لطفاً")
         p.click("#waiterSubmit")
         p.wait_for_function(
-            "document.getElementById('waiterToast').textContent.includes('ارسال شد')"
+            "document.getElementById('waiterToast').textContent.includes('ثبت شد')"
         )
         row = self.e.conn.execute(
             "SELECT * FROM cafe_service_calls WHERE status='open' ORDER BY id DESC LIMIT 1"
