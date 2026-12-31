@@ -938,7 +938,7 @@
       $("waiterSubmit").disabled = false;
       status.className = "toast " + (r.ok ? "good" : "err");
       status.textContent = r.ok
-        ? "درخواستت به تیم کافه ارسال شد. ممنون؛ همکاران به‌زودی رسیدگی می‌کنند."
+        ? "درخواستت ثبت شد. تیم کافه آن را در صف درخواست‌ها می‌بیند و رسیدگی می‌کند."
         : (r.error || "ارسال درخواست انجام نشد. دوباره تلاش کن.");
       if (r.ok) {
         $("waiterNote").value = "";
