@@ -1678,7 +1678,11 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             }""")
             self.assertGreater(probe["alphaPixels"], 0, f"cloud canvas must actually draw: {probe}")
             self.assertEqual(probe["cloudZ"], "-1", f"clouds belong behind the hero content: {probe}")
-            self.assertEqual(probe["heroIsolation"], "isolate", f"hero contains its stacking context: {probe}")
+            self.assertEqual(
+                probe["heroIsolation"],
+                "isolate",
+                f"hero contains its stacking context: {probe}",
+            )
             self.assertEqual(probe["sunPosition"], "relative", f"sun remains above the cloud layer: {probe}")
             before = p.evaluate("document.querySelector('.hero>.pi-clouds').toDataURL()")
             p.wait_for_timeout(550)
