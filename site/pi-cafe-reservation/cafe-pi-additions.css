@@ -1,0 +1,100 @@
+
+/* Cafe Pi additions layered over the supplied Pi Sun design. */
+.coworking-intro{
+  margin:8px 0 0;
+  padding:10px 14px;
+  max-width:58ch;
+  border-inline-start:3px solid var(--pr);
+  border-radius:0 12px 12px 0;
+  background:color-mix(in srgb,var(--sf) 78%,transparent);
+  color:var(--mu);
+  font-size:clamp(13px,1.1vw,15px);
+}
+.gallery-section,.visit-map,.waiter-section{
+  margin:30px 0;
+  padding:clamp(16px,3vw,26px);
+  border:1px solid var(--ln);
+  border-radius:24px;
+  background:var(--sf);
+  color:var(--tx);
+  box-shadow:0 18px 40px -28px #06122f88;
+}
+.gallery-empty{
+  min-height:170px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  padding:24px;
+  border:1px dashed var(--ln);
+  border-radius:18px;
+  background:var(--so);
+  color:var(--mu);
+  text-align:center;
+}
+.gallery-empty p{margin:0;color:var(--tx);font-weight:800}
+.gallery-empty small{font-size:12px}
+.gallery-mark{
+  display:grid;
+  place-items:center;
+  width:58px;
+  height:58px;
+  border-radius:50%;
+  border:2px solid var(--pr);
+  color:var(--pr);
+  font:700 34px/1 Georgia,serif;
+}
+.waiter-section{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:16px;
+  background:linear-gradient(120deg,var(--sf),var(--so));
+}
+.waiter-section h2{margin:2px 0 6px}
+.waiter-section p{margin:0;color:var(--mu);font-size:13px}
+.waiter-section .btn{min-height:48px;min-width:170px}
+.visit-map .section-head{margin-top:0}
+.map-panel{
+  overflow:hidden;
+  border:1px solid var(--ln);
+  border-radius:18px;
+  background:var(--so);
+}
+.map-panel iframe{
+  display:block;
+  width:100%;
+  height:clamp(220px,32vw,360px);
+  border:0;
+}
+.map-directions{
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+  margin-top:12px;
+  color:var(--pr);
+  font-weight:800;
+  text-decoration:underline;
+  text-underline-offset:4px;
+}
+#waiterModal .dialog{background:var(--sf);color:var(--tx)}
+#waiterModal .field label{color:var(--tx)}
+#waiterModal .field input,#waiterModal .field select,#waiterModal .field textarea{
+  background:var(--so)!important;
+  color:var(--tx)!important;
+  border:1px solid var(--ln)!important;
+}
+#waiterModal .toast.good{display:block;background:var(--so);color:var(--tx)}
+#waiterModal .toast.err{display:block;background:color-mix(in srgb,#a3232f 15%,var(--sf));color:var(--red)}
+.pi-mode{white-space:nowrap}
+@media(max-width:720px){
+  .coworking-intro{margin:7px auto 0;text-align:start}
+  .waiter-section{align-items:stretch}
+  .waiter-section .btn{width:100%}
+  .gallery-section,.visit-map,.waiter-section{border-radius:18px;padding:15px}
+}
+@media(prefers-reduced-motion:reduce){
+  .gallery-empty,.waiter-section,.visit-map{scroll-behavior:auto}
+}
