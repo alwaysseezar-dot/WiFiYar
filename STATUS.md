@@ -17,6 +17,7 @@
 - Private operations PR [#42](https://github.com/alwaysseezar-dot/WiFiYar-ops/pull/42) merged preflight report-key corrections at `eaa11866acf8713ed62166c22fbc3a40efb655da`; its focused CI run [#52941389905](https://github.com/alwaysseezar-dot/WiFiYar-ops/actions/runs/52941389905) passed 11 tests. The VPS-installed root-owned helper remains the older copy until its separate fixed-purpose update and new privileged read-only verification.
 - Same-host staging is designed in source documentation but has not been provisioned. Payment sandbox, physical RouterOS, printer, real-device and pilot acceptance remain outstanding. Beta B0–B11 and go-live remain unaccepted.
 - Testing permission and testing status remain unchanged as explicitly directed by the owner.
+- A focused Cafe Pi public-copy PR is in progress to clarify the Table 7 card's whole-table and per-chair hourly units, improve the SafeBox availability wording, and remove a technical About-page image note. No tariff value, legal/contact placeholder, menu item, payment state or preview-design source is changed.
 - Main PR CI selection is being narrowed for static Cafe Pi site changes: browser/content/consistency/accessibility coverage remains, while unrelated reservation public-API tests are selected only for API changes. Design source files are not included in this CI-only work.
 
 
