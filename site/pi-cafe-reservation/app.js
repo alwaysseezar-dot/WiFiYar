@@ -35,7 +35,7 @@
   function activeAccessibleDialog() {
     var sheet = $("sheet");
     if (sheet) return sheet;
-    var ids = ["modal", "acctModal"];
+    var ids = ["modal", "acctModal", "waiterModal"];
     for (var i = 0; i < ids.length; i++) {
       var dialog = $(ids[i]);
       if (dialog && window.getComputedStyle(dialog).display !== "none") return dialog;
@@ -153,7 +153,7 @@
   function loadConfig() {
     return call("/public/config").then(function (r) {
       if (!r.ok) { banner("apiError", r.error); return false; } banner("apiError", null);
-      var changed = !S.config || S.config.version !== r.data.version; S.config = r.data; if (changed) { renderCards(); applyPolicies(); } return true;
+      var changed = !S.config || S.config.version !== r.data.version; S.config = r.data; if (changed) { renderCards(); applyPolicies(); renderWaiterResources(); } return true;
     });
   }
   function applyPolicies() {
@@ -222,12 +222,31 @@
     }
     setContactLink("map", mapHref, mapHref ? "مسیریابی" : "", true);
   }
+  function wholeOnlyResource(resource) {
+    return !!resource.whole_only || (resource.code === "s7" && !policy().chair_booking_enabled);
+  }
   function renderCards() {
     $("cards").innerHTML = (S.config.resources || []).map(function (s) {
-      var cap = s.whole_only ? (s.kind === "event" ? "رزرو یک‌جای کل میز · " : "رزرو یک‌جای اتاق · ") + "تا " + fa(s.capacity) + " نفر" : "ظرفیت " + fa(s.capacity) + " نفر";
+      var cap = wholeOnlyResource(s) ? (s.kind === "event" ? "رزرو یک‌جای کل میز" : "رزرو یک‌جای فضا") : "ظرفیت " + fa(s.capacity) + " نفر";
       return '<article class="card ' + (s.needs_approval ? "event-card" : "") + '"><h3>' + esc(s.name) + "</h3><p>" + esc(s.description || "") + " " + esc(cap) + '</p><div class="card-foot"><span>' + (s.code === "s7" ? "کل میز " : "") + 'از <b>' + money(s.price_per_hour) + "</b> / ساعت</span></div></article>";
     }).join("");
     $("rules").innerHTML = (S.config.price_rules || []).map(function (q) { return "<li>" + esc(q.text) + "</li>"; }).join("");
+  }
+
+
+  function renderWaiterResources() {
+    var select = $("waiterResource");
+    if (!select) return;
+    var current = select.value;
+    var resources = (S.config && S.config.resources || []).filter(function (r) {
+      return r.active !== false && !r.walkin_only;
+    });
+    select.innerHTML = '<option value="">میز یا فضای خود را انتخاب کنید</option>' +
+      resources.map(function (r) {
+        var value = r.code || r.id;
+        return '<option value="' + esc(value) + '">' + esc(r.name) + '</option>';
+      }).join("");
+    if (resources.some(function (r) { return String(r.code || r.id) === current; })) select.value = current;
   }
 
   /* ---------- 1) days ---------- */
@@ -280,7 +299,8 @@
     rs[0].slots.forEach(function (s) { h += '<div class="hh">' + (s.local.slice(3) === "00" ? fa(+s.local.slice(0, 2)) : "·") + "</div>"; });
     rs.forEach(function (r) {
       var code = r.code || r.id, sel = S.sel && S.sel.code === code;
-      h += '<div class="rname' + (sel ? " hl" : "") + '" data-rowcode="' + esc(code) + '"><b>' + esc(r.name) + "</b><small>" + (r.whole_only ? "یک‌جا · " : "") + "تا " + fa(r.capacity) + " نفر · از " + money(r.base_rate) + "</small></div>";
+      var wholeOnly = wholeOnlyResource(r);
+      h += '<div class="rname' + (sel ? " hl" : "") + '" data-rowcode="' + esc(code) + '"><b>' + esc(r.name) + "</b><small>" + (wholeOnly ? "رزرو یک‌جا · " : "تا " + fa(r.capacity) + " نفر · ") + "از " + money(r.base_rate) + "</small></div>";
       r.slots.forEach(function (s, i) {
         var cls = "slot " + s.state + (s.state === "free" ? (s.rate > r.base_rate ? " hi" : s.rate < r.base_rate ? " lo" : "") : "") + (sel && i >= S.sel.start && i <= S.sel.end ? " sel" : "");
         var label = s.local + " · " + (s.state === "free" ? money(s.rate) + " در ساعت" + (s.rule ? " (" + s.rule + ")" : "") : s.state === "taken" ? "پر است" : "گذشته");
@@ -889,6 +909,49 @@
       $("acct").textContent = "اعتبار اینترنت: " + (c.usable ? t : "ندارید") + (r.data.balance_due ? " · بدهی کافه: " + money(r.data.balance_due) : "");
     });
   }
+
+  var waiterSubmitBusy = false;
+  function submitWaiterCall(e) {
+    e.preventDefault();
+    if (waiterSubmitBusy) return;
+    var resource = $("waiterResource").value;
+    var status = $("waiterToast");
+    status.style.display = "block";
+    if (!resource) {
+      status.className = "toast err";
+      status.textContent = "ابتدا میز یا فضای خود را انتخاب کنید.";
+      return;
+    }
+    waiterSubmitBusy = true;
+    $("waiterSubmit").disabled = true;
+    status.className = "toast";
+    status.textContent = "در حال ارسال درخواست…";
+    call("/public/service-calls", {
+      body: {
+        resource: resource,
+        note: $("waiterNote").value.trim(),
+        website: $("waiterWebsite").value
+      },
+      idem: newIdem()
+    }).then(function (r) {
+      waiterSubmitBusy = false;
+      $("waiterSubmit").disabled = false;
+      status.className = "toast " + (r.ok ? "good" : "err");
+      status.textContent = r.ok
+        ? "درخواستت به تیم کافه ارسال شد. ممنون؛ همکاران به‌زودی رسیدگی می‌کنند."
+        : (r.error || "ارسال درخواست انجام نشد. دوباره تلاش کن.");
+      if (r.ok) {
+        $("waiterNote").value = "";
+        $("waiterWebsite").value = "";
+      }
+    }, function () {
+      waiterSubmitBusy = false;
+      $("waiterSubmit").disabled = false;
+      status.className = "toast err";
+      status.textContent = "ارتباط برقرار نشد؛ اتصال اینترنت را بررسی و دوباره تلاش کن.";
+    });
+  }
+
   var acctMode = "login";
   function setAcctMode(m) {
     acctMode = m;
@@ -944,6 +1007,10 @@
   $("accountBtn").addEventListener("click", function () { if (S.customer) signOut(); else { $("acctToast").style.display = "none"; showAccessibleDialog("acctModal", "#aUsername"); } });
   $("acctClose").addEventListener("click", function () { hideAccessibleDialog("acctModal"); }); $("tabLogin").addEventListener("click", function () { setAcctMode("login"); }); $("tabReg").addEventListener("click", function () { setAcctMode("register"); });
   $("acctForm").addEventListener("submit", submitAccount);
+  $("waiterCallBtn").addEventListener("click", function () { $("waiterToast").style.display = "none"; showAccessibleDialog("waiterModal", "#waiterResource"); });
+  $("waiterModalClose").addEventListener("click", function () { hideAccessibleDialog("waiterModal"); });
+  $("waiterModal").addEventListener("click", function (e) { if (e.target === $("waiterModal")) hideAccessibleDialog("waiterModal"); });
+  $("waiterForm").addEventListener("submit", submitWaiterCall);
   $("trackForm").addEventListener("submit", function (e) { e.preventDefault(); trackOne($("trackCode").value.trim(), $("trackPhone").value.trim(), $("trackResult")); });
   document.addEventListener("keydown", trapAccessibleDialogKeyboard);
 
