@@ -201,27 +201,28 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
     def test_portal_clouds_are_hidden_in_dark_mode(self):
         page = self.page
         page.emulate_media(color_scheme="dark", reduced_motion="reduce")
+        page.add_init_script(
+            """() => {
+                const originalFill = CanvasRenderingContext2D.prototype.fill;
+                window.__piCloudFillAlphas = [];
+                CanvasRenderingContext2D.prototype.fill = function () {
+                    if (this.canvas.classList.contains("pi-clouds")) {
+                        window.__piCloudFillAlphas.push(this.globalAlpha);
+                    }
+                    return originalFill.apply(this, arguments);
+                };
+            }"""
+        )
         page.goto(f"{self.base}/portal/")
         page.wait_for_function(
-            """() => {
-                const canvas = document.querySelector("body.pi>.pi-clouds");
-                return canvas && canvas.width > 0 && canvas.height > 0;
-            }"""
+            "window.__piCloudFillAlphas && window.__piCloudFillAlphas.length >= 3"
         )
-        alpha_pixels = page.evaluate(
-            """() => {
-                const canvas = document.querySelector("body.pi>.pi-clouds");
-                const pixels = canvas.getContext("2d").getImageData(
-                    0, 0, canvas.width, canvas.height
-                ).data;
-                let count = 0;
-                for (let i = 3; i < pixels.length; i += 4) {
-                    if (pixels[i]) count++;
-                }
-                return count;
-            }"""
+        cloud_alphas = page.evaluate("() => window.__piCloudFillAlphas")
+        self.assertEqual(len(cloud_alphas), 3)
+        self.assertTrue(
+            all(alpha == 0 for alpha in cloud_alphas),
+            "portal cloud drawing must use zero opacity in dark mode",
         )
-        self.assertEqual(alpha_pixels, 0, "portal clouds must be hidden in dark mode")
 
     def test_worker_failure_banner_is_visible_and_responsive(self):
         """Show branch-scoped cashiers the Worker outage and capture mobile/desktop evidence."""
