@@ -1,7 +1,7 @@
 """Unit tests for conservative changed-path CI selection."""
 import unittest
 
-from tools.ci_select_tests import requires_browser, select_tests
+from tools.ci_select_tests import OWNER_AUDIT_REQUIRED_PATHS, OWNER_AUDIT_TESTS, requires_browser, select_test_specs, select_tests
 
 
 class TestCiTestSelection(unittest.TestCase):
@@ -272,6 +272,19 @@ class TestCiTestSelection(unittest.TestCase):
         self.assertFalse(full)
         self.assertEqual([], modules)
 
+    def test_owner_audit_uses_named_cases_and_never_full_discovery(self):
+        specs, blocked, reason = select_test_specs(OWNER_AUDIT_REQUIRED_PATHS)
+        self.assertFalse(blocked)
+        self.assertEqual(list(OWNER_AUDIT_TESTS), specs)
+        self.assertIn("hard limit 100", reason)
+        self.assertTrue(any("test_routeros_calls_never_run_inside_the_sqlite_writer_transaction" in x for x in specs))
+        self.assertTrue(any("test_recent_booking_limit_uses_indexed_normalized_contact_phone" in x for x in specs))
+
+    def test_global_database_fallback_is_blocked(self):
+        specs, blocked, reason = select_test_specs(["wifiyar/db.py"])
+        self.assertTrue(blocked)
+        self.assertEqual([], specs)
+        self.assertIn("full-suite discovery is disabled", reason)
 
 if __name__ == "__main__":
     unittest.main()
