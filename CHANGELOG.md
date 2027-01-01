@@ -4,9 +4,10 @@
 
 ### Cafe Pi Pi Sun cloud placement and waiter-queue isolation — 2027-01-01
 
-- Reduce and soften the animated homepage clouds, keep them in clear sky regions, and clip the hero cloud layer around the Pi dial and desktop hero copy. Add Chromium assertions that count actual canvas pixels inside the protected regions at 360px and 1440px.
-- Add a branch-isolation regression for the staff waiter-call queue: managers can see and complete their branch's calls, cannot view or complete another branch's calls, and can both see calls for shared resources. A cross-branch completion must return 404 without changing the request.
-- The new code/tests are committed for focused validation; results are pending the exact-head PR run. This does not change payment logic or include a merge/deployment.
+- Refined the animated homepage clouds: reduced their visual weight, kept them in clear sky areas, and masked the Pi dial plus desktop hero copy. Actual Chromium canvas-pixel assertions require zero overlap with those protected areas at 360px and 1440px; both rendered screenshots were inspected and show the clouds still visible and animated without covering the dial or headline.
+- Added a two-branch waiter-queue regression: each manager sees and completes their own branch's calls, cannot view or complete another branch's calls, and both can see shared-resource calls. A foreign completion returns 404 without changing the request.
+- Exact product-code head `b7797e6d136a88fd72120d73db53fdb1a48c9288` passed all four required PR checks in [run #53094301993](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53094301993): 22 selected modules, 311 tests, 0 failures, 81 of 103 modules excluded, Chromium enabled, and the full suite skipped by design. Browser evidence: [artifact 18383995980](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53094301993/artifacts/18383995980).
+- No payment service/API change, merge, or deployment is included.
 
 ## هماهنگی صفحه‌های مشتری با طرح خورشید π — 2027-01-01
 

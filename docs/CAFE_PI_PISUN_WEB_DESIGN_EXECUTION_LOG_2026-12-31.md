@@ -132,8 +132,13 @@ No production request was sent. No VPS, live database, customer record, site dep
 - `tests/test_branch_isolation.py`: create own/foreign/shared-resource calls; assert branch-specific listing, foreign completion 404 with unchanged row, same-branch completion success, and shared-resource visibility/completion.
 - `CHANGELOG.md` and `STATUS.md`: record this hardening and keep validation explicitly pending until the new exact-head run is inspected.
 
-### State at patch creation
+### Final exact-head validation and rendered evidence
 
-- New source/test commit: not yet created.
-- Focused validation for this patch: pending; do not cite the earlier green run as evidence for these changes.
-- No merge, deployment, VPS operation, production migration, payment change or live customer-data operation.
+- Source/test head: `b7797e6d136a88fd72120d73db53fdb1a48c9288` (descends from the original branch baseline `0cc969cbbbf2ee7c3211e410a6ff0b57e4ea3929)); the coordinate tuple correction and the reflow-only formatting correction are both included.
+- **PASS:** exact-head [Actions run #53094301993](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53094301993). All four required jobs passed: Python/style/compile/website JavaScript, Bandit, locked dependency audit, and focused Python/Chromium regression.
+- Focused regression result: **311 tests, 0 failures** in 22 selected modules; 81 of 103 modules excluded; Chromium enabled; full-suite fallback false and the full-suite step skipped.
+- New branch-boundary regression passed: `test_waiter_call_queue_hides_foreign_branches_and_allows_shared_resources` verifies branch-specific listing, foreign completion 404 with no row mutation, successful own-branch completion, and shared-resource visibility/completion.
+- New visual regression passed: `test_pi_sun_clouds_render_only_in_safe_sky_and_are_captured` measures real canvas alpha pixels and requires no overlap with the protected dial circle or desktop hero text/actions at 360px and 1440px, while still requiring visible, moving clouds.
+- Browser evidence: [artifact 18383995980](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53094301993/artifacts/18383995980), 4,013,055 bytes, SHA-256 `fb06193b147d0279c1f8999ec1297b8a793a81714e4b1dc4ff762be6e2fa9d2b`. I inspected `site-pisun-clouds-behind-sun-mobile-360.png` and `site-pisun-clouds-behind-sun-desktop-1440.png`: the clouds remain visible in open sky areas and do not overlap the Pi dial or desktop hero copy.
+- Two intermediate PR runs were cancelled before the test step after follow-up commits; they are not counted as passes. The final successful run above tested the exact product-code head.
+- PR #88 remains open and draft. No merge, deployment, VPS operation, production migration, payment change or live customer-data operation was performed.

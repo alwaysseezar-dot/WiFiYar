@@ -2,11 +2,11 @@
 
 ## PR #88 hardening checkpoint — 2027-01-01
 
-- Confirmed live base `main` SHA `60b809bb92d56ad67ec908eec026e1f0e546998a` and work-branch baseline `0cc969cbbbf2ee7c3211e410a6ff0b57e4ea3929`.
-- Baseline exact-head Actions [run #53046413685](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53046413685) passed all four required jobs on `0cc969c`: 22 selected modules, 310 tests, 0 failures, 81 of 103 modules excluded, Chromium enabled, full suite skipped. Browser evidence: [artifact 18363149547](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53046413685/artifacts/18363149547), 27 screenshots. This is focused regression coverage, not a full-suite result.
-- Visual review of that run's actual 360px and 1440px screenshots found the cloud layer too prominent and overlapping protected hero content. That is an identified visual defect despite the earlier visibility/animation test passing.
-- The follow-up patch narrows cloud size/opacity and masks the Pi dial plus desktop copy; the browser test now measures cloud-canvas pixels against those protected regions. A new branch-isolation test covers own, foreign and shared-resource waiter calls, including unchanged foreign rows after a 404 completion attempt.
-- **Follow-up validation: pending** on the new source/test commit. Keep PR #88 draft until the new focused browser/security run passes and its screenshots are inspected.
+- Protected `main` remains at base SHA `60b809bb92d56ad67ec908eec026e1f0e546998a`; PR #88's product-code head is `b7797e6d136a88fd72120d73db53fdb1a48c9288`.
+- **Follow-up validation: PASS** on that exact head in [run #53094301993](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53094301993): all four required jobs succeeded; 22 selected modules / 311 tests / 0 failures; 81 of 103 modules excluded; Chromium enabled; full suite skipped by design. Browser evidence: [artifact 18383995980](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53094301993/artifacts/18383995980).
+- The strengthened Chromium test measured actual cloud-canvas pixels and found zero overlaps with the protected Pi-dial circle and desktop hero text/actions at 360px and 1440px. I inspected both screenshots: clouds remain visible in the clear sky while the dial and headline remain unobscured.
+- The new two-branch regression passed: managers can see/complete their own requests, cannot view or complete another branch's request (foreign completion returns 404 with no row mutation), and shared-resource requests remain visible/actionable.
+- PR #88 remains open and draft for owner review. No merge, deployment, VPS operation, production migration, payment, router or customer-data operation is included.
 
 ## Cafe Pi Pi Sun V4 follow-up — 2027-01-01
 
