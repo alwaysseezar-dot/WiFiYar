@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Cafe Pi source-content alignment — 2027-01-01
+
+- Corrected the imported public About/footer hours to 10:00–23:00 while retaining the 22:30 final reservation cutoff.
+- Changed the map from an unconfirmed point coordinate to an approximate Food Court Borj-e Bolour / University Square area search; removed exact-coordinate directions.
+- Removed the seven-day cancellation start-date explanation from the customer-facing Terms page, retaining the seven-day right and refund contact instruction.
+- Added/updated site-content tests for these boundaries. The separate local-preview files remain unchanged. Exact-head validation is pending.
+
+## Unreleased
+
 ### Cafe Pi site refresh from Claude branch — 2027-01-01
 
 - Imported the supplied landing page, About, Terms, Pi Sun, navigation, portal template, and related browser/content-test files from `claud-site-work`.

@@ -191,3 +191,12 @@ No production request was sent. No VPS, live database, customer record, site dep
 - The portal test is being replaced with a DOM-backed probe read through Playwright locators, avoiding CSP-unsafe evaluation.
 - A GitHub Actions run on a bot-pushed commit returned `action_required` without running any jobs; it is not counted as test evidence. The next PR gate must be checked on the exact post-test-fix commit.
 - Test status: pending. No full-suite or focused-test result is being claimed at this checkpoint. No merge, production deployment, VPS, payment, router, database or customer-data operation was performed.
+
+
+## Imported Cafe Pi content alignment — 2027-01-01
+
+- Corrected café closing hours in the public About/footer to 23:00; the last online reservation cutoff remains 22:30. The independent local-preview pages remain untouched.
+- Replaced the imported exact coordinates with an approximate Google Maps area search for Food Court Borj-e Bolour / University Square, Tabriz, and removed exact-coordinate Neshan/Balad directions. The page explicitly says the area is approximate and not an owner-confirmed entrance pin.
+- Removed the customer-facing statement explaining the start of the seven-day withdrawal period, while retaining the seven-day right and the phone contact instruction for refunds.
+- Added focused content assertions for these facts. Exact-head CI is pending; no deployment or merge.
+

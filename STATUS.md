@@ -1,5 +1,13 @@
 # وضعیت WiFiYar — Alpha 7.2.0
 
+## Cafe Pi imported-content corrections — 2027-01-01
+
+- Aligned the public About/footer opening hours to **10:00–23:00** while keeping the last online reservation cutoff at **22:30**. The separate local-preview files were deliberately left untouched.
+- Changed the embedded map and its direction link from an unconfirmed exact coordinate to an approximate search for Food Court Borj-e Bolour / University Square, Tabriz. Removed the exact-coordinate Neshan/Balad links.
+- Removed the customer-facing sentence that explained when the seven-day withdrawal period starts, preserving the seven-day right itself and the instruction to contact Cafe Pi for refunds where applicable.
+- Added content regressions for the hours/cutoff distinction, area-search map without precise coordinates, and absence of the prohibited legal start-date explanation.
+- Validation pending on the final post-correction PR head.
+
 ## Claude Cafe Pi website refresh — 2027-01-01
 
 - **Applied** both files from source branch `claud-site-work` (source commit `53c1897ceb6522daac945c2ef029acd2478076cf`) onto this PR branch. Source ZIP blob: `bd833c6d8762b4e0df661ea9d3b93c10ad2597ff`; patch blob: `f6bf12871497ca11f60b2374d85e3187c966fd65`.

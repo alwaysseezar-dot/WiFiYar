@@ -1,4 +1,4 @@
-"""Public Cafe Pi location and closing hours are consistent across both site variants."""
+"""Public Cafe Pi hours, reservation cutoff, location wording and legal notice are consistent."""
 import os
 import unittest
 
@@ -12,15 +12,13 @@ def read_site_file(*parts):
 
 
 class TestCafePiPublicContent(unittest.TestCase):
-    def test_about_pages_show_address_and_closing_time(self):
-        for path in (("about.html",), ("local-preview", "about.html")):
-            with self.subTest(path=path):
-                page = read_site_file(*path)
-                self.assertIn("فودکورت برج بلور", page)
-                self.assertIn("۱۰:۰۰ تا ۲۲:۳۰", page)
-                self.assertIn('id="visit"', page)
-                self.assertIn("index.html#book", page)
-                self.assertNotIn("۲۳:۰۰", page)
+    def test_public_about_page_shows_cafe_hours_and_last_booking_cutoff(self):
+        page = read_site_file("about.html")
+        self.assertIn("فودکورت برج بلور", page)
+        self.assertIn("۱۰:۰۰ تا ۲۳:۰۰", page)
+        self.assertIn("آخرین زمان پایان رزرو آنلاین ۲۲:۳۰ است", page)
+        self.assertIn('id="visit"', page)
+        self.assertIn("index.html#book", page)
 
     def test_public_purchase_terms_are_accessible_and_preserve_owner_text(self):
         terms = read_site_file("terms.html")
@@ -43,6 +41,8 @@ class TestCafePiPublicContent(unittest.TestCase):
         self.assertIn("شماره تلفن کافه پای", terms)
         self.assertIn("شماره تلفن کافه پای", original)
         self.assertNotIn("از تاریخ ثبت رزرو", terms)
+        self.assertNotIn("از روز خرید", terms)
+        self.assertNotIn("از روز تحویل آغاز می‌شود", terms)
         self.assertNotIn("رزرو تا ۷ روز بدون جریمه قابل لغو است", read_site_file("index.html"))
         self.assertNotIn("رزرو تا ۷ روز بدون جریمه قابل لغو است", read_site_file("app.js"))
         for phrase in (
@@ -100,15 +100,22 @@ class TestCafePiPublicContent(unittest.TestCase):
         self.assertEqual(hero.count("<p"), 1)
         self.assertIn('<p id="welcome">', hero)
 
-    def test_home_pages_include_visit_details_and_closing_time(self):
+    def test_home_pages_distinguish_opening_hours_from_last_booking_time(self):
         for path in (("index.html",), ("local-preview", "index.html")):
             with self.subTest(path=path):
                 page = read_site_file(*path)
                 self.assertIn("فودکورت برج بلور", page)
                 self.assertIn("۱۰:۰۰ تا ۲۲:۳۰", page)
                 self.assertIn("about.html#visit", page)
-                self.assertNotIn("۲۳:۰۰", page)
                 self.assertNotIn("tel:+98", page)
+
+        public_page = read_site_file("index.html")
+        self.assertIn("ساعات فعالیت کافه:</b> ۱۰:۰۰ تا ۲۳:۰۰", public_page)
+        self.assertIn("هر روز از ۱۰:۰۰ تا ۲۲:۳۰", public_page)
+        self.assertIn("maps.google.com/maps?q=Food%20Court%20Borj-e%20Bolour", public_page)
+        self.assertIn("نقطهٔ دقیق یا ورودیِ تأییدشده نیست", public_page)
+        self.assertNotIn("38.0655418", public_page)
+        self.assertNotIn("46.3272889", public_page)
 
 
 if __name__ == "__main__":
