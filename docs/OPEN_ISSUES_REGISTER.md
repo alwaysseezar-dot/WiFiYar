@@ -9,34 +9,37 @@
 
 ## Current checkpoint — 2027-01-01 owner audit
 
-- Static owner audit baseline: protected `main` at `bce32205d43ae016a8aa12fd7fcd83e6dba6e644`; candidate branch `fix/owner-audit-remediation-2027-01-01`. Source/test review checkpoint: `db376ba826edf4147ae9a0821ebf25a9752c6c7e`.
-- Candidate code/tests cover the findings below, but **none is marked resolved yet**: there is no test/CI result on this branch at this checkpoint.
-- The Telegram review was extended to include staff who enabled TOTP voluntarily, not only roles listed in `REQUIRE_2FA_ROLES`; that bypass is fixed in the candidate and has a regression.
-- Passwordless external-account claim remains open/deferred until an approved proof-of-phone-possession flow exists. Do not assign a password to an existing external account based only on a public name and phone submission.
+- Static owner audit baseline: protected `main` at `bce32205d43ae016a8aa12fd7fcd83e6dba6e644`; candidate branch `fix/owner-audit-remediation-2027-01-01`; draft PR [#91](https://github.com/alwaysseezar-dot/WiFiYar/pull/91).
+- Initial exact-head gate [#53138548830](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53138548830) **failed**. Dependency audit and Bandit passed. Formatting/static checks failed on a truncated reservation test file plus pending reflow; the full Python/Chromium run executed 1,239 tests and reported 4 failures, 13 errors and 2 skipped.
+- The main failure groups were: missing `wifiyar_norm_phone` registration on backup verification connections; a truncated `tests/test_reservation_internet.py`; incorrect cashier close-count, phone-rate-limit and RouterOS adapter-pool fixtures. The failures and repairs are detailed in `docs/OWNER_AUDIT_REMEDIATION_EXECUTION_LOG_2027-01-01.md`.
+- Repairs are committed in the candidate: shared SQLite UDF registration reused by backup verification; expression-index backup regression; complete reservation Internet test restoration with RouterOS transaction-boundary coverage; corrected isolated fixtures; and deterministic reflow for the ledger and Telegram files.
+- **No finding below is marked resolved yet.** The final documentation-synced PR head still needs all four required checks to pass. The failed first run is diagnostic history only.
+- The Telegram review includes staff who enabled TOTP voluntarily, not only roles listed in `REQUIRE_2FA_ROLES`; the bypass is covered in the candidate.
+- Passwordless external-account claim remains open/deferred until an approved proof-of-phone-possession flow exists. Do not assign a password to an existing external account based only on public name and phone submission.
 - LocalStorage booking-history exposure is Low and conditional on a shared browser profile; no code change is included.
 - The removed Alpha5 workflow attempted direct pushes to the selected ref. Its presence does not establish that branch protection was bypassed; no successful bypass was verified.
-- Candidate changes are not merged or deployed. `main` and all live services remain unchanged.
+- Candidate changes are not merged or deployed. Protected `main`, the VPS and live services remain unchanged.
 
 | Finding | Candidate disposition | Evidence still required |
 |---|---|---|
-| Telegram bot bypassed staff password-change / TOTP controls | Implemented, including enabled-TOTP consistency and migration 0044 | Full PR gate and focused TOTP regression within it |
-| Cashier correction outside the current shift | Implemented: same cashier, current open shift and sale time after shift open | Refund/correction regression and PR gate |
+| Telegram bot bypassed staff password-change / TOTP controls | Implemented, including enabled-TOTP consistency and migration 0044 | Final PR gate and TOTP regression within it |
+| Cashier correction outside the current shift | Implemented: same cashier, current open shift and sale time after shift open | Corrected refund/correction regression and final PR gate |
 | Passwordless external customer account cannot be safely claimed | **Deferred / unresolved** pending phone-possession verification | Owner-approved OTP/recovery flow and abuse/rate-limit design |
 | Windows autostart exposed Flask development server on LAN by default | Default bind is loopback; explicit `-Lan` opt-in retained for trusted test LAN only | Windows script regression and operator acceptance; never expose Flask dev server publicly |
-| Obsolete Alpha5 archive workflow had direct-push capability | Workflow deleted from candidate; protection bypass not proven | PR gate only; retain historical evidence without claiming successful bypass |
-| Reservation connection held a DB write lock over RouterOS calls | Short DB lease and separate validation/write transactions; RouterOS calls outside write transaction | Reservation integration simulation and PR gate |
-| Public reservation throttles scanned large datasets | Indexed normalized-phone SQL count queries; migration 0042 | Auth/public API and reservation regressions, migration in PR gate |
-| Router connection changes left stale adapters cached | Adapter fingerprint now covers credentials/TLS/host/port/hotspot settings | Router update regression and PR gate |
-| API-key tab audit actor and drawer collections | API key actor recorded by request audit context; cash/POS/transfer collections require human staff | Tab API regression and PR gate |
-| Invalid discount plan could cause a database error/500 | Validate positive existing plan before insert; API catches integrity error defensively | Pricing regression and PR gate |
-| Corrupt health detail / unknown ledger code broke reporting | Malformed health detail degrades; unknown account code gets safe fallback label | Health/token-brake and refund/ledger regressions and PR gate |
-| Receivables list limit also capped the aggregate total | One CTE query returns bounded rows plus exact aggregate total | Tab/receivables regression and PR gate |
-| Backup manifest was non-atomic / permission-unrestricted | Temp file, fsync, atomic replace, POSIX restrictive modes | Backup/restore regression and PR gate |
-| Phone lookup canonicalized every account in Python | Deterministic SQLite normalization function plus expression index; migration 0042 | Customer auth/public API regressions and PR gate |
+| Obsolete Alpha5 archive workflow had direct-push capability | Workflow deleted from candidate; protection bypass not proven | Final PR gate only; retain historical evidence without claiming successful bypass |
+| Reservation connection held a DB write lock over RouterOS calls | Short DB lease and separate validation/write transactions; RouterOS calls outside write transaction | Restored reservation integration simulation and final PR gate |
+| Public reservation throttles scanned large datasets | Indexed normalized-phone SQL count queries; migration 0042 | Auth/public API and reservation regressions, migration in final PR gate |
+| Router connection changes left stale adapters cached | Adapter fingerprint now covers credentials/TLS/host/port/hotspot settings | Corrected router-pool fixture, router update regression and final PR gate |
+| API-key tab audit actor and drawer collections | API key actor recorded by request audit context; cash/POS/transfer collections require human staff | Tab API regression and final PR gate |
+| Invalid discount plan could cause a database error/500 | Validate positive existing plan before insert; API catches integrity error defensively | Pricing regression and final PR gate |
+| Corrupt health detail / unknown ledger code broke reporting | Malformed health detail degrades; unknown account code gets safe fallback label | Health/token-brake and refund/ledger regressions and final PR gate |
+| Receivables list limit also capped the aggregate total | One CTE query returns bounded rows plus exact aggregate total | Tab/receivables regression and final PR gate |
+| Backup manifest was non-atomic / permission-unrestricted | Temp file, fsync, atomic replace, POSIX restrictive modes | Backup/restore regression, including phone-expression-index verification, and final PR gate |
+| Phone lookup canonicalized every account in Python | Deterministic SQLite normalization function plus expression index; migration 0042 | Customer auth/public API regressions, backup verification and final PR gate |
 
 **Selector / scope:** the shared `wifiyar/db.py` change forces the conservative full Python/Chromium suite (85 discoverable modules). Explicit migration mappings 0042–0044 and service/API owning mappings are covered by selector regressions; see `docs/CI_TESTING_POLICY.md`.
 
-**Next validation:** open a Draft PR against `main`; inspect the exact complete changed-path selection and allow the four required PR checks to evaluate the exact PR head/base pair. No merge, production migration, VPS or router operation is authorized by this record.
+**Next validation:** inspect the final complete base-to-head path selection and require all four PR checks to pass on the latest PR head/base pair. No merge, production migration, VPS or router operation is authorized by this record.
 
 ---
 
