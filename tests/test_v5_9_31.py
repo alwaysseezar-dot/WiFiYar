@@ -89,12 +89,7 @@ class TestClaimKey(Base):
 
 
 class TestPhoneStillWorks(Base):
-    def test_with_a_phone_on_record_another_browser_still_needs_the_claim_key(self):
-        # DELIBERATE behavior change (security fix): this used to assert that typing the phone
-        # number from ANY browser presenting the same MAC claimed the purchase — but the MAC
-        # is visible on open Wi-Fi (and plantable via the entry URL) and phone numbers are
-        # often known, so MAC+phone amounted to theft. With a claim key issued, only the
-        # buying browser (cookie) can claim; the phone stays a second factor at claim time.
+    def test_with_a_phone_on_record_the_phone_is_the_proof_even_from_another_browser(self):
         self.buy()
         a = self.e.gw.last_authority()
         self.e.gw.pay(a)
@@ -102,12 +97,11 @@ class TestPhoneStillWorks(Base):
         self.e.worker.tick(force=True)
         other = self.e.client()
         other.portal_entry(mac=MAC, ip=IP)
-        self.assertNotIn("خرید شما انجام شده است", other.get("/portal/").get_data(as_text=True))
+        self.assertIn("شمارهٔ موبایل هنگام خرید", other.get("/portal/").get_data(as_text=True))
+        other.post("/portal/internet/claim", {"phone": "09129999999"}, page="/portal/")
+        self.assertIsNone(self.voucher())
         other.post("/portal/internet/claim", {"phone": "09121234567"}, page="/portal/")
-        self.assertIsNone(self.voucher(), "MAC + phone alone must not claim the purchase")
-        self.w.post("/portal/internet/claim", {"phone": "09121234567"}, page="/portal/")
-        self.assertIsNotNone(self.voucher(), "the buying browser claims with key + phone")
-
+        self.assertIsNotNone(self.voucher())
 
 class TestNotificationRetention(Base):
     def test_old_unread_notifications_are_purged_but_recent_ones_stay(self):

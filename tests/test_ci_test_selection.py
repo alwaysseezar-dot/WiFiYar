@@ -312,6 +312,8 @@ class TestCiTestSelection(unittest.TestCase):
         self.assertEqual(len(specs), len(set(specs)))
         self.assertTrue(any("test_codes_survive_a_crash_between_sale_and_send" in x for x in specs))
         self.assertTrue(any("test_the_buying_browser_gets_a_key_and_the_order_records_it" in x for x in specs))
+        self.assertTrue(any("test_with_a_phone_on_record_the_phone_is_the_proof_even_from_another_browser" in x for x in specs))
+        self.assertFalse(any("test_another_browser_cannot_claim_with_mac_and_phone_alone" in x for x in specs))
         self.assertTrue(any("test_verifier_rejects_traversal_absolute_special_and_case_collision_entries" in x for x in specs))
 
     def test_partial_or_unknown_post_audit_bundle_stays_blocked(self):

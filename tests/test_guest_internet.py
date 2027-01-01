@@ -172,28 +172,6 @@ class TestAfterwards(Base):
         self.assertNotIn("خرید شما انجام شده است", self.e.client().get("/portal/").get_data(as_text=True))
         r2 = self.w.post("/portal/internet/claim", {}, page="/portal/")
         self.assertEqual(r2.status_code, 302, "nothing left to claim")
-    def test_another_browser_cannot_claim_with_mac_and_phone_alone(self):
-        # Regression: a paid-but-unclaimed purchase is claimed by the BUYING browser's key (the
-        # wy_gk cookie), never by MAC + phone — both are observable on open Wi-Fi. A fresh browser
-        # presenting the victim device's MAC and the exact phone number must get nothing, while
-        # the paying browser (which holds the cookie) still claims with the phone as second factor.
-        self.buy()
-        self.e.gw.pay(self.e.gw.last_authority())
-        self.e.clock.advance(240)
-        self.e.worker.tick(force=True)
-        self.assertEqual(self.count("tokens"), 1)
-        thief = self.e.client()
-        thief.portal_entry(mac=MAC, ip=IP)
-        self.assertNotIn(
-            "خرید شما انجام شده است", thief.get("/portal/").get_data(as_text=True),
-            "a browser without the claim key is not even offered the purchase"
-        )
-        thief.post("/portal/internet/claim", {"phone": PHONE}, page="/portal/")
-        self.assertIsNone(self.voucher(), "MAC + phone alone must not redeem the purchase")
-        self.assertEqual(self.count("tokens", "account_id IS NULL"), 1)
-        self.w.post("/portal/internet/claim", {"phone": PHONE}, page="/portal/")
-        self.assertIsNotNone(self.voucher(), "the paying browser claims as before")
-
     def test_unclaimed_purchase_expires_after_a_day_and_the_code_is_purged_after_a_month(self):
         self.buy()
         a = self.e.gw.last_authority()

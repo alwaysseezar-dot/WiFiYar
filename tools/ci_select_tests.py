@@ -73,7 +73,6 @@ POST_AUDIT_REQUIRED_PATHS = frozenset({
     "wifiyar/audit.py",
     "wifiyar/payments/common.py",
     "wifiyar/payments/verification.py",
-    "wifiyar/secrets_store.py",
     "wifiyar/web/__init__.py",
     "wifiyar/web/portal.py",
     "wifiyar/selftest.py",

@@ -10,7 +10,7 @@
 | Area | Decision and implementation |
 |---|---|
 | TOTP replay | Retain the compare-and-swap claim for each accepted time step. Keep the consumed step when TOTP is disabled so a concurrent disable cannot reuse the same code. |
-| TOTP secret failures | Missing, malformed or undecryptable encrypted references return a controlled SecretError; authentication fails closed and logs a secret-free audit event. |
+| TOTP secret failures | Missing TOTP secret references are explicitly audited and rejected at the authentication boundary; malformed or undecryptable encrypted references return a controlled SecretError. Authentication fails closed. |
 | Fernet configuration | Preserve space-hash content inside SECRET_KEY / MASTER_KEY, trim outer whitespace, validate 32 decoded bytes, and store canonical padded URL-safe base64. A config-only acceptance test is insufficient; the regression performs an encrypt/decrypt round-trip. |
 | Login throttling and registration | Retain pair-scoped throttling and remove unused account-wide lockout writes/constants, but keep legacy database columns. Do duplicate lookups before scrypt to avoid needless CPU work and repeat them inside the SQLite writer transaction to preserve race safety. Public duplicate phone/username responses share one message; unrelated integrity errors remain visible rather than being mislabeled. |
 | Payment callback | Limit browser-triggered gateway verification calls to three per payment per 60-second fixed window. Worker reconciliation is separate. A throttled expired review payment still gets the DB-only schedule repair needed by the worker. |
@@ -29,7 +29,7 @@
 
 ### Guest purchase recovery
 
-A new purchase's browser cookie is a bearer capability. A phone number alone is deliberately insufficient because the address and phone can both be known by another person on an open Wi-Fi network, and phone ownership is not verified by OTP in the current product. If the browser cookie is lost and the original idempotent form cannot be resubmitted, the application currently has no self-service recovery route. Do not tell customers that a staff recovery button exists. Keep the payment receipt and contact the café for manual investigation; a dedicated audited recovery workflow is future work.
+A no-phone guest purchase is protected by the buying browser's claim cookie. The documented legacy product behavior is deliberately retained for purchases that record a phone number: the buyer can reclaim them from another browser by providing the same number (there is no OTP ownership check). If a no-phone purchase loses both its cookie and the original idempotent form, the application has no self-service recovery route. Do not tell customers that a staff recovery button exists. Keep the payment receipt and contact the café for manual investigation; a dedicated audited recovery workflow is future work.
 
 ### Telegram delivery
 

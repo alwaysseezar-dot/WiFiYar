@@ -94,7 +94,7 @@ def pending_for_device(conn, mac, keys=()):
     key_match = "(" + " OR ".join(conditions) + ")" if conditions else "0"
     return conn.execute(
         "SELECT * FROM guest_orders WHERE mac=? AND code_enc IS NOT NULL AND claimed_at IS NULL AND created_at>? "
-        "AND (" + key_match + " OR (claim_key IS NULL AND phone IS NOT NULL)) "
+        "AND (phone IS NOT NULL OR " + key_match + ") "
         "ORDER BY created_at DESC LIMIT 1",
         params
     ).fetchone()

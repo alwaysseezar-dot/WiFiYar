@@ -145,6 +145,9 @@ def staff_login(conn, cfg, username, password, totp=None):
         return "inactive", None
     if r == "ok" and row["totp_enabled"]:
         from .. import secrets_store
+        if not row["totp_secret"]:
+            audit.log(conn, "staff.totp_secret_unavailable", "staff", row["id"], {})
+            return "bad", None
         try:
             secret = secrets_store.resolve(cfg.MASTER_KEY, row["totp_secret"])
         except secrets_store.SecretError:
@@ -202,6 +205,9 @@ def totp_disable(conn, cfg, staff_id, password, code):
     from .. import secrets_store
     row = conn.execute("SELECT * FROM staff WHERE id=?", (staff_id,)).fetchone()
     if not security.verify_password(password, row["password_hash"])[0]:
+        raise AccountError("رمز یا کد نادرست است.")
+    if not row["totp_secret"]:
+        audit.log(conn, "staff.totp_secret_unavailable", "staff", staff_id, {})
         raise AccountError("رمز یا کد نادرست است.")
     try:
         secret = secrets_store.resolve(cfg.MASTER_KEY, row["totp_secret"])

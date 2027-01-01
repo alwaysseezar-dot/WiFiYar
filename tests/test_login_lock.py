@@ -86,34 +86,29 @@ class LoginLock(unittest.TestCase):
         from wifiyar.services import accounts
         sid = self.e.conn.execute("SELECT id FROM staff WHERE username='boss'").fetchone()["id"]
         step = 987654
-        connections = [
-            db.connect(self.e.cfg.DB_PATH, ensure_wal=False),
-            db.connect(self.e.cfg.DB_PATH, ensure_wal=False),
-        ]
         barrier = threading.Barrier(2)
         results, errors = [], []
-        def claim(conn):
+        def claim():
+            conn = db.connect(self.e.cfg.DB_PATH, ensure_wal=False)
             try:
                 barrier.wait(timeout=5)
                 results.append(accounts._claim_totp_step(conn, sid, step))
             except Exception as exc:
                 errors.append(exc)
-        threads = [threading.Thread(target=claim, args=(conn,)) for conn in connections]
-        try:
-            for thread in threads:
-                thread.start()
-            for thread in threads:
-                thread.join(timeout=10)
-            self.assertFalse(any(thread.is_alive() for thread in threads), "both SQLite claims finish")
-            self.assertEqual(errors, [])
-            self.assertEqual(sorted(results), [False, True])
-            self.assertEqual(
-                self.e.conn.execute("SELECT totp_last_step FROM staff WHERE id=?", (sid,)).fetchone()[0],
-                step
-            )
-        finally:
-            for conn in connections:
+            finally:
                 conn.close()
+        threads = [threading.Thread(target=claim) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=10)
+        self.assertFalse(any(thread.is_alive() for thread in threads), "both SQLite claims finish")
+        self.assertEqual(errors, [])
+        self.assertEqual(sorted(results), [False, True])
+        self.assertEqual(
+            self.e.conn.execute("SELECT totp_last_step FROM staff WHERE id=?", (sid,)).fetchone()[0],
+            step
+        )
 
     def test_missing_encrypted_totp_secret_fails_closed_without_a_500(self):
         sid = self.e.conn.execute("SELECT id FROM staff WHERE username='boss'").fetchone()["id"]
