@@ -51,10 +51,10 @@ jobs:
         run: echo "WIFIYAR_BROWSER_ARTIFACTS=$RUNNER_TEMP/alpha9-site-browser-evidence" >> "$GITHUB_ENV"
 
       - name: Verify public terms, owner wording, navigation and portal links
-        run: python -m unittest -v tests.test_site_content
+        run: python tools/run_bounded_tests.py --run tests.test_site_content
 
       - name: Verify public terms page in Chromium at mobile and desktop widths
-        run: python -m unittest -v tests.test_site_browser.TestSiteInBrowser.test_public_terms_page_is_reachable_and_responsive
+        run: python tools/run_bounded_tests.py --run tests.test_site_browser.TestSiteInBrowser.test_public_terms_page_is_reachable_and_responsive
 
       - name: Upload site browser screenshots
         if: always()
