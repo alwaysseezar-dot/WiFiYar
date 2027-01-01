@@ -143,5 +143,13 @@ class TestGuessingBrake(Base):
             orders.redeem_token(self.e.conn, self.e.cfg, "QQQQ-QQQQ")
         self.assertEqual(str(cm.exception), "busy")
 
+
+class CodeDigits(unittest.TestCase):
+    def test_token_hash_accepts_persian_and_arabic_digits(self):
+        ascii_hash = util.token_hash("k", "ABCD-2345")
+        self.assertEqual(util.token_hash("k", "ABCD-۲۳۴۵"), ascii_hash)
+        self.assertEqual(util.token_hash("k", "abcd ٢٣٤٥"), ascii_hash)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,78 @@
+## PR #88 regression remediation — 2027-01-01
+
+- Exact failed head: `1a70235f4507e4a693d1cb0e0be23a29bb5f48c6`, Actions [run #53120579195](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53120579195). Static/style/compile/JavaScript, Bandit and locked dependency audit passed; the regression job failed.
+- Root causes from the complete job log: selector fallback ran 1,211 tests because `tests/support/browser_helpers.py` changed; consolidated input tests lacked their authenticated-client/query helpers; two consumers still imported removed `test_order_refund_status`; accessibility tests used a stale helper name; the supervisor test omitted `sys`; two test lines exceeded 110 characters; and the self-test found the About page's broken local preview link.
+- Remediation is scoped to the site browser test instead of the shared browser helper, repairs the consolidated test fixtures/imports, aligns the About link to `local-preview/menu-preview.html`, and updates self-test required files/JavaScript checks for the Pi Sun asset set.
+- The first selector re-evaluation exposed one more broad-fallback cause: `wifiyar/selftest_alpha7.py` has been consolidated into `tests.test_selftest`, but had no source-to-test mapping. An explicit mapping and selector regression are now included.
+- Pre-CI scope review of the exact base-to-head file list resolves to **29 modules / 558 declared test methods**; 56 of the 85 discoverable modules are excluded. Chromium is required, `full_suite=false`, and no shared `tests/support/` path remains changed. This is the reviewed expected selection; the next exact-head Actions result must confirm it.
+- The full regression suite has **not** been run. One changed-path PR gate is planned for the exact head. No merge or deployment.
+
+
+## Test suite consolidation — 2027-01-01
+
+- Refactored historical test-module fragments into current subsystem owners. Current tree inventory: **85 discoverable test modules**, down from 106; the new `tests/test_refunds.py` combines order and reservation refund coverage.
+- Consolidated self-test variants, systemd/worker progress, web supervisor/liveness/benchmark, watchdog/dashboard warning, site content/accessibility, public API/route registry, branch isolation, API input hardening, payment verification, reservation occupancy, refunds, Telegram bot configuration, token digits, timezone and version metadata.
+- Retained distinct assertions; removed one Section 5 smoke test subsumed by the broader automatic-check test and combined only same-lifecycle down/recovery or transport cases.
+- Updated the changed-path CI selector and its tests to use the consolidated module names.
+- Fixed the two failures from exact-head run [#53113105043](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53113105043): invoked the portal probe initializer and updated the contact-hours assertion to 10:00–23:00.
+- **Validation pending** on the exact commit after this consolidation. No merge or deployment.
+
 # وضعیت WiFiYar — Alpha 7.2.0
+
+## Cafe Pi imported-content corrections — 2027-01-01
+
+- Aligned the public About/footer opening hours to **10:00–23:00** while keeping the last online reservation cutoff at **22:30**. The separate local-preview files were deliberately left untouched.
+- Changed the embedded map and its direction link from an unconfirmed exact coordinate to an approximate search for Food Court Borj-e Bolour / University Square, Tabriz. Removed the exact-coordinate Neshan/Balad links.
+- Removed the customer-facing sentence that explained when the seven-day withdrawal period starts, preserving the seven-day right itself and the instruction to contact Cafe Pi for refunds where applicable.
+- Added content regressions for the hours/cutoff distinction, area-search map without precise coordinates, and absence of the prohibited legal start-date explanation.
+- Validation pending on the final post-correction PR head.
+
+## Claude Cafe Pi website refresh — 2027-01-01
+
+- **Applied** both files from source branch `claud-site-work` (source commit `53c1897ceb6522daac945c2ef029acd2478076cf`) onto this PR branch. Source ZIP blob: `bd833c6d8762b4e0df661ea9d3b93c10ad2597ff`; patch blob: `f6bf12871497ca11f60b2374d85e3187c966fd65`.
+- The ZIP passed path/symlink/duplicate/size checks and contained 13 Cafe Pi page/test files (571,631 expanded bytes). Each archive file's Git blob matched the patch's final blob; the patch therefore confirmed the exact ZIP final state rather than introducing a conflicting second version. The one trailing-whitespace-only line in `about.html` was removed after `git diff --check` identified it.
+- **Imported commit:** `1abc0fc18d8022478693261fd1aa80571224270e`; GitHub import workflow #53112368609 completed successfully. Changes cover landing page, About, Terms, navigation, additions CSS/image, Pi Sun files, portal home template, and site browser/content tests.
+- A previous exact-head regression run exposed one assistant-authored portal test error: `page.wait_for_function` was blocked by the portal's CSP. That test is being corrected to read a DOM probe through locators; no issue has been attributed to the supplied page files.
+- **Validation pending** on the next exact-head PR gate. PR #88 remains open/draft; no merge or deployment.
+
+## Cafe Pi hero refinement v2 — 2027-01-01
+
+- Applied the final two-commit state from the owner-uploaded Claude patch to the Pi Sun hero, pool, booking-grid styling, and portal cloud background.
+- Hero clouds now use constrained responsive lanes and fade out as the sky darkens. The pool uses six wide/two mobile lilies (white and blush) and a plain stone edge. Booking slot colours match the legend; actions are gold and cherry remains for selected states.
+- Added browser coverage for hero night mode, legend/grid colour consistency, and portal dark mode. The portal static asset has a dedicated portal-browser selector mapping.
+- **Validation pending** on the exact new source/test SHA. The uploaded patch's claimed local test results are not verified. PR #88 remains open/draft; no merge or deployment.
+
+## PR #88 hardening checkpoint — 2027-01-01
+
+- Protected `main` remains at base SHA `60b809bb92d56ad67ec908eec026e1f0e546998a`; PR #88's product-code head is `b7797e6d136a88fd72120d73db53fdb1a48c9288`.
+- **Follow-up validation: PASS** on that exact head in [run #53094301993](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53094301993): all four required jobs succeeded; 22 selected modules / 311 tests / 0 failures; 81 of 103 modules excluded; Chromium enabled; full suite skipped by design. Browser evidence: [artifact 18383995980](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53094301993/artifacts/18383995980).
+- The strengthened Chromium test measured actual cloud-canvas pixels and found zero overlaps with the protected Pi-dial circle and desktop hero text/actions at 360px and 1440px. I inspected both screenshots: clouds remain visible in the clear sky while the dial and headline remain unobscured.
+- The new two-branch regression passed: managers can see/complete their own requests, cannot view or complete another branch's request (foreign completion returns 404 with no row mutation), and shared-resource requests remain visible/actionable.
+- PR #88 remains open and draft for owner review. No merge, deployment, VPS operation, production migration, payment, router or customer-data operation is included.
+
+## Cafe Pi Pi Sun V4 follow-up — 2027-01-01
+
+- **Source:** owner-uploaded branch `pisun-V4`, commit `cbd29b97095af276db9434bcfbcb024d862e91f4`, containing `WiFiYar-pisun-all-pages-v4.zip` and `wifiyar-pisun-all-pages-v4.patch`. The patch was confirmed to match the current PR branch blobs before application. The V4 branch and ZIP remain untouched; only the patch delta is applied to the PR work branch.
+- **Design:** customer portal/order/error pages receive the Pi Sun shell; visitor mode defaults to the phone's light/dark preference; phone navigation uses a four-column/two-row layout; animated clouds are layered behind the sun; water reflection, moving lilies and sky tint are included; order-ticket sun rays track paid (10/32), preparing (21/32), ready (32/32 + glow), and delivered (32/32 without the ready glow).
+- **Visual validation added:** Chromium checks visible cloud pixels and stacking order on the home page and customer portal, captures fresh 360px/1440px cloud evidence, and captures the live order ticket at each of the four states. The status page is polled by existing `order_status.js`; the V4 sun reacts to its live status-class changes.
+- **Payment-test investigation:** the owner reports one payment test failed once and passed on two reruns. In the available PR Actions logs (#53015928188, #53019974480 and #53033852413), payment flow tests shown in the logs passed; the failures recorded in the two failed full-suite runs were unrelated route, migration, RBAC/style and room-label assertions. No V4 payment source is changed. The precise flaky test and root cause remain **unidentified** because no exact failing test name or run link was present on `pisun-V4` (that branch has no Actions runs).
+- **Final V4 exact-head validation: PASS** on `1868eb756ceec6e46b18f8b4f856114c3f77f0d6`, [run #53045514202](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53045514202): all four required jobs passed. The focused Chromium regression job ran 22 selected modules / 310 tests / 0 failures; full-suite fallback was skipped. The final browser evidence is [artifact 18363795800](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53045514202/artifacts/18363795800) (27 screenshots).
+- **Boundary:** PR #88 remains a draft targeting `main`; no merge, deployment, VPS/database/payment/router operation is included.
+
+## Cafe Pi Pi Sun website candidate — 2026-12-31
+
+- **Work branch:** `feat/cafe-pi-night-coworking-site-2026-12-31`; base `main` SHA `60b809bb92d56ad67ec908eec026e1f0e546998a`. The user-supplied `new-web-design` branch and protected `main` have not been modified.
+- The owner-supplied `cafe-pi-pisun-glow.zip` was extracted with path/type/size/duplicate-name checks. Extraction passed in [run #53009597828](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53009597828); selected Pi Sun artwork/CSS/JavaScript import passed in [run #53013996818](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53013996818).
+- Candidate source now applies the Pi Sun design to the current reservation site, defaults the room selector to Table 7 and hides capacity counts for whole-only spaces. Coworking copy, a real-photo gallery placeholder, and an approximate Google Maps search panel are added. The About and Terms pages use the same night-mode switch.
+- Waiter requests use migration `0041_cafe_service_calls.sql`, public endpoint `POST /api/v1/public/service-calls`, the durable Telegram outbox when Telegram is configured, and staff queue `/admin/service-calls` with `queue.manage`.
+- **First full CI attempt: FAIL** on candidate SHA `f5966d4685b662a767a874f29e8d8ebbbeac8f0a`, [run #53015928188](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53015928188): 103 Python modules / 1,224 individual tests, 1,216 passed, 6 failed, 2 skipped, Chromium enabled. Dependency audit, Bandit, static/style/compile and website JavaScript checks passed. The six failures and corrective work are recorded in the Pi Sun execution log; exact-head rerun is pending.
+- **Second full CI attempt: FAIL** on candidate SHA `0f7539d8ebafb8ebe73688c17e9b1a74c9b7a4b5`, [run #53019974480](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53019974480): 103 Python modules / 1,224 tests, 1,222 passed, 2 failed, 2 skipped, Chromium enabled. Dependency audit, Bandit and static/style/JavaScript jobs passed; the two failures were test-maintenance issues (stale route inventory 91 vs actual 93, and an overlong allowlist line). Both were corrected in commit `a2e8e0b191e323e58841bf28f42bccf50b9ae355`.
+- **Additional application defect found by tracing the request path:** the waiter form generated a new idempotency key for every click. If the server committed but the HTTP response was lost, retrying created a duplicate request/notification. The client now retains one pending key across retries/reloads and clears it only on success; a changed payload rotates only after an explicit conflict. A browser regression simulates the lost response.
+- **CI scope correction:** the old selector expanded every migration to all 103 test modules. Only the isolated additive `0041_cafe_service_calls.sql` migration now has a focused mapping; unmapped migrations retain the full-suite fallback. Exact-head run [#53025494299](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53025494299) on `191c5e5cd66e2f2c689a61d40f582dd3e1e71f86` passed all four jobs and ran 22 modules / 308 tests / 0 failures; the full-suite step was correctly skipped.
+- **Mobile pool hit-testing:** the previous fix passed all four required PR jobs on `fd9c8a2a5acf1b90f5fd6922432b3634aceb31cb` in run #53033852413 (309 focused tests, 0 failures). V4 updates the same interaction behavior; its new exact-head check is pending.
+- **Not deployed or merged:** no writes to `main`, VPS, production database, site hosting configuration, payment settings or customer data. The gallery intentionally contains no photos until owner-approved real images are available. The map uses an approximate area search, not a confirmed precise pin.
+
+## Collaboration workflow and project boundary checkpoint — 2026-12-31
 
 ## Collaboration workflow and project boundary checkpoint — 2026-12-31
 

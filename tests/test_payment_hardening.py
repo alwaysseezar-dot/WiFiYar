@@ -522,5 +522,28 @@ class TestStuckTopupDoesNotHoldTheCap(SiteBase):
         )
         self.assertEqual(wallet.pending_topups(c, aid), 0)
 
+
+class TestVerifyErrorCodes(FoodBase):
+    def test_transient_verify_error_after_paid_callback_is_retried_and_fulfilled(self):
+        # e.g. server IP not allowed yet / temporary merchant problem
+        self.order()
+        self.e.gw.verify_errors = [-10]
+        self.pay()
+        p = self.e.conn.execute("SELECT status FROM payments").fetchone()
+        self.assertEqual(p["status"], "verify_pending")
+        self.assertEqual(self.fo()["status"], "awaiting_payment", "the order must stay open, not failed")
+        self.e.worker.tick(force=True)                                    # worker reconciliation: verify again, now it answers normally
+        self.assertEqual(self.e.conn.execute("SELECT status FROM payments").fetchone()["status"], "verified")
+        self.assertNotIn(self.fo()["status"], ("awaiting_payment", "failed"))
+        self.assertIsNotNone(self.fo()["number"])
+
+    def test_definitive_refusal_still_fails_the_order(self):
+        self.order()
+        self.e.gw.verify_errors = [-51]
+        self.pay()
+        self.assertEqual(self.e.conn.execute("SELECT status FROM payments").fetchone()["status"], "failed")
+        self.assertEqual(self.fo()["status"], "failed")
+
+
 if __name__ == "__main__":
     unittest.main()

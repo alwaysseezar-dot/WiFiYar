@@ -9,7 +9,7 @@ from datetime import date, timedelta
 from unittest import mock
 
 from tests.support.web import WebEnv
-from tests.test_order_refund_status import Base as RefundBase
+from tests.test_refunds import Base as RefundBase
 from tests.test_site_public_api import Base as SiteBase
 from tests.test_wallet import Base as WalletBase
 from tools import load_test, review_probes

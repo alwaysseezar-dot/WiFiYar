@@ -1,11 +1,18 @@
 """Online reservations: capacity under concurrency, policies as data, Telegram notification + button, fees, expiry - all through the real API."""
+import random
 import threading, unittest
+from datetime import (
+    datetime as _OccupancyDateTime,
+    timedelta as _OccupancyTimedelta,
+    timezone as _OccupancyTimezone,
+)
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 from tests.support.web import WebEnv
 from tests.support.fake_telegram import FakeTelegram
 from wifiyar import util, settings
 from wifiyar.services import reservations as resv, tab, ledger
+from wifiyar.services.reservations import _usage_by_slots, _used_at
 
 CHAT = "-1001"
 class Base(unittest.TestCase):
@@ -392,6 +399,66 @@ class TestPoliciesAndMoney(Base):
         )
         row = self.rows()[-1]
         self.assertEqual((row["status"], row["source"], row["amount"]), ("confirmed", "cashier", 80000))
+
+
+class TestReservationOccupancySweep(unittest.TestCase):
+    def test_adjacent_and_overlapping_intervals_use_start_inclusive_end_exclusive_rules(self):
+        base = _OccupancyDateTime(2026, 12, 20, tzinfo=_OccupancyTimezone.utc)
+        rows = [
+            (base, base + _OccupancyTimedelta(minutes=15), 2),
+            (base + _OccupancyTimedelta(minutes=15), base + _OccupancyTimedelta(minutes=30), 3),
+            (base + _OccupancyTimedelta(minutes=10), base + _OccupancyTimedelta(minutes=30), 4),
+            (base + _OccupancyTimedelta(minutes=30), base + _OccupancyTimedelta(minutes=45), 5),
+        ]
+        instants = [base + _OccupancyTimedelta(minutes=m) for m in (0, 10, 15, 29, 30, 45)]
+        self.assertEqual(_usage_by_slots(rows, instants), [2, 6, 7, 7, 5, 0])
+
+    def test_randomized_results_match_reference_scan(self):
+        rng = random.Random(20261220)
+        base = _OccupancyDateTime(2026, 12, 20, tzinfo=_OccupancyTimezone.utc)
+        rows = []
+        for _ in range(750):
+            start = base + _OccupancyTimedelta(minutes=rng.randint(-90, 720))
+            end = start + _OccupancyTimedelta(minutes=rng.randint(1, 240))
+            rows.append((start, end, rng.randint(1, 12)))
+        instants = [base + _OccupancyTimedelta(minutes=5 * i) for i in range(145)]
+        expected = [
+            sum(people for start, end, people in rows if start <= instant < end)
+            for instant in instants
+        ]
+        self.assertEqual(_usage_by_slots(rows, instants), expected)
+
+    def test_instants_in_any_order_keep_the_callers_order(self):
+        rnd = random.Random(11)
+        base = _OccupancyDateTime(2026, 12, 20, tzinfo=_OccupancyTimezone.utc)
+        for _ in range(500):
+            rows = []
+            for _ in range(rnd.randint(0, 10)):
+                start = base + _OccupancyTimedelta(minutes=15 * rnd.randint(0, 20))
+                rows.append(
+                (
+                    start,
+                    start + _OccupancyTimedelta(minutes=15 * rnd.randint(0, 6)),
+                    rnd.randint(0, 4)
+                )
+            )
+            instants = [
+                base + _OccupancyTimedelta(minutes=15 * rnd.randint(-2, 26))
+                for _ in range(rnd.randint(0, 15))
+            ]
+            self.assertEqual(_usage_by_slots(rows, instants), [_used_at(rows, t) for t in instants])
+
+    def test_empty_rows_and_empty_instants(self):
+        base = _OccupancyDateTime(2026, 12, 20, tzinfo=_OccupancyTimezone.utc)
+        instants = [base, base + _OccupancyTimedelta(minutes=15)]
+        self.assertEqual(_usage_by_slots([], instants), [0, 0])
+        self.assertEqual(_usage_by_slots([(base, base + _OccupancyTimedelta(minutes=15), 1)], []), [])
+
+    def test_zero_length_interval_never_occupies_a_slot(self):
+        base = _OccupancyDateTime(2026, 12, 20, tzinfo=_OccupancyTimezone.utc)
+        rows = [(base, base, 9), (base, base + _OccupancyTimedelta(minutes=15), 2)]
+        self.assertEqual(_usage_by_slots(rows, [base, base + _OccupancyTimedelta(minutes=15)]), [2, 0])
+
 
 if __name__ == "__main__":
     unittest.main()

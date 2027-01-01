@@ -1,9 +1,11 @@
 """Cross-branch authorization regressions for WiFiYar Alpha 2.8 (R-02/R-07)."""
 import unittest
+from unittest.mock import patch
 from datetime import timedelta
 
 from tests.support.web import WebEnv
 from wifiyar import security, util, routers
+from wifiyar.services import accounts
 from wifiyar.sync import reconcile
 from wifiyar.db import tx
 from wifiyar.services import (
@@ -599,6 +601,69 @@ class BranchIsolation(unittest.TestCase):
             "closed"
         )
 
+    def _cafe_service_call(self, resource_id, public_id, device_id):
+        now = util.iso()
+        cur = self.conn.execute(
+            "INSERT INTO cafe_service_calls(public_id,resource_id,note,status,device_id,"
+            "idempotency_key,request_hash,created_at) VALUES(?,?,?,'open',?,?,?,?)",
+            (public_id, resource_id, "", device_id, "idem-" + public_id, "hash-" + public_id, now)
+        )
+        return cur.lastrowid
+
+    def test_waiter_call_queue_hides_foreign_branches_and_allows_shared_resources(self):
+        shared_resource = self._resource("Shared Room", None)
+        call_a = self._cafe_service_call(self.resource_a, "svc_branch_a", "device-branch-a")
+        call_b = self._cafe_service_call(self.resource_b, "svc_branch_b", "device-branch-b")
+        call_shared = self._cafe_service_call(shared_resource, "svc_shared", "device-shared")
+
+        page_a = self.client_a.get("/admin/service-calls")
+        self.assertEqual(page_a.status_code, 200)
+        html_a = page_a.get_data(as_text=True)
+        self.assertIn("Room A", html_a)
+        self.assertIn("Shared Room", html_a)
+        self.assertNotIn("Room B", html_a)
+
+        page_b = self.client_b.get("/admin/service-calls")
+        self.assertEqual(page_b.status_code, 200)
+        html_b = page_b.get_data(as_text=True)
+        self.assertIn("Room B", html_b)
+        self.assertIn("Shared Room", html_b)
+        self.assertNotIn("Room A", html_b)
+
+        foreign_before = dict(self.conn.execute(
+            "SELECT status,completed_at,completed_by FROM cafe_service_calls WHERE id=?",
+            (call_b,)
+        ).fetchone())
+        foreign_complete = self.client_a.post(
+            f"/admin/service-calls/{call_b}/complete", page="/admin/service-calls"
+        )
+        self.assertEqual(foreign_complete.status_code, 404)
+        foreign_after = dict(self.conn.execute(
+            "SELECT status,completed_at,completed_by FROM cafe_service_calls WHERE id=?",
+            (call_b,)
+        ).fetchone())
+        self.assertEqual(foreign_after, foreign_before)
+
+        own_complete = self.client_a.post(
+            f"/admin/service-calls/{call_a}/complete", page="/admin/service-calls"
+        )
+        self.assertEqual(own_complete.status_code, 302)
+        own_after = self.conn.execute(
+            "SELECT status,completed_by FROM cafe_service_calls WHERE id=?", (call_a,)
+        ).fetchone()
+        self.assertEqual(own_after["status"], "completed")
+        self.assertEqual(own_after["completed_by"], self.manager_a_id)
+
+        shared_complete = self.client_b.post(
+            f"/admin/service-calls/{call_shared}/complete", page="/admin/service-calls"
+        )
+        self.assertEqual(shared_complete.status_code, 302)
+        shared_after = self.conn.execute(
+            "SELECT status,completed_by FROM cafe_service_calls WHERE id=?", (call_shared,)
+        ).fetchone()
+        self.assertEqual(shared_after["status"], "completed")
+        self.assertEqual(shared_after["completed_by"], self.manager_b_id)
+
     def test_branch_scoped_html_views_and_global_admin_guards(self):
         customers = self.client_a.get("/admin/customers")
         self.assertEqual(customers.status_code, 200)
@@ -1088,6 +1153,100 @@ class BranchIsolation(unittest.TestCase):
         ).fetchone()["ended_at"]
         self.assertIsNotNone(ended_a)
         self.assertIsNone(ended_b)
+
+
+class BranchAccessMissingRows(unittest.TestCase):
+    def setUp(self):
+        self.e = WebEnv(gateway=False)
+        self.owner_id = self.e.add_staff("global-owner", "owner", branch_id=None)
+        self.owner = self.e.client()
+        self.owner.staff_login("global-owner")
+        self.e.add_staff("branch-owner", "owner", branch_id=1)
+        self.branch_owner = self.e.client()
+        self.branch_owner.staff_login("branch-owner")
+
+    def tearDown(self):
+        self.e.close()
+
+    def test_global_owner_gets_404_for_unknown_router_without_queue_side_effect(self):
+        before = self.e.conn.execute(
+            "SELECT COUNT(*) AS n FROM router_commands"
+        ).fetchone()["n"]
+
+        response = self.owner.jpost("/api/v1/routers/999999/sync", {})
+
+        self.assertEqual(response.status_code, 404, response.get_data(as_text=True))
+        after = self.e.conn.execute(
+            "SELECT COUNT(*) AS n FROM router_commands"
+        ).fetchone()["n"]
+        self.assertEqual(after, before, "an unknown router must not enqueue a command")
+
+    def test_global_owner_gets_404_for_unknown_staff(self):
+        response = self.owner.jpost("/api/v1/staff/999999/active", {"active": False})
+
+        self.assertEqual(response.status_code, 404, response.get_data(as_text=True))
+        self.assertIsNone(
+            self.e.conn.execute("SELECT id FROM staff WHERE id=999999").fetchone()
+        )
+
+    def test_global_owner_api_key_gets_404_for_unknown_customer(self):
+        created = self.owner.jpost(
+            "/api/v1/api-keys",
+            {"name": "branch-access-regression", "scopes": ["customers:write"]},
+        )
+        self.assertEqual(created.status_code, 201, created.get_data(as_text=True))
+        api_key = created.get_json()["data"]["api_key"]
+
+        client = self.e.client()
+        response = client.jpost(
+            "/api/v1/customers/999999/status",
+            {"status": "suspended"},
+            headers={"Authorization": f"Bearer {api_key}"},
+        )
+
+        self.assertEqual(response.status_code, 404, response.get_data(as_text=True))
+        self.assertIsNone(
+            self.e.conn.execute("SELECT id FROM accounts WHERE id=999999").fetchone()
+        )
+
+    def test_staff_update_race_is_reported_as_not_found(self):
+        target_id = self.e.add_staff("target-staff", "cashier", branch_id=None)
+
+        with patch(
+            "wifiyar.web.api_customers.accounts.set_staff_active",
+            side_effect=accounts.AccountError("staff not found"),
+        ):
+            response = self.owner.jpost(
+                f"/api/v1/staff/{target_id}/active", {"active": False}
+            )
+
+        self.assertEqual(response.status_code, 404, response.get_data(as_text=True))
+
+    def test_branch_scoped_owner_still_gets_404_for_unknown_router_and_staff(self):
+        router_response = self.branch_owner.jpost(
+            "/api/v1/routers/999999/sync", {}
+        )
+        staff_response = self.branch_owner.jpost(
+            "/api/v1/staff/999999/active", {"active": False}
+        )
+
+        self.assertEqual(
+            router_response.status_code, 404, router_response.get_data(as_text=True)
+        )
+        self.assertEqual(
+            staff_response.status_code, 404, staff_response.get_data(as_text=True)
+        )
+
+    def test_global_owner_can_still_sync_an_existing_router(self):
+        response = self.owner.jpost(
+            f"/api/v1/routers/{self.e.router_id}/sync", {}
+        )
+
+        self.assertEqual(response.status_code, 202, response.get_data(as_text=True))
+        queued = self.e.conn.execute(
+            "SELECT router_id,kind FROM router_commands ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        self.assertEqual((queued["router_id"], queued["kind"]), (self.e.router_id, "full_sync"))
 
 
 if __name__ == "__main__":
