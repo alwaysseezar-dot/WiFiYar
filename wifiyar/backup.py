@@ -56,7 +56,7 @@ def _write_manifest(final, info):
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             fd = None
             json.dump(info, stream, ensure_ascii=False, sort_keys=True)
-            stream.write("\\n")
+            stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
         if os.name == "posix":

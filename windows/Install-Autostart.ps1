@@ -1,5 +1,7 @@
 # Registers two Task Scheduler tasks (WifiYar Web, WifiYar Worker) that start at Windows logon,
 # run hidden, write logs to the logs\ folder, and restart automatically if they crash.
+param([switch]$Lan)
+
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path $PSScriptRoot -Parent
 $py = Join-Path $Root '.venv\Scripts\python.exe'
@@ -21,8 +23,6 @@ function Register-WyTask($name, $script, $extra, $log) {
     Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Force | Out-Null
     Write-Host "Task registered: $name"
 }
-
-param([switch]$Lan)
 
 # Loopback is the safe default. LAN exposure is an explicit opt-in and uses the
 # Flask development server over HTTP; use only on a trusted, isolated test LAN.

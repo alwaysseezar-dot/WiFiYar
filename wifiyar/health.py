@@ -206,7 +206,8 @@ def overall(conn, cfg):
             detail = {"error": "invalid stored health status"}
             st = "degraded"
         if r["component"] == "worker":
-            st = worker_status(conn, cfg)
+            heartbeat_status = worker_status(conn, cfg)
+            st = "degraded" if detail.get("error") else heartbeat_status
         comps[r["component"]] = {
             "status": st,
             "since": r["since"],

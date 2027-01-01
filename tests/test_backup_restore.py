@@ -1,4 +1,5 @@
 """Exercise a verified backup restore into a separate database directory."""
+import json
 import os
 import shutil
 import stat
@@ -53,6 +54,8 @@ class BackupRestoreRehearsalTests(unittest.TestCase):
         self.assertTrue(backup.verify(source_path)[0])
         manifest_path = source_path + ".json"
         self.assertTrue(os.path.isfile(manifest_path))
+        with open(manifest_path, encoding="utf-8") as manifest:
+            self.assertEqual(json.load(manifest)["filename"], os.path.basename(source_path))
         if os.name == "posix":
             self.assertEqual(stat.S_IMODE(os.stat(manifest_path).st_mode), 0o600)
             self.assertEqual(stat.S_IMODE(os.stat(self.source.cfg.BACKUP_DIR).st_mode), 0o700)

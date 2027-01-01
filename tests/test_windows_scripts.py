@@ -81,6 +81,11 @@ class TestScriptStructure(unittest.TestCase):
     def test_autostart_defaults_to_loopback_and_requires_explicit_lan_opt_in(self):
         script = read(os.path.join(ROOT, "windows", "Install-Autostart.ps1"))
         self.assertRegex(script, r"param\(\[switch\]\$Lan\)")
+        first_code_line = next(
+            line.strip() for line in script.splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        )
+        self.assertEqual(first_code_line, "param([switch]$Lan)")
         self.assertIn("$webExtra = if ($Lan) { '-Lan' } else { '' }", script)
         self.assertIn("'Start-Web.ps1'    $webExtra 'web.log'", script)
         self.assertNotRegex(script, r"Register-WyTask\s+'WifiYar Web'.*'-Lan'")

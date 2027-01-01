@@ -397,8 +397,11 @@ def connect_reservation_device(conn, cfg, adapter, router, account, reservation,
             # Compensate outside the writer transaction. A full_sync is queued if the router
             # became unreachable while trying to revoke the just-created authorization.
             try:
-                adapter.kick(user=hs)
-                adapter.remove_user(hs)
+                if failure.code == "blocked":
+                    adapter.kick(mac=mac)
+                else:
+                    adapter.kick(user=hs)
+                    adapter.remove_user(hs)
                 if router["login_mode"] == "api":
                     reconcile.sync_sessions(
                         conn, router, adapter.list_active(router["user_prefix"])
