@@ -101,6 +101,36 @@ class TestAccessAndOnboarding(Base):
             "inactive staff is treated as unregistered (gets only their id)"
         )
 
+    def test_password_change_and_required_totp_gate_private_bot_commands_and_buttons(self):
+        self.e.conn.execute("UPDATE staff SET must_change_password=1 WHERE id=?", (self.mgr,))
+        self.msg(MGR, "/customer 0912")
+        self.press(MGR, "wy:dashboard")
+        self.run_bot()
+        self.assertNotIn("09121110000", " ".join(self.texts()))
+        self.assertTrue(all("ورود" in text or "امنیتی" in text for text in self.texts()))
+        self.assertEqual(
+            self.e.conn.execute(
+                "SELECT COUNT(*) FROM audit_log WHERE action='telegram.denied' AND target_id=?",
+                (str(self.mgr),)
+            ).fetchone()[0],
+            2
+        )
+
+        self.tg.calls.clear()
+        self.e.conn.execute("UPDATE staff SET must_change_password=0,totp_enabled=0 WHERE id=?", (self.mgr,))
+        self.e.cfg.REQUIRE_2FA_ROLES = ("manager",)
+        self.msg(MGR, "/customer 0912")
+        self.press(MGR, "wy:dashboard")
+        self.run_bot()
+        self.assertNotIn("09121110000", " ".join(self.texts()))
+        self.assertEqual(
+            self.e.conn.execute(
+                "SELECT COUNT(*) FROM audit_log WHERE action='telegram.denied' AND target_id=?",
+                (str(self.mgr),)
+            ).fetchone()[0],
+            4
+        )
+
     def test_malformed_map_entries_are_ignored(self):
         self.msg(7, "/start")
         self.msg(MGR, "/start")

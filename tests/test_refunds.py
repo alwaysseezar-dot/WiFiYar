@@ -96,6 +96,19 @@ class TestDueRefund(Base):
             orders.refund_done(self.e.conn, rid, self.c1, "cash", cfg=self.e.cfg)
         self.assertEqual(self.refund_row(rid)["status"], "due")
 
+    def test_cashier_cannot_correct_an_own_sale_after_the_shift_closes(self):
+        order = self.sale("cash")
+        shifts.close(self.e.conn, self.e.cfg, self.c1, 10000)
+        with self.assertRaises(orders.OrderError):
+            orders.correct_sale(
+                self.e.conn, self.e.cfg, order["id"], "late correction", self.c1,
+                new_plan_id=self.pid
+            )
+        self.assertEqual(
+            self.e.conn.execute("SELECT status FROM orders WHERE id=?", (order["id"],)).fetchone()["status"],
+            "paid"
+        )
+
     def test_a_counter_refund_is_still_immediate(self):
         o = self.sale("pos")
         rid, _ = orders.refund_order(self.e.conn, o["id"], 3000, "x", "pos", self.mg, False, cfg=self.e.cfg)

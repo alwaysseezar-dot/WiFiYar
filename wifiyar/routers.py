@@ -53,28 +53,49 @@ class AdapterPool:
         """Keep the config and the adapter factory (default: build_adapter)."""
         self.cfg, self.factory, self._a, self._lock = cfg, factory or build_adapter, {}, threading.Lock()
 
+    @staticmethod
+    def _fingerprint(router):
+        """Connection settings that must invalidate a cached adapter when changed in the database."""
+        return tuple(
+            router[key] for key in (
+                "host", "port", "username", "secret_ref", "use_tls", "tls_verify",
+                "tls_fingerprint", "hotspot_server"
+            )
+        )
+
+    @staticmethod
+    def _close_adapter(adapter):
+        """Close one adapter when the transport configuration it represents is obsolete."""
+        if adapter and hasattr(adapter, "close"):
+            adapter.close()
+
     def get(self, router):
-        """The cached adapter of a router, created on first use (thread-safe)."""
+        """Reuse only an adapter created for this exact persisted connection configuration."""
+        fingerprint = self._fingerprint(router)
         with self._lock:
-            if router["id"] not in self._a:
-                self._a[router["id"]] = self.factory(self.cfg, router)
-            return self._a[router["id"]]
+            entry = self._a.get(router["id"])
+            if entry and entry[0] == fingerprint:
+                return entry[1]
+            if entry:
+                self._a.pop(router["id"], None)
+                self._close_adapter(entry[1])
+            adapter = self.factory(self.cfg, router)
+            self._a[router["id"]] = (fingerprint, adapter)
+            return adapter
 
     def drop(self, router):
         """Forget the cached adapter of one router, for example after its settings changed."""
         with self._lock:
-            a = self._a.pop(router["id"], None)
-        if a and hasattr(a, "close"):
-            a.close()
+            entry = self._a.pop(router["id"], None)
+        self._close_adapter(entry[1] if entry else None)
 
     def close(self):
         """Close and forget every cached adapter."""
         with self._lock:
-            items = list(self._a.values())
+            items = [entry[1] for entry in self._a.values()]
             self._a.clear()
-        for a in items:
-            if hasattr(a, "close"):
-                a.close()
+        for adapter in items:
+            self._close_adapter(adapter)
 
 
 def public_view(r):

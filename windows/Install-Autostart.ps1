@@ -22,8 +22,14 @@ function Register-WyTask($name, $script, $extra, $log) {
     Write-Host "Task registered: $name"
 }
 
-Register-WyTask 'WifiYar Web'    'Start-Web.ps1'    '-Lan' 'web.log'
-Register-WyTask 'WifiYar Worker' 'Start-Worker.ps1' ''     'worker.log'
+param([switch]$Lan)
+
+# Loopback is the safe default. LAN exposure is an explicit opt-in and uses the
+# Flask development server over HTTP; use only on a trusted, isolated test LAN.
+$webExtra = if ($Lan) { '-Lan' } else { '' }
+
+Register-WyTask 'WifiYar Web'    'Start-Web.ps1'    $webExtra 'web.log'
+Register-WyTask 'WifiYar Worker' 'Start-Worker.ps1' ''        'worker.log'
 
 $start = Read-Host 'Start both tasks now? (y/n)'
 if ($start -match '^(y|yes)$') {

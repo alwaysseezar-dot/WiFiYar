@@ -520,7 +520,11 @@ def _may_correct(conn, staff, order):
     if staff["role"] in ("owner", "developer", "manager"):
         return True
     shift = shifts.get_open(conn, shifts.drawer_of(staff))
-    return order["staff_id"] == staff["id"] and (not shift or (order["paid_at"] or "") >= shift["opened_at"])
+    return bool(
+        shift
+        and order["staff_id"] == staff["id"]
+        and (order["paid_at"] or "") >= shift["opened_at"]
+    )
 
 
 def correct_sale(conn, cfg, order_id, reason, staff, new_plan_id=None):

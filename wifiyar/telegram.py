@@ -141,6 +141,20 @@ def _staff_for_update(conn, cfg, update):
     staff = conn.execute("SELECT * FROM staff WHERE id=? AND active=1", (_staff_map(cfg)[uid],)).fetchone()
     return staff, uid
 
+def _staff_gate_reason(staff, cfg):
+    """Return the mandatory web-authentication step that must be completed before Telegram access."""
+    if not staff:
+        return None
+    if staff["must_change_password"]:
+        return "password_change_required"
+    if (
+        staff["role"] in getattr(cfg, "REQUIRE_2FA_ROLES", ())
+        and not staff["totp_enabled"]
+    ):
+        return "two_factor_required"
+    return None
+
+
 def _send_user(cfg, chat_id, text, keyboard=None):
     """Send a message, optionally with an inline keyboard, to a chat."""
     payload = {"chat_id": chat_id, "text": text}
@@ -454,7 +468,10 @@ def _group_staff(conn, cfg, cq):
     if sid is None:
         return None
     staff = conn.execute("SELECT * FROM staff WHERE id=? AND active=1", (sid,)).fetchone()
-    return staff if staff and rbac.can(staff["role"], "reservations.manage") else None
+    return (
+        staff if staff and not _staff_gate_reason(staff, cfg)
+        and rbac.can(staff["role"], "reservations.manage") else None
+    )
 
 def poll(conn, cfg):
     """Poll staff commands using the bot token. Group IDs are optional for private management."""
@@ -481,7 +498,14 @@ def poll(conn, cfg):
         msg = u.get("message")
         if msg:
             staff, uid = _staff_for_update(conn, cfg, u)
-            if staff:
+            if staff and _staff_gate_reason(staff, cfg):
+                reason = _staff_gate_reason(staff, cfg)
+                audit.log(conn, "telegram.denied", "staff", staff["id"], {"reason": reason, "via": "private"})
+                _send_user(
+                    cfg, str((msg.get("chat") or {}).get("id", "")),
+                    "⛔️ پیش از استفاده از ربات، ورود به پنل وب را کامل کنید و تغییر رمز عبور و ورود دومرحله‌ایِ الزامی را انجام دهید."
+                )
+            elif staff:
                 _manager_message(conn, cfg, msg, staff, uid)
             else:
                 # Safe onboarding: an unregistered person can see only their own Telegram ID,
@@ -503,6 +527,17 @@ def poll(conn, cfg):
         if not cq:
             continue
         staff, uid = _staff_for_update(conn, cfg, u)
+        if staff and _staff_gate_reason(staff, cfg):
+            reason = _staff_gate_reason(staff, cfg)
+            audit.log(conn, "telegram.denied", "staff", staff["id"], {"reason": reason, "via": "private_callback"})
+            try:
+                _api(
+                    cfg, "answerCallbackQuery", callback_query_id=cq["id"],
+                    text="⛔️ ابتدا ورود و تنظیمات امنیتی پنل وب را کامل کنید.", show_alert=True
+                )
+            except requests.RequestException:
+                pass
+            continue
         if staff and _manager_callback(conn, cfg, cq, staff):
             try:
                 _api(cfg, "answerCallbackQuery", callback_query_id=cq["id"], text="انجام شد")

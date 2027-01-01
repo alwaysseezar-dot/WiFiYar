@@ -78,6 +78,15 @@ class TestScriptStructure(unittest.TestCase):
             dups = [line[:70] for line in repeated]
             self.assertEqual(dups, [], f"{os.path.basename(f)} has repeated lines")
 
+    def test_autostart_defaults_to_loopback_and_requires_explicit_lan_opt_in(self):
+        script = read(os.path.join(ROOT, "windows", "Install-Autostart.ps1"))
+        self.assertRegex(script, r"param\(\[switch\]\$Lan\)")
+        self.assertIn("$webExtra = if ($Lan) { '-Lan' } else { '' }", script)
+        self.assertIn("'Start-Web.ps1'    $webExtra 'web.log'", script)
+        self.assertNotRegex(script, r"Register-WyTask\s+'WifiYar Web'.*'-Lan'")
+        web = read(os.path.join(ROOT, "windows", "Start-Web.ps1"))
+        self.assertIn("if ($Lan) { '0.0.0.0' } else { '127.0.0.1' }", web)
+
     def test_powershell_is_ascii_and_balanced(self):
         for f in PS:
             raw = Path(f).read_bytes()
