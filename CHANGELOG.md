@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Keep Android CI out of unrelated pull requests — 2027-01-01
+
+- Restrict automatic Android Alpha push and pull-request triggers to changes under `android/**`. Editing the workflow file or unrelated backend/docs files no longer starts Android lint, APK assembly or artifact upload; intentional manual dispatch remains available.
+- Record the PR #91 trigger mistake: workflow run [#53148312101](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53148312101) ran Android lint, assembled a debug APK and uploaded Actions artifact `18404364224` (2.55 MB). It was not an app-store release or deployment.
+
+
 ### Absolute bounded testing and owner-audit regression corrections — 2027-01-01
 
 - Enforce a hard ceiling of 100 individual test cases for every test execution. Add a shared exact-count preflight runner, cap the legacy per-file runner, remove full discovery from automatic/manual main workflows, route legacy Python workflows through the capped runner, and disable unbounded Android Gradle unit-test execution.
