@@ -73,7 +73,7 @@ jobs:
 
       - name: Run focused application and migration regressions
         run: |
-          python -m unittest -v \
+          python tools/run_bounded_tests.py --run \
             tests.test_customer_username_auth \
             tests.test_reservation_internet.TestCodeLogin \
             tests.test_r12_migration_acceptance \
