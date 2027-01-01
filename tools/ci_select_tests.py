@@ -271,7 +271,9 @@ def select_tests(
             continue
 
         if path.startswith("wifiyar/"):
-            if path in {"wifiyar/health.py", "wifiyar/watchdog.py", "wifiyar/worker.py", "wifiyar/systemd_notify.py"}:
+            if path in {
+                "wifiyar/health.py", "wifiyar/watchdog.py", "wifiyar/worker.py", "wifiyar/systemd_notify.py"
+            }:
                 if not _add_existing(selected, available, (_group("service_runtime"),)):
                     full_suite = True
             elif path == "wifiyar/backup.py":
