@@ -1,4 +1,24 @@
-## Owner audit remediation — bounded repair checkpoint (2027-01-01)
+## Current project checkpoint — 2027-01-01
+
+- Protected `main` is at `3ae46febc9296653eea3f0c1276966bc4165cb2c`. Owner-audit PR [#91](https://github.com/alwaysseezar-dot/WiFiYar/pull/91) is merged at that commit.
+- PR #91 final exact-head gate [run #53148312170](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53148312170) passed all four required checks. Its explicit regression selection was preflighted at **71 / 100 cases** and executed 71 tests with 0 failures; unrestricted discovery and Chromium were disabled. No production migration, VPS deployment, payment activation, live router action or release followed.
+- PR [#93](https://github.com/alwaysseezar-dot/WiFiYar/pull/93) remains open on `refactor/domain-test-groups-2027-01-01`, based on the current main baseline. The 28 non-overlapping test groups and changed-path selector passed all four required checks in [run #53178110225](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53178110225): **78 executed cases**, 0 failures, Chromium skipped, full-suite discovery disabled. The maximum group is 94 cases.
+- PR [#92](https://github.com/alwaysseezar-dot/WiFiYar/pull/92) remains open on `fix/android-ci-path-trigger-2027-01-01`. Its exact-head run [#53149077991](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53149077991) passed the four required checks and selected 0 product tests because only workflow/docs paths changed. Its base must be current before any merge.
+- The passwordless external-customer account claim remains deliberately deferred pending a proof-of-phone-possession flow. The shared-browser localStorage booking-history concern remains Low/conditional. Do not weaken identity checks to make account claiming easier.
+- Cafe Pi preview and design work remains separate from the main application. No preview implementation, deployment, data or infrastructure is brought into this source branch.
+
+## Domain test-group refactor — PR #93 review candidate (2027-01-01)
+
+- Added 28 named, non-overlapping test entrypoints under tests/groups/: identity, customer API, customer public API, access control, request hardening, reservation lifecycle/journeys, floor/seating, reservation connectivity, guest access, reservation payments, refunds/wallet, ledger/commerce, café operations, portal routes, Cafe Pi public site, site content, RouterOS protocol/operations, service runtime, backup/configuration, deployment, CLI, tooling, Telegram, legacy cross-domain, Beta simulation and CHR integration.
+- Kept the concrete tests.test_*.py paths unchanged because shared fixtures, review probes, fuzz tools and historical workflows import those modules directly. The change adds stable domain entrypoints without breaking those compatibility references.
+- Reworked tools/ci_select_tests.py to select narrow endpoint/domain groups from changed app/test paths, report selected group names and expanded modules, and request Chromium only for portal_routes or cafe_public_site. Broad/global/database/dependency/shared-support changes remain blocked until an explicit bounded named-case selection is defined.
+- Added tests.test_group_registry to assert every discoverable test file has exactly one group owner, every group imports correctly, and every group contains at most 100 cases. The registry counts group members without executing them.
+- Updated the main PR workflow summary, manual regression default, contributor/AI instructions, test policy and README examples to use domain groups. The absolute maximum remains 100 cases per run.
+- **Validation passed:** exact code candidate `7697277bf98c552eb94b6293b2efe52d9884992c` passed all four required PR checks in [run #53177879982](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53177879982). The focused selector preflighted and ran 78 cases (zero failures); all 28 groups imported, had one owner per module and stayed below 100; all common source-path selections stayed below 100. The later commit only adds the detailed execution log. No VPS deployment or runtime/app behavior change is part of this refactor.
+
+---
+
+## Historical owner-audit repair checkpoint — pre-merge diagnostics (2027-01-01)
 
 - PR #91 base remains `bce32205d43ae016a8aa12fd7fcd83e6dba6e644`. The previous run [#53143005318](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53143005318) ran 1,256 tests under the old global-database full-suite fallback and found two test mistakes.
 - Corrected the reservation connection test to expect HTTP 200 because API-mode success renders the connected page. Corrected the phone-throttle fixture to cancel each successfully asserted request before the next submission, preserving the separate three-pending-request ceiling while the hourly normalized-phone count still includes saved requests.
@@ -7,7 +27,7 @@
 - **No test command in this repair session has executed more than 100 cases.** The next validation is the bounded exact-head PR gate; it may execute only after the no-execution preflight reports 100 or fewer.
 - No merge, production migration, VPS deployment, live router/payment/printer action or release is included in this checkpoint.
 
-## Owner audit remediation candidate — latest checkpoint 2027-01-01
+## Historical owner-audit candidate checkpoint — superseded by PR #91 merge (2027-01-01)
 
 - **PR:** [#91 — security: remediate owner audit findings](https://github.com/alwaysseezar-dot/WiFiYar/pull/91), open draft on `fix/owner-audit-remediation-2027-01-01`, targeting protected `main` at `bce32205d43ae016a8aa12fd7fcd83e6dba6e644`.
 - The candidate includes the reviewed Telegram staff-bot password-change/TOTP gate, cashier correction boundary, Windows loopback default, obsolete Alpha5 workflow removal, reservation RouterOS connection lease, indexed phone queries, router-adapter invalidation, API-key actor/collection restrictions, discount validation, resilient health/ledger reporting, exact receivables totals, and atomic private backup manifests. Migrations `0042`–`0044` are additive.

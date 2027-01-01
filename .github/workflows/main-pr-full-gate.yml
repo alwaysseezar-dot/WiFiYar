@@ -117,6 +117,8 @@ jobs:
             echo "- Tested commit: $GITHUB_SHA"
             echo "- Base commit: ${{ github.event.pull_request.base.sha }}"
             echo "- Selection: ${{ steps.selection.outputs.reason }}"
+            echo "- Domain groups: ${{ steps.selection.outputs.test_groups || 'none' }}"
+            echo "- Concrete modules: ${{ steps.selection.outputs.test_modules || 'none' }}"
             echo "- Test-case count: ${{ steps.test-plan.outputs.test_count || '0' }} / 100 maximum."
             echo "- Full-suite discovery: disabled."
             echo "- Hard ceiling: 100 individual test cases per run."

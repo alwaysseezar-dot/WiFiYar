@@ -32,3 +32,4 @@ Merging code into main does not itself create a version tag, GitHub Release, pro
 - Cafe Pi live reservation and operational acceptance: [acceptance execution log](docs/CAFE_PI_ACCEPTANCE_EXECUTION_LOG_2026-12-29.md).
 - Runtime installation: use `requirements-lock.txt` for the tested, pinned dependency set. `requirements.txt` remains the compatibility-oriented dependency declaration.
 - Release packaging: run `python tools/make_release.py` only when a package is requested or a release-candidate milestone requires one. Generated archives are not committed as source files.
+- Targeted test development: use the [named domain test groups](tests/groups/README.md). The bounded runner's --plan command counts every expanded case before execution; CI reports and runs only the groups owned by changed paths.
