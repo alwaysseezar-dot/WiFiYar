@@ -60,4 +60,4 @@ The suite is organized by current subsystem ownership rather than historical pat
 
 One redundant Section 5 smoke test was removed because the adjacent automatic-check regression asserts the same successful Section 5 path plus its complete output contract. Split lifecycle assertions were combined only where one test still asserts both states in sequence. No distinct security, payment, refund, RouterOS or browser assertion was intentionally dropped.
 
-After consolidation, the inventory is expected to be **88 test modules** (from 106). The PR CI selector maps changed paths to the new owning modules. Record the actual selected-module list and executed test count from the exact-head Actions result; do not infer them from this expected inventory.
+The current candidate tree contains **85 discoverable test modules** (from 106 before consolidation). This count is read from the complete Git tree. The PR CI selector maps changed paths to the new owning modules; record the exact selected-module list and executed test count from the Actions result rather than inferring them from inventory size.

@@ -224,3 +224,10 @@ No production request was sent. No VPS, live database, customer record, site dep
 - Reconstructed the PR changed-path selection from the exact base-to-head file list. Reverting the shared browser-helper change removed the shared-support fallback; however, `wifiyar/selftest_alpha7.py` was another unclassified source path because its former test module had been consolidated into `tests.test_selftest`.
 - Added a narrow explicit source-to-owner mapping, a selector unit regression, and a CI-policy note. This preserves the full-suite fallback for genuinely unclassified product changes and does not change application behavior.
 - **Validation state:** selector patch committed; exact selector output and test/module counts must be confirmed before triggering the PR gate. No full-suite run is authorized or planned for this patch.
+
+## Focused regression scope reviewed — 2027-01-01
+
+- Exact candidate before this documentation checkpoint: `adebe018d9352b7b4978f4dc9f0c785117e826d0`; protected base remains `60b809bb92d56ad67ec908eec026e1f0e546998a`.
+- The complete Git tree has **85** `tests/test_*.py` modules. From the exact base-to-head changed-path list, the selector's expected focused selection is **29 modules / 558 declared test methods**, leaving 56 modules unselected. Browser tests are selected, so Chromium is required. No shared `tests/support/` path is changed and the mapped `0041` migration is not a full-suite trigger.
+- The selected owners comprise all 23 extant directly changed test modules plus site consistency, the consolidated security-review/web-helper modules, and the reservation-internet/guest-internet/waiting-connect coverage selected by the changed public reservation API.
+- **Expected selector result, not yet an Actions result:** `full_suite=false`. The next gate must print/confirm this exact selection on its checked-out SHA. The full 85-module suite remains not run.

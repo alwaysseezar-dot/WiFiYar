@@ -4,12 +4,13 @@
 - Root causes from the complete job log: selector fallback ran 1,211 tests because `tests/support/browser_helpers.py` changed; consolidated input tests lacked their authenticated-client/query helpers; two consumers still imported removed `test_order_refund_status`; accessibility tests used a stale helper name; the supervisor test omitted `sys`; two test lines exceeded 110 characters; and the self-test found the About page's broken local preview link.
 - Remediation is scoped to the site browser test instead of the shared browser helper, repairs the consolidated test fixtures/imports, aligns the About link to `local-preview/menu-preview.html`, and updates self-test required files/JavaScript checks for the Pi Sun asset set.
 - The first selector re-evaluation exposed one more broad-fallback cause: `wifiyar/selftest_alpha7.py` has been consolidated into `tests.test_selftest`, but had no source-to-test mapping. An explicit mapping and selector regression are now included.
-- The full regression suite has **not** been rerun. Next validation must confirm `full_suite=false`, inspect selected modules/counts, then run that exact selected scope. No merge or deployment.
+- Pre-CI scope review of the exact base-to-head file list resolves to **29 modules / 558 declared test methods**; 56 of the 85 discoverable modules are excluded. Chromium is required, `full_suite=false`, and no shared `tests/support/` path remains changed. This is the reviewed expected selection; the next exact-head Actions result must confirm it.
+- The full regression suite has **not** been run. One changed-path PR gate is planned for the exact head. No merge or deployment.
 
 
 ## Test suite consolidation — 2027-01-01
 
-- Refactored historical test-module fragments into current subsystem owners. Expected inventory: **88 modules**, down from 106; the new `tests/test_refunds.py` combines order and reservation refund coverage.
+- Refactored historical test-module fragments into current subsystem owners. Current tree inventory: **85 discoverable test modules**, down from 106; the new `tests/test_refunds.py` combines order and reservation refund coverage.
 - Consolidated self-test variants, systemd/worker progress, web supervisor/liveness/benchmark, watchdog/dashboard warning, site content/accessibility, public API/route registry, branch isolation, API input hardening, payment verification, reservation occupancy, refunds, Telegram bot configuration, token digits, timezone and version metadata.
 - Retained distinct assertions; removed one Section 5 smoke test subsumed by the broader automatic-check test and combined only same-lifecycle down/recovery or transport cases.
 - Updated the changed-path CI selector and its tests to use the consolidated module names.
