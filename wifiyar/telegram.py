@@ -669,13 +669,17 @@ def poll(conn, cfg):
                 command = text.split(None, 1)[0].split("@", 1)[0].lower() if text else ""
                 reason = _staff_gate_reason(conn, cfg, staff, uid)
                 if reason == "password_change_required":
-                    audit.log(conn, "telegram.denied", "staff", staff["id"], {"reason": reason, "via": "private"})
+                    audit.log(
+                        conn, "telegram.denied", "staff", staff["id"], {"reason": reason, "via": "private"}
+                    )
                     _send_user(
                         cfg, str((msg.get("chat") or {}).get("id", "")),
                         "⛔️ پیش از استفاده از ربات، ورود به پنل وب و تغییر رمز عبور اولیه را کامل کنید."
                     )
                 elif reason == "two_factor_setup_required":
-                    audit.log(conn, "telegram.denied", "staff", staff["id"], {"reason": reason, "via": "private"})
+                    audit.log(
+                        conn, "telegram.denied", "staff", staff["id"], {"reason": reason, "via": "private"}
+                    )
                     _send_user(
                         cfg, str((msg.get("chat") or {}).get("id", "")),
                         "⛔️ نقش شما به ورود دومرحله‌ای نیاز دارد. ابتدا در پنل وب تأیید دومرحله‌ای را فعال کنید."
@@ -683,7 +687,9 @@ def poll(conn, cfg):
                 elif _requires_telegram_totp(staff, cfg) and command == "/totp":
                     _complete_telegram_totp(conn, cfg, staff, uid, msg)
                 elif reason == "totp_verification_required":
-                    audit.log(conn, "telegram.denied", "staff", staff["id"], {"reason": reason, "via": "private"})
+                    audit.log(
+                        conn, "telegram.denied", "staff", staff["id"], {"reason": reason, "via": "private"}
+                    )
                     _send_user(
                         cfg, str((msg.get("chat") or {}).get("id", "")),
                         "برای ادامه، کد تازهٔ برنامهٔ تأیید هویت را با دستور /totp کد_شش_رقمی بفرستید."
@@ -712,7 +718,9 @@ def poll(conn, cfg):
         staff, uid = _staff_for_update(conn, cfg, u)
         reason = _staff_gate_reason(conn, cfg, staff, uid) if staff else None
         if staff and reason:
-            audit.log(conn, "telegram.denied", "staff", staff["id"], {"reason": reason, "via": "private_callback"})
+            audit.log(
+                conn, "telegram.denied", "staff", staff["id"], {"reason": reason, "via": "private_callback"}
+            )
             prompt = (
                 "ابتدا رمز عبور اولیه را در پنل وب تغییر دهید."
                 if reason == "password_change_required"
