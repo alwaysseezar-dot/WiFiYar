@@ -97,7 +97,7 @@ TOOL_TESTS = {
     "ci_select_tests.py": (_group("tooling"),),
     "check_code.py": (_group("tooling"),),
     "reflow.py": (_group("tooling"),),
-    "audit_historical_archives.py": (_group("authorization"),),
+    "audit_historical_archives.py": (_group("request_hardening"),),
     "benchmark_portal.py": (_group("service_runtime"), _group("tooling")),
     "run_tests.py": (_group("tooling"),),
     "run_bounded_tests.py": (_group("tooling"),),
@@ -243,14 +243,15 @@ def select_tests(
                 candidates = set(TEMPLATE_TESTS)
             elif path == "wifiyar/web/api_customers.py":
                 candidates = {
-                    _group("authorization"),
+                    _group("access_control"),
+                    _group("request_hardening"),
                     _group("identity"),
                     _group("cafe_operations"),
                 }
             elif path == "wifiyar/web/api_catalog.py":
                 candidates = {_group("cafe_operations")}
             elif path == "wifiyar/web/api_commerce.py":
-                candidates = {_group("payments"), _group("cafe_operations")}
+                candidates = {*PAYMENT_TESTS, _group("cafe_operations")}
             elif path == "wifiyar/web/api_reservations.py":
                 candidates = {_group("public_api"), _group("reservation_lifecycle")}
             elif path == "wifiyar/web/portal.py":
