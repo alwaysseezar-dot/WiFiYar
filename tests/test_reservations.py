@@ -430,8 +430,16 @@ class TestReservationOccupancySweep(unittest.TestCase):
             rows = []
             for _ in range(rnd.randint(0, 10)):
                 start = base + _OccupancyTimedelta(minutes=15 * rnd.randint(0, 20))
-                rows.append((start, start + _OccupancyTimedelta(minutes=15 * rnd.randint(0, 6)), rnd.randint(0, 4)))
-            instants = [base + _OccupancyTimedelta(minutes=15 * rnd.randint(-2, 26)) for _ in range(rnd.randint(0, 15))]
+                rows.append(
+                (
+                    start,
+                    start + _OccupancyTimedelta(minutes=15 * rnd.randint(0, 6)),
+                    rnd.randint(0, 4)
+                )
+            )
+            instants = [
+                base + _OccupancyTimedelta(minutes=15 * rnd.randint(-2, 26)) for _ in range(rnd.randint(0, 15))
+            ]
             self.assertEqual(_usage_by_slots(rows, instants), [_used_at(rows, t) for t in instants])
 
     def test_empty_rows_and_empty_instants(self):
