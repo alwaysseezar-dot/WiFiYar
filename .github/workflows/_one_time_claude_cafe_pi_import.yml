@@ -1,0 +1,204 @@
+name: One-time Claude Cafe Pi import
+
+on:
+  push:
+    branches:
+      - feat/cafe-pi-night-coworking-site-2026-12-31
+    paths:
+      - .github/workflows/_one_time_claude_cafe_pi_import.yml
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    if: github.event.head_commit.message == 'chore(ci): enable Claude site import'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the exact Cafe Pi work branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: feat/cafe-pi-night-coworking-site-2026-12-31
+          fetch-depth: 0
+
+      - name: Fetch the two owner-supplied files from claud-site-work
+        run: |
+          git fetch --no-tags origin claud-site-work
+          git show "FETCH_HEAD:cafe-pi-all-changed-files (1).zip" > "$RUNNER_TEMP/cafe-pi-all-changed-files.zip"
+          git show "FETCH_HEAD:cafe-pi-all-changes (1).patch" > "$RUNNER_TEMP/cafe-pi-all-changes.patch"
+          sha256sum "$RUNNER_TEMP/cafe-pi-all-changed-files.zip" "$RUNNER_TEMP/cafe-pi-all-changes.patch"
+
+      - name: Apply the ZIP first, then the patch
+        env:
+          ZIP_PATH: ${{ runner.temp }}/cafe-pi-all-changed-files.zip
+          PATCH_PATH: ${{ runner.temp }}/cafe-pi-all-changes.patch
+        run: |
+          python - <<'PY'
+          import hashlib
+          import os
+          import re
+          import shutil
+          import stat
+          import subprocess
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          root = Path.cwd()
+          zip_path = Path(os.environ["ZIP_PATH"])
+          patch_path = Path(os.environ["PATCH_PATH"])
+          raw_patch = patch_path.read_text(encoding="utf-8")
+          allowed_exact = {
+              "wifiyar/web/templates/portal/home.html",
+              "tests/support/browser_helpers.py",
+              "tests/test_site_browser.py",
+              "tests/test_site_content.py",
+          }
+          allowed_prefixes = ("site/pi-cafe-reservation/",)
+
+          def allowed(path):
+              return path in allowed_exact or any(path.startswith(prefix) for prefix in allowed_prefixes)
+
+          def git_blob_sha(data):
+              header = f"blob {len(data)}\\0".encode()
+              return hashlib.sha1(header + data).hexdigest()
+
+          sections = re.split(r"(?m)(?=^diff --git )", raw_patch)
+          sections = [s for s in sections if s.startswith("diff --git ")]
+          patch_map = {}
+          for section in sections:
+              first = section.splitlines()[0]
+              match = re.match(r"diff --git a/(.+) b/(.+)$", first)
+              if not match:
+                  raise SystemExit(f"Cannot parse patch path header: {first}")
+              old_path, new_path = match.groups()
+              if old_path != new_path:
+                  raise SystemExit(f"Rename/move patch requires manual review: {first}")
+              path = new_path
+              if not allowed(path):
+                  raise SystemExit(f"Patch path outside approved Cafe Pi page/test scope: {path}")
+              index = re.search(r"(?m)^index ([0-9a-f]+)\\.\\.([0-9a-f]+)", section)
+              old_blob, new_blob = (index.groups() if index else (None, None))
+              patch_map[path] = {"section": section, "old": old_blob, "new": new_blob}
+
+          with zipfile.ZipFile(zip_path) as archive:
+              infos = [info for info in archive.infolist() if not info.is_dir()]
+              if not infos or len(infos) > 250:
+                  raise SystemExit(f"Unexpected ZIP file count: {len(infos)}")
+              total = sum(info.file_size for info in infos)
+              if total > 40 * 1024 * 1024:
+                  raise SystemExit(f"ZIP expanded size exceeds 40 MiB: {total}")
+              raw_names = []
+              for info in infos:
+                  name = info.filename
+                  if "\\\\" in name or name.startswith("/"):
+                      raise SystemExit(f"Unsafe ZIP path: {name!r}")
+                  posix = PurePosixPath(name)
+                  if posix.is_absolute() or ".." in posix.parts or not posix.parts:
+                      raise SystemExit(f"Unsafe ZIP path traversal: {name!r}")
+                  if re.match(r"^[A-Za-z]:", name):
+                      raise SystemExit(f"Absolute drive path in ZIP: {name!r}")
+                  mode = (info.external_attr >> 16) & 0xFFFF
+                  kind = stat.S_IFMT(mode)
+                  if kind not in (0, stat.S_IFREG):
+                      raise SystemExit(f"Symlink or special file in ZIP: {name!r}")
+                  if info.file_size > 12 * 1024 * 1024:
+                      raise SystemExit(f"Single ZIP entry exceeds 12 MiB: {name!r}")
+                  if info.compress_size and info.file_size / info.compress_size > 150:
+                      raise SystemExit(f"Suspicious compression ratio: {name!r}")
+                  raw_names.append(name.rstrip("/"))
+              folded = [n.casefold() for n in raw_names]
+              if len(set(folded)) != len(folded):
+                  raise SystemExit("ZIP contains duplicate or case-colliding paths")
+
+              # Strip a single wrapper directory only if every entry has that exact common prefix.
+              common = set(n.split("/", 1)[0] for n in raw_names if "/" in n)
+              has_root_files = any("/" not in n for n in raw_names)
+              strip = None
+              if len(common) == 1 and not has_root_files:
+                  candidate = next(iter(common))
+                  if candidate not in {"site", "tests", "wifiyar"}:
+                      strip = candidate + "/"
+
+              staged = {}
+              for info in infos:
+                  name = info.filename.rstrip("/")
+                  if strip:
+                      if not name.startswith(strip):
+                          raise SystemExit(f"ZIP wrapper mismatch for {name}")
+                      name = name[len(strip):]
+                  if not allowed(name):
+                      raise SystemExit(f"ZIP entry outside approved Cafe Pi page/test scope: {name}")
+                  data = archive.read(info)
+                  staged[name] = data
+
+          print("ZIP manifest (validated, before application):")
+          for name, data in sorted(staged.items()):
+              print(f"  {name}  {len(data)} bytes  git-blob={git_blob_sha(data)}")
+          print(f"ZIP entries={len(staged)}, expanded={sum(map(len, staged.values()))} bytes, wrapper={strip or 'none'}")
+
+          # Apply the ZIP first. For files also represented in the patch, accept only
+          # the patch's exact old or new blob; this prevents silently mixing two snapshots.
+          already_final_patch_paths = set()
+          for name, data in staged.items():
+              info = patch_map.get(name)
+              blob = git_blob_sha(data)
+              if info:
+                  old, new = info["old"], info["new"]
+                  if new and blob.startswith(new):
+                      already_final_patch_paths.add(name)
+                  elif old and old != "0000000" and blob.startswith(old):
+                      pass  # ZIP supplies the exact pre-patch file; patch will update it below.
+                  else:
+                      raise SystemExit(
+                          f"ZIP/patch conflict for {name}: archive blob {blob}, "
+                          f"expected old={old} or new={new}; stop without overwriting."
+                      )
+              destination = root / name
+              destination.parent.mkdir(parents=True, exist_ok=True)
+              destination.write_bytes(data)
+
+          patch_to_apply = "".join(
+              info["section"] for name, info in patch_map.items()
+              if name not in already_final_patch_paths
+          )
+          patch_remaining = Path(os.environ["RUNNER_TEMP"]) / "claude-site-patch.remaining"
+          patch_remaining.write_text(patch_to_apply, encoding="utf-8")
+          if patch_to_apply.strip():
+              check = subprocess.run(
+                  ["git", "apply", "--check", "--binary", str(patch_remaining)],
+                  text=True, capture_output=True
+              )
+              if check.returncode:
+                  print(check.stdout)
+                  print(check.stderr)
+                  raise SystemExit("Patch check failed after the ZIP was applied; no import commit created.")
+              subprocess.run(
+                  ["git", "apply", "--binary", str(patch_remaining)],
+                  check=True
+              )
+
+          changed = subprocess.run(
+              ["git", "status", "--short"], check=True, text=True, capture_output=True
+          ).stdout
+          print("Final import working-tree changes (ZIP first, patch second):")
+          print(changed)
+          if not changed.strip():
+              raise SystemExit("The ZIP and patch produced no changes against the current page branch.")
+          diff_check = subprocess.run(["git", "diff", "--check"], text=True, capture_output=True)
+          if diff_check.returncode:
+              print(diff_check.stdout)
+              print(diff_check.stderr)
+              raise SystemExit("Whitespace/conflict marker check failed.")
+          PY
+
+      - name: Remove the one-time importer and commit the page changes
+        run: |
+          git rm .github/workflows/_one_time_claude_cafe_pi_import.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A site/pi-cafe-reservation wifiyar/web/templates/portal/home.html tests/support/browser_helpers.py tests/test_site_browser.py tests/test_site_content.py
+          git diff --cached --check
+          git status --short
+          git commit -m "feat(cafe-pi): apply Claude site ZIP and patch"
+          git push origin HEAD:refs/heads/feat/cafe-pi-night-coworking-site-2026-12-31
