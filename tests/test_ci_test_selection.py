@@ -2,6 +2,11 @@
 import unittest
 
 from tests.groups import GROUP_MODULES
+from tools.ci_classify_docs_only import (
+    classify_changed_paths,
+    extract_changed_paths,
+    is_documentation_path,
+)
 from tools.ci_select_tests import (
     OWNER_AUDIT_REQUIRED_PATHS,
     OWNER_AUDIT_TESTS,
@@ -299,6 +304,92 @@ class TestCiTestSelection(unittest.TestCase):
 
     def test_browser_install_is_not_requested_for_a_blocked_full_suite(self):
         self.assertFalse(requires_browser([], True))
+
+
+class TestDocsOnlyFastPath(unittest.TestCase):
+    def setUp(self):
+        self.available = set(GROUP_MODULES.values())
+
+    def test_classifier_tool_change_selects_tooling_group(self):
+        groups, blocked = select_tests(
+            ["tools/ci_classify_docs_only.py"], self.available
+        )
+        self.assertFalse(blocked)
+        self.assertEqual(["tests.groups.tooling"], groups)
+
+    def test_paginated_github_file_response_is_flattened(self):
+        payload = [
+            [{"filename": "docs/guide.md"}],
+            [{"filename": "README.md"}],
+        ]
+        self.assertEqual(
+            ["docs/guide.md", "README.md"],
+            extract_changed_paths(payload),
+        )
+
+    def test_single_page_github_file_response_is_supported(self):
+        payload = [{"filename": "docs/guide.md"}]
+        self.assertEqual(["docs/guide.md"], extract_changed_paths(payload))
+
+    def test_markdown_under_docs_and_root_is_documentation_only(self):
+        paths = ["docs/CI_TESTING_POLICY.md", "README.md"]
+        self.assertEqual(
+            (True, "all changed paths are documentation files"),
+            classify_changed_paths(paths, expected_count=2),
+        )
+
+    def test_documentation_assets_under_docs_are_allowed(self):
+        self.assertTrue(is_documentation_path("docs/images/architecture.svg"))
+        self.assertTrue(is_documentation_path("docs/reference.pdf"))
+
+    def test_code_or_workflow_mixed_with_docs_uses_normal_checks(self):
+        docs_only, reason = classify_changed_paths(
+            ["docs/guide.md", ".github/workflows/main-pr-full-gate.yml"],
+            expected_count=2,
+        )
+        self.assertFalse(docs_only)
+        self.assertIn("non-documentation", reason)
+
+    def test_nested_markdown_outside_docs_is_not_assumed_to_be_documentation(self):
+        self.assertFalse(is_documentation_path("tests/groups/notes.md"))
+        self.assertFalse(is_documentation_path("tools/notes.md"))
+
+    def test_unknown_file_types_under_docs_use_normal_checks(self):
+        self.assertFalse(is_documentation_path("docs/build_docs.py"))
+        self.assertFalse(is_documentation_path("docs/settings.yml"))
+
+    def test_incomplete_changed_file_list_fails_closed(self):
+        docs_only, reason = classify_changed_paths(
+            ["README.md"], expected_count=2
+        )
+        self.assertFalse(docs_only)
+        self.assertIn("incomplete", reason)
+
+    def test_empty_changed_file_list_fails_closed(self):
+        docs_only, reason = classify_changed_paths([], expected_count=0)
+        self.assertFalse(docs_only)
+        self.assertIn("incomplete", reason)
+
+    def test_duplicate_paths_fall_back_to_normal_checks(self):
+        docs_only, reason = classify_changed_paths(
+            ["README.md", "README.md"], expected_count=2
+        )
+        self.assertFalse(docs_only)
+        self.assertIn("duplicate", reason)
+
+    def test_traversal_paths_are_never_documentation_only(self):
+        self.assertFalse(is_documentation_path("docs/../tools/check.py"))
+
+    def test_malformed_github_file_records_are_rejected(self):
+        with self.assertRaises(ValueError):
+            extract_changed_paths([[{"status": "modified"}]])
+
+    def test_unhashable_malformed_paths_fail_closed(self):
+        docs_only, reason = classify_changed_paths(
+            [["README.md"]], expected_count=1
+        )
+        self.assertFalse(docs_only)
+        self.assertIn("malformed", reason)
 
 
 if __name__ == "__main__":

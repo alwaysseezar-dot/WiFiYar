@@ -90,6 +90,7 @@ OWNER_AUDIT_TESTS = (
 )
 TOOL_TESTS = {
     "ci_select_tests.py": (_group("tooling"),),
+    "ci_classify_docs_only.py": (_group("tooling"),),
     "check_code.py": (_group("tooling"),),
     "reflow.py": (_group("tooling"),),
     "audit_historical_archives.py": (_group("request_hardening"),),
