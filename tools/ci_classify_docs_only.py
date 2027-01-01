@@ -39,7 +39,9 @@ def extract_changed_paths(payload: Any) -> list[str]:
 
 
 def is_documentation_path(path: str) -> bool:
-    """Only docs/** and root-level Markdown files qualify for the fast path."""
+    """Only documentation files under docs/ and root-level Markdown qualify."""
+    if not isinstance(path, str):
+        return False
     normalized = path.replace("\\", "/")
     parts = normalized.split("/")
     if (
@@ -49,9 +51,12 @@ def is_documentation_path(path: str) -> bool:
         or any(part in {".", ".."} for part in parts)
     ):
         return False
-    return normalized.startswith("docs/") or (
-        len(parts) == 1 and normalized.lower().endswith(".md")
-    )
+    if normalized.startswith("docs/"):
+        return Path(normalized).suffix.lower() in {
+            ".md", ".mdx", ".rst", ".txt", ".pdf", ".png", ".jpg",
+            ".jpeg", ".gif", ".svg", ".webp",
+        }
+    return len(parts) == 1 and normalized.lower().endswith(".md")
 
 
 def classify_changed_paths(
@@ -64,10 +69,10 @@ def classify_changed_paths(
             f"incomplete changed-file list: received {len(paths)}, "
             f"expected {expected_count}; running the normal PR checks"
         )
-    if len(set(paths)) != len(paths):
-        return False, "duplicate paths in changed-file list; running the normal PR checks"
     if not all(isinstance(path, str) and path for path in paths):
         return False, "malformed path in changed-file list; running the normal PR checks"
+    if len(set(paths)) != len(paths):
+        return False, "duplicate paths in changed-file list; running the normal PR checks"
 
     non_documentation = [path for path in paths if not is_documentation_path(path)]
     if non_documentation:
