@@ -26,6 +26,13 @@ class TestCiTestSelection(unittest.TestCase):
         self.assertFalse(blocked)
         self.assertEqual(["tests.groups.tooling"], groups)
 
+    def test_portal_benchmark_change_selects_only_tooling_group(self):
+        groups, blocked = select_tests(
+            ["tools/benchmark_portal.py"], self.available
+        )
+        self.assertFalse(blocked)
+        self.assertEqual(["tests.groups.tooling"], groups)
+
     def test_changed_test_file_selects_its_domain_owner(self):
         groups, blocked = select_tests(["tests/test_reservations.py"], self.available)
         self.assertFalse(blocked)
