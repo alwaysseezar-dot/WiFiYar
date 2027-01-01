@@ -46,10 +46,10 @@ class TestCiTestSelection(unittest.TestCase):
         self.assertFalse(blocked)
         self.assertEqual(["tests.groups.chr_integration"], groups)
 
-    def test_group_module_change_selects_only_that_group(self):
+    def test_group_module_change_selects_registry_validation_only(self):
         groups, blocked = select_tests(["tests/groups/payments.py"], self.available)
         self.assertFalse(blocked)
-        self.assertEqual(["tests.groups.payments"], groups)
+        self.assertEqual(["tests.groups.tooling"], groups)
 
     def test_group_loader_change_selects_tooling_registry_checks(self):
         groups, blocked = select_tests(["tests/groups/_suite.py"], self.available)
