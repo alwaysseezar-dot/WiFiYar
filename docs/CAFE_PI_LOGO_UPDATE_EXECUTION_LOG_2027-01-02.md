@@ -31,6 +31,8 @@ Existing asset URLs are retained. The public site and portal each serve their ow
 
 ## Validation
 
-A dedicated two-case Chromium group checks the public booking pages, customer portal, menu-order brand and image loading at mobile/desktop widths. Exact asset paths map to that small browser group plus tooling checks; the bounded runner must confirm the full selection is no more than 100 individual cases before executing it.
+A dedicated two-case Chromium group checks the public booking pages, customer portal, menu-order brand and image loading at mobile/desktop widths. Exact asset paths map to the branding browser group plus tooling checks.
 
-**Status:** Pending the exact-head PR workflow.
+**Validation: PASS** on code/test head `5853c9e55108cff1192a9a2f36842241a83d7472` in [workflow run #53212186970](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53212186970). Bounded preflight approved **96 / 100 cases** and all 96 passed. All five required CI jobs succeeded. Chromium evidence is available as workflow artifact `18430187727`.
+
+The application files are validated but not deployed. PR #100 remains open/draft and awaits owner approval; no production/VPS operations were performed.

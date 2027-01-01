@@ -3,8 +3,9 @@
 - Replaced four active public/customer-portal logo assets with the supplied artwork: a full wordmark and compact emblem, served locally by each origin.
 - Full wordmark: 320×345 WebP (6,620 bytes), SHA-256 `33473088aad59f6c53094155bccd86d136830e188cd77bd7fbb4703861b1800a`.
 - Compact emblem: 192×192 WebP (3,576 bytes), SHA-256 `9a3343c22f7b087a7ef17c1d262867e9ed5a55c7cdc1bc864d03a0885ea6ff21`.
-- Added a two-case Chromium group and exact CI mapping for the logo files and rendering CSS/JS. The public hero displays the full wordmark without circular cropping; the portal preserves the supplied full logo. Bounded preflight must confirm the total is no more than 100 cases.
-- Validation pending. No production, VPS, local-preview, database, API, CSP, router, payment or deployment behavior changed.
+- Added a two-case Chromium group and exact CI mapping for the logo files and rendering CSS/JS. The public hero displays the full wordmark without circular cropping; the portal preserves the supplied full logo.
+- **Final exact-head validation: PASS** on code/test head `5853c9e55108cff1192a9a2f36842241a83d7472` in [run #53212186970](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53212186970): preflight selected **96 / 100 cases**, and all **96 tests passed**. All five required jobs succeeded: scope classification, focused Chromium/Python regression, locked dependency audit, project style/compile/JavaScript checks, and Bandit differential scan. Browser screenshots were uploaded as artifact `18430187727`.
+- No production, VPS, local-preview, database, API, CSP, router, payment or deployment behavior changed. PR #100 remains draft/unmerged pending owner review.
 
 ## Current project checkpoint — 2027-01-01
 
