@@ -1,3 +1,15 @@
+## PR #88 merge and exact-tree verification — 2027-01-01
+
+- PR [#88](https://github.com/alwaysseezar-dot/WiFiYar/pull/88) was squash-merged into protected `main` at `500d66fbfb81d2a868eb77c8b4457780c85e70d0`. Its final exact-head PR gate [#53125698191](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53125698191) passed all four required checks on branch head `046dca606a93457e5a45b90fe054ed5a6583509a` / merge candidate `305174994447bf0cac100c8ac635a3823cb7e8bf`, with base `60b809bb92d56ad67ec908eec026e1f0e546998a`.
+- Focused regression: **29 selected modules, 562 tests, 0 failures**; Chromium enabled; 56 of 85 discoverable modules excluded; full-suite fallback false and the full-suite step skipped. Browser evidence: [artifact 18395499974](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53125698191/artifacts/18395499974), 27 PNGs, SHA-256 `904d1a480eaefb50264e0391d0f68f87580830cba5a9f489079c9bd4ddf89732`.
+- The merged `main` tree `4df6809a5038a0ac6a5f5793674221fd55df9f3a` exactly matches the tested PR merge-candidate tree; no post-merge test rerun was needed. No VPS deployment, migration, production data operation, payment activation, router or printer action followed the merge.
+
+## Main merge-validation policy checkpoint — 2027-01-01
+
+- Require one final successful PR gate for the current PR head/base pair. The final changed-path selector evaluates the complete PR diff; test scopes from earlier commits are diagnostic history, not additive merge evidence.
+- After merge, compare the resulting `main` tree with the tested candidate tree. Do not rerun the full Python/Chromium suite solely because a squash merge creates a new commit SHA when the trees match. Recheck a different tree; reserve full-suite runs for selector/risk fallback, integration milestones, release candidates or explicit owner requests.
+- This is a documentation policy. It does not change CI workflow implementation, branch protection, production state or deployment.
+
 ## PR #88 regression remediation — 2027-01-01
 
 - Exact failed head: `1a70235f4507e4a693d1cb0e0be23a29bb5f48c6`, Actions [run #53120579195](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53120579195). Static/style/compile/JavaScript, Bandit and locked dependency audit passed; the regression job failed.
@@ -5,7 +17,7 @@
 - Remediation is scoped to the site browser test instead of the shared browser helper, repairs the consolidated test fixtures/imports, aligns the About link to `local-preview/menu-preview.html`, and updates self-test required files/JavaScript checks for the Pi Sun asset set.
 - The first selector re-evaluation exposed one more broad-fallback cause: `wifiyar/selftest_alpha7.py` has been consolidated into `tests.test_selftest`, but had no source-to-test mapping. An explicit mapping and selector regression are now included.
 - Pre-CI scope review of the exact base-to-head file list resolves to **29 modules / 558 declared test methods**; 56 of the 85 discoverable modules are excluded. Chromium is required, `full_suite=false`, and no shared `tests/support/` path remains changed. This is the reviewed expected selection; the next exact-head Actions result must confirm it.
-- The full regression suite has **not** been run. One changed-path PR gate is planned for the exact head. No merge or deployment.
+- **Final validation and merge:** exact-head [Actions run #53125698191](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53125698191) passed all four required jobs. The selector ran 29 modules / **562 tests, 0 failures**, with Chromium enabled, 56/85 modules excluded and the full suite skipped. PR #88 was squash-merged at `500d66fbfb81d2a868eb77c8b4457780c85e70d0`; the merged tree matched the tested candidate tree. No deployment.
 
 
 ## Test suite consolidation — 2027-01-01
@@ -15,7 +27,7 @@
 - Retained distinct assertions; removed one Section 5 smoke test subsumed by the broader automatic-check test and combined only same-lifecycle down/recovery or transport cases.
 - Updated the changed-path CI selector and its tests to use the consolidated module names.
 - Fixed the two failures from exact-head run [#53113105043](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53113105043): invoked the portal probe initializer and updated the contact-hours assertion to 10:00–23:00.
-- **Validation pending** on the exact commit after this consolidation. No merge or deployment.
+- **Validation completed:** the consolidation's owning regressions were included in PR #88's final focused gate [#53125698191](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53125698191): 562 tests, 0 failures. The full suite was not run.
 
 # وضعیت WiFiYar — Alpha 7.2.0
 

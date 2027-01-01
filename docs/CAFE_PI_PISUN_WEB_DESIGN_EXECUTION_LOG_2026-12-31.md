@@ -1,5 +1,15 @@
 # Cafe Pi Pi Sun website integration — execution log
 
+## Final PR #88 validation and main merge — 2027-01-01
+
+- Current PR head: `046dca606a93457e5a45b90fe054ed5a6583509a`; PR base at validation: `main` `60b809bb92d56ad67ec908eec026e1f0e546998a`.
+- Final exact-head workflow [#53125698191](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53125698191) completed successfully on tested merge candidate `305174994447bf0cac100c8ac635a3823cb7e8bf`. All four required jobs passed: static/style/compile/website JavaScript, Bandit, locked dependency audit, and focused Python/Chromium regression.
+- Selector: 29 modules selected / 56 of the 85 discoverable modules excluded; Chromium enabled; full_suite=false. Actual regression result: **562 tests, 0 failures**. The full Python/Chromium suite was skipped, not run.
+- Browser artifact [18395499974](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53125698191/artifacts/18395499974): 27 PNGs; uploaded SHA-256 `904d1a480eaefb50264e0391d0f68f87580830cba5a9f489079c9bd4ddf89732`. The pale lower sections in the full-page reservation screenshots are caused by the pre-existing `luxe.css` scroll-reveal animation; that stylesheet is unchanged from the pre-PR `main` baseline, and off-screen sections are captured before their view-timeline reveal.
+- PR [#88](https://github.com/alwaysseezar-dot/WiFiYar/pull/88) was squash-merged on 2027-01-01 at `500d66fbfb81d2a868eb77c8b4457780c85e70d0`. The resulting `main` tree `4df6809a5038a0ac6a5f5793674221fd55df9f3a` is identical to the tested PR merge-candidate tree; therefore no second post-merge full-suite or focused run was required.
+- No VPS deployment, migration, static-host change, live database write, payment activation, router/printer action, or production acceptance followed the merge.
+
+
 **Date:** 2026-12-31  
 **Repository:** `alwaysseezar-dot/WiFiYar`  
 **Work branch:** `feat/cafe-pi-night-coworking-site-2026-12-31`  
@@ -217,7 +227,7 @@ No production request was sent. No VPS, live database, customer record, site dep
 - **Failure groups confirmed from job output:** (1) shared `tests/support/browser_helpers.py` change forced full-suite selection; (2) `TestExternalLinks` and `TestMenu` inherited a fixture without `self.c` and `rows()`; (3) `test_alpha_2_4.py` and `test_money_rules.py` imported removed `tests.test_order_refund_status`; (4) accessibility tests called obsolete `read()`; (5) `test_web_supervisor.py` used `sys.executable` without importing `sys`; (6) two long test lines failed style; (7) the About-page static local-preview URL pointed to a non-existent root-level file, causing the Section 5 self-test to exit 2.
 - **Prepared corrections:** revert the shared helper delta and place instant-scroll behavior in `TestSiteInBrowser`; provide the existing client and row helpers to consolidated input tests; retarget refund-base imports to `tests.test_refunds`; use `read_accessibility_source`; import `sys`; wrap the two style failures; fix both static/runtime About links to `local-preview/menu-preview.html`; expand the read-only self-test to validate the current Pi Sun/navigation/local-preview package and all current site scripts.
 - The new site-local preview target exists on the candidate branch. Existing public production routing to `/order` remains unchanged.
-- **Validation state:** patch prepared; commit/CI pending. Do not rerun the full suite. Before any gate, inspect the final selector result, confirm no shared-support path remains changed, and record exact selected modules and test count. No merge, deployment, VPS, router or production data operation.
+- **Validation state:** remediations were committed on the active PR branch and validated by exact-head run #53125698191 (29 selected modules, 562 tests, 0 failures; Chromium enabled; full-suite fallback skipped). PR #88 was subsequently squash-merged at `500d66fbfb81d2a868eb77c8b4457780c85e70d0`; the merged tree matches the tested candidate tree. No deployment, VPS, router or production data operation.
 
 ## CI selector follow-up — 2027-01-01
 

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Main merge-validation discipline — 2027-01-01
+
+- Require the four current PR checks to validate the latest PR head/base pair and use the final candidate's selector over the complete diff; earlier test scopes are not additive evidence.
+- Avoid a duplicate full Python/Chromium run after an ordinary merge when the merged `main` tree matches the tested candidate tree. Recheck a different tree and reserve full-suite runs for selector/risk fallback, milestones, release candidates or explicit owner requests.
+
+### Cafe Pi Pi Sun integration merged to main — 2027-01-01
+
+- PR #88 squash-merged at `500d66fbfb81d2a868eb77c8b4457780c85e70d0`. Exact-head run #53125698191 passed all four required checks; focused coverage ran 29 modules / **562 tests, 0 failures**, Chromium enabled, with the full-suite fallback skipped.
+- The merged tree exactly matched tested merge candidate `305174994447bf0cac100c8ac635a3823cb7e8bf`. Browser evidence artifact 18395499974 contains 27 PNGs. No deployment or live-system acceptance is implied.
+
 ### PR #88 CI and public-site self-test corrections — 2027-01-01
 
 - Fix the About-page local menu-preview destination and keep the deployed `/order` routing unchanged.
@@ -14,7 +24,7 @@
 - Reduced the discoverable test-module inventory from 106 to 85 by grouping historical test files under current subsystem owners; assertions were preserved except for one duplicate Section 5 smoke test superseded by fuller coverage.
 - Consolidated self-test/VPS variants, worker/systemd, web supervisor/liveness/benchmark, watchdog/dashboard, site content/accessibility, public API/route registry, branch isolation, input hardening, payment verification, reservation occupancy, refunds, Telegram configuration, token digits, timezone and version metadata.
 - Updated the changed-path CI selector and regression tests to select the new owning modules.
-- Fixed the portal dark-mode test initializer and public contact-hours expectation identified by exact-head run #53113105043. Validation of the consolidated suite is pending.
+- Fixed the portal dark-mode test initializer and public contact-hours expectation identified by exact-head run #53113105043. The consolidated suite's owning regressions were included in PR #88's final focused gate (562 tests, 0 failures); the full suite was not run.
 
 ## Unreleased
 
