@@ -101,6 +101,10 @@ MIGRATION_TESTS = {
     "0043_reservation_connect_leases.sql": (
         "tests.test_reservation_internet",
     ),
+    # 0044 adds replay-protected, short-lived TOTP sessions for Telegram staff.
+    "0044_telegram_totp_sessions.sql": (
+        "tests.test_telegram_staff_bot",
+    ),
 }
 DEPLOY_TESTS = (
     "tests.test_installer_https",

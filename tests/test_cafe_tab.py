@@ -185,7 +185,7 @@ class TestTabPanelAndApi(Base):
 
     def test_receivables_total_is_exact_even_when_the_debtor_list_is_limited(self):
         for index, amount in enumerate((1000, 2000, 3000)):
-            account_id = self.aid if index == 0 else self.e.customer()
+            account_id = self.aid if index == 0 else self.e.customer(f"0912123456{index}")
             tab.create_charge(
                 self.e.conn, self.e.cfg, account_id=account_id, amount=amount,
                 description=f"debt {index}", staff=self.staff("cash")

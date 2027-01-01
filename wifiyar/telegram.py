@@ -1,11 +1,11 @@
 """Staff Telegram bot: pushes new reservations to the cashier group with ✅/❌ buttons and applies the button presses (long-poll getUpdates;
 works behind NAT, no public webhook needed). Messages go through a durable outbox, so a Telegram outage never loses a notification."""
+import hashlib
 import json, logging, secrets
 from datetime import timedelta
 import requests
-from . import util, audit
+from . import util, audit, rbac, security, secrets_store
 from .db import tx
-from . import rbac
 
 log = logging.getLogger("wifiyar.telegram")
 
@@ -141,18 +141,174 @@ def _staff_for_update(conn, cfg, update):
     staff = conn.execute("SELECT * FROM staff WHERE id=? AND active=1", (_staff_map(cfg)[uid],)).fetchone()
     return staff, uid
 
-def _staff_gate_reason(staff, cfg):
-    """Return the mandatory web-authentication step that must be completed before Telegram access."""
+TELEGRAM_TOTP_SESSION_S = 300
+
+
+def _requires_telegram_totp(staff, cfg):
+    """Whether the configured web-login 2FA policy also applies to Telegram."""
+    roles = getattr(cfg, "REQUIRE_2FA_ROLES", ())
+    if isinstance(roles, str):
+        roles = tuple(role.strip() for role in roles.split(",") if role.strip())
+    return bool(staff and staff["role"] in roles)
+
+
+def _fingerprint(value):
+    """Stable non-secret fingerprint used only to invalidate a short-lived Telegram session."""
+    return hashlib.sha256(str(value or "").encode("utf-8")).hexdigest()
+
+
+def _telegram_session_active(conn, staff, telegram_user_id):
+    """Require a fresh, mapping-specific TOTP session bound to the current password and TOTP state."""
+    row = conn.execute(
+        """SELECT expires_at,totp_last_step,totp_secret_fingerprint,password_fingerprint
+           FROM telegram_auth_sessions WHERE staff_id=? AND telegram_user_id=?""",
+        (staff["id"], str(telegram_user_id))
+    ).fetchone()
+    if not row:
+        return False
+    try:
+        if util.parse(row["expires_at"]) <= util.now():
+            return False
+    except (TypeError, ValueError):
+        return False
+    return (
+        row["totp_last_step"] == staff["totp_last_step"]
+        and row["totp_secret_fingerprint"] == _fingerprint(staff["totp_secret"])
+        and row["password_fingerprint"] == _fingerprint(staff["password_hash"])
+    )
+
+
+def _staff_gate_reason(conn, cfg, staff, telegram_user_id):
+    """Return the outstanding password-change, TOTP-setup, or fresh-TOTP challenge."""
     if not staff:
         return None
     if staff["must_change_password"]:
         return "password_change_required"
-    if (
-        staff["role"] in getattr(cfg, "REQUIRE_2FA_ROLES", ())
-        and not staff["totp_enabled"]
-    ):
-        return "two_factor_required"
+    if _requires_telegram_totp(staff, cfg):
+        if not staff["totp_enabled"] or not staff["totp_secret"]:
+            return "two_factor_setup_required"
+        if not _telegram_session_active(conn, staff, telegram_user_id):
+            return "totp_verification_required"
     return None
+
+
+def _complete_telegram_totp(conn, cfg, staff, telegram_user_id, message):
+    """Consume one fresh TOTP step and issue a five-minute Telegram authorization session."""
+    parts = str(message.get("text", "")).strip().split()
+    chat_id = str((message.get("chat") or {}).get("id", ""))
+    if (
+        len(parts) != 2
+        or parts[0].split("@", 1)[0].lower() != "/totp"
+        or not (parts[1].isascii() and parts[1].isdigit() and len(parts[1]) == 6)
+    ):
+        _send_user(cfg, chat_id, "برای تأیید دومرحله‌ای بنویسید: /totp کد_شش_رقمی")
+        return False
+
+    throttle_ip = f"telegram:{telegram_user_id}"
+    blocked, delay = security.login_throttle(
+        conn, cfg, throttle_ip, staff["username"], "staff"
+    )
+    if blocked:
+        _send_user(cfg, chat_id, "به‌دلیل تلاش‌های ناموفق، ورود موقتاً محدود شده است.")
+        return False
+
+    current = conn.execute(
+        """SELECT username,password_hash,totp_secret,totp_enabled,totp_last_step,
+                  active,must_change_password
+           FROM staff WHERE id=?""",
+        (staff["id"],)
+    ).fetchone()
+    step = None
+    try:
+        if (
+            current and current["active"] and not current["must_change_password"]
+            and current["totp_enabled"] and current["totp_secret"]
+        ):
+            secret = secrets_store.resolve(cfg.MASTER_KEY, current["totp_secret"])
+            step = security.totp_verify(secret, parts[1], current["totp_last_step"])
+    except (secrets_store.SecretError, TypeError, ValueError):
+        step = None
+
+    if step is None:
+        security.login_failed(conn, cfg, throttle_ip, staff["username"], "staff")
+        security.login_delay(delay)
+        if security.login_audit_allowed(conn, cfg, throttle_ip, "staff"):
+            audit.log(
+                conn, "telegram.totp_failed", "staff", staff["id"],
+                {"telegram_user_id": str(telegram_user_id), "reason": "invalid_or_replayed_code"},
+                actor={
+                    "actor_type": "staff",
+                    "actor_id": str(staff["id"]),
+                    "actor_name": staff["username"]
+                }
+            )
+        _send_user(
+            cfg, chat_id,
+            "کد معتبر نیست یا قبلاً استفاده شده است. کد تازه‌ای از برنامهٔ تأیید هویت بگیرید."
+        )
+        return False
+
+    now = util.now()
+    expiry = util.iso(now + timedelta(seconds=TELEGRAM_TOTP_SESSION_S))
+    secret_fingerprint = _fingerprint(current["totp_secret"])
+    password_fingerprint = _fingerprint(current["password_hash"])
+    with tx(conn):
+        updated = conn.execute(
+            """UPDATE staff SET totp_last_step=?
+               WHERE id=? AND active=1 AND totp_enabled=1
+                 AND totp_last_step=? AND totp_secret=? AND password_hash=?""",
+            (
+                step, staff["id"], current["totp_last_step"],
+                current["totp_secret"], current["password_hash"]
+            )
+        )
+        if updated.rowcount != 1:
+            step = None
+        else:
+            conn.execute(
+                """INSERT INTO telegram_auth_sessions(
+                       staff_id,telegram_user_id,verified_at,expires_at,totp_last_step,
+                       totp_secret_fingerprint,password_fingerprint
+                   ) VALUES(?,?,?,?,?,?,?)
+                   ON CONFLICT(staff_id,telegram_user_id) DO UPDATE SET
+                       verified_at=excluded.verified_at,
+                       expires_at=excluded.expires_at,
+                       totp_last_step=excluded.totp_last_step,
+                       totp_secret_fingerprint=excluded.totp_secret_fingerprint,
+                       password_fingerprint=excluded.password_fingerprint""",
+                (
+                    staff["id"], str(telegram_user_id), util.iso(now), expiry,
+                    step, secret_fingerprint, password_fingerprint
+                )
+            )
+            audit.log(
+                conn, "telegram.totp_verified", "staff", staff["id"],
+                {
+                    "telegram_user_id": str(telegram_user_id),
+                    "session_seconds": TELEGRAM_TOTP_SESSION_S
+                },
+                actor={
+                    "actor_type": "staff",
+                    "actor_id": str(staff["id"]),
+                    "actor_name": staff["username"]
+                }
+            )
+
+    if step is None:
+        _send_user(cfg, chat_id, "تنظیمات امنیتی هم‌زمان تغییر کرد؛ کد تازه‌ای بگیرید و دوباره تلاش کنید.")
+        return False
+
+    # Best-effort removal; the code is never copied into logs, audit details, or the session table.
+    try:
+        _api(cfg, "deleteMessage", chat_id=chat_id, message_id=message.get("message_id"))
+    except requests.RequestException:
+        pass
+    _send_user(
+        cfg, chat_id,
+        "تأیید دومرحله‌ای انجام شد؛ دسترسی ربات تا پنج دقیقه فعال است. دستور قبلی را دوباره بفرستید."
+    )
+    return True
+
 
 
 def _send_user(cfg, chat_id, text, keyboard=None):
@@ -469,7 +625,7 @@ def _group_staff(conn, cfg, cq):
         return None
     staff = conn.execute("SELECT * FROM staff WHERE id=? AND active=1", (sid,)).fetchone()
     return (
-        staff if staff and not _staff_gate_reason(staff, cfg)
+        staff if staff and not _staff_gate_reason(conn, cfg, staff, uid)
         and rbac.can(staff["role"], "reservations.manage") else None
     )
 
@@ -498,15 +654,32 @@ def poll(conn, cfg):
         msg = u.get("message")
         if msg:
             staff, uid = _staff_for_update(conn, cfg, u)
-            if staff and _staff_gate_reason(staff, cfg):
-                reason = _staff_gate_reason(staff, cfg)
-                audit.log(conn, "telegram.denied", "staff", staff["id"], {"reason": reason, "via": "private"})
-                _send_user(
-                    cfg, str((msg.get("chat") or {}).get("id", "")),
-                    "⛔️ پیش از استفاده از ربات، ورود به پنل وب را کامل کنید و تغییر رمز عبور و ورود دومرحله‌ایِ الزامی را انجام دهید."
-                )
-            elif staff:
-                _manager_message(conn, cfg, msg, staff, uid)
+            if staff:
+                text = str(msg.get("text", "")).strip()
+                command = text.split(None, 1)[0].split("@", 1)[0].lower() if text else ""
+                reason = _staff_gate_reason(conn, cfg, staff, uid)
+                if reason == "password_change_required":
+                    audit.log(conn, "telegram.denied", "staff", staff["id"], {"reason": reason, "via": "private"})
+                    _send_user(
+                        cfg, str((msg.get("chat") or {}).get("id", "")),
+                        "⛔️ پیش از استفاده از ربات، ورود به پنل وب و تغییر رمز عبور اولیه را کامل کنید."
+                    )
+                elif reason == "two_factor_setup_required":
+                    audit.log(conn, "telegram.denied", "staff", staff["id"], {"reason": reason, "via": "private"})
+                    _send_user(
+                        cfg, str((msg.get("chat") or {}).get("id", "")),
+                        "⛔️ نقش شما به ورود دومرحله‌ای نیاز دارد. ابتدا در پنل وب تأیید دومرحله‌ای را فعال کنید."
+                    )
+                elif _requires_telegram_totp(staff, cfg) and command == "/totp":
+                    _complete_telegram_totp(conn, cfg, staff, uid, msg)
+                elif reason == "totp_verification_required":
+                    audit.log(conn, "telegram.denied", "staff", staff["id"], {"reason": reason, "via": "private"})
+                    _send_user(
+                        cfg, str((msg.get("chat") or {}).get("id", "")),
+                        "برای ادامه، کد تازهٔ برنامهٔ تأیید هویت را با دستور /totp کد_شش_رقمی بفرستید."
+                    )
+                else:
+                    _manager_message(conn, cfg, msg, staff, uid)
             else:
                 # Safe onboarding: an unregistered person can see only their own Telegram ID,
                 # which the owner needs to allowlist them. No customer/business data is exposed.
@@ -527,13 +700,22 @@ def poll(conn, cfg):
         if not cq:
             continue
         staff, uid = _staff_for_update(conn, cfg, u)
-        if staff and _staff_gate_reason(staff, cfg):
-            reason = _staff_gate_reason(staff, cfg)
+        reason = _staff_gate_reason(conn, cfg, staff, uid) if staff else None
+        if staff and reason:
             audit.log(conn, "telegram.denied", "staff", staff["id"], {"reason": reason, "via": "private_callback"})
+            prompt = (
+                "ابتدا رمز عبور اولیه را در پنل وب تغییر دهید."
+                if reason == "password_change_required"
+                else (
+                    "ابتدا تأیید دومرحله‌ای را در پنل وب فعال کنید."
+                    if reason == "two_factor_setup_required"
+                    else "در گفت‌وگوی خصوصی ربات دستور /totp کد_شش_رقمی را بفرستید و دوباره دکمه را بزنید."
+                )
+            )
             try:
                 _api(
                     cfg, "answerCallbackQuery", callback_query_id=cq["id"],
-                    text="⛔️ ابتدا ورود و تنظیمات امنیتی پنل وب را کامل کنید.", show_alert=True
+                    text="⛔️ " + prompt, show_alert=True
                 )
             except requests.RequestException:
                 pass

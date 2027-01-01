@@ -154,6 +154,13 @@ class TestCiTestSelection(unittest.TestCase):
             modules
         )
 
+    def test_telegram_totp_session_migration_selects_bot_regression(self):
+        modules, full = select_tests(
+            ["wifiyar/migrations/0044_telegram_totp_sessions.sql"], self.available
+        )
+        self.assertFalse(full)
+        self.assertEqual(["tests.test_telegram_staff_bot"], modules)
+
     def test_reservation_connect_lease_migration_selects_owning_regression(self):
         modules, full = select_tests(
             ["wifiyar/migrations/0043_reservation_connect_leases.sql"], self.available
