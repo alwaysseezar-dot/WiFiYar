@@ -1,3 +1,12 @@
+## Android Alpha CI trigger correction — 2027-01-01
+
+- Root cause confirmed from PR #91's changed-file list: it modified `.github/workflows/android-alpha.yml`, and that path was included in both automatic `push` and `pull_request` filters. GitHub path filters therefore launched Android CI even though no Android source changed.
+- The resulting Android run [#53148312101](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53148312101) passed lint, assembled a debug APK and uploaded Actions artifact `18404364224` (2.55 MB). No app-store publication or device deployment occurred.
+- The corrective branch restricts both automatic triggers to `android/**`; manual `workflow_dispatch` remains. Android source and application behavior are untouched.
+- **Validation pending:** review the exact PR diff and ensure the main PR gate selects no product tests for this workflow/docs-only change. The 100-case maximum remains absolute; no Android build is expected from this corrective PR.
+
+---
+
 ## Owner audit remediation — bounded repair checkpoint (2027-01-01)
 
 - PR #91 base remains `bce32205d43ae016a8aa12fd7fcd83e6dba6e644`. The previous run [#53143005318](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53143005318) ran 1,256 tests under the old global-database full-suite fallback and found two test mistakes.
