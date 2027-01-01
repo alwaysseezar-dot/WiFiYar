@@ -10,9 +10,10 @@ class TestUsageInsideTheWindow(Base):
         calls = []
 
         def checked_talk(*args, **kwargs):
+            from flask import g
             self.assertEqual(
-                self.e.conn.depth, 0,
-                f"RouterOS command {args[0] if args else '<unknown>'} ran inside a DB write transaction"
+                g.conn.depth, 0,
+                f"RouterOS command {args[0] if args else '<unknown>'} ran inside a request DB write transaction"
             )
             calls.append(args[0] if args else "<unknown>")
             return original_talk(*args, **kwargs)
