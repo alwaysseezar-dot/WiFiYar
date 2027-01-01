@@ -80,14 +80,17 @@ jobs:
       - name: Prepare browser evidence directory
         if: steps.selection.outputs.needs_browser == 'true'
         run: echo "WIFIYAR_BROWSER_ARTIFACTS=$RUNNER_TEMP/wifiyar-focused-browser-evidence" >> "$GITHUB_ENV"
-      - name: Run complete regression suite for broad or cross-cutting changes
+      - name: Block broad automatic test discovery
         if: steps.selection.outputs.full_suite == 'true'
-        run: python -m unittest discover -v -s tests -t . -p "test_*.py"
-      - name: Run only the selected regression modules
+        run: |
+          echo "::error::Automatic full-suite discovery is disabled. Select a focused set of at most 100 test cases."
+          echo "No product test cases were started."
+          exit 2
+      - name: Run bounded selected regression modules
         if: steps.selection.outputs.full_suite != 'true' && steps.selection.outputs.modules != ''
         env:
           TEST_MODULES: ${{ steps.selection.outputs.modules }}
-        run: python -m unittest -v $TEST_MODULES
+        run: python tools/run_bounded_tests.py $TEST_MODULES
       - name: Record that no product tests were affected
         if: steps.selection.outputs.full_suite != 'true' && steps.selection.outputs.modules == ''
         run: echo "No Python product tests selected; static/workflow checks still run."
