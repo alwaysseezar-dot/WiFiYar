@@ -1,5 +1,10 @@
 # وضعیت WiFiYar — Alpha 7.2.0
 
+## Main merge-validation policy checkpoint — 2027-01-01
+
+- Main merges now rely on one final successful PR gate for the current head/base pair, with the changed-path selector evaluating the complete PR diff. Test scopes from earlier commits are diagnostic history, not additive merge evidence. After merge, compare the resulting `main` tree with the tested candidate tree; do not rerun the full Python/Chromium suite solely because the merge created a new commit SHA when the trees match. Recheck the merged tree when it differs; reserve the full suite for selector/risk fallback, integration milestones, release candidates or explicit owner requests.
+- This is a documentation-only policy clarification. CI workflow behavior, branch protection, production state and the open Cafe Pi PR are unchanged.
+
 ## Collaboration workflow and project boundary checkpoint — 2026-12-31
 
 ## Latest source/CI outcome — 2026-12-31

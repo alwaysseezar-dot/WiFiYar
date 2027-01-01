@@ -40,7 +40,9 @@ For imported archives:
 - Do not run the full suite after every small patch. Reserve full Python/Chromium or broad matrices for integration milestones, release candidates, cross-cutting changes, security/data-integrity risk or explicit owner request.
 - For documentation-only changes, validate Markdown, links and referenced paths. Do not run product suites unless executable workflow/configuration behavior changed.
 - Inspect workflow triggers, branch/path filters, permissions, concurrency, runner, job dependencies and commands before relying on or dispatching it.
-- A run is evidence only for the exact SHA it checked out. Queued, waiting, running, skipped, cancelled, missing or failed jobs are not passes. Do not use a historical green run to validate a newer head.
+- A run is evidence only for the exact candidate it checked out. For PRs, record the PR head SHA, base SHA and tested merge-candidate SHA; queued, waiting, running, skipped, cancelled, missing or failed jobs are not passes. If the head or base changes, wait for refreshed checks.
+- The final candidate's selector covers the complete diff against the current base. Earlier runs on older commits or partial scopes are not additive evidence for merging.
+- Do not rerun the full suite merely because a normal merge completed when the required final-candidate checks passed and the resulting `main` tree matches the tested candidate tree. If the tree differs, rerun applicable checks; broaden only when the selector/risk policy or a milestone/release gate requires it.
 - Do not launch duplicate or overlapping workflows. Retry only a failed/unavailable job when supported and justified. Never run obsolete Alpha workflows for unrelated current branches.
 - Report the actual selected/excluded test counts, commands, exact SHA, run URL and job outcomes. A focused pass is not a full-suite pass.
 

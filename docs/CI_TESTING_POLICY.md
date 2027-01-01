@@ -14,10 +14,15 @@ Documentation-only and workflow-only changes do not run the Python product suite
 
 ## Merging into `main`
 
-The PR validation workflow is triggered by `pull_request` only. It has no `push` trigger for `main` or integration branches. A routine merge therefore does not start a second complete Python/Chromium run after the PR gate validated the candidate.
+The PR validation workflow is triggered by `pull_request` only. It has no `push` trigger for `main` or integration branches. Its regression job checks out GitHub's PR merge candidate, fetches the base history, and records the tested candidate SHA and base SHA in the workflow summary.
 
-The four current main PR gate jobs are the required status checks: static/style/compile/JavaScript, Bandit, locked dependency audit, and changed-path Python regression selection. The historical `Alpha 7.2 branch guard` requirement was removed from `main` protection because that check belongs to an obsolete Alpha workstream. Legacy Alpha acceptance workflows run only on their owning workstream branches or by manual `workflow_dispatch`.
+The four current main PR gate jobs are the required status checks: static/style/compile/JavaScript, Bandit, locked dependency audit, and changed-path Python regression selection. The final gate must be successful for the **current PR head SHA and current `main` base SHA** (or the current merge-queue candidate, if one is used). If either side advances after the checks complete, the old result is historical; wait for the refreshed candidate's required checks before merging.
 
+The selector in that final run evaluates the complete diff from the current base to the PR candidate. Do not add together test scopes from earlier commits or separate runs and treat them as one final pass. Earlier runs remain useful diagnostic history, but only the final candidate's complete selected scope is the merge evidence.
+
+A routine merge does **not** require a second full Python/Chromium run. After merging, compare the resulting `main` tree with the tree of the tested PR merge candidate. A different commit SHA alone (for example, from squash merging) does not require retesting when the trees are identical. If the resulting tree differs, run the applicable required checks against the merged tree; run the full suite only when the selector/risk policy calls for it, for a meaningful integration milestone or release candidate, or on explicit owner request.
+
+A merge is not a release or deployment. VPS, router, payment, printer, pilot and go-live validation remain separate acceptance gates.
 ## Milestones and release candidates
 
 Run `.github/workflows/main-full-regression.yml` manually from the Actions tab with the intended milestone branch/ref selected. It runs:

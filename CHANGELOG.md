@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Main merge-validation discipline — 2027-01-01
+
+- Require the four current PR checks to validate the latest PR head/base pair and use the final candidate's selector over the complete diff; earlier test scopes are not additive evidence.
+- Avoid a duplicate full Python/Chromium run after an ordinary merge when the merged `main` tree matches the tested candidate tree. Recheck a different tree and reserve full-suite runs for selector/risk fallback, milestones, release candidates or explicit owner requests.
+- Documentation-only clarification; no CI workflow implementation, branch-protection setting, application code or deployment state changed.
+
+
 
 ### Cafe Pi website CI selection — 2026-12-31
 
