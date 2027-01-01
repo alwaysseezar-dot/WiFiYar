@@ -333,7 +333,8 @@ class TestUsageInsideTheWindow(Base):
         with mock.patch.object(adapter, "_talk", side_effect=checked_talk):
             _, response = self.login(booking["public_id"])
 
-        self.assertEqual(response.status_code, 302)
+        # API-mode success renders the connected page instead of redirecting.
+        self.assertEqual(response.status_code, 200)
         self.assertTrue(calls, "the reservation connection should issue RouterOS commands")
         self.assertEqual(len(self.e.router.active), 1)
         self.assertEqual(
