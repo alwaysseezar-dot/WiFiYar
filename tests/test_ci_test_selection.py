@@ -42,6 +42,7 @@ class TestCiTestSelection(unittest.TestCase):
             "tests.test_floor",
             "tests.test_seats",
             "tests.test_token_codes",
+            "tests.test_telegram_staff_bot",
             "tests.test_installer_https",
             "tests.test_windows_scripts",
             "tests.test_worker_systemd_progress",
