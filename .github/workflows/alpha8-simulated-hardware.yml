@@ -88,7 +88,7 @@ jobs:
           python -m pip install -r requirements-lock.txt
       - name: Exercise RouterOS protocol, hotspot, TLS and recovery
         run: |
-          python -m unittest -v \
+          python tools/run_bounded_tests.py --run \
             tests.test_units.TestRouterOSClient \
             tests.test_routeros_limits \
             tests.test_router_update \
@@ -123,7 +123,7 @@ jobs:
           python -m pip install -r requirements-lock.txt
       - name: Exercise callback, retry, reconciliation and accounting flows
         run: |
-          python -m unittest -v \
+          python tools/run_bounded_tests.py --run \
             tests.test_payment_hardening \
             tests.test_edge_case_regressions \
             tests.test_payment_verify_codes \
@@ -153,7 +153,7 @@ jobs:
           python -m pip install -r requirements-lock.txt
       - name: Exercise DNS/TCP/storage/resource/clock fault models and recovery
         run: |
-          python -m unittest -v \
+          python tools/run_bounded_tests.py --run \
             tests.test_backup_restore \
             tests.test_units.TestMigrationsBackupRestore \
             tests.beta_simulation.test_infrastructure_simulations \
@@ -185,7 +185,7 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Verify the label only prints after the intended action
         run: |
-          python -m unittest -v \
+          python tools/run_bounded_tests.py --run \
             tests.test_portal_browser.TestPortalPagesInBrowser.test_label_page_prints_itself_only_when_asked
 
   record-simulation-scope:
