@@ -217,7 +217,7 @@ def list_charges(conn, account_id, limit=50, branch_id=None):
     params.append(limit)
     return conn.execute(sql, params).fetchall()
 
-def receivables(conn, limit=200, branch_id=None):
+def receivables_summary(conn, limit=200, branch_id=None):
     """Return a bounded debtor list and an exact all-debtor total from one aggregate query."""
     sql = (
         "WITH per_account AS ("
@@ -237,5 +237,16 @@ def receivables(conn, limit=200, branch_id=None):
     params.append(max(1, int(limit)))
     result = conn.execute(sql, params).fetchall()
     total_due = result[0]["total_due"] if result else 0
-    rows = [row for row in result if row["id"] is not None]
+    rows = []
+    for row in result:
+        if row["id"] is None:
+            continue
+        item = dict(row)
+        item.pop("total_due", None)
+        rows.append(item)
     return rows, total_due
+
+
+def receivables(conn, limit=200, branch_id=None):
+    """Return the legacy bounded debtor list; use receivables_summary for the exact aggregate total."""
+    return receivables_summary(conn, limit=limit, branch_id=branch_id)[0]

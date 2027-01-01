@@ -190,7 +190,8 @@ class TestTabPanelAndApi(Base):
                 self.e.conn, self.e.cfg, account_id=account_id, amount=amount,
                 description=f"debt {index}", staff=self.staff("cash")
             )
-        rows, total_due = tab.receivables(self.e.conn, limit=1)
+        rows, total_due = tab.receivables_summary(self.e.conn, limit=1)
+        self.assertEqual(len(tab.receivables(self.e.conn, limit=1)), 1)
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["due"], 3000)
         self.assertEqual(total_due, 6000)

@@ -330,8 +330,8 @@ def tab_void(cid):
 def receivables():
     """Customers who owe on their tab, with the total due."""
     branch_id = branch_scope()
-    rows, total_due = tab_svc.receivables(g.conn, branch_id=branch_id)
-    return ok([dict(row) for row in rows], total=total_due)
+    rows, total_due = tab_svc.receivables_summary(g.conn, branch_id=branch_id)
+    return ok(rows, total=total_due)
 
 @bp.get("/accounting/reconcile")
 @api(perm="accounting.view", scope="accounting:read")
