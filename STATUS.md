@@ -5,7 +5,7 @@
 - Reworked tools/ci_select_tests.py to select narrow endpoint/domain groups from changed app/test paths, report selected group names and expanded modules, and request Chromium only for portal_routes or cafe_public_site. Broad/global/database/dependency/shared-support changes remain blocked until an explicit bounded named-case selection is defined.
 - Added tests.test_group_registry to assert every discoverable test file has exactly one group owner, every group imports correctly, and every group contains at most 100 cases. The registry counts group members without executing them.
 - Updated the main PR workflow summary, manual regression default, contributor/AI instructions, test policy and README examples to use domain groups. The absolute maximum remains 100 cases per run.
-- **Validation pending:** exact group sizes, import checks and selector regressions must pass the bounded PR gate. No product test execution above 100 cases has been run. No VPS deployment or runtime/app behavior change is part of this refactor.
+- **Validation passed:** exact code candidate `7697277bf98c552eb94b6293b2efe52d9884992c` passed all four required PR checks in [run #53177879982](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53177879982). The focused selector preflighted and ran 78 cases (zero failures); all 28 groups imported, had one owner per module and stayed below 100; all common source-path selections stayed below 100. The later commit only adds the detailed execution log. No VPS deployment or runtime/app behavior change is part of this refactor.
 
 ---
 
