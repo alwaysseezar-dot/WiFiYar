@@ -13,6 +13,13 @@
 - Add owning-test mappings for affected services/APIs and document additive migration mappings 0042–0044. Existing passwordless external-account claim is intentionally deferred pending verified phone possession. Candidate validation is pending; these changes are not merged or deployed.
 
 
+### PR #91 initial CI triage and repair — 2027-01-01
+
+- Initial exact-head run [#53138548830](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53138548830) failed: dependency audit and Bandit passed; formatting/static checks and Python/Chromium regression failed. Full discovery ran 1,239 tests (4 failures, 13 errors, 2 skipped). Browser evidence: artifact 18401757706.
+- Root causes: backup verification omitted the migration-0042 SQLite phone-normalization function on its independent read-only connection; the reservation Internet regression module was truncated; cashier, phone-rate-limit and RouterOS adapter-pool fixtures no longer represented the conditions under test; ledger and Telegram formatting needed deterministic reflow.
+- Repairs committed through code checkpoint `37617b73a50e848b5097955ca26c4eaa2929d291`: centralize UDF registration in `wifiyar/db.py` and reuse it in backup verification; add an expression-index backup regression; restore reservation Internet coverage and retain the RouterOS transaction-boundary test; correct fixture setup without weakening assertions; apply the formatter's changes.
+- The failed run is retained as diagnostic history. Final four-check validation remains pending on the documentation-synced PR head/base pair; no merge or deployment is implied.
+
 ### Main merge-validation discipline — 2027-01-01
 
 - Require the four current PR checks to validate the latest PR head/base pair and use the final candidate's selector over the complete diff; earlier test scopes are not additive evidence.
