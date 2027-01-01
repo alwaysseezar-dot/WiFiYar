@@ -153,6 +153,22 @@ class TestRegressions(Base):
         self.assertEqual(str(cm1.exception), str(cm2.exception))
         self.assertIn("قبلاً ثبت شده است", str(cm1.exception))
 
+    def test_signed_in_portal_entry_does_not_fill_empty_session_fields_from_url(self):
+        w = self.e.client()
+        # Initial hotspot context has no valid MAC or original destination.
+        w.portal_entry(mac="", orig="")
+        w.post("/portal/register", {
+            "name": "Ali", "username": "emptyctx1", "phone": "", "password": "Test2026ab-pass",
+        })
+        w.portal_entry(mac="aa:bb:cc:66:66:66", orig="http://evil.example/")
+        row = self.e.conn.execute(
+            "SELECT data FROM web_sessions WHERE kind='customer' AND subject_id IS NOT NULL "
+            "ORDER BY rowid DESC LIMIT 1"
+        ).fetchone()
+        data = json.loads(row["data"])
+        self.assertIsNone(data.get("mac"))
+        self.assertIsNone(data.get("orig"))
+
     def test_signed_in_portal_entry_keeps_the_sessions_own_mac_and_origin(self):
         # regression: a crafted portal link (mac/link-orig query args) used to rebind a
         # signed-in session to another MAC and rewrite its destination

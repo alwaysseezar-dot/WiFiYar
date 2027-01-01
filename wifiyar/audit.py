@@ -1,5 +1,5 @@
 """Tamper-evident audit log: append-only triggers + hash chain (row_hash covers prev_hash)."""
-import hashlib, json, logging, re
+import hashlib, json, logging
 from . import util
 log = logging.getLogger("wifiyar.audit")
 SENSITIVE = (
@@ -11,20 +11,18 @@ def customer_actor_name(name, phone, cfg):
     """Keep phone numbers out of long-lived audit display names, even when formatted or embedded."""
     if not phone:
         return name or "customer"
-    normalized_phone = util.norm_phone(phone)
-    candidate_digits = util.ascii_digits(str(name or ""))
-    compact = re.sub(r"[\\s().+\\-]", "", candidate_digits)
-    phone_values = re.findall(r"(?<!\\d)(?:(?:0098|98)9\\d{9}|0?9\\d{9})(?!\\d)", compact)
-    contains_phone = any(util.norm_phone(value) == normalized_phone for value in phone_values)
-    if name and not contains_phone and util.norm_phone(str(name)) != normalized_phone:
+    canonical = util.norm_phone(phone)
+    digits = "".join(ch for ch in util.ascii_digits(str(name or "")) if ch.isdigit())
+    mobile = canonical[1:] if canonical.startswith("0") else canonical
+    variants = (canonical, mobile, "98" + mobile, "0098" + mobile)
+    contains_phone = any(value and value in digits for value in variants)
+    if name and not contains_phone:
         return name
     try:
         from . import security
         return security.login_audit_ref(cfg, phone, "customer") if cfg is not None else "customer"
     except Exception:
         return "customer"
-
-
 def _progress(callback, count):
     """Call a progress callback every 512 verified audit rows."""
     if callback and count % 512 == 0:

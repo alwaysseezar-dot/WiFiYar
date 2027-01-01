@@ -1,6 +1,7 @@
 """Gateway callbacks, verification and fulfilment."""
+import sqlite3
 from .common import *
-from .common import PaymentError
+from .common import DuplicateGatewayTransactionError
 from .. import security
 
 def _ask_current(gw, pay):
@@ -175,9 +176,7 @@ def _verify_and_fulfil(conn, cfg, gw, pay, scheduled=False, proof=None):
         return ("failed", _subject(conn, pay), False) if n else _settled(conn, pay)
     try:
         return _finish_paid(conn, cfg, pay, order, vr.ref_id, vr.card_pan, vr.already_verified)
-    except PaymentError as e:
-        if "duplicate gateway transaction" not in str(e):
-            raise
+    except DuplicateGatewayTransactionError as e:
         # The gateway handed us a transaction id another payment already owns (ux_payments_txn):
         # that is a money question for a human, not a 500 on the customer's return page. The
         # fulfil transaction rolled back, leaving this payment 'verifying'; put it back to a
@@ -215,9 +214,19 @@ def _finish_paid(conn, cfg, pay, order, ref_id, card_pan, already_verified=False
         try:
             n = conn.execute("UPDATE payments SET status='verified',transaction_id=?,card_pan=?,verified_at=?,updated_at=?,last_error=NULL,needs_review=0,review_reason=NULL,next_check_at=NULL WHERE id=? AND status!='verified'",
                              (ref_id, card_pan, util.iso(), util.iso(), pay["id"])).rowcount
-        except Exception as e:
-            if "UNIQUE" in str(e):
-                raise PaymentError("duplicate gateway transaction id") from e
+        except sqlite3.IntegrityError as e:
+            # The payments table's relevant unique invariant is (gateway, transaction_id).
+            # Only that exact collision is a duplicate-money case; unrelated integrity
+            # violations must retain their original failure and must never open a false review.
+            duplicate = (
+                conn.execute(
+                    "SELECT 1 FROM payments WHERE gateway=? AND transaction_id=? AND id<>?",
+                    (pay["gateway"], ref_id, pay["id"])
+                ).fetchone()
+                if ref_id is not None else None
+            )
+            if duplicate:
+                raise DuplicateGatewayTransactionError("duplicate gateway transaction id") from e
             raise
         if n == 0:
             return "success", _subject(conn, pay), False

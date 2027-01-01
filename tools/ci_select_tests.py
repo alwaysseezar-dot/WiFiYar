@@ -109,7 +109,7 @@ POST_AUDIT_ALLOWED_PATHS = POST_AUDIT_REQUIRED_PATHS | frozenset({
 POST_AUDIT_TESTS = (
     "tests.test_ci_test_selection",
     "tests.test_env_file.TestEnvFile.test_a_master_key_with_lost_padding_is_accepted",
-    "tests.test_env_file.TestEnvFile.test_secret_containing_space_hash_is_not_truncated",
+    "tests.test_env_file.TestEnvFile.test_a_secret_containing_space_hash_is_not_truncated",
     "tests.test_env_file.TestEnvFile.test_fixed_format_identifiers_keep_comment_stripping",
     "tests.test_login_lock.LoginLock.test_a_totp_code_cannot_be_replayed",
     "tests.test_login_lock.LoginLock.test_totp_step_claim_is_atomic_across_sqlite_connections",
@@ -139,7 +139,6 @@ POST_AUDIT_TESTS = (
     "tests.test_make_release.TestVerify.test_secret_bearing_names_are_forbidden_and_the_template_is_not",
     "tests.test_make_release.TestBuild.test_symlinked_source_files_are_not_followed_into_a_release",
     "tests.test_make_release.TestVerify.test_verifier_rejects_a_symlink_entry_even_with_a_harmless_name",
-    "tests.test_make_release.TestVerify.test_verifier_rejects_traversal_absolute_special_and_case_collision_entries",
     "tests.test_make_release.TestVerify.test_verifier_rejects_traversal_absolute_special_and_case_collision_entries",
     "tests.test_payment_hardening.TestStatusIsOnlyAHint.test_unrelated_payment_error_is_not_misclassified_as_duplicate_transaction",
     "tests.test_coverage_gaps.TestStaffPasswordReset.test_a_reset_sets_a_forced_change_and_ends_old_sessions",

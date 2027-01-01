@@ -1,9 +1,10 @@
 """R-101/R-203: login throttles must not lock accounts across source IPs or reveal username existence."""
 import json
 import re
+import threading
 import unittest
 from tests.support.web import WebEnv
-from wifiyar import health, security, secrets_store
+from wifiyar import db, health, security, secrets_store
 
 
 class LoginLock(unittest.TestCase):
@@ -80,6 +81,51 @@ class LoginLock(unittest.TestCase):
             accounts._claim_totp_step(self.e.conn, sid, step), "CAS: a concurrent claim of the same step loses"
         )
         self.assertFalse(accounts._claim_totp_step(self.e.conn, sid, step - 1))
+
+    def test_totp_step_claim_is_atomic_across_sqlite_connections(self):
+        from wifiyar.services import accounts
+        sid = self.e.conn.execute("SELECT id FROM staff WHERE username='boss'").fetchone()["id"]
+        step = 987654
+        connections = [
+            db.connect(self.e.cfg.DB_PATH, ensure_wal=False),
+            db.connect(self.e.cfg.DB_PATH, ensure_wal=False),
+        ]
+        barrier = threading.Barrier(2)
+        results, errors = [], []
+        def claim(conn):
+            try:
+                barrier.wait(timeout=5)
+                results.append(accounts._claim_totp_step(conn, sid, step))
+            except Exception as exc:
+                errors.append(exc)
+        threads = [threading.Thread(target=claim, args=(conn,)) for conn in connections]
+        try:
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(timeout=10)
+            self.assertFalse(any(thread.is_alive() for thread in threads), "both SQLite claims finish")
+            self.assertEqual(errors, [])
+            self.assertEqual(sorted(results), [False, True])
+            self.assertEqual(
+                self.e.conn.execute("SELECT totp_last_step FROM staff WHERE id=?", (sid,)).fetchone()[0],
+                step
+            )
+        finally:
+            for conn in connections:
+                conn.close()
+
+    def test_missing_encrypted_totp_secret_fails_closed_without_a_500(self):
+        sid = self.e.conn.execute("SELECT id FROM staff WHERE username='boss'").fetchone()["id"]
+        self.e.conn.execute("UPDATE staff SET totp_enabled=1,totp_secret=NULL WHERE id=?", (sid,))
+        response = self.attempt("boss", "a-very-long-passphrase")
+        self.assertEqual(response.status_code, 401)
+        self.assertTrue(
+            self.e.conn.execute(
+                "SELECT 1 FROM audit_log WHERE action='staff.totp_secret_unavailable' AND target_id=?",
+                (str(sid),)
+            ).fetchone()
+        )
 
     def test_totp_disable_retains_the_claimed_step(self):
         from wifiyar.services import accounts
