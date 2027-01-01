@@ -327,9 +327,18 @@ def _main_keyboard():
     """The manager's main inline keyboard: dashboard, today's sales, online users, reservations, plans,
     health and help."""
     return [
-        [{"text": "📊 داشبورد", "callback_data": "wy:dashboard"}, {"text": "💰 فروش امروز", "callback_data": "wy:reports"}],
-        [{"text": "🌐 کاربران آنلاین", "callback_data": "wy:online"}, {"text": "📅 رزروها", "callback_data": "wy:reservations"}],
-        [{"text": "📦 بسته‌ها", "callback_data": "wy:plans"}, {"text": "🩺 سلامت سیستم", "callback_data": "wy:health"}],
+        [
+            {"text": "📊 داشبورد", "callback_data": "wy:dashboard"},
+            {"text": "💰 فروش امروز", "callback_data": "wy:reports"}
+        ],
+        [
+            {"text": "🌐 کاربران آنلاین", "callback_data": "wy:online"},
+            {"text": "📅 رزروها", "callback_data": "wy:reservations"}
+        ],
+        [
+            {"text": "📦 بسته‌ها", "callback_data": "wy:plans"},
+            {"text": "🩺 سلامت سیستم", "callback_data": "wy:health"}
+        ],
         [{"text": "❔ راهنما", "callback_data": "wy:help"}],
     ]
 
