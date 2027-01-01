@@ -50,6 +50,8 @@ Do not continue when any identity check is unresolved. Record the blocker rather
 
 ## 4. Select and run the correct workflow
 
+**Absolute owner rule: 100 individual test cases maximum per test execution, including tests invoked indirectly by helpers, workflow jobs or matrices.** This applies without exception. Resolve the exact count before execution. Block unrestricted discovery, unknown counts and selections above 100 before any test begins. Never split one oversized selection into parallel chunks. Use `tools/run_bounded_tests.py` for explicit selections and the capped `tools/run_tests.py` for legacy per-file execution.
+
 Before triggering any workflow:
 
 - Inspect the workflow definition and confirm its trigger, branch filters, path filters, job matrix, dependencies, permissions, concurrency group, cancellation policy, timeouts, runner types, and artifact behavior.
@@ -59,8 +61,8 @@ Before triggering any workflow:
 - Do not assume that a workflow's name, green badge, or successful YAML parse proves that the intended test ran.
 - Confirm that the workflow checked out the exact commit SHA under review. If the run tested another SHA, it is not evidence for the current commit.
 - Check path filters carefully. A documentation-only change may not trigger CI; state clearly when no CI run was triggered and why.
-- PRs to `main` use the PR-only fast gate: static/style/compile/JavaScript checks plus changed-path test selection. Unknown or cross-cutting source changes, dependency locks, unmapped migrations and shared test fixtures deliberately fall back to the full Python/Chromium suite. A migration may use focused coverage only when the selector explicitly maps it to tests that apply its schema and exercise its owning feature. Install Chromium only when selected browser tests require it.
-- The complete Python/Chromium suite is a separate `workflow_dispatch` milestone gate (`main-full-regression.yml`). Do not trigger it on every PR update or `main` push. The PR validation workflow has no `push` trigger, so an ordinary merge does not repeat the full suite.
+- PRs to `main` use the PR-only fast gate: static/style/compile/JavaScript checks plus changed-path test selection. Broad or unmapped changes are blocked until a focused selection of at most 100 named cases is supplied; they never trigger full discovery. Preflight exact case count before installing browser dependencies or running tests.
+- `main-full-regression.yml` is now a bounded manual-selection workflow, not a full-suite workflow. Unrestricted Python/Chromium discovery is disabled. The PR validation workflow has no `push` trigger, so an ordinary merge does not repeat the full suite.
 - The final PR gate must be green for the latest head/base pair. Its changed-path selector evaluates the complete diff from the current `main` base to the PR candidate; earlier runs on older commits or partial scopes do not accumulate into a final pass.
 - Do not rerun the full suite solely because a normal merge completed. After merge, compare the resulting `main` tree with the tested PR merge-candidate tree. A new commit SHA caused by squash merging is not, by itself, a reason to retest when the trees match. If the tree differs, run the applicable required checks against the merged tree; escalate to the full suite only when the selector/risk policy, a milestone or release candidate, or an explicit owner request requires it.
 - The obsolete `Alpha 7.2 branch guard` is not a PR-to-`main` requirement. Current required checks are the main PR static/style/compile/JavaScript job, Bandit, locked dependency audit, and changed-path Python regression job. Legacy Alpha workflows remain on their owning workstream branches or manual dispatch.
