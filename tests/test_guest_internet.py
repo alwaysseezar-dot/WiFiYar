@@ -97,7 +97,7 @@ class TestFlow(Base):
         self.w.c.delete_cookie("wy_gk", path="/portal")
         second = self.buy()
         self.assertEqual(second.status_code, 303)
-        cookie = self.w.c.get_cookie("wy_gk")
+        cookie = self.w.c.get_cookie("wy_gk", path="/portal")
         self.assertIsNotNone(cookie)
         self.assertEqual(cookie.value, original_key, "retry restores, never rotates, the original capability")
         self.assertEqual(self.count("orders"), 1)

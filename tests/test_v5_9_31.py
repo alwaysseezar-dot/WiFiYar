@@ -15,14 +15,17 @@ class TestClaimKey(Base):
         o.jpost("/api/v1/settings", {"guest_phone_required": False}, method="put")
 
     def paid(self):
-        self.assertEqual(self.buy(phone="").status_code, 303)
+        response = self.buy(phone="")
+        self.assertEqual(response.status_code, 303)
         a = self.e.gw.last_authority()
         self.e.gw.pay(a)
         self.e.clock.advance(240)
         self.e.worker.tick(force=True)
+        return response
 
     def test_the_buying_browser_gets_a_key_and_the_order_records_it(self):
-        r = self.buy(phone="")
+        # Pending-claim lookup is intentionally limited to purchases with an issued code.
+        r = self.paid()
         self.assertIn("wy_gk=", ";".join(r.headers.getlist("Set-Cookie")))
         row = self.one("SELECT * FROM guest_orders")
         raw_key = guest_svc.claim_key_for_cookie(self.e.cfg, row)
@@ -74,7 +77,7 @@ class TestClaimKey(Base):
         self.assertIsNone(guest_svc.pending_for_device(self.e.conn, util.norm_mac(MAC2), [key]))
 
     def test_legacy_plaintext_claim_keys_remain_usable(self):
-        self.buy(phone="")
+        self.paid()
         row = self.one("SELECT * FROM guest_orders")
         raw = guest_svc.claim_key_for_cookie(self.e.cfg, row)
         self.e.conn.execute("UPDATE guest_orders SET claim_key=? WHERE order_id=?", (raw, row["order_id"]))
