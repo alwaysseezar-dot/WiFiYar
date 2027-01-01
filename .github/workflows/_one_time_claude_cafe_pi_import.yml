@@ -161,6 +161,13 @@ jobs:
               info["section"] for name, info in patch_map.items()
               if name not in already_final_patch_paths
           )
+          print("Patch sections already present in ZIP (verified by exact Git blob prefix):")
+          for name in sorted(already_final_patch_paths):
+              print(f"  {name}")
+          print("Patch sections still requiring application:")
+          for name in patch_map:
+              if name not in already_final_patch_paths:
+                  print(f"  {name}")
           patch_remaining = Path(os.environ["RUNNER_TEMP"]) / "claude-site-patch.remaining"
           patch_remaining.write_text(patch_to_apply, encoding="utf-8")
           if patch_to_apply.strip():
@@ -184,6 +191,16 @@ jobs:
           print(changed)
           if not changed.strip():
               raise SystemExit("The ZIP and patch produced no changes against the current page branch.")
+          about_path = root / "site/pi-cafe-reservation/about.html"
+          about_bytes = about_path.read_bytes()
+          about_clean, whitespace_count = re.subn(rb"[ \\t]+(?=\\r?\\n)", b"", about_bytes)
+          if whitespace_count != 1:
+              raise SystemExit(
+                  f"Expected exactly the one reported trailing-whitespace line in about.html; found {whitespace_count}."
+              )
+          about_path.write_bytes(about_clean)
+          print("Removed one trailing-whitespace-only line from supplied about.html; no other content changed.")
+
           diff_check = subprocess.run(["git", "diff", "--check"], text=True, capture_output=True)
           if diff_check.returncode:
               print(diff_check.stdout)
