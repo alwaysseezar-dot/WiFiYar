@@ -25,9 +25,20 @@ REQUIRED_SITE_FILES = (
     "about.js",
     "preview-data.js",
     "jdate.js",
+    "nav.js",
+    "nav.css",
+    "pimode.js",
+    "pisun.js",
+    "pisun-sky.js",
+    "pisun.css",
+    "cafe-pi-additions.css",
+    "ripple.svg",
+    "ripple-night.svg",
     "theme.css",
     "luxe.css",
     "about.html",
+    "terms.html",
+    "local-preview/menu-preview.html",
 )
 
 
@@ -409,7 +420,8 @@ def _javascript_checks(ctx):
             SECTION,
         )
     files = [SITE_DIR / name for name in (
-        "config.js", "app.js", "pie.js", "about.js", "preview-data.js", "jdate.js"
+        "config.js", "app.js", "pie.js", "about.js", "preview-data.js", "jdate.js",
+        "nav.js", "pimode.js", "pisun.js", "pisun-sky.js"
     )]
     missing = [path.name for path in files if not path.is_file()]
     errors = []

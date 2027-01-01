@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### PR #88 CI and public-site self-test corrections — 2027-01-01
+
+- Fix the About-page local menu-preview destination and keep the deployed `/order` routing unchanged.
+- Extend the read-only self-test's packaged-file and JavaScript syntax inventories to cover the Pi Sun, navigation and local-preview files currently shipped.
+- Repair consolidated regression-test fixtures/imports, accessibility helper references, missing test imports and style violations. Keep instant scrolling scoped to the public-site browser test rather than changing shared test infrastructure.
+
 ### Test suite consolidation — 2027-01-01
 
 - Reduced the test-module inventory from 106 to an expected 88 by grouping historical test files under current subsystem owners; assertions were preserved except for one duplicate Section 5 smoke test superseded by fuller coverage.

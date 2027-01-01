@@ -563,6 +563,7 @@ class TestAlpha7AutomaticSelfTest(unittest.TestCase):
         self.assertNotEqual(steps["a7_site_api_base"]["status"], "fail")
         self.assertIn("a7_site_assets", steps)
         self.assertIn("a7_payment_config", steps)
+        self.assertEqual(steps["a7_javascript"]["status"], "ok")
         self.assertNotIn("cleanup", steps)
 
     def test_public_reservation_api_failure_is_reported(self):

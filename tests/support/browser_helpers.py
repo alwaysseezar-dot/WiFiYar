@@ -98,8 +98,7 @@ class BrowserHelpers:
     def pick(self, p, code, start, end_last_slot):
         for hhmm in (start, end_last_slot):    # centre it first: the sticky header and name column can lie over a cell
             p.eval_on_selector(
-                self.slot(code, hhmm),
-                "e => e.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'})"   # not mid-scroll
+                self.slot(code, hhmm), "e => e.scrollIntoView({block: 'center', inline: 'center'})"
             )
             p.click(self.slot(code, hhmm))
 

@@ -443,7 +443,8 @@ class TestReservationOccupancySweep(unittest.TestCase):
                 )
             )
             instants = [
-                base + _OccupancyTimedelta(minutes=15 * rnd.randint(-2, 26)) for _ in range(rnd.randint(0, 15))
+                base + _OccupancyTimedelta(minutes=15 * rnd.randint(-2, 26))
+                for _ in range(rnd.randint(0, 15))
             ]
             self.assertEqual(_usage_by_slots(rows, instants), [_used_at(rows, t) for t in instants])
 

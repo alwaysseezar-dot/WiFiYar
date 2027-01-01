@@ -10,6 +10,7 @@ class Base(unittest.TestCase):
         self.e.add_staff("own", "owner")
         self.o = self.e.client()
         self.o.staff_login("own")
+        self.c = self.o
         self.site = self.e.client()
         self.plan = self.e.plan()
 
@@ -18,6 +19,9 @@ class Base(unittest.TestCase):
 
     def one(self, sql, *args):
         return self.e.conn.execute(sql, args).fetchone()[0]
+
+    def rows(self, sql):
+        return [tuple(row) for row in self.e.conn.execute(sql).fetchall()]
 
     def resource(self, code, capacity):
         now = util.iso()

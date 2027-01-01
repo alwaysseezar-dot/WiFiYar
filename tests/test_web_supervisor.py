@@ -1,5 +1,6 @@
 """The Gunicorn supervisor must never claim readiness before HTTP is live."""
 import os
+import sys
 import unittest
 from unittest import mock
 

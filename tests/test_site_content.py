@@ -29,6 +29,7 @@ class TestCafePiPublicContent(unittest.TestCase):
                     self.assertNotIn("tel:+98", page)
 
         about = read_site_file("about.html")
+        self.assertIn('href="local-preview/menu-preview.html"', about)
         self.assertIn("۱۰:۰۰ تا ۲۳:۰۰", about)
         self.assertIn("آخرین زمان پایان رزرو آنلاین ۲۲:۳۰ است", about)
         self.assertIn('id="visit"', about)
@@ -182,7 +183,7 @@ class AccessibilityAudit(unittest.TestCase):
 
     def test_portal_and_staff_shells_have_skip_links_landmarks_and_live_flashes(self):
         for path in ("wifiyar/web/templates/portal/base.html", "wifiyar/web/templates/admin/base.html"):
-            source = read(path)
+            source = read_accessibility_source(path)
             self.assertIn('class="skip-link" href="#main-content"', source)
             self.assertIn('<main id="main-content"', source)
             if path.endswith("portal/base.html"):
@@ -191,7 +192,7 @@ class AccessibilityAudit(unittest.TestCase):
 
     def test_customer_and_staff_login_inputs_have_programmatic_labels(self):
         for path in ("wifiyar/web/templates/portal/home.html", "wifiyar/web/templates/admin/login.html"):
-            source = read(path)
+            source = read_accessibility_source(path)
             ids = set(re.findall(r'<input\b[^>]*\bid="([^"]+)"', source))
             labels = set(re.findall(r'<label\b[^>]*\bfor="([^"]+)"', source))
             self.assertTrue(ids, path)

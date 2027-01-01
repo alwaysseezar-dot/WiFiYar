@@ -33,6 +33,16 @@ def free_port():
 
 @unittest.skipUnless(HAVE, "Playwright/Chromium not available")
 class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
+    def pick(self, p, code, start, end_last_slot):
+        """Scroll selected public-site slots instantly so the sticky grid can be clicked reliably."""
+        for hhmm in (start, end_last_slot):
+            selector = self.slot(code, hhmm)
+            p.eval_on_selector(
+                selector,
+                "e => e.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'})"
+            )
+            p.click(selector)
+
     @classmethod
     def setUpClass(cls):
         cls.tg = FakeTelegram()

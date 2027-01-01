@@ -595,10 +595,8 @@ class CafeTimezoneTests(unittest.TestCase):
         zone = util.cafe_timezone(cfg)
 
         self.assertEqual(zone.key, "Asia/Tehran")
-        self.assertEqual(
-            _tz_datetime(2026, 12, 26, 12, tzinfo=_tz_timezone.utc).astimezone(zone).utcoffset().total_seconds(),
-            3.5 * 60 * 60,
-        )
+        local_noon = _tz_datetime(2026, 12, 26, 12, tzinfo=_tz_timezone.utc).astimezone(zone)
+        self.assertEqual(local_noon.utcoffset().total_seconds(), 3.5 * 60 * 60)
 
     def test_invalid_timezone_is_not_silently_replaced(self):
         cfg = _tz_SimpleNamespace(TIMEZONE="Not/A_Real_Zone")
