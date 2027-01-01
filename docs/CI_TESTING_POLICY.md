@@ -8,7 +8,7 @@ All Python test workflows use `tools/run_bounded_tests.py` or the capped `tools/
 
 ## Named feature groups
 
-The concrete test modules are exposed through non-overlapping domain entrypoints in tests/groups/. Examples include tests.groups.identity, tests.groups.reservations, tests.groups.reservation_connectivity, tests.groups.payments, tests.groups.cafe_operations, tests.groups.site_browser, tests.groups.site_content, tests.groups.routeros, tests.groups.service_runtime and tests.groups.tooling.
+The concrete test modules are exposed through non-overlapping domain entrypoints in tests/groups/. Examples include tests.groups.identity, tests.groups.access_control, tests.groups.request_hardening, tests.groups.reservation_lifecycle, tests.groups.floor_seating, tests.groups.reservation_connectivity, tests.groups.guest_access, tests.groups.reservation_payments, tests.groups.refunds_wallet, tests.groups.cafe_operations, tests.groups.site_browser, tests.groups.site_content, tests.groups.router_protocol, tests.groups.router_operations and tests.groups.tooling.
 
 Run a group only through the bounded runner, and always plan before execution:
 
