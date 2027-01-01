@@ -30,6 +30,14 @@ The selector is `tools/ci_select_tests.py`, with regressions in `tests/test_ci_t
 
 Mapped modules are used only if the bounded preflight proves the complete selection is within the limit. Broad/global/dependency/shared-fixture changes are blocked until an explicit focused named-case selection is supplied; they never fall back to full discovery. PR #91's owner-audit bundle uses the explicit `OWNER_AUDIT_TESTS` selection, covering database connections, backup verification, reservation RouterOS lock boundaries, phone throttling, Telegram TOTP, cashier correction, normalized phone lookup, adapter invalidation, pricing, tab/receivables, health and Windows loopback defaults.
 
+### Documentation-only fast path
+
+- The workflow remains triggered for every pull request to `main`; do not add workflow-level `paths` filters because skipped workflows can leave required checks pending.
+- A separate scope job reads the complete GitHub changed-file list and checks its count against the PR event. Only Markdown files at the repository root and known documentation file types under `docs/` qualify. Any source, test, workflow, configuration, Android, unknown, duplicate, malformed, or incomplete path list selects the normal gate.
+- For a verified documentation-only PR, the scope job runs `git diff --check`. The four existing required jobs are skipped by job-level conditions and therefore report success; the required check names and branch-protection configuration do not change.
+- If scope discovery or the lightweight diff check fails, the required jobs fail closed instead of being skipped. If GitHub's changed-file API truncates a PR at its 300-file limit, the count mismatch selects the normal checks.
+- The changed-path test selector remains authoritative for product tests. Documentation-only PRs run zero product tests; workflow/tooling changes still run their mapped tooling regressions. Human review remains responsible for Markdown structure, link targets, and content accuracy.
+
 ## Required main PR checks
 
 The four required main PR checks are static/style/compile/JavaScript, Bandit, locked dependency audit and bounded changed-path Python regressions. The result must match the latest PR head and current `main` base. Any changed head or base invalidates earlier checks.
