@@ -277,8 +277,12 @@ class TestCiTestSelection(unittest.TestCase):
         self.assertFalse(blocked)
         self.assertEqual(list(OWNER_AUDIT_TESTS), specs)
         self.assertIn("hard limit 100", reason)
-        self.assertTrue(any("test_routeros_calls_never_run_inside_the_sqlite_writer_transaction" in x for x in specs))
-        self.assertTrue(any("test_recent_booking_limit_uses_indexed_normalized_contact_phone" in x for x in specs))
+        self.assertTrue(
+            any("test_routeros_calls_never_run_inside_the_sqlite_writer_transaction" in x for x in specs)
+        )
+        self.assertTrue(
+            any("test_recent_booking_limit_uses_indexed_normalized_contact_phone" in x for x in specs)
+        )
 
     def test_global_database_fallback_is_blocked(self):
         specs, blocked, reason = select_test_specs(["wifiyar/db.py"])
