@@ -35,8 +35,19 @@ class TestRouterSocketIsSerialized(unittest.TestCase):
             time.sleep(0.05)
             return object()
         pool = AdapterPool(None, factory)
+        router = {
+            "id": 1,
+            "host": "10.0.0.1",
+            "port": 8729,
+            "username": "test",
+            "secret_ref": None,
+            "use_tls": True,
+            "tls_verify": True,
+            "tls_fingerprint": None,
+            "hotspot_server": ""
+        }
         out = []
-        ts = [threading.Thread(target=lambda: out.append(pool.get({"id": 1}))) for _ in range(8)]
+        ts = [threading.Thread(target=lambda: out.append(pool.get(router))) for _ in range(8)]
         [t.start() for t in ts]
         [t.join() for t in ts]
         self.assertEqual((len(built), len({id(x) for x in out})), (1, 1))
