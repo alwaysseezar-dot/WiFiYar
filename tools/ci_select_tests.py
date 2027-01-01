@@ -93,7 +93,7 @@ TOOL_TESTS = {
     "check_code.py": (_group("tooling"),),
     "reflow.py": (_group("tooling"),),
     "audit_historical_archives.py": (_group("request_hardening"),),
-    "benchmark_portal.py": (_group("service_runtime"), _group("tooling")),
+    "benchmark_portal.py": (_group("tooling"),),
     "run_tests.py": (_group("tooling"),),
     "run_bounded_tests.py": (_group("tooling"),),
 }
