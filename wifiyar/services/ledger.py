@@ -117,7 +117,9 @@ def trial_balance(conn, start=None, end=None, branch_id=None):
         q += " AND t.occurred_at<?"
         p.append(end)
     rows = conn.execute(q + " GROUP BY l.account_code ORDER BY l.account_code", p).fetchall()
-    return [{"account": r["a"], "name": _account_name(r["a"]), "debit": r["d"], "credit": r["c"]} for r in rows]
+    return [
+        {"account": r["a"], "name": _account_name(r["a"]), "debit": r["d"], "credit": r["c"]} for r in rows
+    ]
 
 CHARGE_REVENUE = {"cafe": "4010", "reservation": "4020", "other": "4010"}
 def post_charge(conn, ch):
