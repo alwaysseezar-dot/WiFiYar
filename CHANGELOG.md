@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Cafe Pi logo refresh — 2027-01-02
+
+- Replaced the public booking site's full logo and compact mark with the owner's supplied black-and-gold artwork.
+- Copied the same logo pair into customer-portal static assets; same-origin paths and portal image CSP stay unchanged.
+- Added two focused Chromium cases for the public site, portal and menu-order brand. The public hero now displays the complete wordmark without circular cropping, and the portal keeps the full logo instead of replacing it with the old Pi-only SVG. The 320×345 full logo and 192×192 emblem are locally served WebP assets.
+- Exact-head code/test validation passed in [run #53212186970](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53212186970): 96/96 bounded cases and all five required CI jobs green. Browser evidence is in artifact `18430187727`. PR #100 remains draft/unmerged; no VPS or production deployment is included.
+
 ### Fast PR finalization and merge discipline — 2027-01-01
 
 - Standardize a single-pass PR closeout: complete the substantive diff/review/documentation pass before final validation; freeze the head/base while checks run; defer non-blocking polish; and merge in the same session once exact-head checks, required reviews and mergeability are confirmed and the owner has authorized it.

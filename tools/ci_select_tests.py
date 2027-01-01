@@ -35,6 +35,15 @@ PAYMENT_TESTS = (_group("reservation_payments"),)
 NETWORK_TESTS = (_group("reservation_connectivity"),)
 INFRA_TESTS = (_group("backup_configuration"), _group("service_runtime"))
 SITE_TESTS = (_group("cafe_public_site"),)
+BRAND_ASSET_PATHS = frozenset({
+    "site/pi-cafe-reservation/img/logo.webp",
+    "site/pi-cafe-reservation/img/mark.webp",
+    "wifiyar/web/static/logo.webp",
+    "wifiyar/web/static/mark.webp",
+    "site/pi-cafe-reservation/pisun.css",
+    "wifiyar/web/static/pisun-portal.js",
+    "wifiyar/web/static/app.css",
+})
 MIGRATION_TESTS = {
     "0041_cafe_service_calls.sql": (_group("reservation_lifecycle"),),
     "0042_owner_audit_indexes.sql": (_group("identity"), _group("customer_public_api")),
@@ -158,6 +167,11 @@ def select_tests(
         if not path:
             continue
 
+        if path in BRAND_ASSET_PATHS:
+            if not _add_existing(selected, available, (_group("cafe_branding"),)):
+                full_suite = True
+            continue
+
         if path.startswith("wifiyar/migrations/"):
             migration_groups = MIGRATION_TESTS.get(PurePosixPath(path).name)
             if migration_groups is None or not _add_existing(selected, available, migration_groups):
@@ -223,6 +237,11 @@ def select_tests(
 
         if path.startswith("wifiyar/sync/"):
             if not _add_existing(selected, available, NETWORK_TESTS):
+                full_suite = True
+            continue
+
+        if path == "wifiyar/web/templates/portal/base.html":
+            if not _add_existing(selected, available, (_group("cafe_branding"),)):
                 full_suite = True
             continue
 

@@ -1,7 +1,7 @@
-/* Still pi sun around the logo; only the golden digits flicker like small flames. Decoration only. */
+/* Keep the supplied full wordmark intact; it already contains the Cafe Pi emblem. */
 (function () {
   var img = document.querySelector('body.pi > header .brand img');
-  if (!img) return;
+  if (!img || img.getAttribute('src') === '/static/logo.webp') return;
   var NS = 'http://www.w3.org/2000/svg', PI = '31415926535897932384626433832795', N = PI.length;
   function el(p, t, a) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; }
   var svg = document.createElementNS(NS, 'svg');
