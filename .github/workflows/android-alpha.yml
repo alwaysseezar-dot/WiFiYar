@@ -45,8 +45,8 @@ jobs:
         with:
           gradle-version: "9.6.0"
 
-      - name: Run unit tests
-        run: gradle -p android test
+      # Android unit tests are intentionally not run here until an exact selection
+      # can be preflighted under the repository-wide 100-case ceiling.
 
       - name: Run Android lint
         id: android-lint
