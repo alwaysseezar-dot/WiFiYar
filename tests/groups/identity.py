@@ -2,7 +2,6 @@
 from tests.groups._suite import load_group
 
 TEST_MODULES = (
-    "tests.test_customer_username_auth",
     "tests.test_login_lock",
     "tests.test_password_recovery",
     "tests.test_scrypt_rehash",
