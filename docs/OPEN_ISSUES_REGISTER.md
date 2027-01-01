@@ -1,3 +1,10 @@
+## Owner audit update — bounded testing and two test-fixture corrections (2027-01-01)
+
+- The former global-database fallback started 1,256 tests in [run #53143005318](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53143005318). Two assertions failed: successful API-mode reservation connection renders HTTP 200, and the phone-throttle fixture first hit the separate three-pending-request cap.
+- Corrected the expected portal response and cancelled each successful fixture booking after assertion; the hourly normalized-phone throttle still counts saved bookings and the pending-request safety cap is unchanged.
+- **Absolute rule:** no execution may contain more than 100 individual tests, directly or indirectly. Full discovery is removed from main automatic/manual workflows. A common runner counts the exact selected cases before execution and rejects anything over 100. Broad/unmapped selector decisions are blocked until narrowed. Legacy Python workflows use the guard; Android CI no longer runs an unbounded Gradle unit-test task.
+- PR #91 remains pending the bounded exact-head gate. No production deployment or migration has occurred.
+
 # WiFiYar Open Issues Register
 
 **Purpose:** Durable working register for unresolved defects, test gaps, owner decisions, and review limitations. Update this file when an item is fixed, rejected, deferred, or superseded. Do not mark an item resolved merely because a branch or PR exists; verify the relevant change and its focused regression evidence first.
