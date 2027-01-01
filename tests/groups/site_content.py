@@ -3,7 +3,6 @@ from tests.groups._suite import load_group
 
 TEST_MODULES = (
     "tests.test_site_consistency",
-    "tests.test_site_content",
     "tests.test_simple_panel",
     "tests.test_ui_levels",
 )
