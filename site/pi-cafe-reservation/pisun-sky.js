@@ -65,11 +65,11 @@
       }
       g.clip('evenodd');
       if (mobile) {
-        [[36, 0, 0, 0, 26], [112, 0, 0, 1, s.w - 26], [174, 0, 0, 2, 26]].forEach(function (c, i) {
+        [[0, 36, 0, 0, 26], [0, 112, 0, 1, s.w - 26], [0, 174, 0, 2, 26]].forEach(function (c, i) {
           cloud(g, t, c, c[4] + Math.sin(t / 4600 + i * 2) * 5, .58);
         });
       } else {
-        [[14, 0, 0, 0, s.w * .42], [23, 0, 0, 1, s.w * .47], [10, 0, 0, 2, s.w * .52]].forEach(function (c, i) {
+        [[0, 14, 0, 0, s.w * .42], [0, 23, 0, 1, s.w * .47], [0, 10, 0, 2, s.w * .52]].forEach(function (c, i) {
           cloud(g, t, c, c[4] + Math.sin(t / 5200 + i * 2) * 14, .64);
         });
       }
