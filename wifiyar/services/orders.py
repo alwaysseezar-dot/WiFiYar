@@ -247,6 +247,7 @@ def _redeem_token(conn, cfg, code, account=None):
     """Atomically consume a token. With an account: credits it. Without: creates/returns the voucher account (token = login credential).
     Returns (account_id, grant_id). Raises OrderError('invalid'|...)."""
     h = util.token_hash(cfg.SECRET_KEY, code)
+    expired_id = None
     with tx(conn):
         t = conn.execute("SELECT * FROM tokens WHERE code_hash=?", (h,)).fetchone()
         if not t:
@@ -254,37 +255,44 @@ def _redeem_token(conn, cfg, code, account=None):
         if t["status"] != "unused":
             raise OrderError("used" if t["status"] == "redeemed" else t["status"])
         if t["redeem_by"] and util.parse(t["redeem_by"]) <= util.now():
-            conn.execute("UPDATE tokens SET status='expired' WHERE id=?", (t["id"],))
-            raise OrderError("expired")
-        snap = json.loads(t["plan_snapshot"])
-        if account is None:
-            cur = conn.execute(
-                "INSERT INTO accounts(kind,name,login_code_hash,branch_id,created_at) VALUES('voucher',?,?,?,?)",
-                ("Voucher " + t["public_no"], h, t["branch_id"], util.iso())
-            )
-            account_id = cur.lastrowid
+            # Flip AFTER this transaction: raising here would roll the UPDATE back with the
+            # transaction, leaving the token 'unused' (re-checked, and re-flipped, forever).
+            expired_id = t["id"]
         else:
-            account_id = account["id"]
-        n = conn.execute(
-            "UPDATE tokens SET status='redeemed',account_id=?,redeemed_at=? WHERE id=? AND status='unused'",
-            (account_id, util.iso(), t["id"])
-        ).rowcount
-        if n != 1:
-            raise OrderError("used")
-        gid = credits.create_grant(
-            conn,
-            account_id,
-            snap,
-            source="token",
-            token_id=t["id"],
-            order_id=t["order_id"],
-            branch_id=t["branch_id"],
-            price_paid=0
-        )
-        audit.log(
-            conn, "token.redeemed", "token", t["id"], {"public_no": t["public_no"], "account_id": account_id}
-        )
-    return account_id, gid
+            snap = json.loads(t["plan_snapshot"])
+            if account is None:
+                cur = conn.execute(
+                    "INSERT INTO accounts(kind,name,login_code_hash,branch_id,created_at) VALUES('voucher',?,?,?,?)",
+                    ("Voucher " + t["public_no"], h, t["branch_id"], util.iso())
+                )
+                account_id = cur.lastrowid
+            else:
+                account_id = account["id"]
+            n = conn.execute(
+                "UPDATE tokens SET status='redeemed',account_id=?,redeemed_at=? WHERE id=? AND status='unused'",
+                (account_id, util.iso(), t["id"])
+            ).rowcount
+            if n != 1:
+                raise OrderError("used")
+            gid = credits.create_grant(
+                conn,
+                account_id,
+                snap,
+                source="token",
+                token_id=t["id"],
+                order_id=t["order_id"],
+                branch_id=t["branch_id"],
+                price_paid=0
+            )
+            audit.log(
+                conn, "token.redeemed", "token", t["id"], {"public_no": t["public_no"], "account_id": account_id}
+            )
+            return account_id, gid
+    # Reached only when the token had expired: commit the flip in its OWN transaction (the
+    # CAS keeps it harmless if a concurrent redeem/expire got there first), then report.
+    with tx(conn):
+        conn.execute("UPDATE tokens SET status='expired' WHERE id=? AND status='unused'", (expired_id,))
+    raise OrderError("expired")
 
 def revoke_token(conn, token_id, reason, staff=None):
     """Revoke a token that is still unused (audited); any other token is refused."""

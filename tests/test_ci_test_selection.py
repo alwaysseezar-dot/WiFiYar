@@ -1,7 +1,13 @@
 """Unit tests for conservative changed-path CI selection."""
 import unittest
 
-from tools.ci_select_tests import OWNER_AUDIT_REQUIRED_PATHS, OWNER_AUDIT_TESTS, requires_browser, select_test_specs, select_tests
+from tools.ci_select_tests import (
+    OWNER_AUDIT_REQUIRED_PATHS,
+    OWNER_AUDIT_TESTS,
+    requires_browser,
+    select_test_specs,
+    select_tests,
+)
 
 
 class TestCiTestSelection(unittest.TestCase):

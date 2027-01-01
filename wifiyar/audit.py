@@ -2,7 +2,10 @@
 import hashlib, json, logging
 from . import util
 log = logging.getLogger("wifiyar.audit")
-SENSITIVE = ("password", "secret", "code", "token", "authorization", "pass", "key", "url")
+SENSITIVE = (
+    "password", "secret", "code", "token", "authorization", "pass", "key", "url",
+    "phone", "mobile", "msisdn",
+)
 
 
 def _progress(callback, count):
@@ -51,7 +54,19 @@ def _ctx():
     elif ak:
         a.update(actor_type="api_key", actor_id=str(ak["id"]), actor_name=ak["name"])
     elif cu:
-        a.update(actor_type="customer", actor_id=str(cu["id"]), actor_name=cu["phone"] or cu["name"])
+        # Never the raw phone number: the audit log is kept for years, long after the number's
+        # owner stopped being a customer. The actor id is the join key for staff; the display
+        # name is the account name, else a keyed HMAC reference (same as login auditing) that
+        # support can recompute from a presented number but nobody can dictionary-attack offline.
+        ref = ""
+        if cu["phone"]:
+            try:
+                from .web import wy as _wy
+                from . import security as _sec
+                ref = _sec.login_audit_ref(_wy().cfg, cu["phone"], "customer")
+            except Exception:
+                ref = ""
+        a.update(actor_type="customer", actor_id=str(cu["id"]), actor_name=cu["name"] or ref or "customer")
     return a
 
 def _hash(prev, row):

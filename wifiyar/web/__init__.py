@@ -67,11 +67,14 @@ def create_app(overrides=None, adapter_factory=None, gateway=None, env=None):
     finally:
         c.close()
     if cfg.TRUSTED_PROXY_HOPS:
+        # x_host deliberately NOT trusted: X-Forwarded-Host is whatever the client sent unless the
+        # proxy overwrites it (ours now does), and nothing here needs it — request.host comes from
+        # the Host header the proxy sets, and absolute links use PUBLIC_BASE_URL. Trusting a
+        # client-controlled host would poison request.host (CSRF origin checks compare against it).
         app.wsgi_app = ProxyFix(
             app.wsgi_app,
             x_for=cfg.TRUSTED_PROXY_HOPS,
-            x_proto=cfg.TRUSTED_PROXY_HOPS,
-            x_host=cfg.TRUSTED_PROXY_HOPS
+            x_proto=cfg.TRUSTED_PROXY_HOPS
         )
     logging.getLogger("wifiyar").setLevel(logging.INFO)
 

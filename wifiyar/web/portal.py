@@ -404,13 +404,15 @@ def token_login():
             aid, _ = orders.redeem_token(g.conn, cfg, code)
         except orders.OrderError as e:
             audit.log(g.conn, "token.redeem_failed", "token", None, {"reason": str(e)})
+            # "busy" is global throttle state (true for ANY code right now), not information about
+            # this code, so it stays visible; every code-state reason collapses to "invalid" above.
             flash(
                 {
                     "busy": "تلاش‌های ناموفق زیاد بوده؛ چند دقیقه بعد دوباره امتحان کنید.",
                     "used": "این توکن قبلاً استفاده شده است.",
                     "expired": "مهلت استفاده از توکن پایان یافته است.",
                     "revoked": "این توکن باطل شده است."
-                }.get(str(e), "توکن نامعتبر است.") if g.customer else "توکن نامعتبر است.",
+                }.get(str(e), "توکن نامعتبر است.") if g.customer or str(e) == "busy" else "توکن نامعتبر است.",
                 "error"
             )
             return redirect(url_for("portal.home"))

@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Post-audit hardening fixes (17 findings) — 2027-01-01
+
+All Low/Info severity; each fix lands with regression coverage and respects the documented design (pair-throttling instead of account lockouts, branch-scoped ledger reports including shared NULL-branch entries, claim-key guest reclaim):
+
+- **TOTP replay**: the accepted step is now claimed with a compare-and-swap UPDATE, so one code cannot sign in twice concurrently (`staff_login`, `totp_disable`); a broken `MASTER_KEY` fails closed with an audit entry instead of a 500.
+- **Payment callback amplification**: browser-path gateway asks are rate-limited per payment (3/min); the worker reconcile schedule is unaffected. A duplicate gateway transaction id now flags the payment for human review and shows the pending page instead of a 500.
+- **Guest purchase theft**: a paid-but-unclaimed purchase is claimed by the buying browser's claim key whenever one was issued; MAC + phone (both observable) no longer suffice — the phone stays as a second factor.
+- **Portal entry session rebinding**: a crafted portal link can no longer overwrite a signed-in session's MAC or `orig` destination.
+- **Enumeration oracles**: registration and token-entry code-state failures (taken/used/expired/revoked/suspended) show one generic message to unauthenticated callers; specifics remain in the audit log and for signed-in customers (the global "busy" throttle notice is unchanged).
+- **Audit log privacy**: phone-like keys are redacted from audit details, and customer actors are recorded with an HMAC reference instead of the raw phone number.
+- **Ledger reports**: branch-scoped journal/trial-balance now include shared (NULL-branch) entries as documented.
+- **Secret config**: values of secret settings are no longer comment-stripped (a ` #` inside a secret is part of it; `Load-Env.ps1` mirrors this), and `MASTER_KEY` is format-validated at boot so a malformed key fails fast.
+- **Writers stalled by scrypt**: password hashing moved out of the write transaction in register/reset/change paths.
+- **Telegram sales**: the poll offset persists per update, and a sale's one-time token codes are stashed encrypted before sending so a crash mid-send replays them instead of losing them.
+- **Expired tokens**: the expiry flip commits in its own transaction instead of being rolled back by the error that reports it.
+- **Release packager**: `.env.*` (except `.env.example`), `*.pem`, `*.key`, `*.p12` and `*.pfx` never ship.
+- **Proxy host trust**: `X-Forwarded-Host` is no longer trusted (nothing needs it; the deployed nginx now overwrites it with `$host`).
+- **Dead lockout machinery removed**: unused `locked_until` writes and `LOCKOUT_*` constants deleted; the self-test item now covers pair throttling.
+- Docs: STATUS.md no longer describes merged PR #91 as an open draft; the pre-existing over-long import line that failed `test_code_style` is wrapped.
+
 ### Absolute bounded testing and owner-audit regression corrections — 2027-01-01
 
 - Enforce a hard ceiling of 100 individual test cases for every test execution. Add a shared exact-count preflight runner, cap the legacy per-file runner, remove full discovery from automatic/manual main workflows, route legacy Python workflows through the capped runner, and disable unbounded Android Gradle unit-test execution.
