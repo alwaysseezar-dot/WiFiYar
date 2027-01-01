@@ -1,12 +1,13 @@
 ## Current project checkpoint — 2027-01-01
 
-- Protected `main` is at `e7cb8aa614e50547f69f644533ca4fe1afae0025`. Owner-audit PR [#91](https://github.com/alwaysseezar-dot/WiFiYar/pull/91) and bounded test-group PR [#93](https://github.com/alwaysseezar-dot/WiFiYar/pull/93) are merged.
-- PR #91 final exact-head gate [run #53148312170](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53148312170) passed all four required checks and executed **71 / 100 test cases**, 0 failures.
-- PR #93 final exact-head gate [run #53179154779](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53179154779) passed all four required checks and executed **78 / 100 test cases**, 0 failures. Its merged `main` tree is identical to the tested candidate tree; no redundant post-merge run was needed.
-- PR [#92](https://github.com/alwaysseezar-dot/WiFiYar/pull/92) remains the Android Alpha trigger correction on `fix/android-ci-path-trigger-2027-01-01`. Its earlier green run #53149077991 used the pre-PR-93 base and is not merge evidence now; the branch is being refreshed onto current `main` before a new exact-head gate.
-- The global limit remains **100 individual test cases per execution**, with preflight required before every run. No full-suite discovery or parallel over-limit chunks.
+- Protected `main` is at `51ee6f480a6aa346b5998c19ace8b222825ddc0d`. Owner-audit PR [#91](https://github.com/alwaysseezar-dot/WiFiYar/pull/91), bounded test-group PR [#93](https://github.com/alwaysseezar-dot/WiFiYar/pull/93), and Android CI trigger PR [#92](https://github.com/alwaysseezar-dot/WiFiYar/pull/92) are all merged.
+- PR #91 final exact-head gate [run #53148312170](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53148312170): four required checks passed; **71 / 100 cases** executed, 0 failures.
+- PR #93 final exact-head gate [run #53179154779](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53179154779): four required checks passed; **78 / 100 cases** executed, 0 failures. The merged tree matched the tested candidate tree.
+- PR #92 final exact-head gate [run #53179711685](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53179711685): four required checks passed; **0 product tests selected** because the complete PR diff changed only workflow/documentation files. Full-suite discovery and Chromium were disabled; Android build workflow did not trigger.
+- PR #92 was squash-merged at `51ee6f480a6aa346b5998c19ace8b222825ddc0d`. Its merged tree exactly matched its refreshed candidate tree; no redundant post-merge rerun was needed.
+- The global limit remains **100 individual test cases per execution**. Exact preflight is mandatory before any test execution; unrestricted discovery and over-limit parallel chunks are prohibited.
 - Passwordless external-customer account claiming remains deliberately deferred pending proof-of-phone-possession. Shared-browser localStorage booking-history exposure remains Low/conditional.
-- Cafe Pi preview and design work stays separate from the main application. No preview implementation, data, deployment or infrastructure is included in this integration.
+- Cafe Pi preview and design work remains isolated from the main application. No preview implementation, data, deployment or infrastructure was mixed into these CI changes.
 
 ## Domain test-group refactor — merged to protected main (PR #93, 2027-01-01)
 
@@ -17,11 +18,12 @@
 - PR #93 was squash-merged at `e7cb8aa614e50547f69f644533ca4fe1afae0025`. The merged tree exactly matches the tested candidate tree `b7b043d7ebf6cd797bceb5a711e23d891ce3703d`; no post-merge test rerun was needed.
 - No application runtime behavior, VPS, database, payment, router, customer or production state changed.
 
-## Android Alpha CI trigger correction — PR #92 candidate (2027-01-01)
+## Android Alpha CI trigger correction — merged to protected main (PR #92, 2027-01-01)
 
 - Root cause: `.github/workflows/android-alpha.yml` was listed in both automatic trigger path filters, so editing the workflow alone caused Android lint/APK assembly to run on unrelated changes. PR #91's accidental build is recorded in [run #53148312101](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53148312101); it uploaded debug artifact `18404364224` (2.55 MB), not a release or deployment.
 - The candidate removes the workflow-file path from both automatic filters. Push and pull-request builds now require `android/**`; intentional `workflow_dispatch` remains available. Android source and application behavior are untouched.
-- The branch is being refreshed to include the merged PR #93 baseline. A new exact-head main PR gate is required before merge; Android build, APK publication and device deployment are not authorized or expected from this workflow/docs-only PR.
+- The refreshed exact PR head `3ee24286c30ed42b698858ab14731ab0b16f627a` / base `e7cb8aa614e50547f69f644533ca4fe1afae0025` passed all four required checks in [run #53179711685](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53179711685). The selector explicitly selected 0 product tests; full discovery and Chromium were disabled. Android Alpha itself did not run for this workflow/docs-only diff.
+- PR #92 was squash-merged at `51ee6f480a6aa346b5998c19ace8b222825ddc0d`. The merged tree matches the tested candidate tree `7d13e13cee0cc3425c1880bb293ace649de89763`; no post-merge run was necessary. No APK release, app-store publication, device deployment or production system changed.
 
 
 ---
