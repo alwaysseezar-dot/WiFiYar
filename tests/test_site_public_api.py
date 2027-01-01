@@ -275,6 +275,8 @@ class TestPricing(Base):
 class TestGuestPhoneRateLimit(Base):
     def test_recent_booking_limit_uses_indexed_normalized_contact_phone(self):
         phone = "09121234567"
+        # Isolate per-phone throttling from the separate per-account active-booking cap.
+        settings.set_many(self.e.conn, {"max_active_reservations": 0}, "test")
         for day in range(1, 5):
             response = self.guest(
                 phone=phone, start=self.at(10, days=day), hours=1
