@@ -24,7 +24,8 @@ A routine merge does not trigger a second test run solely because the merge has 
 
 - Legacy Python workflows call `tools/run_bounded_tests.py`; the legacy per-file runner preflights its aggregate selection before starting workers.
 - The manual workflow accepts explicit test names and refuses more than 100 cases.
-- Android CI builds/lints the APK without running an unbounded Gradle unit-test task; restore unit-test execution only with a reliable preflight count.
+- Android Alpha runs automatically only when `android/**` changes on its configured push branches or on a pull request. Editing `.github/workflows/android-alpha.yml` or other non-Android files alone does not launch lint, APK assembly or artifact upload. `workflow_dispatch` remains available for an intentional manual build.
+- Android CI lints/builds and archives the debug APK without running an unbounded Gradle unit-test task; restore unit-test execution only with a reliable preflight count.
 - Static analysis, compile checks, dependency audit, Bandit and lint are not test-case executions, but must not invoke an unbounded test task indirectly.
 
 ## Extending the selector
