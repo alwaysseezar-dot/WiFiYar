@@ -30,6 +30,38 @@ class TestStatusIsOnlyAHint(FoodBase):
         n = self.e.gw.verify_calls
         self.pay(ok=False)
         self.assertGreater(self.e.gw.verify_calls, n, "the callback must be confirmed with the gateway")
+    def test_repeated_callback_hits_ask_the_gateway_at_most_thrice_a_minute(self):
+        # regression: EVERY hit on the return URL used to become a gateway verify (a POST that
+        # can pin a thread for seconds) — a refresh loop amplified 1:1 into gateway calls
+        self.order()
+        a = self.e.gw.last_authority()
+        n0 = self.e.gw.verify_calls
+        for _ in range(6):
+            self.cust.get("/payment/callback/zarinpal", query_string={"Authority": a, "Status": "NOK"})
+        asked = self.e.gw.verify_calls - n0
+        self.assertGreaterEqual(asked, 1)
+        self.assertLessEqual(asked, 3, "browser-path asks per payment are bounded per minute")
+
+    def test_duplicate_gateway_transaction_is_flagged_not_a_500(self):
+        # regression: _finish_paid raises PaymentError on the ux_payments_txn UNIQUE conflict;
+        # uncaught, it 500'd the customer's return page and stranded the payment in 'verifying'
+        self.order()
+        self.pay(ok=True)
+        a1 = self.e.gw.last_authority()
+        ref = self.e.conn.execute(
+            "SELECT transaction_id FROM payments WHERE authority=?", (a1,)
+        ).fetchone()[0]
+        self.order(name="دوم")
+        a2 = self.e.gw.last_authority()
+        self.e.gw.txs[a2].update(paid=True, verified=True, ref=ref)
+        resp = self.cust.get("/payment/callback/zarinpal", query_string={"Authority": a2, "Status": "OK"})
+        self.assertNotEqual(resp.status_code, 500)
+        p2 = self.e.conn.execute(
+            "SELECT status,needs_review FROM payments WHERE authority=?", (a2,)
+        ).fetchone()
+        self.assertEqual(p2["status"], "verify_pending")
+        self.assertEqual(p2["needs_review"], 1)
+
     def test_crafted_nok_before_payment_does_not_break_the_real_payment(self):
         self.order()
         a = self.e.gw.last_authority()

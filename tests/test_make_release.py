@@ -97,6 +97,16 @@ class TestVerify(Base):
             sorted(mr.verify(bad)), ["proj/.env", "proj/data/.dev_secret_key", "proj/old-alpha-build.zip", "proj/wifiyar/__pycache__/m.pyc"]
         )
 
+    def test_secret_bearing_names_are_forbidden_and_the_template_is_not(self):
+        # regression: .env.*, *.pem, *.key, *.p12 (and *.pfx) used to slip into the zip;
+        # .env.example stays shippable
+        for p in (".env", ".env.local", "deploy/.env.production", "certs/server.pem",
+                  "keys/app.key", "backup.p12", "bundle.pfx"):
+            self.assertTrue(mr.forbidden(p), p)
+        self.assertFalse(mr.forbidden(".env.example"))
+        self.assertFalse(mr.forbidden("deploy/.env.example"))
+        self.assertFalse(mr.forbidden("wifiyar/mod.py"))
+
     def test_the_real_project_builds_clean_and_keeps_the_files_an_install_needs(self):
         out = os.path.join(self.tmp, "real.zip")
         mr.build(ROOT, out)

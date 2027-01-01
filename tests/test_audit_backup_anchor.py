@@ -14,6 +14,33 @@ class AuditBackupAnchor(unittest.TestCase):
     def tearDown(self):
         self.e.close()
 
+    def test_phone_like_keys_are_redacted_from_audit_details(self):
+        # regression: raw customer phone numbers were written into audit_log details forever;
+        # phone/mobile/msisdn keys now redact like passwords do
+        out = audit._redact({
+            "phone": "09121234567",
+            "nested": {"mobile": "09129876543", "note": "ok"},
+            "list": [{"msisdn": "09120000000"}],
+        })
+        self.assertEqual(out["phone"], "***")
+        self.assertEqual(out["nested"]["mobile"], "***")
+        self.assertEqual(out["nested"]["note"], "ok")
+        self.assertEqual(out["list"][0]["msisdn"], "***")
+
+    def test_customer_actor_name_is_never_the_raw_phone(self):
+        # regression: _ctx stamped the customer's raw phone as actor_name on every action
+        from tests.support.web import WebEnv
+        from flask import g
+        e = WebEnv(gateway=False)
+        try:
+            with e.app.test_request_context("/"):
+                g.customer = {"id": 7, "phone": "09121234567", "name": None}
+                ctx = audit._ctx()
+            self.assertEqual(ctx["actor_type"], "customer")
+            self.assertNotIn("09121234567", str(ctx.get("actor_name")))
+        finally:
+            e.close()
+
     def test_incremental_checkpoint_and_periodic_full_verification(self):
         audit.log(self.e.conn, "test.one", "test", 1, {"ok": True})
         last_id = self.e.conn.execute("SELECT MAX(id) FROM audit_log").fetchone()[0]

@@ -302,6 +302,25 @@ class TestSalesEnabled(Base):
         self.run_bot()
         self.assertNotIn(code, self.last(), "replaying the confirm never re-shows the raw code")
 
+    def test_codes_survive_a_crash_between_sale_and_send(self):
+        # regression: the sale committed, then the process died before the codes were sent and
+        # before the poll offset advanced; the replayed confirm re-ran the idempotent sale,
+        # got back no codes (hashes only) and the one-time codes were lost forever. They are
+        # now stashed encrypted BEFORE sending, so the replay delivers them.
+        self.msg(CASH, f"/token {self.pid} 1")
+        self.run_bot()
+        data = self.confirm_data()
+        self.tg.fail_send = 10
+        self.press(CASH, data)
+        with self.assertRaises(telegram.requests.RequestException):
+            self.run_bot()          # dies mid-sale: send fails, offset never advances
+        self.tg.fail_send = 0
+        self.run_bot()              # the same update is replayed from the saved offset
+        self.assertIn("کدهای توکن", self.last())
+        self.assertEqual(
+            self.e.conn.execute("SELECT COUNT(*) n FROM orders").fetchone()["n"], 1, "still exactly one sale"
+        )
+
     def test_support_cannot_sell_even_when_enabled_and_bad_inputs_fail_closed(self):
         self.msg(SUP, f"/sell {self.pid} {self.aid}")
         self.msg(CASH, "/sell 999 1")

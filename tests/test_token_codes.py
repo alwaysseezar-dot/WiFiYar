@@ -1,8 +1,9 @@
 """Token codes: 8 characters by default (old 12-character tokens keep working), configurable, and a site-wide brake on guessing."""
 import re, unittest
+from datetime import timedelta
 from tests.support.web import WebEnv
 from wifiyar import util
-from wifiyar.services import orders
+from wifiyar.services import accounts, orders
 
 class TestCodeFormat(unittest.TestCase):
     def test_default_is_eight_characters_in_two_groups_without_lookalikes(self):
@@ -92,6 +93,104 @@ class TestGuessingWarnOnly(Base):
             1,
             "the right code still works: nobody can pause the cafe by typing wrong codes"
         )
+
+class TestRegressions(Base):
+    def test_expired_token_flip_is_committed_not_rolled_back(self):
+        # regression: the flip lived in the redeem transaction that the same code path then
+        # raised from, so the rollback undid it and the token stayed 'unused' forever
+        code = self.sell()[0]
+        self.e.conn.execute(
+            "UPDATE tokens SET redeem_by=?", (util.iso(util.now() - timedelta(seconds=5)),)
+        )
+        with self.assertRaises(orders.OrderError) as cm:
+            orders.redeem_token(self.e.conn, self.e.cfg, code)
+        self.assertEqual(str(cm.exception), "expired")
+        status = self.e.conn.execute("SELECT status FROM tokens").fetchone()["status"]
+        self.assertEqual(status, "expired")
+        with self.assertRaises(orders.OrderError) as cm:
+            orders.redeem_token(self.e.conn, self.e.cfg, code)
+        self.assertEqual(str(cm.exception), "expired")
+
+    def test_used_code_shows_one_generic_message_when_signed_out(self):
+        # regression: entry used to distinguish used/expired/revoked/invalid — an oracle for
+        # probing other people's codes; signed-out callers now get only 'invalid'
+        # (redeemed INTO an account: redeeming it bare would create the voucher account whose
+        # code-hash then simply signs this browser in, never reaching the 'used' path)
+        code = self.sell()[0]
+        aid = self.e.customer("09121110000")
+        acc = self.e.conn.execute("SELECT * FROM accounts WHERE id=?", (aid,)).fetchone()
+        orders.redeem_token(self.e.conn, self.e.cfg, code, acc)
+        w = self.e.client()
+        w.portal_entry()
+        w.post("/portal/token-login", {"code": code})
+        h = w.get("/portal/").get_data(as_text=True)
+        self.assertIn("توکن نامعتبر است.", h)
+        self.assertNotIn("قبلاً استفاده شده", h)
+
+    def test_registration_duplicates_share_one_generic_message(self):
+        # regression: phone-taken and username-taken flashes were distinguishable oracles
+        accounts.register_customer(
+            self.e.conn, self.e.cfg, "Ali", "09121112222", "Test2026ab-pass", username="ali2026"
+        )
+        with self.assertRaises(accounts.AccountError) as cm1:
+            accounts.register_customer(
+                self.e.conn, self.e.cfg, "Bob", "09121112222", "Test2026ab-pass", username="bob2026"
+            )
+        with self.assertRaises(accounts.AccountError) as cm2:
+            accounts.register_customer(
+                self.e.conn, self.e.cfg, "Cat", "09123334444", "Test2026ab-pass", username="ali2026"
+            )
+        self.assertEqual(str(cm1.exception), str(cm2.exception))
+        self.assertIn("قبلاً ثبت شده است", str(cm1.exception))
+
+    def test_signed_in_portal_entry_keeps_the_sessions_own_mac_and_origin(self):
+        # regression: a crafted portal link (mac/link-orig query args) used to rebind a
+        # signed-in session to another MAC and rewrite its destination
+        import json
+        w = self.e.client()
+        w.portal_entry(mac="aa:bb:cc:00:00:01", ip="10.5.0.10", orig="http://good.example/")
+        w.post("/portal/register", {
+            "name": "Ali", "username": "ali2026", "phone": "", "password": "Test2026ab-pass",
+        })
+        w.portal_entry(mac="aa:bb:cc:66:66:66", ip="10.5.0.66", orig="http://evil.example/")
+        row = self.e.conn.execute(
+            "SELECT data FROM web_sessions WHERE kind='customer' AND subject_id IS NOT NULL "
+            "ORDER BY rowid DESC LIMIT 1"
+        ).fetchone()
+        data = json.loads(row["data"])
+        self.assertEqual(data["mac"], "AA:BB:CC:00:00:01")   # MACs are stored normalized (upper-case)
+        self.assertEqual(data["orig"], "http://good.example/")
+
+
+class TestForwardedHostNotTrusted(Base):
+    def cfg(self):
+        return {"TRUSTED_PROXY_HOPS": "1"}
+
+    def test_forwarded_host_header_does_not_replace_the_host_header(self):
+        # regression: with TRUSTED_PROXY_HOPS=1, ProxyFix trusted X-Forwarded-Host, which the
+        # deployed nginx passed through from the client — request.host (the CSRF origin check's
+        # reference) was attacker-chosen. It must come from the Host header only. (Every request
+        # carries the same Host so the test client's cookies stay in scope.)
+        w = self.e.client()
+        host = {"Host": "good.example"}
+        w.c.get(
+            "/portal/r/r1",
+            query_string={"mac": "aa:bb:cc:00:00:01", "ip": "10.5.0.10"},
+            headers=host,
+        )
+        page = w.c.get("/portal/", headers=host).get_data(as_text=True)
+        token = re.search(r'name="csrf_token" value="([0-9a-f]+)"', page).group(1)
+        r = w.c.post(
+            "/portal/token-login",
+            data={"code": "ZZZZ-ZZZZ", "csrf_token": token},
+            headers={
+                "Host": "good.example",
+                "X-Forwarded-Host": "evil.example",
+                "Origin": "http://good.example",
+            },
+        )
+        self.assertEqual(r.status_code, 302, "the origin check runs against Host, not X-Forwarded-Host")
+
 
 class TestGuessingBrake(Base):
     # blocking is opt-in

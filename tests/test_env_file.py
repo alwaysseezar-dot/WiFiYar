@@ -55,6 +55,19 @@ class TestEnvFile(unittest.TestCase):
 
     def test_a_hash_without_a_space_before_it_stays_in_the_value(self):
         self.assertEqual(Config(env={"SECRET_KEY": "abc#def" + "x" * 40}).SECRET_KEY, "abc#def" + "x" * 40)
+    def test_a_secret_containing_space_hash_is_not_truncated(self):
+        # regression: g() used to strip ' #...' from EVERY value, silently truncating a secret
+        # that legitimately contains ' #' (verified: 'abcd #1234efgh' became 'abcd')
+        secret = "abcd #1234efgh" + "x" * 32
+        self.assertEqual(Config(env={"SECRET_KEY": secret}).SECRET_KEY, secret)
+    def test_malformed_master_key_fails_at_boot_instead_of_at_first_use(self):
+        with self.assertRaisesRegex(RuntimeError, "MASTER_KEY"):
+            Config(env={"MASTER_KEY": "not-a-fernet-key"})
+    def test_master_key_with_a_pasted_comment_fails_loudly_not_silently(self):
+        # a trailing comment on a secret line is no longer stripped, so it must fail the
+        # format check at boot (the installer/example write secret lines without comments)
+        with self.assertRaisesRegex(RuntimeError, "MASTER_KEY"):
+            Config(env={"MASTER_KEY": self.FERNET_KEY + " # rotate-me"})
     def test_the_example_file_loads_and_has_no_inline_comments(self):
         text = open(os.path.join(ROOT, ".env.example"), encoding="utf-8").read()
         for raw in text.splitlines():
