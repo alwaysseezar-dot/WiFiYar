@@ -12,7 +12,6 @@ permissions:
 
 jobs:
   import:
-    if: github.event.head_commit.message == 'chore(ci): enable Claude site import'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -60,7 +59,7 @@ jobs:
               return path in allowed_exact or any(path.startswith(prefix) for prefix in allowed_prefixes)
 
           def git_blob_sha(data):
-              header = f"blob {len(data)}\\0".encode()
+              header = f"blob {len(data)}\0".encode()
               return hashlib.sha1(header + data).hexdigest()
 
           sections = re.split(r"(?m)(?=^diff --git )", raw_patch)
@@ -77,7 +76,7 @@ jobs:
               path = new_path
               if not allowed(path):
                   raise SystemExit(f"Patch path outside approved Cafe Pi page/test scope: {path}")
-              index = re.search(r"(?m)^index ([0-9a-f]+)\\.\\.([0-9a-f]+)", section)
+              index = re.search(r"(?m)^index ([0-9a-f]+)\.\.([0-9a-f]+)", section)
               old_blob, new_blob = (index.groups() if index else (None, None))
               patch_map[path] = {"section": section, "old": old_blob, "new": new_blob}
 
@@ -91,7 +90,7 @@ jobs:
               raw_names = []
               for info in infos:
                   name = info.filename
-                  if "\\\\" in name or name.startswith("/"):
+                  if "\\" in name or name.startswith("/"):
                       raise SystemExit(f"Unsafe ZIP path: {name!r}")
                   posix = PurePosixPath(name)
                   if posix.is_absolute() or ".." in posix.parts or not posix.parts:
