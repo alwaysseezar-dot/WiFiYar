@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Domain-owned test groups and focused CI selection — 2027-01-01
+
+- Added non-overlapping domain suite entrypoints in tests/groups/ while preserving the existing concrete test module paths required by fixtures and historical workflows.
+- Replaced flat changed-path module lists with domain-group mappings; CI reports the selected groups and expanded concrete modules, and only browser-group changes install Chromium.
+- Added registry safeguards for one-owner-per-test-module, valid group imports and the absolute 100-case group ceiling. Group selection is still preflighted by the bounded runner before execution.
+- Updated contributor instructions, test policy, README and manual bounded regression examples. No application runtime behavior changes are included.
+- Validation is pending on the final exact PR head; this entry does not claim the new registry or group suites have passed yet.
+
 ### Absolute bounded testing and owner-audit regression corrections — 2027-01-01
 
 - Enforce a hard ceiling of 100 individual test cases for every test execution. Add a shared exact-count preflight runner, cap the legacy per-file runner, remove full discovery from automatic/manual main workflows, route legacy Python workflows through the capped runner, and disable unbounded Android Gradle unit-test execution.
