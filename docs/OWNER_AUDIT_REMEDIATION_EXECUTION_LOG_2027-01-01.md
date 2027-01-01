@@ -1,3 +1,12 @@
+## Owner audit remediation — bounded repair checkpoint (2027-01-01)
+
+- PR #91 base remains `bce32205d43ae016a8aa12fd7fcd83e6dba6e644`. The previous run [#53143005318](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53143005318) ran 1,256 tests under the old global-database full-suite fallback and found two test mistakes.
+- Corrected the reservation connection test to expect HTTP 200 because API-mode success renders the connected page. Corrected the phone-throttle fixture to cancel each successfully asserted request before the next submission, preserving the separate three-pending-request ceiling while the hourly normalized-phone count still includes saved requests.
+- Added `tools/run_bounded_tests.py`, a shared preflight-and-run helper with an immutable 100-case ceiling. Added cap regressions and applied the guard to legacy `tools/run_tests.py`.
+- Automatic main PR CI blocks broad selections before execution, preflights exact case count, and uses explicit named owner-audit regression cases. Manual regression is also bounded. Legacy Python workflow commands use the guard. Android CI's unbounded Gradle unit-test invocation is disabled until it can be preflighted.
+- **No test command in this repair session has executed more than 100 cases.** The next validation is the bounded exact-head PR gate; it may execute only after the no-execution preflight reports 100 or fewer.
+- No merge, production migration, VPS deployment, live router/payment/printer action or release is included in this checkpoint.
+
 # Owner audit remediation — execution log
 
 **Repository:** `alwaysseezar-dot/WiFiYar`  
