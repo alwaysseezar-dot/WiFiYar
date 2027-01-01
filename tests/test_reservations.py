@@ -1,7 +1,11 @@
 """Online reservations: capacity under concurrency, policies as data, Telegram notification + button, fees, expiry - all through the real API."""
 import random
 import threading, unittest
-from datetime import datetime as _OccupancyDateTime, timedelta as _OccupancyTimedelta, timezone as _OccupancyTimezone
+from datetime import (
+    datetime as _OccupancyDateTime,
+    timedelta as _OccupancyTimedelta,
+    timezone as _OccupancyTimezone,
+)
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 from tests.support.web import WebEnv
