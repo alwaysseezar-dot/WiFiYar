@@ -6,6 +6,7 @@ from pathlib import Path
 
 from tests.groups import GROUP_MODULES, MODULE_TO_GROUP
 from tools.run_bounded_tests import MAX_TEST_CASES
+from tools.ci_select_tests import select_tests
 
 ROOT = Path(__file__).resolve().parents[1]
 TESTS_ROOT = ROOT / "tests"
@@ -52,12 +53,51 @@ class TestGroupRegistry(unittest.TestCase):
                         spec, fromlist=["TEST_MODULES"]
                     ).TEST_MODULES
                 }
+                print(f"domain_group_cases={name}:{count}")
                 self.assertGreater(count, 0, f"{spec} resolved to no test cases")
                 self.assertLessEqual(
                     count,
                     MAX_TEST_CASES,
                     f"{spec} contains {count} cases; module_counts={module_counts}",
                 )
+
+    def test_common_changed_path_selections_stay_within_hard_case_limit(self):
+        changed_paths = (
+            "wifiyar/cli.py",
+            "wifiyar/services/orders.py",
+            "wifiyar/services/credits.py",
+            "wifiyar/services/food.py",
+            "wifiyar/services/ledger.py",
+            "wifiyar/services/reservations.py",
+            "wifiyar/web/api_customers.py",
+            "wifiyar/web/api_catalog.py",
+            "wifiyar/web/api_commerce.py",
+            "wifiyar/web/api_reservations.py",
+            "wifiyar/web/portal.py",
+            "wifiyar/web/seats.py",
+            "wifiyar/web/api_auth.py",
+            "wifiyar/routeros/adapter.py",
+            "wifiyar/network.py",
+            "wifiyar/health.py",
+            "wifiyar/telegram.py",
+            "wifiyar/backup.py",
+            "site/pi-cafe-reservation/index.html",
+        )
+        loader = unittest.defaultTestLoader
+        for path in changed_paths:
+            with self.subTest(path=path):
+                groups, blocked = select_tests([path])
+                self.assertFalse(blocked, f"{path} unexpectedly has no bounded mapping")
+                count = sum(
+                    loader.loadTestsFromName(group).countTestCases()
+                    for group in groups
+                )
+                self.assertLessEqual(
+                    count,
+                    MAX_TEST_CASES,
+                    f"{path} selects {count} cases across groups {groups}",
+                )
+                print(f"changed_path_case_count={path}:{count}:{','.join(groups)}")
 
     def test_browser_group_is_explicitly_declared(self):
         from tests.groups import BROWSER_GROUPS
