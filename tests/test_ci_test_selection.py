@@ -307,6 +307,9 @@ class TestCiTestSelection(unittest.TestCase):
 
 
 class TestDocsOnlyFastPath(unittest.TestCase):
+    def setUp(self):
+        self.available = set(GROUP_MODULES.values())
+
     def test_classifier_tool_change_selects_tooling_group(self):
         groups, blocked = select_tests(
             ["tools/ci_classify_docs_only.py"], self.available
