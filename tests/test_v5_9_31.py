@@ -1,4 +1,4 @@
-"""v5.9.31: a guest purchase without a phone number is offered / claimed only to the browser that bought it (a typed MAC address is not a proof); old unread notifications are purged."""
+"""v5.9.31: a guest purchase is offered / claimed only to the browser that bought it (a typed MAC address is not a proof; the claim key is required whenever one was issued and the phone number is only a second factor); old unread notifications are purged."""
 import unittest
 from datetime import timedelta
 from tests.test_guest_internet import Base, MAC, IP, MAC2, IP2
@@ -63,7 +63,12 @@ class TestClaimKey(Base):
 
 
 class TestPhoneStillWorks(Base):
-    def test_with_a_phone_on_record_the_phone_is_the_proof_even_from_another_browser(self):
+    def test_with_a_phone_on_record_another_browser_still_needs_the_claim_key(self):
+        # DELIBERATE behavior change (security fix): this used to assert that typing the phone
+        # number from ANY browser presenting the same MAC claimed the purchase — but the MAC
+        # is visible on open Wi-Fi (and plantable via the entry URL) and phone numbers are
+        # often known, so MAC+phone amounted to theft. With a claim key issued, only the
+        # buying browser (cookie) can claim; the phone stays a second factor at claim time.
         self.buy()
         a = self.e.gw.last_authority()
         self.e.gw.pay(a)
@@ -71,11 +76,11 @@ class TestPhoneStillWorks(Base):
         self.e.worker.tick(force=True)
         other = self.e.client()
         other.portal_entry(mac=MAC, ip=IP)
-        self.assertIn("شمارهٔ موبایل هنگام خرید", other.get("/portal/").get_data(as_text=True))
-        other.post("/portal/internet/claim", {"phone": "09129999999"}, page="/portal/")
-        self.assertIsNone(self.voucher())
+        self.assertNotIn("خرید شما انجام شده است", other.get("/portal/").get_data(as_text=True))
         other.post("/portal/internet/claim", {"phone": "09121234567"}, page="/portal/")
-        self.assertIsNotNone(self.voucher())
+        self.assertIsNone(self.voucher(), "MAC + phone alone must not claim the purchase")
+        self.w.post("/portal/internet/claim", {"phone": "09121234567"}, page="/portal/")
+        self.assertIsNotNone(self.voucher(), "the buying browser claims with key + phone")
 
 
 class TestNotificationRetention(Base):
