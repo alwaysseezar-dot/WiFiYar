@@ -26,8 +26,8 @@ def _group(name: str) -> str:
     return GROUP_MODULES[name]
 
 CLI_TESTS = (_group("cli"),)
-AUTH_TESTS = (_group("identity"), _group("authorization"))
-WEB_COMMON_TESTS = (_group("authorization"), _group("public_api"))
+AUTH_TESTS = (_group("identity"), _group("access_control"), _group("request_hardening"))
+WEB_COMMON_TESTS = (_group("access_control"), _group("request_hardening"), _group("public_api"))
 PORTAL_TESTS = (
     _group("site_browser"),
     _group("public_api"),
@@ -35,13 +35,13 @@ PORTAL_TESTS = (
     _group("guest_access"),
 )
 TEMPLATE_TESTS = (_group("site_browser"), _group("site_content"))
-ROUTEROS_TESTS = (_group("routeros"),)
-PAYMENT_TESTS = (_group("payments"),)
+ROUTEROS_TESTS = (_group("router_protocol"), _group("router_operations"))
+PAYMENT_TESTS = (_group("reservation_payments"), _group("refunds_wallet"))
 NETWORK_TESTS = (_group("reservation_connectivity"), _group("guest_access"))
 INFRA_TESTS = (_group("backup_configuration"), _group("service_runtime"))
 SITE_TESTS = (_group("site_content"), _group("site_browser"))
 MIGRATION_TESTS = {
-    "0041_cafe_service_calls.sql": (_group("reservations"), _group("public_api")),
+    "0041_cafe_service_calls.sql": (_group("reservation_lifecycle"), _group("public_api")),
     "0042_owner_audit_indexes.sql": (_group("identity"), _group("public_api")),
     "0043_reservation_connect_leases.sql": (_group("reservation_connectivity"),),
     "0044_telegram_totp_sessions.sql": (_group("telegram"),),
@@ -52,12 +52,12 @@ SERVICE_TESTS = {
     "orders": PAYMENT_TESTS,
     "plans": (_group("cafe_operations"),),
     "tab": (_group("cafe_operations"),),
-    "ledger": (_group("cafe_operations"), _group("payments")),
-    "reservations": (_group("reservations"), _group("public_api")),
-    "seats": (_group("reservations"),),
-    "food": (_group("cafe_operations"), _group("payments")),
+    "ledger": (_group("cafe_operations"), *PAYMENT_TESTS),
+    "reservations": (_group("reservation_lifecycle"), _group("public_api")),
+    "seats": (_group("floor_seating"),),
+    "food": (_group("cafe_operations"), *PAYMENT_TESTS),
     "pricing": (_group("cafe_operations"),),
-    "credits": (_group("guest_access"), _group("payments")),
+    "credits": (_group("guest_access"), _group("refunds_wallet")),
     "network": NETWORK_TESTS,
     "rsv_internet": (_group("reservation_connectivity"),),
 }
@@ -252,11 +252,11 @@ def select_tests(
             elif path == "wifiyar/web/api_commerce.py":
                 candidates = {_group("payments"), _group("cafe_operations")}
             elif path == "wifiyar/web/api_reservations.py":
-                candidates = {_group("public_api"), _group("reservations")}
+                candidates = {_group("public_api"), _group("reservation_lifecycle")}
             elif path == "wifiyar/web/portal.py":
                 candidates = {_group("public_api"), _group("site_browser")}
             elif path == "wifiyar/web/seats.py":
-                candidates = {_group("reservations")}
+                candidates = {_group("floor_seating")}
             elif path.endswith("/auth.py") or path.endswith("/api_auth.py"):
                 candidates = set(AUTH_TESTS)
             else:
@@ -286,7 +286,7 @@ def select_tests(
                 if not _add_existing(selected, available, (_group("telegram"),)):
                     full_suite = True
             elif path == "wifiyar/selftest_alpha7.py":
-                if not _add_existing(selected, available, ROUTEROS_TESTS):
+                if not _add_existing(selected, available, (_group("router_operations"),)):
                     full_suite = True
             elif not _add_existing(selected, available, _same_name_group(path, available)):
                 full_suite = True
