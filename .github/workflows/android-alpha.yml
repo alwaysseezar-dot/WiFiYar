@@ -7,11 +7,9 @@ on:
       - "alpha_8_consolidated_integration_2026-12-27"
     paths:
       - "android/**"
-      - ".github/workflows/android-alpha.yml"
   pull_request:
     paths:
       - "android/**"
-      - ".github/workflows/android-alpha.yml"
   workflow_dispatch:
 
 concurrency:

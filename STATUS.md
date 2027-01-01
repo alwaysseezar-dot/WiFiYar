@@ -1,20 +1,28 @@
 ## Current project checkpoint — 2027-01-01
 
-- Protected `main` is at `3ae46febc9296653eea3f0c1276966bc4165cb2c`. Owner-audit PR [#91](https://github.com/alwaysseezar-dot/WiFiYar/pull/91) is merged at that commit.
-- PR #91 final exact-head gate [run #53148312170](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53148312170) passed all four required checks. Its explicit regression selection was preflighted at **71 / 100 cases** and executed 71 tests with 0 failures; unrestricted discovery and Chromium were disabled. No production migration, VPS deployment, payment activation, live router action or release followed.
-- PR [#93](https://github.com/alwaysseezar-dot/WiFiYar/pull/93) remains open on `refactor/domain-test-groups-2027-01-01`, based on the current main baseline. The 28 non-overlapping test groups and changed-path selector passed all four required checks in [run #53178110225](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53178110225): **78 executed cases**, 0 failures, Chromium skipped, full-suite discovery disabled. The maximum group is 94 cases.
-- PR [#92](https://github.com/alwaysseezar-dot/WiFiYar/pull/92) remains open on `fix/android-ci-path-trigger-2027-01-01`. Its exact-head run [#53149077991](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53149077991) passed the four required checks and selected 0 product tests because only workflow/docs paths changed. Its base must be current before any merge.
-- The passwordless external-customer account claim remains deliberately deferred pending a proof-of-phone-possession flow. The shared-browser localStorage booking-history concern remains Low/conditional. Do not weaken identity checks to make account claiming easier.
-- Cafe Pi preview and design work remains separate from the main application. No preview implementation, deployment, data or infrastructure is brought into this source branch.
+- Protected `main` is at `e7cb8aa614e50547f69f644533ca4fe1afae0025`. Owner-audit PR [#91](https://github.com/alwaysseezar-dot/WiFiYar/pull/91) and bounded test-group PR [#93](https://github.com/alwaysseezar-dot/WiFiYar/pull/93) are merged.
+- PR #91 final exact-head gate [run #53148312170](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53148312170) passed all four required checks and executed **71 / 100 test cases**, 0 failures.
+- PR #93 final exact-head gate [run #53179154779](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53179154779) passed all four required checks and executed **78 / 100 test cases**, 0 failures. Its merged `main` tree is identical to the tested candidate tree; no redundant post-merge run was needed.
+- PR [#92](https://github.com/alwaysseezar-dot/WiFiYar/pull/92) remains the Android Alpha trigger correction on `fix/android-ci-path-trigger-2027-01-01`. Its earlier green run #53149077991 used the pre-PR-93 base and is not merge evidence now; the branch is being refreshed onto current `main` before a new exact-head gate.
+- The global limit remains **100 individual test cases per execution**, with preflight required before every run. No full-suite discovery or parallel over-limit chunks.
+- Passwordless external-customer account claiming remains deliberately deferred pending proof-of-phone-possession. Shared-browser localStorage booking-history exposure remains Low/conditional.
+- Cafe Pi preview and design work stays separate from the main application. No preview implementation, data, deployment or infrastructure is included in this integration.
 
-## Domain test-group refactor — PR #93 review candidate (2027-01-01)
+## Domain test-group refactor — merged to protected main (PR #93, 2027-01-01)
 
-- Added 28 named, non-overlapping test entrypoints under tests/groups/: identity, customer API, customer public API, access control, request hardening, reservation lifecycle/journeys, floor/seating, reservation connectivity, guest access, reservation payments, refunds/wallet, ledger/commerce, café operations, portal routes, Cafe Pi public site, site content, RouterOS protocol/operations, service runtime, backup/configuration, deployment, CLI, tooling, Telegram, legacy cross-domain, Beta simulation and CHR integration.
-- Kept the concrete tests.test_*.py paths unchanged because shared fixtures, review probes, fuzz tools and historical workflows import those modules directly. The change adds stable domain entrypoints without breaking those compatibility references.
-- Reworked tools/ci_select_tests.py to select narrow endpoint/domain groups from changed app/test paths, report selected group names and expanded modules, and request Chromium only for portal_routes or cafe_public_site. Broad/global/database/dependency/shared-support changes remain blocked until an explicit bounded named-case selection is defined.
-- Added tests.test_group_registry to assert every discoverable test file has exactly one group owner, every group imports correctly, and every group contains at most 100 cases. The registry counts group members without executing them.
-- Updated the main PR workflow summary, manual regression default, contributor/AI instructions, test policy and README examples to use domain groups. The absolute maximum remains 100 cases per run.
-- **Validation passed:** exact code candidate `7697277bf98c552eb94b6293b2efe52d9884992c` passed all four required PR checks in [run #53177879982](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53177879982). The focused selector preflighted and ran 78 cases (zero failures); all 28 groups imported, had one owner per module and stayed below 100; all common source-path selections stayed below 100. The later commit only adds the detailed execution log. No VPS deployment or runtime/app behavior change is part of this refactor.
+- Added 28 named, non-overlapping test entrypoints under `tests/groups/`, while preserving all concrete `tests.test_*.py` import paths used by shared fixtures and historical workflows.
+- The changed-path selector maps product/test changes to narrow domain groups, reports expanded modules, and installs Chromium only for portal/public-site browser groups. Broad, global database, dependency and shared-fixture changes remain fail-closed until an explicit bounded selection is defined.
+- The registry verifies one owner per concrete test module, imports every group, and keeps every group at or below 100 cases. The largest group is `reservation_payments` at **94 cases**; the common changed-path matrix also stays within the hard limit.
+- Final exact-head PR gate [run #53179154779](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53179154779) passed all four required checks on head `3f0e72a996f44752de83f949d8231de1679fdda7`. The selector chose only `tooling`, expanded seven concrete modules, preflighted **78 cases**, and executed **78 tests with zero failures**. Chromium and full-suite discovery were skipped.
+- PR #93 was squash-merged at `e7cb8aa614e50547f69f644533ca4fe1afae0025`. The merged tree exactly matches the tested candidate tree `b7b043d7ebf6cd797bceb5a711e23d891ce3703d`; no post-merge test rerun was needed.
+- No application runtime behavior, VPS, database, payment, router, customer or production state changed.
+
+## Android Alpha CI trigger correction — PR #92 candidate (2027-01-01)
+
+- Root cause: `.github/workflows/android-alpha.yml` was listed in both automatic trigger path filters, so editing the workflow alone caused Android lint/APK assembly to run on unrelated changes. PR #91's accidental build is recorded in [run #53148312101](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53148312101); it uploaded debug artifact `18404364224` (2.55 MB), not a release or deployment.
+- The candidate removes the workflow-file path from both automatic filters. Push and pull-request builds now require `android/**`; intentional `workflow_dispatch` remains available. Android source and application behavior are untouched.
+- The branch is being refreshed to include the merged PR #93 baseline. A new exact-head main PR gate is required before merge; Android build, APK publication and device deployment are not authorized or expected from this workflow/docs-only PR.
+
 
 ---
 

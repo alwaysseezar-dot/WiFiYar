@@ -15,7 +15,7 @@
 - Passwordless external-customer account claiming remains **deferred / unresolved** until an owner-approved proof-of-phone-possession flow and abuse/rate-limit design exist. Do not allow name/phone-only takeover.
 - Browser-localStorage booking-history visibility remains **Low / conditional** on a shared browser profile; no code change was included.
 - No production migration, VPS deployment, live payment/router/printer operation, customer-data change or release was performed as part of PR #91.
-- PR #93 is the open bounded test-group refactor; its exact-head run #53178110225 passed all four required checks and executed 78 cases. PR #92 is the separate Android workflow path-filter correction; run #53149077991 passed all four checks with 0 product tests selected. These are current workstreams, not part of the owner-audit security remediation.
+- PR #93 is merged to protected `main` at `e7cb8aa614e50547f69f644533ca4fe1afae0025`. Its final exact-head run #53179154779 passed all four required checks and executed 78 cases / 0 failures; the merged tree matches the tested candidate. PR #92 remains open for the Android workflow path-filter correction and is being refreshed against this new main base; the earlier run #53149077991 is historical only.
 
 ## Historical pre-merge owner-audit checkpoint — superseded by PR #91 merge
 

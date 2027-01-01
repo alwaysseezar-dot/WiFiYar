@@ -2,13 +2,19 @@
 
 ## Unreleased
 
+### Keep Android CI out of unrelated pull requests — 2027-01-01
+
+- Restrict automatic Android Alpha push and pull-request triggers to changes under `android/**`. Editing the workflow file or unrelated backend/docs files no longer starts Android lint, APK assembly or artifact upload; intentional manual dispatch remains available.
+- Record the PR #91 trigger mistake: workflow run [#53148312101](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53148312101) ran Android lint, assembled a debug APK and uploaded Actions artifact `18404364224` (2.55 MB). It was not an app-store release or deployment.
+- PR #92 is the corrective workflow/docs change; its earlier green run used the pre-PR-93 main revision and is not current merge evidence.
+
 ### Domain-owned test groups and focused CI selection — 2027-01-01
 
 - Added 28 non-overlapping domain suite entrypoints in tests/groups/. Split the oversized authorization, payment, reservation and RouterOS bundles into smaller feature subgroups after CI counted 135, 169, 134 and 156 cases; then separated customer API, commerce, reservation lifecycle/journeys, portal routes and Cafe Pi public-site coverage to keep common changed-path selections below 100. Preserved concrete module paths for fixtures and historical workflows.
 - Replaced flat changed-path module lists with domain-group mappings; CI reports the selected groups and expanded concrete modules, and only browser-group changes install Chromium.
 - Added registry safeguards for one-owner-per-test-module, valid group imports and the absolute 100-case group ceiling. Group selection is still preflighted by the bounded runner before execution.
 - Updated contributor instructions, test policy, README and manual bounded regression examples. No application runtime behavior changes are included.
-- Exact code candidate `7697277bf98c552eb94b6293b2efe52d9884992c` passed all four required PR checks in [run #53177879982](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53177879982): 78 selected tooling tests, zero failures, all 28 groups import/ownership/size checks green, and representative changed-path mappings all below 100 cases. A follow-up documentation-only commit records the detailed evidence.
+- Exact code candidate `7697277bf98c552eb94b6293b2efe52d9884992c` passed the initial four-check gate in [run #53177879982](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53177879982): 78 selected tooling tests, zero failures, all 28 groups import/ownership/size checks green, and representative changed-path mappings all below 100 cases. The final documentation-corrected PR head `3f0e72a996f44752de83f949d8231de1679fdda7` also passed all four checks in [run #53179154779](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53179154779), with 78 tests and zero failures. PR #93 was squash-merged to protected `main` at `e7cb8aa614e50547f69f644533ca4fe1afae0025`; its merged tree exactly matched the tested candidate tree.
 
 ### Absolute bounded testing and owner-audit regression corrections — 2027-01-01
 

@@ -4,7 +4,10 @@
 **Base:** 3ae46febc9296653eea3f0c1276966bc4165cb2c  
 **Final candidate:** 7697277bf98c552eb94b6293b2efe52d9884992c  
 **Pull request:** [#93 — refactor(testing): organize regressions into bounded domain groups](https://github.com/alwaysseezar-dot/WiFiYar/pull/93)  
-**Accepted CI run:** [#53177879982](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53177879982)
+**Initial code-candidate CI run:** [#53177879982](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53177879982)  
+**Final PR head:** `3f0e72a996f44752de83f949d8231de1679fdda7`  
+**Final PR gate:** [#53179154779](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53179154779)  
+**Merge commit:** `e7cb8aa614e50547f69f644533ca4fe1afae0025`
 
 ## Goal
 
@@ -111,9 +114,15 @@ Updated:
 - `.github/workflows/main-pr-full-gate.yml` summary and `.github/workflows/main-full-regression.yml` examples/default;
 - `AGENTS.md`, `AI_WORKFLOW_PROTOCOL.md`, `docs/AI_COLLABORATION_WORKFLOW.md`, `docs/CI_TESTING_POLICY.md`, `README.md`, `STATUS.md` and `CHANGELOG.md`.
 
+## Final PR gate and merge
+
+- Final exact PR head `3f0e72a996f44752de83f949d8231de1679fdda7` / base `3ae46febc9296653eea3f0c1276966bc4165cb2c` passed all four required checks in [run #53179154779](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53179154779).
+- The final selector chose only the `tooling` domain, expanded seven concrete modules, preflighted **78 cases / 100 maximum**, and executed **78 tests in 9.295 seconds with zero failures**. Chromium and full-suite discovery were disabled.
+- PR #93 was squash-merged to protected `main` at `e7cb8aa614e50547f69f644533ca4fe1afae0025`. The merge tree is identical to the tested candidate tree, so a redundant post-merge run was not triggered.
+
 ## Scope and disposition
 
 - No legacy concrete test module was moved, deleted, weakened or skipped; the stable import paths are preserved.
 - No application source/runtime behavior changed.
 - No VPS, database, deployment, payment, router, customer or production state changed.
-- PR #93 is ready for review and remains unmerged. Protected `main` is unchanged.
+- PR #93 is merged to protected `main`; merge commit `e7cb8aa614e50547f69f644533ca4fe1afae0025`. No application runtime change or deployment is part of this refactor.
