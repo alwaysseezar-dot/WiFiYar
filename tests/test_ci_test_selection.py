@@ -87,7 +87,12 @@ class TestCiTestSelection(unittest.TestCase):
         )
         self.assertFalse(blocked)
         self.assertEqual(
-            ["tests.groups.cafe_operations", "tests.groups.identity"], groups
+            [
+                "tests.groups.authorization",
+                "tests.groups.cafe_operations",
+                "tests.groups.identity",
+            ],
+            groups,
         )
 
     def test_catalog_api_change_selects_cafe_operations_only(self):
