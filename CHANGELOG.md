@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Cafe Pi site refresh from Claude branch — 2027-01-01
+
+- Imported the supplied landing page, About, Terms, Pi Sun, navigation, portal template, and related browser/content-test files from `claud-site-work`.
+- Added the responsive mobile navigation overflow control, Cafe Pi additions styling and About image, refreshed customer portal page, and applied the supplied patch's matching final page files.
+- The source ZIP and patch were cross-checked by Git blob hashes across all 13 files. One trailing-whitespace-only line was removed from About HTML after the repository whitespace check flagged it.
+- Added a CSP-safe portal dark-mode cloud regression using a DOM-backed probe; exact-head validation is pending. No API/payment/database behavior, merge, or deployment is included.
+
+## Unreleased
+
 ### Cafe Pi hero refinement v2 — 2027-01-01
 
 - Applied the owner-supplied Claude patch's final two-commit state: smaller clouds constrained to open sky lanes, responsive mid-width placement, cloud fade at dusk/night, quieter hero treatment, simplified night formulas, six wide/two mobile white-and-blush water lilies, and a plain stone pool edge.

@@ -1,5 +1,13 @@
 # وضعیت WiFiYar — Alpha 7.2.0
 
+## Claude Cafe Pi website refresh — 2027-01-01
+
+- **Applied** both files from source branch `claud-site-work` (source commit `53c1897ceb6522daac945c2ef029acd2478076cf`) onto this PR branch. Source ZIP blob: `bd833c6d8762b4e0df661ea9d3b93c10ad2597ff`; patch blob: `f6bf12871497ca11f60b2374d85e3187c966fd65`.
+- The ZIP passed path/symlink/duplicate/size checks and contained 13 Cafe Pi page/test files (571,631 expanded bytes). Each archive file's Git blob matched the patch's final blob; the patch therefore confirmed the exact ZIP final state rather than introducing a conflicting second version. The one trailing-whitespace-only line in `about.html` was removed after `git diff --check` identified it.
+- **Imported commit:** `1abc0fc18d8022478693261fd1aa80571224270e`; GitHub import workflow #53112368609 completed successfully. Changes cover landing page, About, Terms, navigation, additions CSS/image, Pi Sun files, portal home template, and site browser/content tests.
+- A previous exact-head regression run exposed one assistant-authored portal test error: `page.wait_for_function` was blocked by the portal's CSP. That test is being corrected to read a DOM probe through locators; no issue has been attributed to the supplied page files.
+- **Validation pending** on the next exact-head PR gate. PR #88 remains open/draft; no merge or deployment.
+
 ## Cafe Pi hero refinement v2 — 2027-01-01
 
 - Applied the final two-commit state from the owner-uploaded Claude patch to the Pi Sun hero, pool, booking-grid styling, and portal cloud background.

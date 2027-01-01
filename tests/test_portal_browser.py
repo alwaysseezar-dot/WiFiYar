@@ -205,19 +205,45 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
             """() => {
                 const originalFill = CanvasRenderingContext2D.prototype.fill;
                 window.__piCloudFillAlphas = [];
+                function publish() {
+                    const root = document.body || document.documentElement;
+                    if (!root) return;
+                    let probe = document.getElementById("pi-cloud-probe");
+                    if (!probe) {
+                        probe = document.createElement("output");
+                        probe.id = "pi-cloud-probe";
+                        probe.hidden = true;
+                        root.appendChild(probe);
+                    }
+                    probe.setAttribute("data-count", String(window.__piCloudFillAlphas.length));
+                    probe.setAttribute("data-alphas", window.__piCloudFillAlphas.join(","));
+                }
+                const observer = new MutationObserver(publish);
+                if (document.documentElement) {
+                    observer.observe(document.documentElement, {childList: true, subtree: true});
+                }
+                document.addEventListener("DOMContentLoaded", publish);
                 CanvasRenderingContext2D.prototype.fill = function () {
-                    if (this.canvas.classList.contains("pi-clouds")) {
+                    if (this.canvas && this.canvas.classList.contains("pi-clouds")) {
                         window.__piCloudFillAlphas.push(this.globalAlpha);
+                        publish();
                     }
                     return originalFill.apply(this, arguments);
                 };
+                publish();
             }"""
         )
         page.goto(f"{self.base}/portal/")
-        page.wait_for_function(
-            "window.__piCloudFillAlphas && window.__piCloudFillAlphas.length >= 3"
+        probe = page.locator("#pi-cloud-probe")
+        probe.wait_for(state="attached")
+        self.until(
+            lambda: int(probe.get_attribute("data-count") or "0") >= 3,
+            "portal cloud draw calls",
         )
-        cloud_alphas = page.evaluate("() => window.__piCloudFillAlphas")
+        cloud_alphas = [
+            float(value) for value in (probe.get_attribute("data-alphas") or "").split(",")
+            if value
+        ]
         self.assertGreaterEqual(len(cloud_alphas), 3)
         self.assertTrue(
             all(alpha == 0 for alpha in cloud_alphas),

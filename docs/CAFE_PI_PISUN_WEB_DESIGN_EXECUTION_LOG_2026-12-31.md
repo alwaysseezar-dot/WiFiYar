@@ -165,3 +165,29 @@ No production request was sent. No VPS, live database, customer record, site dep
 - Status at commit preparation: pending exact-head GitHub Actions. The uploaded patch's local report is unverified and has not been adopted as an acceptance result.
 - Expected test selector: site browser, portal browser, site content, site consistency, accessibility audit, and selector regression only. Chromium is required; full suite is not expected.
 - No merge, production deployment, VPS, database, payment, router, or customer-data action was performed.
+
+
+## Claude site ZIP + patch import — 2027-01-01
+
+### Inputs and provenance
+
+- Source branch: `claud-site-work`, source head `53c1897ceb6522daac945c2ef029acd2478076cf`.
+- ZIP: `cafe-pi-all-changed-files (1).zip`, Git blob `bd833c6d8762b4e0df661ea9d3b93c10ad2597ff`, 364,202 compressed bytes; 13 files and 571,631 expanded bytes.
+- Patch: `cafe-pi-all-changes (1).patch`, Git blob `f6bf12871497ca11f60b2374d85e3187c966fd65`, 436,506 compressed/text bytes; 13 path sections.
+- The archive was validated for absolute paths, traversal, symlinks/special files, duplicate/case-colliding entries, file count, per-file/total expanded size and compression ratio. It had no wrapper directory and all 13 paths were within the Cafe Pi page/test scope.
+- The extracted ZIP file Git blob IDs matched the patch's declared final blob IDs for all 13 paths. The patch therefore confirmed the same final file set; no patch/archive version conflict was present.
+- The supplied About file had one trailing-whitespace-only line. The initial `git diff --check` stopped the import before commit; that one whitespace-only line was removed, then the import succeeded.
+
+### Applied changes
+
+- Imported the Cafe Pi public landing page, About page and image, Terms page, Pi Sun cloud/CSS refinements, responsive navigation CSS/JS, Cafe Pi additions CSS, customer portal homepage template, and related site browser/content tests.
+- Exact imported code commit: `1abc0fc18d8022478693261fd1aa80571224270e`.
+- One-time GitHub import workflow run: [#53112368609](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53112368609), succeeded. The temporary workflow file was removed from the resulting commit.
+- Protected `main` remains at `60b809bb92d56ad67ec908eec026e1f0e546998a`; the work remains on PR #88's branch.
+
+### Test correction and validation status
+
+- Prior run [#53101974116](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53101974116) failed one test because the assistant-added portal dark-mode regression used Playwright's string evaluation, which the page CSP blocks. This was a test-harness error, not a failure in the supplied page files.
+- The portal test is being replaced with a DOM-backed probe read through Playwright locators, avoiding CSP-unsafe evaluation.
+- A GitHub Actions run on a bot-pushed commit returned `action_required` without running any jobs; it is not counted as test evidence. The next PR gate must be checked on the exact post-test-fix commit.
+- Test status: pending. No full-suite or focused-test result is being claimed at this checkpoint. No merge, production deployment, VPS, payment, router, database or customer-data operation was performed.
