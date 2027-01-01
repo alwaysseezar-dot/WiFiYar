@@ -110,19 +110,18 @@ class TestCafeBrandingInBrowser(unittest.TestCase):
         self.assertEqual(response.status, 200)
         hero = page.locator(".hero-photo")
         hero.wait_for(state="visible")
-        background = hero.evaluate(
-            "el => getComputedStyle(el).backgroundImage"
+        full = page.locator(".hero-photo img")
+        full.wait_for(state="visible")
+        self.assertTrue(full.get_attribute("src").endswith("img/logo.webp"))
+        dimensions = full.evaluate(
+            "image => [image.complete, image.naturalWidth, image.naturalHeight]"
         )
-        self.assertIn("img/logo.webp", background)
-        dimensions = page.evaluate(
-            """async () => {
-                const image = new Image();
-                image.src = new URL("img/logo.webp", location.href).href;
-                await image.decode();
-                return [image.naturalWidth, image.naturalHeight];
-            }"""
+        self.assertEqual(dimensions, [True, 320, 345])
+        display_size = full.evaluate(
+            "image => [image.getBoundingClientRect().width, image.getBoundingClientRect().height]"
         )
-        self.assertEqual(dimensions, [320, 345])
+        self.assertGreater(display_size[0], 140)
+        self.assertGreater(display_size[1], 150)
         mark = page.locator("header.top .brand img.mark")
         mark.wait_for(state="visible")
         mark_dimensions = mark.evaluate(

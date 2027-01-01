@@ -24,7 +24,7 @@ Existing asset URLs are retained. The public site and portal each serve their ow
 
 ## Security and scope boundaries
 
-- Portal images remain same-origin and continue to satisfy the existing `img-src 'self' data:` Content-Security-Policy.
+- Portal images remain same-origin and continue to satisfy the existing `img-src 'self' data:` Content-Security-Policy. The portal Pi Sun script preserves the supplied full wordmark instead of replacing it with the former Pi-only SVG; the public hero displays the full wordmark without circular cropping.
 - No public routes, API contracts, database schema, reservations, payment, RouterOS or staff-panel behavior are changed.
 - `site/pi-cafe-reservation/local-preview/` is intentionally untouched.
 - No VPS, production filesystem, DNS, TLS, service or deployment action is part of this change.

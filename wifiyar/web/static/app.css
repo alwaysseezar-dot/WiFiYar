@@ -213,7 +213,7 @@ body.staff .soldgrid button.alt{background:var(--card);border:1px solid var(--li
 .paygrid button{min-height:56px}
 body.staff .seatamt.est,body.staff .seatamt.est b{color:var(--mut);font-weight:400;font-size:.9rem}
 /* Guest pages: smaller logo and one-row doors, so every choice is visible without scrolling. */
-body.portal:not(.cafe-order) .brand img{width:96px;height:auto}
+body.portal:not(.cafe-order) .brand img{width:120px;height:auto}
 body.portal .door{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center;text-align:start;min-height:76px}
 body.portal .door .ico{grid-row:span 2;width:38px;height:38px;color:#e5b54a;margin:0}
 body.portal.cafe-order a[href^="#"]{text-decoration:none}
