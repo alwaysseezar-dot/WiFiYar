@@ -438,10 +438,10 @@ def main() -> int:
 
     if args.github_output:
         with open(args.github_output, "a", encoding="utf-8") as output:
-            output.write(f"test_specs={' '.join(specs)}\\n")
-            output.write(f"full_suite={str(blocked).lower()}\\n")
-            output.write(f"needs_browser={str(browser).lower()}\\n")
-            output.write(f"reason={reason}\\n")
+            output.write(f"test_specs={' '.join(specs)}\n")
+            output.write(f"full_suite={str(blocked).lower()}\n")
+            output.write(f"needs_browser={str(browser).lower()}\n")
+            output.write(f"reason={reason}\n")
     return 2 if blocked else 0
 
 
