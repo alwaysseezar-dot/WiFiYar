@@ -46,11 +46,17 @@ class TestGroupRegistry(unittest.TestCase):
                 failed_imports = [case.id() for case in cases if "_FailedTest" in case.id()]
                 self.assertEqual([], failed_imports, f"{spec} contains broken test imports")
                 count = len(cases)
+                module_counts = {
+                    module_name: loader.loadTestsFromName(module_name).countTestCases()
+                    for module_name in __import__(
+                        spec, fromlist=["TEST_MODULES"]
+                    ).TEST_MODULES
+                }
                 self.assertGreater(count, 0, f"{spec} resolved to no test cases")
                 self.assertLessEqual(
                     count,
                     MAX_TEST_CASES,
-                    f"{spec} contains {count} cases; groups must fit the 100-case ceiling",
+                    f"{spec} contains {count} cases; module_counts={module_counts}",
                 )
 
     def test_browser_group_is_explicitly_declared(self):
