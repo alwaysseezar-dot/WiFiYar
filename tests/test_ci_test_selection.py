@@ -75,13 +75,13 @@ class TestCiTestSelection(unittest.TestCase):
         self.assertNotIn("tests.groups.customer_public_api", groups)
         self.assertTrue(specs_require_browser(groups))
 
-    def test_public_site_content_change_skips_api_and_reservation_groups(self):
+    def test_public_site_content_change_selects_dedicated_cafe_site_group(self):
         groups, blocked = select_tests(
             ["site/pi-cafe-reservation/index.html"], self.available
         )
         self.assertFalse(blocked)
         self.assertEqual(
-            ["tests.groups.portal_routes"], groups
+            ["tests.groups.cafe_public_site"], groups
         )
         self.assertNotIn("tests.groups.customer_public_api", groups)
         self.assertNotIn("tests.groups.reservation_lifecycle", groups)
@@ -145,7 +145,7 @@ class TestCiTestSelection(unittest.TestCase):
         )
         self.assertFalse(blocked)
         self.assertEqual(
-            ["tests.groups.customer_public_api", "tests.groups.reservation_lifecycle"], groups
+            ["tests.groups.reservation_lifecycle"], groups
         )
 
     def test_owner_phone_index_migration_selects_identity_and_api_groups(self):
@@ -189,20 +189,16 @@ class TestCiTestSelection(unittest.TestCase):
         self.assertFalse(blocked)
         self.assertEqual(["tests.groups.cafe_operations"], groups)
 
-    def test_tab_service_selects_cafe_operations_group(self):
+    def test_tab_service_selects_customer_api_group(self):
         groups, blocked = select_tests(["wifiyar/services/tab.py"], self.available)
         self.assertFalse(blocked)
-        self.assertEqual(["tests.groups.cafe_operations"], groups)
+        self.assertEqual(["tests.groups.customer_api"], groups)
 
     def test_ledger_service_selects_sales_and_payments_groups(self):
         groups, blocked = select_tests(["wifiyar/services/ledger.py"], self.available)
         self.assertFalse(blocked)
         self.assertEqual(
-            [
-                "tests.groups.cafe_operations",
-                "tests.groups.refunds_wallet",
-                "tests.groups.reservation_payments",
-            ],
+            ["tests.groups.ledger_commerce"],
             groups,
         )
 
@@ -212,7 +208,7 @@ class TestCiTestSelection(unittest.TestCase):
         )
         self.assertFalse(blocked)
         self.assertEqual(
-            ["tests.groups.customer_public_api", "tests.groups.reservation_lifecycle"], groups
+            ["tests.groups.reservation_lifecycle"], groups
         )
         self.assertFalse(specs_require_browser(groups))
 
@@ -227,11 +223,7 @@ class TestCiTestSelection(unittest.TestCase):
         )
         self.assertFalse(blocked)
         self.assertEqual(
-            [
-                "tests.groups.access_control",
-                "tests.groups.identity",
-                "tests.groups.request_hardening",
-            ],
+            ["tests.groups.customer_api"],
             groups,
         )
 
@@ -241,7 +233,7 @@ class TestCiTestSelection(unittest.TestCase):
         )
         self.assertFalse(blocked)
         self.assertEqual(
-            ["tests.groups.refunds_wallet", "tests.groups.reservation_payments"],
+            ["tests.groups.reservation_payments"],
             groups,
         )
 
@@ -251,7 +243,7 @@ class TestCiTestSelection(unittest.TestCase):
         )
         self.assertFalse(blocked)
         self.assertEqual(
-            ["tests.groups.router_operations", "tests.groups.router_protocol"], groups
+            ["tests.groups.router_protocol"], groups
         )
 
     def test_telegram_source_selects_telegram_group(self):
