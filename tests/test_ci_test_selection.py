@@ -161,7 +161,7 @@ class TestCiTestSelection(unittest.TestCase):
         )
         self.assertFalse(blocked)
         self.assertEqual(
-            ["tests.groups.identity", "tests.groups.customer_public_api"], groups
+            ["tests.groups.customer_public_api", "tests.groups.identity"], groups
         )
 
     def test_telegram_totp_migration_selects_telegram_group(self):
