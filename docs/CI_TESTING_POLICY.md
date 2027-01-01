@@ -34,6 +34,15 @@ Mapped modules are used only if the bounded preflight proves the complete select
 
 - The workflow remains triggered for every pull request to `main`; do not add workflow-level `paths` filters because skipped workflows can leave required checks pending.
 - A separate scope job reads the complete GitHub changed-file list and checks its count against the PR event. Only Markdown files at the repository root and known documentation file types under `docs/` qualify. Any source, test, workflow, configuration, Android, unknown, duplicate, malformed, or incomplete path list selects the normal gate.
+- Before skipping checks, the scope job confirms that both the PR head and base SHAs still match the workflow event. A stale run selects the normal gate rather than classifying a newer PR file list against an older checkout.
+- For a verified documentation-only PR, the scope job runs `git diff --check`. The four existing required jobs are skipped by job-level conditions and therefore report success; the required check names and branch-protection configuration do not change.
+- If scope discovery or the lightweight diff check fails, the required jobs fail closed instead of being skipped. If GitHub's changed-file API truncates a PR at its 300-file limit, the count mismatch selects the normal checks.
+- The changed-path test selector remains authoritative for product tests. Documentation-only PRs run zero product tests; workflow/tooling changes still run their mapped tooling regressions. Human review remains responsible for Markdown structure, link targets, and content accuracy.
+
+### Documentation-only fast path
+
+- The workflow remains triggered for every pull request to `main`; do not add workflow-level `paths` filters because skipped workflows can leave required checks pending.
+- A separate scope job reads the complete GitHub changed-file list and checks its count against the PR event. Only Markdown files at the repository root and known documentation file types under `docs/` qualify. Any source, test, workflow, configuration, Android, unknown, duplicate, malformed, or incomplete path list selects the normal gate.
 - For a verified documentation-only PR, the scope job runs `git diff --check`. The four existing required jobs are skipped by job-level conditions and therefore report success; the required check names and branch-protection configuration do not change.
 - If scope discovery or the lightweight diff check fails, the required jobs fail closed instead of being skipped. If GitHub's changed-file API truncates a PR at its 300-file limit, the count mismatch selects the normal checks.
 - The changed-path test selector remains authoritative for product tests. Documentation-only PRs run zero product tests; workflow/tooling changes still run their mapped tooling regressions. Human review remains responsible for Markdown structure, link targets, and content accuracy.
