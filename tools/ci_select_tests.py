@@ -173,15 +173,12 @@ def select_tests(
             continue
 
         if path.startswith("tests/groups/"):
-            if path in {"tests/groups/__init__.py", "tests/groups/_suite.py"}:
-                _add_existing(selected, available, (_group("tooling"),))
-            elif path.endswith(".py"):
-                name = PurePosixPath(path).stem
-                candidate = GROUP_MODULES.get(name)
-                if candidate and candidate in available:
-                    selected.add(candidate)
-                else:
-                    full_suite = True
+            # Group membership/loader changes are metadata changes: the tooling
+            # suite verifies every group can be imported, has one owner per
+            # concrete module and stays within the 100-case ceiling. It does not
+            # execute every domain suite just because its wrapper changed.
+            if not _add_existing(selected, available, (_group("tooling"),)):
+                full_suite = True
             continue
 
         if path.startswith("tests/"):
@@ -302,8 +299,10 @@ def select_tests(
     return sorted(selected), full_suite
 
 def requires_browser(groups: Iterable[str], full_suite: bool) -> bool:
+    # Broad selections are blocked before execution; do not install Chromium
+    # for a test run that the workflow will refuse to start.
     browser_specs = {GROUP_MODULES[name] for name in BROWSER_GROUPS}
-    return full_suite or bool(set(groups).intersection(browser_specs))
+    return bool(set(groups).intersection(browser_specs))
 
 def _changed_paths(base_sha: str) -> list[str]:
     if not re.fullmatch(r"[0-9a-fA-F]{40}", base_sha):
