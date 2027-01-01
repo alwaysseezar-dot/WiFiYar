@@ -194,6 +194,12 @@ def entry(code):
                     for key in ("via", "reservation_id", "reservation_public_id"):
                         if key in g.portal:
                             ctx[key] = g.portal[key]
+                # A signed-in session keeps ITS device and destination: anyone can craft a portal link
+                # (mac / link-orig are just query args), so a later hit must never rebind this browser to
+                # another MAC or rewrite where it was headed. Only fill what the session lacks yet.
+                for key in ("mac", "orig"):
+                    if (g.portal or {}).get(key):
+                        ctx[key] = g.portal[key]
                 security.update_session(g.conn, g.cust_token, data=ctx)
             else:
                 # nobody is signed in yet: this row only carries the hotspot context, so it lives hours, not
@@ -387,7 +393,11 @@ def token_login():
     if st == "ok":
         _login_ok(acc, "voucher")
     elif st == "suspended":
-        flash("حساب شما مسدود است.", "error")
+        # An unauthenticated caller learns only "invalid": saying WHICH state a code is in
+        # (used / expired / revoked / suspended) is an oracle for probing other people's codes.
+        # The precise reason stays in the audit log. A signed-in customer redeeming a code
+        # still sees the specific reason for their own attempt.
+        flash("حساب شما مسدود است." if g.customer else "توکن نامعتبر است.", "error")
         return redirect(url_for("portal.home"))
     else:
         try:
@@ -400,7 +410,7 @@ def token_login():
                     "used": "این توکن قبلاً استفاده شده است.",
                     "expired": "مهلت استفاده از توکن پایان یافته است.",
                     "revoked": "این توکن باطل شده است."
-                }.get(str(e), "توکن نامعتبر است."),
+                }.get(str(e), "توکن نامعتبر است.") if g.customer else "توکن نامعتبر است.",
                 "error"
             )
             return redirect(url_for("portal.home"))

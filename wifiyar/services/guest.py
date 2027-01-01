@@ -56,14 +56,17 @@ def stash_code(conn, cfg, order, delivered):
 
 def pending_for_device(conn, mac, keys=()):
     """A paid purchase of THIS device that has not been claimed yet (the browser never came back from the bank, or the person left the page).
-    The MAC alone is not a proof: a purchase WITH a phone number is claimed by typing that number; one without a phone only by the browser that holds its key."""
+    Proof of purchase is the claim key in the buying browser's cookie: the MAC is visible on open Wi-Fi (and
+    typed into the portal entry URL it is attacker-chosen) and a phone number is at best a second factor,
+    checked again by the caller. Only legacy rows recorded before claim keys existed (claim_key IS NULL,
+    none are created any more) may fall back to the phone number."""
     if not mac:
         return None
     since = util.iso(util.now() - timedelta(hours=CLAIM_HOURS))
     keys = [k for k in keys if KEY_RE.fullmatch(k)]
     return conn.execute(
         "SELECT * FROM guest_orders WHERE mac=? AND code_enc IS NOT NULL AND claimed_at IS NULL AND created_at>? "
-        "AND (phone IS NOT NULL OR claim_key IN (%s)) ORDER BY created_at DESC LIMIT 1" % ",".join("?" * len(keys) or "0"),
+        "AND (claim_key IN (%s) OR (claim_key IS NULL AND phone IS NOT NULL)) ORDER BY created_at DESC LIMIT 1" % ",".join("?" * len(keys) or "0"),
         (mac, since, *keys)
     ).fetchone()
 
