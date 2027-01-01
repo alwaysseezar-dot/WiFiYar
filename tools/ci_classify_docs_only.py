@@ -79,7 +79,7 @@ def classify_changed_paths(
         return False, (
             "PR includes non-documentation paths; running the normal PR checks"
         )
-    return True, "all changed paths are docs/** or root-level Markdown files"
+    return True, "all changed paths are documentation files"
 
 
 def main() -> int:
