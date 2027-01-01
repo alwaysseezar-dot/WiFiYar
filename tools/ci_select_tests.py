@@ -211,10 +211,7 @@ def select_tests(
             continue
 
         if path.startswith("wifiyar/routeros/") or path in {"wifiyar/routers.py", "wifiyar/network.py"}:
-            candidates = ROUTEROS_TESTS
-            if path == "wifiyar/network.py":
-                candidates = (*ROUTEROS_TESTS, *NETWORK_TESTS)
-            if not _add_existing(selected, available, candidates):
+            if not _add_existing(selected, available, ROUTEROS_TESTS):
                 full_suite = True
             continue
 
@@ -229,36 +226,30 @@ def select_tests(
             continue
 
         if path == "wifiyar/web/static/pisun-sky.js":
-            if not _add_existing(selected, available, (_group("site_browser"),)):
+            if not _add_existing(selected, available, (_group("cafe_public_site"),)):
                 full_suite = True
             continue
 
         if path.startswith("wifiyar/web/"):
             if path.startswith("wifiyar/web/templates/"):
-                candidates = set(TEMPLATE_TESTS)
+                candidates = TEMPLATE_TESTS
             elif path == "wifiyar/web/api_customers.py":
-                candidates = {
-                    _group("access_control"),
-                    _group("request_hardening"),
-                    _group("identity"),
-                    _group("cafe_operations"),
-                }
+                candidates = (_group("customer_api"),)
             elif path == "wifiyar/web/api_catalog.py":
-                candidates = {_group("cafe_operations")}
+                candidates = (_group("cafe_operations"),)
             elif path == "wifiyar/web/api_commerce.py":
-                candidates = {*PAYMENT_TESTS, _group("cafe_operations")}
+                candidates = (_group("ledger_commerce"),)
             elif path == "wifiyar/web/api_reservations.py":
-                candidates = {_group("public_api"), _group("reservation_lifecycle")}
+                candidates = (_group("customer_public_api"), _group("reservation_lifecycle"))
             elif path == "wifiyar/web/portal.py":
-                candidates = {_group("public_api"), _group("site_browser")}
+                candidates = PORTAL_TESTS
             elif path == "wifiyar/web/seats.py":
-                candidates = {_group("floor_seating")}
+                candidates = (_group("floor_seating"),)
             elif path.endswith("/auth.py") or path.endswith("/api_auth.py"):
-                candidates = set(AUTH_TESTS)
+                candidates = AUTH_TESTS
             else:
-                candidates = set(WEB_COMMON_TESTS)
-                candidates.update(_same_name_group(path, available))
-            if not _add_existing(selected, available, candidates):
+                candidates = _same_name_group(path, available)
+            if not candidates or not _add_existing(selected, available, candidates):
                 full_suite = True
             continue
 
