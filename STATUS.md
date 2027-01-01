@@ -1,3 +1,14 @@
+## Domain test-group refactor — candidate checkpoint (2027-01-01)
+
+- Added 20 named, non-overlapping test entrypoints under tests/groups/ for identity, authorization, reservations, connectivity, guest access, payments, café operations, public API, browser UI, site content, RouterOS, runtime, backup/configuration, deployment, CLI, tooling, Telegram, legacy cross-domain, Beta simulation and CHR integration.
+- Kept the concrete tests.test_*.py paths unchanged because shared fixtures, review probes, fuzz tools and historical workflows import those modules directly. The change adds stable domain entrypoints without breaking those compatibility references.
+- Reworked tools/ci_select_tests.py to select domain groups from changed application/test paths, report both the group names and expanded concrete modules, and request Chromium only when site_browser is selected. Broad/global/database/dependency/shared-support changes remain blocked until an explicit bounded named-case selection is defined.
+- Added tests.test_group_registry to assert every discoverable test file has exactly one group owner, every group imports correctly, and every group contains at most 100 cases. The registry counts group members without executing them.
+- Updated the main PR workflow summary, manual regression default, contributor/AI instructions, test policy and README examples to use domain groups. The absolute maximum remains 100 cases per run.
+- **Validation pending:** exact group sizes, import checks and selector regressions must pass the bounded PR gate. No product test execution above 100 cases has been run. No VPS deployment or runtime/app behavior change is part of this refactor.
+
+---
+
 ## Owner audit remediation — bounded repair checkpoint (2027-01-01)
 
 - PR #91 base remains `bce32205d43ae016a8aa12fd7fcd83e6dba6e644`. The previous run [#53143005318](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53143005318) ran 1,256 tests under the old global-database full-suite fallback and found two test mistakes.
