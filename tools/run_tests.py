@@ -25,6 +25,8 @@ from concurrent.futures import ThreadPoolExecutor
 from importlib import metadata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+from tools.run_bounded_tests import MAX_TEST_CASES, load_test_suite
 BROWSER = ("browser",)
 LOGDIR = os.path.join(tempfile.gettempdir(), "wifiyar-tests")
 REQUIRED = (("flask", "Flask"), ("requests", "requests"), ("cryptography", "cryptography"))
@@ -148,6 +150,16 @@ def main():
             "and Chromium, or run with --check-env."
         )
         sys.exit(2)
+
+    try:
+        _, selected_count = load_test_suite([f"tests.{name}" for name in names])
+    except (ImportError, AttributeError, ValueError) as exc:
+        print(f"BLOCKED: test preflight failed: {exc}. Nothing was run.")
+        sys.exit(2)
+    if selected_count > MAX_TEST_CASES:
+        print(f"BLOCKED: {selected_count} selected cases exceed {MAX_TEST_CASES}. Nothing was run.")
+        sys.exit(2)
+    print(f"Preflight passed: {selected_count} test cases; hard maximum {MAX_TEST_CASES}.")
 
     started = time.time()
     failed, skipped = [], []
