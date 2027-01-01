@@ -12,6 +12,7 @@ from tests.support.web import WebEnv
 from tests.support.fake_telegram import FakeTelegram
 from wifiyar import util, settings
 from wifiyar.services import reservations as resv, tab, ledger
+from wifiyar.services.reservations import _usage_by_slots, _used_at
 
 CHAT = "-1001"
 class Base(unittest.TestCase):
