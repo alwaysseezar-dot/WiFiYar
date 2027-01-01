@@ -29,7 +29,7 @@ class TestCiTestSelection(unittest.TestCase):
     def test_changed_test_file_selects_its_domain_owner(self):
         groups, blocked = select_tests(["tests/test_reservations.py"], self.available)
         self.assertFalse(blocked)
-        self.assertEqual(["tests.groups.reservations"], groups)
+        self.assertEqual(["tests.groups.reservation_lifecycle"], groups)
 
     def test_nested_beta_simulation_test_file_selects_its_domain_owner(self):
         groups, blocked = select_tests(
@@ -47,7 +47,7 @@ class TestCiTestSelection(unittest.TestCase):
         self.assertEqual(["tests.groups.chr_integration"], groups)
 
     def test_group_module_change_selects_registry_validation_only(self):
-        groups, blocked = select_tests(["tests/groups/payments.py"], self.available)
+        groups, blocked = select_tests(["tests/groups/reservation_payments.py"], self.available)
         self.assertFalse(blocked)
         self.assertEqual(["tests.groups.tooling"], groups)
 
@@ -84,7 +84,7 @@ class TestCiTestSelection(unittest.TestCase):
             ["tests.groups.site_browser", "tests.groups.site_content"], groups
         )
         self.assertNotIn("tests.groups.public_api", groups)
-        self.assertNotIn("tests.groups.reservations", groups)
+        self.assertNotIn("tests.groups.reservation_lifecycle", groups)
 
     def test_reservation_api_change_selects_api_and_lifecycle_groups(self):
         groups, blocked = select_tests(
@@ -92,7 +92,7 @@ class TestCiTestSelection(unittest.TestCase):
         )
         self.assertFalse(blocked)
         self.assertEqual(
-            ["tests.groups.public_api", "tests.groups.reservations"], groups
+            ["tests.groups.public_api", "tests.groups.reservation_lifecycle"], groups
         )
         self.assertFalse(specs_require_browser(groups))
 
@@ -103,7 +103,7 @@ class TestCiTestSelection(unittest.TestCase):
         self.assertFalse(blocked)
         self.assertEqual(
             [
-                "tests.groups.authorization",
+                "tests.groups.access_control",
                 "tests.groups.cafe_operations",
                 "tests.groups.identity",
             ],
@@ -123,14 +123,24 @@ class TestCiTestSelection(unittest.TestCase):
         )
         self.assertFalse(blocked)
         self.assertEqual(
-            ["tests.groups.cafe_operations", "tests.groups.payments"], groups
+            [
+                "tests.groups.cafe_operations",
+                "tests.groups.refunds_wallet",
+                "tests.groups.reservation_payments",
+            ],
+            groups,
         )
 
     def test_auth_api_change_selects_identity_and_authorization_groups(self):
         groups, blocked = select_tests(["wifiyar/web/api_auth.py"], self.available)
         self.assertFalse(blocked)
         self.assertEqual(
-            ["tests.groups.authorization", "tests.groups.identity"], groups
+            [
+                "tests.groups.access_control",
+                "tests.groups.identity",
+                "tests.groups.request_hardening",
+            ],
+            groups,
         )
 
     def test_docs_and_workflow_changes_skip_product_tests(self):
@@ -156,7 +166,7 @@ class TestCiTestSelection(unittest.TestCase):
         )
         self.assertFalse(blocked)
         self.assertEqual(
-            ["tests.groups.public_api", "tests.groups.reservations"], groups
+            ["tests.groups.public_api", "tests.groups.reservation_lifecycle"], groups
         )
 
     def test_owner_phone_index_migration_selects_identity_and_api_groups(self):
@@ -190,7 +200,10 @@ class TestCiTestSelection(unittest.TestCase):
     def test_order_service_selects_payment_lifecycle_group(self):
         groups, blocked = select_tests(["wifiyar/services/orders.py"], self.available)
         self.assertFalse(blocked)
-        self.assertEqual(["tests.groups.payments"], groups)
+        self.assertEqual(
+            ["tests.groups.refunds_wallet", "tests.groups.reservation_payments"],
+            groups,
+        )
 
     def test_plans_service_selects_cafe_operations_group(self):
         groups, blocked = select_tests(["wifiyar/services/plans.py"], self.available)
@@ -206,7 +219,12 @@ class TestCiTestSelection(unittest.TestCase):
         groups, blocked = select_tests(["wifiyar/services/ledger.py"], self.available)
         self.assertFalse(blocked)
         self.assertEqual(
-            ["tests.groups.cafe_operations", "tests.groups.payments"], groups
+            [
+                "tests.groups.cafe_operations",
+                "tests.groups.refunds_wallet",
+                "tests.groups.reservation_payments",
+            ],
+            groups,
         )
 
     def test_reservations_service_avoids_unrelated_network_and_browser_groups(self):
@@ -215,7 +233,7 @@ class TestCiTestSelection(unittest.TestCase):
         )
         self.assertFalse(blocked)
         self.assertEqual(
-            ["tests.groups.public_api", "tests.groups.reservations"], groups
+            ["tests.groups.public_api", "tests.groups.reservation_lifecycle"], groups
         )
         self.assertFalse(specs_require_browser(groups))
 
@@ -230,7 +248,12 @@ class TestCiTestSelection(unittest.TestCase):
         )
         self.assertFalse(blocked)
         self.assertEqual(
-            ["tests.groups.authorization", "tests.groups.identity"], groups
+            [
+                "tests.groups.access_control",
+                "tests.groups.identity",
+                "tests.groups.request_hardening",
+            ],
+            groups,
         )
 
     def test_payment_source_selects_payment_group(self):
@@ -238,14 +261,19 @@ class TestCiTestSelection(unittest.TestCase):
             ["wifiyar/payments/service.py"], self.available
         )
         self.assertFalse(blocked)
-        self.assertEqual(["tests.groups.payments"], groups)
+        self.assertEqual(
+            ["tests.groups.refunds_wallet", "tests.groups.reservation_payments"],
+            groups,
+        )
 
     def test_routeros_source_selects_routeros_group(self):
         groups, blocked = select_tests(
             ["wifiyar/routeros/adapter.py"], self.available
         )
         self.assertFalse(blocked)
-        self.assertEqual(["tests.groups.routeros"], groups)
+        self.assertEqual(
+            ["tests.groups.router_operations", "tests.groups.router_protocol"], groups
+        )
 
     def test_telegram_source_selects_telegram_group(self):
         groups, blocked = select_tests(["wifiyar/telegram.py"], self.available)
