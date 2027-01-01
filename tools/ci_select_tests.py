@@ -172,6 +172,9 @@ def select_tests(
             full_suite = True
             continue
 
+        if path.startswith("tests/groups/") and path.endswith(".md"):
+            continue
+
         if path.startswith("tests/groups/"):
             # Group membership/loader changes are metadata changes: the tooling
             # suite verifies every group can be imported, has one owner per
