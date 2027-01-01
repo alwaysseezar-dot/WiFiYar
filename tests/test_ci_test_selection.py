@@ -103,6 +103,7 @@ class TestCiTestSelection(unittest.TestCase):
             "wifiyar/web/static/mark.webp",
             "site/pi-cafe-reservation/pisun.css",
             "wifiyar/web/static/pisun-portal.js",
+            "wifiyar/web/static/app.css",
         )
         for path in paths:
             with self.subTest(path=path):

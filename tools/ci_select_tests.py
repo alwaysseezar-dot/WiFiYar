@@ -42,6 +42,7 @@ BRAND_ASSET_PATHS = frozenset({
     "wifiyar/web/static/mark.webp",
     "site/pi-cafe-reservation/pisun.css",
     "wifiyar/web/static/pisun-portal.js",
+    "wifiyar/web/static/app.css",
 })
 MIGRATION_TESTS = {
     "0041_cafe_service_calls.sql": (_group("reservation_lifecycle"),),
