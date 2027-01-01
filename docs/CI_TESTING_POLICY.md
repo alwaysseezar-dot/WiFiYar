@@ -6,6 +6,19 @@
 
 All Python test workflows use `tools/run_bounded_tests.py` or the capped `tools/run_tests.py`. Direct `python -m unittest discover` is prohibited. The old manual full-regression workflow is now an explicit bounded selector. Android unit tests are not run in CI until their exact selection can be preflighted within the same ceiling.
 
+## Named feature groups
+
+The concrete test modules are exposed through non-overlapping domain entrypoints in tests/groups/. Examples include tests.groups.identity, tests.groups.reservations, tests.groups.reservation_connectivity, tests.groups.payments, tests.groups.cafe_operations, tests.groups.site_browser, tests.groups.site_content, tests.groups.routeros, tests.groups.service_runtime and tests.groups.tooling.
+
+Run a group only through the bounded runner, and always plan before execution:
+
+```bash
+python tools/run_bounded_tests.py --plan tests.groups.reservations
+python tools/run_bounded_tests.py --run tests.groups.reservations
+```
+
+Each concrete tests.test_*.py module has exactly one owning group. The group registry test verifies full ownership coverage, non-overlap, importability and that every group contains at most 100 cases. Existing concrete module paths remain stable for shared fixture imports and historical manual workflows. Changed-path CI reports selected group names and the concrete modules expanded from them; it counts the expanded selection before installing Chromium or starting tests. The browser requirement is enabled only when the browser group is selected. Shared fixture, global database, dependency and unmapped changes remain blocked until an explicit named-case scope is defined.
+
 ## Main pull requests
 
 The automatic workflow is `.github/workflows/main-pr-full-gate.yml`. It runs formatting/style checks, Python compilation, website JavaScript syntax, bounded changed-path regressions, the locked dependency audit and Bandit.
