@@ -11,7 +11,7 @@
 - Preserve signed-in portal context by key presence, redact phone values from audit details and customer display names, include shared NULL-branch entries in branch journal/trial-balance reports, and commit expired-token status separately from its error response.
 - Keep Telegram sale, token creation and encrypted code-recovery stash in one database transaction. Delivery retries reuse the committed sale; Telegram at-least-once duplicate-message and encrypted-stash retention limitations are documented.
 - Harden release archives against secret/certificate names, sensitive `.env.*` directory components and their contents, and symlink entries. Disable forwarded-host trust in the app and set the forwarded host explicitly in supplied Nginx templates. Remove unused account-wide lockout constants/writes without deleting legacy database columns.
-- Regression tests added/updated for the corrected failure windows. Validation is **pending** until the exact candidate's bounded preflight and required PR checks complete. Windows PowerShell runtime, real gateway, live Telegram, RouterOS and deployed Nginx remain external acceptance items.
+- Regression tests added/updated for the corrected failure windows. The final code/test candidate `75b33ba5601018a511a393f11522b817a8365c4b` passed exact-head workflow run [#53206578621](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53206578621): 96/100 focused tests passed and all five required jobs succeeded. Windows PowerShell runtime, real gateway, live Telegram, RouterOS and deployed Nginx remain external acceptance items.
 
 ### Fast PR finalization and merge discipline — 2027-01-01
 
