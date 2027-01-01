@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Owner audit security and integrity remediation — 2027-01-01
+
+- Harden the Telegram staff bot so password-change gates, mandatory-role TOTP and staff-enabled TOTP apply to private commands, buttons and group reservation approvals; TOTP sessions are short-lived and replay-protected.
+- Restrict cashier sale correction to the cashier's own sale from the current open shift; default Windows autostart to loopback and require explicit `-Lan` opt-in for trusted test-LAN binding.
+- Remove the obsolete Alpha5 archive-integration workflow that could attempt direct pushes to the selected branch.
+- Move reservation RouterOS work outside the SQLite write transaction with an expiring connection lease and post-action eligibility check; invalidate cached router adapters when connection settings change.
+- Add indexed normalized-phone lookups and reservation anti-abuse counts; prevent API-key tab actions from being attributed to an owner and require a human for drawer/bank collections.
+- Validate discount plan references, degrade safely on malformed persisted health details, render unknown ledger codes, return exact receivables totals from one aggregate query, and publish backup manifests atomically with restrictive permissions.
+- Add owning-test mappings for affected services/APIs and document additive migration mappings 0042–0044. Existing passwordless external-account claim is intentionally deferred pending verified phone possession. Candidate validation is pending; these changes are not merged or deployed.
+
+
 ### Main merge-validation discipline — 2027-01-01
 
 - Require the four current PR checks to validate the latest PR head/base pair and use the final candidate's selector over the complete diff; earlier test scopes are not additive evidence.
