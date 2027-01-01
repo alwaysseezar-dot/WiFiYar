@@ -29,14 +29,17 @@ class TestEnvFile(unittest.TestCase):
             ),
             (8, 12, True, False, 0, 60)
         )
+    # a genuine (all-zero) Fernet key: Config now validates MASTER_KEY format at boot
+    FERNET_KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+
     def test_production_rejects_explicitly_disabled_secure_cookie(self):
         with self.assertRaisesRegex(RuntimeError, "COOKIE_SECURE"):
             Config(env={"APP_ENV": "production", "SECRET_KEY": "s" * 48,
-                        "MASTER_KEY": "not-used-by-config-yet", "COOKIE_SECURE": "0"})
+                        "MASTER_KEY": self.FERNET_KEY, "COOKIE_SECURE": "0"})
 
     def test_production_cookie_secure_defaults_on_and_development_can_disable(self):
         prod = Config(env={"APP_ENV": "production", "SECRET_KEY": "s" * 48,
-                          "MASTER_KEY": "not-used-by-config-yet"})
+                          "MASTER_KEY": self.FERNET_KEY})
         dev = Config(env={"APP_ENV": "development", "COOKIE_SECURE": "0"})
         self.assertTrue(prod.COOKIE_SECURE)
         self.assertFalse(dev.COOKIE_SECURE)

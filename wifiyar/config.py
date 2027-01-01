@@ -1,6 +1,14 @@
 """Configuration. Every secret comes from the environment (or a file referenced by it), never from the frontend."""
 import base64, hashlib, logging, os, re, secrets, time
 
+# Keys whose values are secrets: a ' #' inside one is part of the secret, never the start of a
+# trailing comment, so g() must not strip it. (A Fernet MASTER_KEY with a pasted comment now fails
+# the format check at boot instead of being silently mutilated; the example env file and the
+# installer both write secret lines without trailing comments.)
+SECRET_ENV_KEYS = frozenset({
+    "SECRET_KEY", "MASTER_KEY", "ZARINPAL_MERCHANT_ID", "ALERT_TELEGRAM_TOKEN", "TELEGRAM_TOKEN",
+})
+
 def _b(v, default=False):
     """Read a boolean setting (1, true, yes or on in any case); `default` when it is unset."""
     if v is None:
@@ -61,7 +69,9 @@ class Config:
         def g(k, d=None):
             """One setting: the environment value with an inline '# comment' removed, or the default."""
             v = e.get(k, d)
-            return re.sub(r"\s+#.*$", "", v).strip() if isinstance(v, str) and k in e else v          # "8   # comment" -> "8"
+            if isinstance(v, str) and k in e and k not in SECRET_ENV_KEYS:
+                return re.sub(r"\s+#.*$", "", v).strip()          # "8   # comment" -> "8"
+            return v
         self.APP_ENV = g("APP_ENV", "development").lower()
         self.PRODUCTION = self.APP_ENV == "production"
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -95,6 +105,16 @@ class Config:
             if self.PRODUCTION:
                 raise RuntimeError("MASTER_KEY must be set in production")
             mk = base64.urlsafe_b64encode(hashlib.sha256(("mk:" + sk).encode()).digest()).decode()
+        try:
+            raw_key = base64.b64decode(str(mk).encode(), altchars=b"-_", validate=True)
+        except ValueError:
+            raw_key = b""
+        if len(raw_key) != 32:
+            # Fail fast: a malformed key otherwise boots fine and only explodes at the first
+            # encrypt/decrypt, turning unrelated pages into 500s (see secrets_store.SecretError).
+            raise RuntimeError(
+                "MASTER_KEY is not a valid Fernet key (urlsafe base64 of 32 bytes); regenerate it"
+            )
         self.MASTER_KEY = mk
         cookie_secure_value = g("COOKIE_SECURE")
         self.COOKIE_SECURE = _b(cookie_secure_value, self.PRODUCTION)
@@ -154,8 +174,9 @@ class Config:
         self.TOKEN_RATE = (int(g("TOKEN_RATE_MAX", 10)), 600)
         self.API_DEFAULT_PER_MIN = 120
         self.REQUIRE_2FA_ROLES = [r.strip() for r in g("REQUIRE_2FA_ROLES", "").split(",") if r.strip()]   # e.g. "owner,manager"
-        self.LOCKOUT_AFTER = 5
-        self.LOCKOUT_MINUTES = 5
+        # Note: there is deliberately no account-wide lockout — pair throttling above
+        # (LOGIN_RATE per IP+identifier) is the brute-force defence, so one attacker
+        # cannot lock a victim out of their own account.
         # alerts (Telegram-compatible bot API and/or a generic JSON webhook) and off-site backups
         self.ALERT_TELEGRAM_TOKEN = g("ALERT_TELEGRAM_TOKEN", "")
         self.ALERT_TELEGRAM_CHAT_ID = g("ALERT_TELEGRAM_CHAT_ID", "")

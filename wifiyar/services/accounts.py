@@ -124,10 +124,17 @@ def _check_credentials(conn, cfg, table, row, password):
             f"UPDATE {table} SET password_hash=? WHERE id=?", (security.hash_password(password), row["id"])
         )
     conn.execute(
-        f"UPDATE {table} SET failed_attempts=0,locked_until=NULL,last_login_at=? WHERE id=?",
+        f"UPDATE {table} SET failed_attempts=0,last_login_at=? WHERE id=?",
         (util.iso(), row["id"])
     )
     return "ok"
+
+def _claim_totp_step(conn, staff_id, step):
+    """Advance the accepted TOTP step atomically; False when a concurrent sign-in already used it."""
+    return conn.execute(
+        "UPDATE staff SET totp_last_step=? WHERE id=? AND (totp_last_step IS NULL OR totp_last_step<?)",
+        (step, staff_id, step),
+    ).rowcount == 1
 
 def staff_login(conn, cfg, username, password, totp=None):
     """Check a staff login (password, plus the TOTP code when two-step sign-in is on); returns (result,
@@ -138,9 +145,13 @@ def staff_login(conn, cfg, username, password, totp=None):
         return "inactive", None
     if r == "ok" and row["totp_enabled"]:
         from .. import secrets_store
-        step = security.totp_verify(
-            secrets_store.resolve(cfg.MASTER_KEY, row["totp_secret"]), totp, row["totp_last_step"]
-        )
+        try:
+            secret = secrets_store.resolve(cfg.MASTER_KEY, row["totp_secret"])
+        except secrets_store.SecretError:
+            # A broken MASTER_KEY/env must fail closed and cleanly, never as a 500.
+            audit.log(conn, "staff.totp_secret_unavailable", "staff", row["id"], {})
+            return "bad", None
+        step = security.totp_verify(secret, totp, row["totp_last_step"])
         # A failed TOTP is a failed authentication attempt, but never reinstates an account-wide lockout.
         if step is None:
             conn.execute(
@@ -148,7 +159,8 @@ def staff_login(conn, cfg, username, password, totp=None):
                 (row["id"],)
             )
             return "bad", None
-        conn.execute("UPDATE staff SET totp_last_step=? WHERE id=?", (step, row["id"]))
+        if not _claim_totp_step(conn, row["id"], step):
+            return "bad", None
     return r, row if r == "ok" else None
 
 def totp_begin(conn, cfg, staff_id):
@@ -167,9 +179,13 @@ def totp_pending_secret(conn, cfg, staff_id):
     """The pending (not yet confirmed) TOTP secret, decrypted, or None."""
     from .. import secrets_store
     row = conn.execute("SELECT totp_secret,totp_enabled FROM staff WHERE id=?", (staff_id,)).fetchone()
-    return secrets_store.resolve(
-        cfg.MASTER_KEY, row["totp_secret"]
-    ) if row["totp_secret"] and not row["totp_enabled"] else None
+    if not row["totp_secret"] or row["totp_enabled"]:
+        return None
+    try:
+        return secrets_store.resolve(cfg.MASTER_KEY, row["totp_secret"])
+    except secrets_store.SecretError:
+        audit.log(conn, "staff.totp_secret_unavailable", "staff", staff_id, {})
+        return None
 
 def totp_enable(conn, cfg, staff_id, code):
     """Confirm the first code and switch two-step sign-in on (audited)."""
@@ -185,12 +201,15 @@ def totp_disable(conn, cfg, staff_id, password, code):
     """Switch two-step sign-in off; needs both the password and a valid code."""
     from .. import secrets_store
     row = conn.execute("SELECT * FROM staff WHERE id=?", (staff_id,)).fetchone()
-    if (
-        not security.verify_password(password, row["password_hash"])[0]
-        or security.totp_verify(
-            secrets_store.resolve(cfg.MASTER_KEY, row["totp_secret"]), code, row["totp_last_step"]
-        ) is None
-    ):
+    if not security.verify_password(password, row["password_hash"])[0]:
+        raise AccountError("رمز یا کد نادرست است.")
+    try:
+        secret = secrets_store.resolve(cfg.MASTER_KEY, row["totp_secret"])
+    except secrets_store.SecretError:
+        audit.log(conn, "staff.totp_secret_unavailable", "staff", staff_id, {})
+        raise AccountError("رمز یا کد نادرست است.")
+    step = security.totp_verify(secret, code, row["totp_last_step"])
+    if step is None or not _claim_totp_step(conn, staff_id, step):
         raise AccountError("رمز یا کد نادرست است.")
     with tx(conn):
         conn.execute(
@@ -218,10 +237,11 @@ def change_staff_password(conn, cfg, staff_id, old, new):
         raise AccountError(p)
     if old == new:
         raise AccountError("رمز جدید باید با رمز فعلی متفاوت باشد.")
+    hashed = security.hash_password(new)
     with tx(conn):
         conn.execute(
             "UPDATE staff SET password_hash=?,must_change_password=0 WHERE id=?",
-            (security.hash_password(new), staff_id)
+            (hashed, staff_id)
         )
         security.revoke_subject_sessions(conn, "staff", staff_id)   # sign out everywhere
         audit.log(conn, "staff.password_changed", "staff", staff_id)
@@ -240,15 +260,15 @@ def set_staff_active(conn, staff_id, active, branch_id=None):
         audit.log(conn, "staff.activated" if active else "staff.deactivated", "staff", staff_id)
 
 def reset_staff_password(conn, cfg, staff_id, new_password):
-    """Admin reset: set a new password, force a change at the next login, clear the lockout and revoke
-    sessions."""
+    """Admin reset: set a new password, force a change at the next login and revoke sessions."""
     p = security.password_problem(new_password, cfg.STAFF_MIN_PASSWORD)
     if p:
         raise AccountError(p)
+    hashed = security.hash_password(new_password)
     with tx(conn):
         conn.execute(
-            "UPDATE staff SET password_hash=?,must_change_password=1,failed_attempts=0,locked_until=NULL WHERE id=?",
-            (security.hash_password(new_password), staff_id)
+            "UPDATE staff SET password_hash=?,must_change_password=1,failed_attempts=0 WHERE id=?",
+            (hashed, staff_id)
         )
         security.revoke_subject_sessions(conn, "staff", staff_id)
         audit.log(conn, "staff.password_reset", "staff", staff_id)
@@ -273,25 +293,28 @@ def register_customer(conn, cfg, name, phone, password, branch_id=None, username
     password_error = customer_password_problem(password, cfg)
     if password_error:
         raise AccountError(password_error)
+    # Hash BEFORE BEGIN IMMEDIATE: scrypt takes ~0.1-0.3 s and holding the write lock
+    # that long serializes every registration behind a single request.
+    hashed = security.hash_password(password)
     try:
         with tx(conn):
             # BEGIN IMMEDIATE serializes the check+insert across concurrent registrations.
             if phone and find_by_phone(conn, phone):
-                raise AccountError("این شماره تلفن قبلاً ثبت شده است.")
+                raise AccountError("این شماره تلفن یا نام کاربری قبلاً ثبت شده است.")
             cur = conn.execute(
                 "INSERT INTO accounts(kind,username,phone,name,password_hash,branch_id,created_at) "
                 "VALUES('registered',?,?,?,?,?,?)",
-                (username, phone, name, security.hash_password(password), branch_id, util.iso())
+                (username, phone, name, hashed, branch_id, util.iso())
             )
         return cur.lastrowid
     except sqlite3.IntegrityError:
         if username and conn.execute(
             "SELECT 1 FROM accounts WHERE username=? COLLATE NOCASE", (username,)
         ).fetchone():
-            raise AccountError("این نام کاربری قبلاً انتخاب شده است.")
+            raise AccountError("این شماره تلفن یا نام کاربری قبلاً ثبت شده است.")
         if phone and find_by_phone(conn, phone):
-            raise AccountError("این شماره تلفن قبلاً ثبت شده است.")
-        raise
+            raise AccountError("این شماره تلفن یا نام کاربری قبلاً ثبت شده است.")
+        raise AccountError("این شماره تلفن یا نام کاربری قبلاً ثبت شده است.")
 
 
 def create_walkin(conn, name, phone, branch_id=None):
@@ -412,10 +435,11 @@ def reset_customer_password(conn, cfg, account_id, new_password, branch_id=None)
     p = customer_password_problem(new_password, cfg)
     if p:
         raise AccountError(p)
+    hashed = security.hash_password(new_password)
     with tx(conn):
         conn.execute(
-            "UPDATE accounts SET password_hash=?,failed_attempts=0,locked_until=NULL,pw_reset_pending=1 WHERE id=?",
-            (security.hash_password(new_password), account_id)
+            "UPDATE accounts SET password_hash=?,failed_attempts=0,pw_reset_pending=1 WHERE id=?",
+            (hashed, account_id)
         )
         security.revoke_customer_sessions(conn, account_id)
         audit.log(conn, "customer.password_reset", "account", account_id)
@@ -434,10 +458,11 @@ def change_customer_password(conn, cfg, account_id, old, new, keep_session_token
     p = customer_password_problem(new, cfg)
     if p:
         raise AccountError(p)
+    hashed = security.hash_password(new)
     with tx(conn):
         conn.execute(
             "UPDATE accounts SET password_hash=?,pw_reset_pending=0 WHERE id=?",
-            (security.hash_password(new), account_id)
+            (hashed, account_id)
         )
         # A password change signs out every OTHER browser/API session; the one making the change stays.
         security.revoke_customer_sessions(conn, account_id, keep_token=keep_session_token)
