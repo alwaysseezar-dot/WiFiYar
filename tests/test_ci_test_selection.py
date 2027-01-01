@@ -8,6 +8,7 @@ class TestCiTestSelection(unittest.TestCase):
     def setUp(self):
         self.available = {
             "tests.test_ci_test_selection",
+            "tests.test_customer_username_auth",
             "tests.test_cli_developer",
             "tests.test_documented_commands",
             "tests.test_run_tests_tool",
@@ -141,6 +142,16 @@ class TestCiTestSelection(unittest.TestCase):
             modules,
         )
         self.assertFalse(requires_browser(modules, full))
+
+    def test_owner_phone_index_migration_selects_auth_and_reservation_regressions(self):
+        modules, full = select_tests(
+            ["wifiyar/migrations/0042_owner_audit_indexes.sql"], self.available
+        )
+        self.assertFalse(full)
+        self.assertEqual(
+            ["tests.test_customer_username_auth", "tests.test_site_public_api"],
+            modules
+        )
 
     def test_dependency_changes_force_full_suite(self):
         _, full = select_tests(["requirements-lock.txt"], self.available)

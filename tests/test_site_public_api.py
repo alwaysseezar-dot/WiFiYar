@@ -272,6 +272,31 @@ class TestPricing(Base):
             "invalid rule rejected"
         )
 
+class TestGuestPhoneRateLimit(Base):
+    def test_recent_booking_limit_uses_indexed_normalized_contact_phone(self):
+        phone = "09121234567"
+        for day in range(1, 5):
+            response = self.guest(
+                phone=phone, start=self.at(10, days=day), hours=1
+            )
+            self.assertEqual(response.status_code, 201, response.get_json())
+
+        # Emulate legacy international-format values that predate canonical storage.
+        self.e.conn.execute(
+            "UPDATE accounts SET phone=? WHERE phone=?",
+            ("+989121234567", phone)
+        )
+        self.e.conn.execute(
+            "UPDATE reservations SET contact_phone=? WHERE source='site' AND contact_phone=?",
+            ("+989121234567", phone)
+        )
+        blocked = self.guest(
+            phone=phone, start=self.at(10, days=5), hours=1
+        )
+        self.assertEqual(blocked.status_code, 429, blocked.get_json())
+        self.assertEqual(blocked.get_json()["error"]["code"], "rate_limited")
+
+
 class TestMiddleTableChairReservations(Base):
     def test_disabled_chair_mode_requires_all_thirteen_chairs_for_availability(self):
         start = self.at(10)

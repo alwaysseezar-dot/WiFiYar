@@ -137,27 +137,39 @@ def public_reserve():
     else:
         # A genuinely new request also pays the per-device and per-phone budgets.
         cutoff = util.iso(util.now() - __import__("datetime").timedelta(hours=1))
-        recent_rows = g.conn.execute(
-            """SELECT r.contact_phone,a.phone FROM reservations r
-               JOIN accounts a ON a.id=r.account_id
-               WHERE r.source='site' AND r.created_at>?""",
-            (cutoff,)
-        ).fetchall()
-        recent = sum(
-            1 for row in recent_rows
-            if util.norm_phone(row["contact_phone"] or row["phone"] or "") == phone
-        )
+        recent = g.conn.execute(
+            """SELECT
+                 (SELECT COUNT(*) FROM reservations
+                  WHERE source='site' AND created_at>?
+                    AND contact_phone IS NOT NULL AND contact_phone<>''
+                    AND wifiyar_norm_phone(contact_phone)=?)
+               + (SELECT COUNT(*) FROM reservations r
+                  WHERE r.source='site' AND r.created_at>?
+                    AND (r.contact_phone IS NULL OR r.contact_phone='')
+                    AND r.account_id IN (
+                        SELECT id FROM accounts
+                        WHERE phone IS NOT NULL AND phone<>''
+                          AND wifiyar_norm_phone(phone)=?
+                    )) n""",
+            (cutoff, phone, cutoff, phone)
+        ).fetchone()["n"]
         # Only successful requests count; honest typos never lock anyone out.
         if recent >= 4:
             return err(429, "rate_limited", "برای این شماره در یک ساعت گذشته درخواست‌های زیادی ثبت شده است.")
-        open_rows = g.conn.execute(
-            """SELECT r.contact_phone,a.phone FROM reservations r
-               JOIN accounts a ON a.id=r.account_id WHERE r.status='pending'"""
-        ).fetchall()
-        open_n = sum(
-            1 for row in open_rows
-            if util.norm_phone(row["contact_phone"] or row["phone"] or "") == phone
-        )
+        open_n = g.conn.execute(
+            """SELECT
+                 (SELECT COUNT(*) FROM reservations
+                  WHERE status='pending' AND contact_phone IS NOT NULL AND contact_phone<>''
+                    AND wifiyar_norm_phone(contact_phone)=?)
+               + (SELECT COUNT(*) FROM reservations r
+                  WHERE r.status='pending' AND (r.contact_phone IS NULL OR r.contact_phone='')
+                    AND r.account_id IN (
+                        SELECT id FROM accounts
+                        WHERE phone IS NOT NULL AND phone<>''
+                          AND wifiyar_norm_phone(phone)=?
+                    )) n""",
+            (phone, phone)
+        ).fetchone()["n"]
         if open_n >= 3:
             return err(429, "too_many_open", "شما چند درخواست در انتظار تأیید دارید؛ منتظر تأیید کافه باشید.")
         try:

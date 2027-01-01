@@ -34,13 +34,14 @@ def find_by_phone(conn, phone, *, registered_only=False, username_null_only=Fals
     canonical = util.norm_phone(phone)
     if not util.valid_phone(canonical):
         return None
-    sql = "SELECT * FROM accounts WHERE phone IS NOT NULL"
+    sql = (
+        "SELECT * FROM accounts WHERE phone IS NOT NULL AND phone<>'' "
+        "AND wifiyar_norm_phone(phone)=?"
+    )
+    params = [canonical]
     if registered_only:
         sql += " AND kind='registered'"
-    matches = [
-        row for row in conn.execute(sql).fetchall()
-        if util.norm_phone(row["phone"]) == canonical
-    ]
+    matches = conn.execute(sql + " LIMIT 2", params).fetchall()
     if len(matches) > 1:
         raise AccountError(
             "این شماره در حساب‌های قدیمی تکراری است؛ برای جلوگیری از ورود اشتباه با پشتیبانی تماس بگیرید."

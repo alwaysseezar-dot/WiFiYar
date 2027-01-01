@@ -21,6 +21,12 @@ def connect(path, readonly=False, ensure_wal=True):
     c = sqlite3.connect(path, factory=Conn, timeout=20, isolation_level=None)
     c.row_factory = sqlite3.Row
     try:
+        c.create_function(
+            "wifiyar_norm_phone",
+            1,
+            lambda value: util.norm_phone(value if isinstance(value, str) else ""),
+            deterministic=True
+        )
         c.execute("PRAGMA foreign_keys=ON")
         if ensure_wal and path != ":memory:":
             # WAL persists in the database file. App startup enables it once; request connections can skip

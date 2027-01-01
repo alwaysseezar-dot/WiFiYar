@@ -92,6 +92,11 @@ MIGRATION_TESTS = {
         "tests.test_r12_migration_acceptance",
         "tests.test_site_public_api",
     ),
+    # 0042 adds deterministic normalized-phone indexes for account/reservation lookups.
+    "0042_owner_audit_indexes.sql": (
+        "tests.test_customer_username_auth",
+        "tests.test_site_public_api",
+    ),
 }
 DEPLOY_TESTS = (
     "tests.test_installer_https",
