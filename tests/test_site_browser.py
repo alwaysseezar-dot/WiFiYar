@@ -1642,14 +1642,15 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 )
 
 
-    def test_pi_sun_clouds_render_behind_the_sun_and_are_captured(self):
-        """The animated cloud layer stays visible behind the Pi sun at desktop and phone widths."""
+    def test_pi_sun_clouds_render_only_in_safe_sky_and_are_captured(self):
+        """Animated clouds remain visible but never cover the Pi dial or hero text."""
         p = self.page
         p.emulate_media(color_scheme="light", reduced_motion="no-preference")
         artifacts = os.environ.get("WIFIYAR_BROWSER_ARTIFACTS")
         for label, width in (("mobile-360", 360), ("desktop-1440", 1440)):
             p.set_viewport_size({"width": width, "height": 900})
             p.goto(self.origin + "/index.html")
+            p.wait_for_function("document.fonts.status === 'loaded'")
             p.wait_for_function(
                 "() => { const c=document.querySelector('.hero>.pi-clouds'); "
                 "return c && c.width>0 && c.height>0; }"
@@ -1664,30 +1665,57 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             probe = p.evaluate("""() => {
                 const hero = document.querySelector(".hero");
                 const cloud = document.querySelector(".hero>.pi-clouds");
-                const sun = document.querySelector(".hero-photo");
+                const canvasRect = cloud.getBoundingClientRect();
+                const sun = document.querySelector(".hero-photo").getBoundingClientRect();
                 const data = cloud.getContext("2d").getImageData(0,0,cloud.width,cloud.height).data;
-                let alpha = 0;
-                for (let i=3; i<data.length; i+=4) if (data[i] > 0) alpha++;
+                const sx = cloud.width / canvasRect.width;
+                const sy = cloud.height / canvasRect.height;
+                const cx = sun.left + sun.width / 2;
+                const cy = sun.top + sun.height / 2;
+                const radius = Math.min(sun.width, sun.height) * .51 + 5;
+                const protectedText = innerWidth > 720
+                    ? [...hero.querySelectorAll(".tag,h1,p,.hero-actions")].map(el => el.getBoundingClientRect())
+                    : [];
+                let alphaPixels = 0, sunOverlapPixels = 0, textOverlapPixels = 0;
+                for (let y = 0; y < cloud.height; y++) {
+                    for (let x = 0; x < cloud.width; x++) {
+                        if (data[(y * cloud.width + x) * 4 + 3] === 0) continue;
+                        alphaPixels++;
+                        const px = canvasRect.left + (x + .5) / sx;
+                        const py = canvasRect.top + (y + .5) / sy;
+                        if ((px - cx) ** 2 + (py - cy) ** 2 <= radius ** 2) sunOverlapPixels++;
+                        if (protectedText.some(b =>
+                            px >= b.left - 2 && px <= b.right + 2 &&
+                            py >= b.top - 2 && py <= b.bottom + 2
+                        )) textOverlapPixels++;
+                    }
+                }
                 return {
-                    alphaPixels: alpha,
+                    alphaPixels, sunOverlapPixels, textOverlapPixels,
                     cloudZ: getComputedStyle(cloud).zIndex,
                     heroIsolation: getComputedStyle(hero).isolation,
-                    sunPosition: getComputedStyle(sun).position,
-                    sunZ: getComputedStyle(sun).zIndex
+                    sunPosition: getComputedStyle(document.querySelector(".hero-photo")).position,
+                    viewport: innerWidth,
+                    canvasHeight: canvasRect.height,
+                    sunRect: {x:sun.left,y:sun.top,width:sun.width,height:sun.height}
                 };
             }""")
             self.assertGreater(probe["alphaPixels"], 0, f"cloud canvas must actually draw: {probe}")
-            self.assertEqual(probe["cloudZ"], "-1", f"clouds belong behind the hero content: {probe}")
             self.assertEqual(
-                probe["heroIsolation"],
-                "isolate",
-                f"hero contains its stacking context: {probe}",
+                probe["sunOverlapPixels"], 0,
+                f"no cloud pixels may cover the Pi dial's protected circle: {probe}"
             )
+            self.assertEqual(
+                probe["textOverlapPixels"], 0,
+                f"no cloud pixels may cross hero text or booking controls: {probe}"
+            )
+            self.assertEqual(probe["cloudZ"], "-1", f"clouds remain behind hero content: {probe}")
+            self.assertEqual(probe["heroIsolation"], "isolate", f"hero contains its stacking context: {probe}")
             self.assertEqual(probe["sunPosition"], "relative", f"sun remains above the cloud layer: {probe}")
             before = p.evaluate("document.querySelector('.hero>.pi-clouds').toDataURL()")
             p.wait_for_timeout(550)
             after = p.evaluate("document.querySelector('.hero>.pi-clouds').toDataURL()")
-            self.assertNotEqual(before, after, f"cloud artwork must move over time: {probe}")
+            self.assertNotEqual(before, after, f"cloud artwork must continue to animate: {probe}")
             if artifacts:
                 os.makedirs(artifacts, exist_ok=True)
                 p.locator(".hero").screenshot(

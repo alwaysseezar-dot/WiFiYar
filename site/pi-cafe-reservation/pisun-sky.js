@@ -50,8 +50,33 @@
   function draw(t) {
     var s = fit(sky), g = s.g, dark = night();
     if (!hero) { tint(g, s.w, dark); if (dark) stars(g, s.w, t); }
-    g.fillStyle = dark ? '#9fb4e8' : '#ffffff'; g.globalAlpha = dark ? .16 : .72;
-    C.forEach(function (c) { cloud(g, t, c, (c[0] * s.w + t * c[2] / 1000) % (s.w + 110) - 55); });
+    g.fillStyle = dark ? '#9fb4e8' : '#ffffff'; g.globalAlpha = dark ? .12 : .42;
+    if (hero) {
+      var mobile = s.w <= 720, sun = hero.querySelector('.hero-photo'), sr = sun.getBoundingClientRect(), cr = sky.getBoundingClientRect();
+      var cx = sr.left + sr.width / 2 - cr.left, cy = sr.top + sr.height / 2 - cr.top;
+      var radius = Math.min(sr.width, sr.height) * .49 + 3;
+      // The circular cut-out protects the Pi dial; desktop text boxes are also excluded.
+      g.save(); g.beginPath(); g.rect(0, 0, s.w, s.h); g.moveTo(cx + radius, cy); g.arc(cx, cy, radius, 0, Math.PI * 2);
+      if (!mobile) {
+        hero.querySelectorAll('.tag, h1, p, .hero-actions').forEach(function (el) {
+          var b = el.getBoundingClientRect(), pad = 4;
+          g.rect(b.left - cr.left - pad, b.top - cr.top - pad, b.width + pad * 2, b.height + pad * 2);
+        });
+      }
+      g.clip('evenodd');
+      if (mobile) {
+        [[36, 0, 0, 0, 26], [112, 0, 0, 1, s.w - 26], [174, 0, 0, 2, 26]].forEach(function (c, i) {
+          cloud(g, t, c, c[4] + Math.sin(t / 4600 + i * 2) * 5, .58);
+        });
+      } else {
+        [[14, 0, 0, 0, s.w * .42], [23, 0, 0, 1, s.w * .47], [10, 0, 0, 2, s.w * .52]].forEach(function (c, i) {
+          cloud(g, t, c, c[4] + Math.sin(t / 5200 + i * 2) * 14, .64);
+        });
+      }
+      g.restore();
+    } else {
+      C.forEach(function (c) { cloud(g, t, c, (c[0] * s.w + t * c[2] / 1000) % (s.w + 110) - 55, 1); });
+    }
     if (!water) return;
     var w = fit(water), q = w.g, x, y, i, mid = w.w / 2;
     var gr = q.createLinearGradient(0, 0, 0, w.h);

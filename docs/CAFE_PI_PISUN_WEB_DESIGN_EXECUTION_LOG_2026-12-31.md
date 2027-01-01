@@ -113,3 +113,27 @@
 **Validation plan:** the selector regression checks both the focused 0041 mapping and the unchanged full-suite fallback for 0040. The browser lost-response regression checks the actual duplicate-request failure path. No new full-suite run is requested.
 
 No production request was sent. No VPS, live database, customer record, site deployment, router or payment state was changed.
+
+
+## Cloud-placement and waiter-queue isolation hardening — 2027-01-01
+
+### Verified baseline and observed issues
+
+- Live PR #88 base: `main` at `60b809bb92d56ad67ec908eec026e1f0e546998a`; branch baseline: `0cc969cbbbf2ee7c3211e410a6ff0b57e4ea3929`.
+- The exact-head baseline [run #53046413685](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53046413685) passed all four required jobs. Its regression job ran 22 selected modules / 310 tests / 0 failures, with 81 of 103 modules excluded, Chromium enabled and the full-suite step skipped. Artifact [18363149547](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53046413685/artifacts/18363149547) contains the 27 screenshots.
+- Direct inspection of the actual 360px and 1440px cloud screenshots showed clouds near the Pi dial and across hero copy. The old browser test asserted only visible pixels, layering and animation; it did not assert safe placement.
+- Source inspection confirmed the waiter queue GET already filters by resource branch and its POST completion route returns 404 for a foreign branch. No source access-control change was justified; direct two-branch regression coverage was missing.
+
+### Patch scope
+
+- `site/pi-cafe-reservation/pisun-sky.js`: reduce hero cloud size/opacity; position mobile clouds in side sky gutters and desktop clouds in the central upper sky; clip the moving cloud layer around the dial and desktop hero text while retaining animation.
+- `site/pi-cafe-reservation/pisun.css`: size the mobile cloud canvas to the hero artwork area so it does not extend over the mobile copy.
+- `tests/test_site_browser.py`: measure actual canvas alpha pixels at 360px and 1440px; require zero pixels within the protected Pi-dial circle and desktop hero text/actions; retain animation and screenshot checks.
+- `tests/test_branch_isolation.py`: create own/foreign/shared-resource calls; assert branch-specific listing, foreign completion 404 with unchanged row, same-branch completion success, and shared-resource visibility/completion.
+- `CHANGELOG.md` and `STATUS.md`: record this hardening and keep validation explicitly pending until the new exact-head run is inspected.
+
+### State at patch creation
+
+- New source/test commit: not yet created.
+- Focused validation for this patch: pending; do not cite the earlier green run as evidence for these changes.
+- No merge, deployment, VPS operation, production migration, payment change or live customer-data operation.

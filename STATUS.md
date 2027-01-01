@@ -1,5 +1,13 @@
 # وضعیت WiFiYar — Alpha 7.2.0
 
+## PR #88 hardening checkpoint — 2027-01-01
+
+- Confirmed live base `main` SHA `60b809bb92d56ad67ec908eec026e1f0e546998a` and work-branch baseline `0cc969cbbbf2ee7c3211e410a6ff0b57e4ea3929`.
+- Baseline exact-head Actions [run #53046413685](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53046413685) passed all four required jobs on `0cc969c`: 22 selected modules, 310 tests, 0 failures, 81 of 103 modules excluded, Chromium enabled, full suite skipped. Browser evidence: [artifact 18363149547](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53046413685/artifacts/18363149547), 27 screenshots. This is focused regression coverage, not a full-suite result.
+- Visual review of that run's actual 360px and 1440px screenshots found the cloud layer too prominent and overlapping protected hero content. That is an identified visual defect despite the earlier visibility/animation test passing.
+- The follow-up patch narrows cloud size/opacity and masks the Pi dial plus desktop copy; the browser test now measures cloud-canvas pixels against those protected regions. A new branch-isolation test covers own, foreign and shared-resource waiter calls, including unchanged foreign rows after a 404 completion attempt.
+- **Follow-up validation: pending** on the new source/test commit. Keep PR #88 draft until the new focused browser/security run passes and its screenshots are inspected.
+
 ## Cafe Pi Pi Sun V4 follow-up — 2027-01-01
 
 - **Source:** owner-uploaded branch `pisun-V4`, commit `cbd29b97095af276db9434bcfbcb024d862e91f4`, containing `WiFiYar-pisun-all-pages-v4.zip` and `wifiyar-pisun-all-pages-v4.patch`. The patch was confirmed to match the current PR branch blobs before application. The V4 branch and ZIP remain untouched; only the patch delta is applied to the PR work branch.

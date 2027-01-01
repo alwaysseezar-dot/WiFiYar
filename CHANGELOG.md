@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Cafe Pi Pi Sun cloud placement and waiter-queue isolation — 2027-01-01
+
+- Reduce and soften the animated homepage clouds, keep them in clear sky regions, and clip the hero cloud layer around the Pi dial and desktop hero copy. Add Chromium assertions that count actual canvas pixels inside the protected regions at 360px and 1440px.
+- Add a branch-isolation regression for the staff waiter-call queue: managers can see and complete their branch's calls, cannot view or complete another branch's calls, and can both see calls for shared resources. A cross-branch completion must return 404 without changing the request.
+- The new code/tests are committed for focused validation; results are pending the exact-head PR run. This does not change payment logic or include a merge/deployment.
+
 ## هماهنگی صفحه‌های مشتری با طرح خورشید π — 2027-01-01
 
 - صفحه‌های پورتال، سفارش، حساب، خطا، «درباره ما» و «قوانین» با طرح صفحهٔ اصلی هماهنگ شدند؛ پنل مدیریت تغییر نکرده است.

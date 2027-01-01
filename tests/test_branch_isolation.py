@@ -599,6 +599,69 @@ class BranchIsolation(unittest.TestCase):
             "closed"
         )
 
+    def _cafe_service_call(self, resource_id, public_id, device_id):
+        now = util.iso()
+        cur = self.conn.execute(
+            "INSERT INTO cafe_service_calls(public_id,resource_id,note,status,device_id,"
+            "idempotency_key,request_hash,created_at) VALUES(?,?,?,'open',?,?,?,?)",
+            (public_id, resource_id, "", device_id, "idem-" + public_id, "hash-" + public_id, now)
+        )
+        return cur.lastrowid
+
+    def test_waiter_call_queue_hides_foreign_branches_and_allows_shared_resources(self):
+        shared_resource = self._resource("Shared Room", None)
+        call_a = self._cafe_service_call(self.resource_a, "svc_branch_a", "device-branch-a")
+        call_b = self._cafe_service_call(self.resource_b, "svc_branch_b", "device-branch-b")
+        call_shared = self._cafe_service_call(shared_resource, "svc_shared", "device-shared")
+
+        page_a = self.client_a.get("/admin/service-calls")
+        self.assertEqual(page_a.status_code, 200)
+        html_a = page_a.get_data(as_text=True)
+        self.assertIn("Room A", html_a)
+        self.assertIn("Shared Room", html_a)
+        self.assertNotIn("Room B", html_a)
+
+        page_b = self.client_b.get("/admin/service-calls")
+        self.assertEqual(page_b.status_code, 200)
+        html_b = page_b.get_data(as_text=True)
+        self.assertIn("Room B", html_b)
+        self.assertIn("Shared Room", html_b)
+        self.assertNotIn("Room A", html_b)
+
+        foreign_before = dict(self.conn.execute(
+            "SELECT status,completed_at,completed_by FROM cafe_service_calls WHERE id=?",
+            (call_b,)
+        ).fetchone())
+        foreign_complete = self.client_a.post(
+            f"/admin/service-calls/{call_b}/complete", page="/admin/service-calls"
+        )
+        self.assertEqual(foreign_complete.status_code, 404)
+        foreign_after = dict(self.conn.execute(
+            "SELECT status,completed_at,completed_by FROM cafe_service_calls WHERE id=?",
+            (call_b,)
+        ).fetchone())
+        self.assertEqual(foreign_after, foreign_before)
+
+        own_complete = self.client_a.post(
+            f"/admin/service-calls/{call_a}/complete", page="/admin/service-calls"
+        )
+        self.assertEqual(own_complete.status_code, 302)
+        own_after = self.conn.execute(
+            "SELECT status,completed_by FROM cafe_service_calls WHERE id=?", (call_a,)
+        ).fetchone()
+        self.assertEqual(own_after["status"], "completed")
+        self.assertEqual(own_after["completed_by"], self.manager_a_id)
+
+        shared_complete = self.client_b.post(
+            f"/admin/service-calls/{call_shared}/complete", page="/admin/service-calls"
+        )
+        self.assertEqual(shared_complete.status_code, 302)
+        shared_after = self.conn.execute(
+            "SELECT status,completed_by FROM cafe_service_calls WHERE id=?", (call_shared,)
+        ).fetchone()
+        self.assertEqual(shared_after["status"], "completed")
+        self.assertEqual(shared_after["completed_by"], self.manager_b_id)
+
     def test_branch_scoped_html_views_and_global_admin_guards(self):
         customers = self.client_a.get("/admin/customers")
         self.assertEqual(customers.status_code, 200)
