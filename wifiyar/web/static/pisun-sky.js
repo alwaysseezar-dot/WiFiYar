@@ -50,7 +50,7 @@
   function draw(t) {
     var s = fit(sky), g = s.g, dark = night();
     if (!hero) { tint(g, s.w, dark); if (dark) stars(g, s.w, t); }
-    g.fillStyle = dark ? '#9fb4e8' : '#ffffff'; g.globalAlpha = dark ? .16 : .72;
+    g.fillStyle = dark ? '#9fb4e8' : '#ffffff'; g.globalAlpha = dark ? 0 : .72;
     C.forEach(function (c) { cloud(g, t, c, (c[0] * s.w + t * c[2] / 1000) % (s.w + 110) - 55); });
     if (!water) return;
     var w = fit(water), q = w.g, x, y, i, mid = w.w / 2;

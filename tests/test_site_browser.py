@@ -1728,6 +1728,46 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                     path=os.path.join(artifacts, f"site-pisun-clouds-behind-sun-{label}.png")
                 )
 
+    def test_clouds_are_gone_at_night(self):
+        page = self.page
+        page.emulate_media(color_scheme="dark", reduced_motion="reduce")
+        page.goto(self.origin + "/index.html")
+        page.wait_for_function(
+            "() => document.querySelector('.hero>.pi-clouds').width > 0"
+        )
+        self.assertEqual(
+            page.evaluate("""() => {
+                const canvas = document.querySelector('.hero>.pi-clouds');
+                const pixels = canvas.getContext('2d').getImageData(
+                    0, 0, canvas.width, canvas.height
+                ).data;
+                let count = 0;
+                for (let i = 3; i < pixels.length; i += 4) {
+                    if (pixels[i]) count++;
+                }
+                return count;
+            }"""),
+            0,
+        )
+
+    def test_slot_legend_uses_the_same_colours_as_the_grid(self):
+        page = self.open(self.tomorrow())
+        for nth, css_class in (
+            (1, "free:not(.hi):not(.lo)"),
+            (2, "free.hi"),
+            (3, "free.lo"),
+        ):
+            slot = page.locator(f"#grid .slot.{css_class}")
+            if not slot.count():
+                continue
+            self.assertEqual(
+                page.locator(f".gleg span:nth-child({nth}) i").evaluate(
+                    "e => getComputedStyle(e).backgroundColor"
+                ),
+                slot.first.evaluate("e => getComputedStyle(e).backgroundColor"),
+                f"legend entry {nth} matches .slot.{css_class}",
+            )
+
     def test_waiter_request_retry_after_lost_response_does_not_duplicate(self):
         p = self.open(self.tomorrow())
         p.evaluate("""() => {

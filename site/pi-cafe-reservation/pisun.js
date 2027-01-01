@@ -16,7 +16,7 @@
   var img = document.createElement('img'); img.src = 'img/logo.webp'; img.alt = ''; box.appendChild(img);
   var cv = document.createElement('canvas'); cv.className = 'pool-water'; cv.setAttribute('aria-hidden', 'true'); hero.appendChild(cv);
   var stars = document.createElement('div'); stars.className = 'stars'; stars.setAttribute('aria-hidden', 'true'); hero.appendChild(stars);
-  [['e<sup>iπ</sup>+1=0', 4, 14], ['πr²', 70, 8], ['√π', 42, 34], ['π²/6', 8, 74], ['2πr', 82, 62], ['sin π=0', 76, 118], ['2π√(L/g)', 3, 140]].forEach(function (s, n) {
+  (innerWidth > 720 ? [['e<sup>iπ</sup>+1=0', 4, 14], ['πr²', 36, 12], ['π²/6', 3, 78]] : [['πr²', 84, 40], ['π²/6', 3, 100]]).forEach(function (s, n) {
     var t = document.createElement('span'); t.innerHTML = s[0]; t.style.left = s[1] + '%'; t.style.top = s[2] + 'px'; t.style.animationDelay = -n * .7 + 's'; stars.appendChild(t);
   });
   // hour: top sky, low sky, water, deep water, rays, gold rays
@@ -30,6 +30,7 @@
     var a = K[n - 1], b = K[n], t = Math.max(0, Math.min(1, (h - a[0]) / (b[0] - a[0])));
     V.forEach(function (v, i) { col[i] = mix(a[i + 1], b[i + 1], t); if (dm.matches) col[i] = mix(col[i], '#050c28', i < 4 ? .42 : .18); hero.style.setProperty(v, col[i]); });
     night = Math.max(0, Math.min(1, (h - 18.5) / 2)); stars.style.opacity = night;
+    hero.piDusk = dm.matches ? 1 : Math.max(0, Math.min(1, (h - 17.4) / 1.4));
     var set = Math.max(0, Math.min(1, (h - 14) / 7)); box.style.transform = 'translateY(' + set * set * 100 + 'px)';
   }
   var g = cv.getContext('2d'), rings = [], W = 0, H = 0, last = 0, seen = true, running = false;
@@ -42,7 +43,17 @@
       w = (30 + i * 5) * (.55 + .45 * Math.sin(t / 850 + i * 1.7)); x = cx + Math.sin(t / 1400 + i * .9) * (6 + i * 1.6);
       g.globalAlpha = Math.max(0, .8 - i * .045) * (W < 720 ? .55 : 1); g.beginPath(); g.moveTo(x - w / 2, y); g.lineTo(x + w / 2, y); g.stroke();
     }
-    if (window.piLily) [[24, 16, .85, '#f48fb1'], [52, 28, .6, '#fff5fb'], [W - 28, 20, .75, '#c6a6ff']].forEach(function (l) { window.piLily(g, l[0], l[1], l[2], l[3], t); });
+    // one plain stone edge and the shade it throws on the water
+    g.globalAlpha = .18; g.fillStyle = '#021b33'; g.fillRect(0, 5, W, 5);
+    g.globalAlpha = dm.matches ? .45 : .95; g.fillStyle = '#f3e2bb'; g.fillRect(0, 0, W, 5);
+    // [x, y, size, colour]; x is a share of the width on wide screens. White and blush only.
+    var wide = innerWidth > 720, lilies = wide ? [[.05, 46, 1.35, '#f7b8c8'], [.105, 70, .95], [.56, 104, 1.45, '#fff5fb'], [.88, 60, 1.6, '#fff5fb'], [.935, 96, 1.05], [.815, 40, .95, '#f7b8c8']]
+      : [[22, 22, .85, '#f7b8c8'], [W - 24, 24, .85, '#fff5fb']];
+    if (window.piLily) lilies.forEach(function (l) {
+      var lx = wide ? l[0] * W : l[0];
+      if (wide && Math.abs(lx - cx) < 120) return;
+      window.piLily(g, lx, l[1], l[2], l[3], t);
+    });
     g.lineWidth = 2;
     rings = rings.filter(function (o) { o.r += 3.2; return o.r < 130; });
     rings.forEach(function (o) { if (o.r < 0) return; g.globalAlpha = 1 - o.r / 130; g.beginPath(); g.ellipse(o.x, o.y, o.r, o.r * .34, 0, 0, 7); g.stroke(); });

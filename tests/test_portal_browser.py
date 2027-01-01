@@ -198,6 +198,31 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
                     f"{page_name} {label} document must not overflow horizontally: {metrics}"
                 )
 
+    def test_portal_clouds_are_hidden_in_dark_mode(self):
+        page = self.page
+        page.emulate_media(color_scheme="dark", reduced_motion="reduce")
+        page.goto(f"{self.base}/portal/")
+        page.wait_for_function(
+            """() => {
+                const canvas = document.querySelector("body.pi>.pi-clouds");
+                return canvas && canvas.width > 0 && canvas.height > 0;
+            }"""
+        )
+        alpha_pixels = page.evaluate(
+            """() => {
+                const canvas = document.querySelector("body.pi>.pi-clouds");
+                const pixels = canvas.getContext("2d").getImageData(
+                    0, 0, canvas.width, canvas.height
+                ).data;
+                let count = 0;
+                for (let i = 3; i < pixels.length; i += 4) {
+                    if (pixels[i]) count++;
+                }
+                return count;
+            }"""
+        )
+        self.assertEqual(alpha_pixels, 0, "portal clouds must be hidden in dark mode")
+
     def test_worker_failure_banner_is_visible_and_responsive(self):
         """Show branch-scoped cashiers the Worker outage and capture mobile/desktop evidence."""
         self.e.add_staff("branch-cashier", "cashier", branch_id=1)
