@@ -33,8 +33,14 @@ class Money(Base):
         # regression: journal/trial_balance promised "one branch plus shared entries" but
         # filtered branch_id exactly, silently dropping every NULL-branch (shared) entry
         branch = self.e.conn.execute("SELECT id FROM branches ORDER BY id LIMIT 1").fetchone()["id"]
-        ledger.post(self.e.conn, "test", "test", 1, [("1300", 500, 0), ("4010", 0, 500)], None, "shared-entry", "IRT")
-        ledger.post(self.e.conn, "test", "test", 2, [("1300", 700, 0), ("4010", 0, 700)], branch, "branch-entry", "IRT")
+        ledger.post(
+            self.e.conn, "test", "test", 1, [("1300", 500, 0), ("4010", 0, 500)],
+            None, "shared-entry", "IRT"
+        )
+        ledger.post(
+            self.e.conn, "test", "test", 2, [("1300", 700, 0), ("4010", 0, 700)],
+            branch, "branch-entry", "IRT"
+        )
         self.assertEqual(
             {t["memo"] for t in ledger.journal(self.e.conn, branch_id=branch + 999)}, {"shared-entry"}
         )

@@ -95,14 +95,12 @@ class TestEnvFile(unittest.TestCase):
                 self.assertNotRegex(line.partition("=")[2], r"\s#", f"inline comment: {line}")
         Config(env=parse_like_load_env(text))
     def test_load_env_script_strips_trailing_comments(self):
-        ps = open(os.path.join(ROOT, "windows", "Load-Env.ps1"), encoding="utf-8").read()
-        self.assertIn("-replace '\\s+#.*
-
-if __name__ == "__main__":
-    unittest.main()
-, ''", ps)
-        self.assertIn("@('SECRET_KEY', 'MASTER_KEY')", ps)
+        ps = open(
+            os.path.join(ROOT, "windows", "Load-Env.ps1"),
+            encoding="utf-8",
+        ).read()
+        self.assertIn("$value = ($line.Substring($idx + 1) -replace '\\s+#.*$', '').Trim()", ps)
+        self.assertIn("if ($key -in @('SECRET_KEY', 'MASTER_KEY'))", ps)
         ps.encode("ascii")
-
 if __name__ == "__main__":
     unittest.main()

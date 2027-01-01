@@ -1,4 +1,4 @@
-"""v5.9.31: a guest purchase is offered / claimed only to the browser that bought it (a typed MAC address is not a proof; the claim key is required whenever one was issued and the phone number is only a second factor); old unread notifications are purged."""
+"""Guest claims: buying-browser key for no-phone purchases; same-phone reclaim when a phone was recorded."""
 import unittest
 from datetime import timedelta
 from tests.test_guest_internet import Base, MAC, IP, MAC2, IP2
@@ -11,7 +11,8 @@ class TestClaimKey(Base):
         super().setUp()
         o = self.e.client()
         o.staff_login("own")
-        o.jpost("/api/v1/settings", {"guest_phone_required": False}, method="put")      # a purchase with NO phone on record
+        # a purchase with NO phone on record
+        o.jpost("/api/v1/settings", {"guest_phone_required": False}, method="put")
 
     def paid(self):
         self.assertEqual(self.buy(phone="").status_code, 303)
@@ -26,7 +27,10 @@ class TestClaimKey(Base):
         row = self.one("SELECT * FROM guest_orders")
         raw_key = guest_svc.claim_key_for_cookie(self.e.cfg, row)
         self.assertRegex(raw_key, r"^[0-9a-f]{24}$")
-        self.assertTrue(row["claim_key"].startswith("v2."), "new claim keys are fingerprinted and encrypted at rest")
+        self.assertTrue(
+            row["claim_key"].startswith("v2."),
+            "new claim keys are fingerprinted and encrypted at rest"
+        )
         self.assertNotIn(raw_key, row["claim_key"], "the raw bearer capability is not stored in SQLite")
         self.assertEqual(
             guest_svc.pending_for_device(self.e.conn, util.norm_mac(MAC), [raw_key])["order_id"],

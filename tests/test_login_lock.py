@@ -85,7 +85,7 @@ class LoginLock(unittest.TestCase):
     def test_totp_step_claim_is_atomic_across_sqlite_connections(self):
         from wifiyar.services import accounts
         sid = self.e.conn.execute("SELECT id FROM staff WHERE username='boss'").fetchone()["id"]
-        step = 987654
+        step = int(self.e.clock().timestamp()) // 30 + 5
         barrier = threading.Barrier(2)
         results, errors = [], []
         def claim():

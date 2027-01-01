@@ -20,16 +20,24 @@ SKIP_PATTERNS = (
 # the documented template is the one .env* file a release SHOULD carry
 ALWAYS_OK_NAMES = {".env.example"}
 
-def forbidden(path):
-    """True when a path (relative, with / or \\ separators) must not be in a release."""
-    parts = re.split(r"[\\/]+", path.strip("/\\"))
-    if any(p.lower() in SKIP_DIRS for p in parts[:-1]):
-        return True
-    name = parts[-1].lower()
-    if name in ALWAYS_OK_NAMES:
+def _forbidden_component(name, is_dir=False):
+    """Check one path component; the environment template is allowed only as a file."""
+    name = name.lower()
+    if name in ALWAYS_OK_NAMES and not is_dir:
         return False
-    return name in SKIP_NAMES or any(fnmatch.fnmatch(name, pat) for pat in SKIP_PATTERNS)
+    return (
+        (is_dir and name in SKIP_DIRS)
+        or name in SKIP_NAMES
+        or any(fnmatch.fnmatch(name, pat) for pat in SKIP_PATTERNS)
+    )
 
+
+def forbidden(path, is_dir=False):
+    """True when a path or any sensitive directory component must not be in a release."""
+    parts = re.split(r"[\\/]+", path.strip("/\\"))
+    if any(_forbidden_component(part, is_dir=True) for part in parts[:-1]):
+        return True
+    return _forbidden_component(parts[-1], is_dir=is_dir)
 def version_of(root):
     """The __version__ string of the project ('unknown' when it cannot be read)."""
     try:
@@ -49,8 +57,9 @@ def build(root, out_path, top=None):
         keep = []
         for d in sorted(dirs):
             full_dir = os.path.join(base, d)
-            if d.lower() in SKIP_DIRS or os.path.islink(full_dir):
-                skipped.append(os.path.normpath(os.path.join(rel_base, d)) + "/")
+            rel_dir = os.path.normpath(os.path.join(rel_base, d))
+            if os.path.islink(full_dir) or forbidden(rel_dir, is_dir=True):
+                skipped.append(rel_dir + "/")
             else:
                 keep.append(d)
         dirs[:] = keep
@@ -93,7 +102,12 @@ def verify(zip_path):
             collision = portable.casefold() in seen
             seen.add(portable.casefold())
             if info.is_dir():
-                if unsafe_path or collision or mode not in (0, stat.S_IFDIR):
+                if (
+                    unsafe_path
+                    or collision
+                    or mode not in (0, stat.S_IFDIR)
+                    or forbidden(portable, is_dir=True)
+                ):
                     bad.append(name)
                 continue
             special_file = mode not in (0, stat.S_IFREG)
@@ -101,7 +115,7 @@ def verify(zip_path):
                 unsafe_path
                 or collision
                 or special_file
-                or forbidden(portable.split("/", 1)[-1])
+                or forbidden(portable)
             ):
                 bad.append(name)
         return bad

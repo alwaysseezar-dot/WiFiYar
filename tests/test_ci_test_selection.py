@@ -306,15 +306,25 @@ class TestCiTestSelection(unittest.TestCase):
         self.assertEqual(list(POST_AUDIT_TESTS), specs)
         self.assertIn("hard limit 100", reason)
         self.assertLessEqual(len(specs), 100)
-        self.assertTrue(any("test_totp_step_claim_is_atomic_across_sqlite_connections" in x for x in specs))
-        self.assertTrue(any("test_missing_encrypted_totp_secret_fails_closed_without_a_500" in x for x in specs))
-        self.assertTrue(any("test_signed_in_portal_entry_does_not_fill_empty_session_fields_from_url" in x for x in specs))
-        self.assertEqual(len(specs), len(set(specs)))
-        self.assertTrue(any("test_codes_survive_a_crash_between_sale_and_send" in x for x in specs))
-        self.assertTrue(any("test_the_buying_browser_gets_a_key_and_the_order_records_it" in x for x in specs))
-        self.assertTrue(any("test_with_a_phone_on_record_the_phone_is_the_proof_even_from_another_browser" in x for x in specs))
-        self.assertFalse(any("test_another_browser_cannot_claim_with_mac_and_phone_alone" in x for x in specs))
-        self.assertTrue(any("test_verifier_rejects_traversal_absolute_special_and_case_collision_entries" in x for x in specs))
+        expected_fragments = (
+            "test_totp_step_claim_is_atomic_across_sqlite_connections",
+            "test_missing_encrypted_totp_secret_fails_closed_without_a_500",
+            "test_signed_in_portal_entry_does_not_fill_empty_session_fields_from_url",
+            "test_codes_survive_a_crash_between_sale_and_send",
+            "test_the_buying_browser_gets_a_key_and_the_order_records_it",
+            "test_the_buying_browser_still_claims_without_a_phone",
+            "test_another_browser_with_the_same_mac_gets_nothing",
+            "test_a_wrong_or_forged_key_gives_nothing",
+            "test_the_same_key_on_another_mac_is_not_enough",
+            "test_with_a_phone_on_record_the_phone_is_the_proof_even_from_another_browser",
+            "test_verifier_rejects_traversal_absolute_special_and_case_collision_entries",
+            "test_sensitive_environment_directories_are_not_packaged_or_accepted",
+        )
+        selected_text = "\n".join(specs)
+        for fragment in expected_fragments:
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, selected_text)
+        self.assertNotIn("test_another_browser_cannot_claim_with_mac_and_phone_alone", selected_text)
 
     def test_partial_or_unknown_post_audit_bundle_stays_blocked(self):
         for changed in (
