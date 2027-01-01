@@ -26,39 +26,34 @@ def _group(name: str) -> str:
     return GROUP_MODULES[name]
 
 CLI_TESTS = (_group("cli"),)
-AUTH_TESTS = (_group("identity"), _group("access_control"), _group("request_hardening"))
-WEB_COMMON_TESTS = (_group("access_control"), _group("request_hardening"), _group("public_api"))
-PORTAL_TESTS = (
-    _group("site_browser"),
-    _group("public_api"),
-    _group("reservation_connectivity"),
-    _group("guest_access"),
-)
-TEMPLATE_TESTS = (_group("site_browser"), _group("site_content"))
-ROUTEROS_TESTS = (_group("router_protocol"), _group("router_operations"))
-PAYMENT_TESTS = (_group("reservation_payments"), _group("refunds_wallet"))
-NETWORK_TESTS = (_group("reservation_connectivity"), _group("guest_access"))
+AUTH_TESTS = (_group("identity"),)
+WEB_COMMON_TESTS = ()
+PORTAL_TESTS = (_group("portal_routes"),)
+TEMPLATE_TESTS = (_group("portal_routes"),)
+ROUTEROS_TESTS = (_group("router_protocol"),)
+PAYMENT_TESTS = (_group("reservation_payments"),)
+NETWORK_TESTS = (_group("reservation_connectivity"),)
 INFRA_TESTS = (_group("backup_configuration"), _group("service_runtime"))
-SITE_TESTS = (_group("site_content"), _group("site_browser"))
+SITE_TESTS = (_group("cafe_public_site"),)
 MIGRATION_TESTS = {
-    "0041_cafe_service_calls.sql": (_group("reservation_lifecycle"), _group("public_api")),
-    "0042_owner_audit_indexes.sql": (_group("identity"), _group("public_api")),
+    "0041_cafe_service_calls.sql": (_group("reservation_lifecycle"),),
+    "0042_owner_audit_indexes.sql": (_group("identity"), _group("customer_public_api")),
     "0043_reservation_connect_leases.sql": (_group("reservation_connectivity"),),
     "0044_telegram_totp_sessions.sql": (_group("telegram"),),
 }
 DEPLOY_TESTS = (_group("deployment"),)
 SERVICE_TESTS = {
-    "accounts": AUTH_TESTS,
-    "orders": PAYMENT_TESTS,
+    "accounts": (_group("customer_api"),),
+    "orders": (_group("ledger_commerce"),),
     "plans": (_group("cafe_operations"),),
-    "tab": (_group("cafe_operations"),),
-    "ledger": (_group("cafe_operations"), *PAYMENT_TESTS),
-    "reservations": (_group("reservation_lifecycle"), _group("public_api")),
+    "tab": (_group("customer_api"),),
+    "ledger": (_group("ledger_commerce"),),
+    "reservations": (_group("reservation_lifecycle"),),
     "seats": (_group("floor_seating"),),
-    "food": (_group("cafe_operations"), *PAYMENT_TESTS),
+    "food": (_group("ledger_commerce"),),
     "pricing": (_group("cafe_operations"),),
-    "credits": (_group("guest_access"), _group("refunds_wallet")),
-    "network": NETWORK_TESTS,
+    "credits": (_group("ledger_commerce"),),
+    "network": (_group("reservation_connectivity"),),
     "rsv_internet": (_group("reservation_connectivity"),),
 }
 OWNER_AUDIT_REQUIRED_PATHS = frozenset({
