@@ -41,6 +41,29 @@ class AuditBackupAnchor(unittest.TestCase):
         finally:
             e.close()
 
+    def test_customer_login_audit_name_is_never_the_raw_phone(self):
+        # regression (second site of the same bug): portal._login_ok stamped the raw phone as
+        # actor_name on every customer.login row, bypassing audit._ctx's fix
+        from tests.support.web import WebEnv
+        from wifiyar.services import accounts
+        e = WebEnv(gateway=False)
+        try:
+            accounts.register_customer(
+                e.conn, e.cfg, "Ali", "09121234567", "Test2026ab-pass", username="ali2026"
+            )
+            w = e.client()
+            w.portal_entry()
+            w.post("/portal/login", {"username": "ali2026", "password": "Test2026ab-pass"})
+            names = [
+                r[0] for r in e.conn.execute(
+                    "SELECT actor_name FROM audit_log WHERE action='customer.login' AND actor_type='customer'"
+                )
+            ]
+            self.assertTrue(names, "the login was audited")
+            self.assertNotIn("09121234567", names)
+        finally:
+            e.close()
+
     def test_incremental_checkpoint_and_periodic_full_verification(self):
         audit.log(self.e.conn, "test.one", "test", 1, {"ok": True})
         last_id = self.e.conn.execute("SELECT MAX(id) FROM audit_log").fetchone()[0]

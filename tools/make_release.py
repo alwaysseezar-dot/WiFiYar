@@ -28,7 +28,7 @@ def forbidden(path):
     name = parts[-1]
     if name in ALWAYS_OK_NAMES:
         return False
-    return name in SKIP_NAMES or any(fnmatch.fnmatch(name, pat) for pat in SKIP_PATTERNS)
+    return name in SKIP_NAMES or any(fnmatch.fnmatch(name.lower(), pat) for pat in SKIP_PATTERNS)
 
 def version_of(root):
     """The __version__ string of the project ('unknown' when it cannot be read)."""

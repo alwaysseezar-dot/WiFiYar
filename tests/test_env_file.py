@@ -60,6 +60,12 @@ class TestEnvFile(unittest.TestCase):
         # that legitimately contains ' #' (verified: 'abcd #1234efgh' became 'abcd')
         secret = "abcd #1234efgh" + "x" * 32
         self.assertEqual(Config(env={"SECRET_KEY": secret}).SECRET_KEY, secret)
+        # ...while accidental OUTER whitespace is still trimmed, as before this change
+        self.assertEqual(Config(env={"SECRET_KEY": "  " + secret + "  "}).SECRET_KEY, secret)
+    def test_a_master_key_with_lost_padding_is_accepted(self):
+        # Fernet itself tolerates a key whose trailing '=' was lost in copy/paste; the boot
+        # format check must not be stricter than the library it guards
+        Config(env={"MASTER_KEY": self.FERNET_KEY.rstrip("=")})
     def test_malformed_master_key_fails_at_boot_instead_of_at_first_use(self):
         with self.assertRaisesRegex(RuntimeError, "MASTER_KEY"):
             Config(env={"MASTER_KEY": "not-a-fernet-key"})

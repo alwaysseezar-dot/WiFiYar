@@ -286,15 +286,18 @@ def _login_ok(acc, kind_label, extra=None, ttl=None):
     )
     g.customer = acc
     g.portal = data
+    # actor_name: never the raw phone number (see audit._ctx) — the account name, else the
+    # keyed HMAC reference support can recompute from a presented number
+    actor_name = acc["name"] or (
+        security.login_audit_ref(cfg, acc["phone"], "customer") if acc["phone"] else "customer"
+    )
     audit.log(
         g.conn,
         "customer.login",
         "account",
         acc["id"],
         {"via": kind_label},
-        actor={
-            "actor_type": "customer", "actor_id": str(acc["id"]), "actor_name": acc["phone"] or acc["name"]
-        }
+        actor={"actor_type": "customer", "actor_id": str(acc["id"]), "actor_name": actor_name}
     )
 
 @bp.post("/portal/reservation-login")

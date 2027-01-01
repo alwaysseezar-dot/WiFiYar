@@ -101,7 +101,7 @@ class TestVerify(Base):
         # regression: .env.*, *.pem, *.key, *.p12 (and *.pfx) used to slip into the zip;
         # .env.example stays shippable
         for p in (".env", ".env.local", "deploy/.env.production", "certs/server.pem",
-                  "keys/app.key", "backup.p12", "bundle.pfx"):
+                  "keys/app.key", "backup.p12", "bundle.pfx", "CERT.PEM", "svc.KEY"):
             self.assertTrue(mr.forbidden(p), p)
         self.assertFalse(mr.forbidden(".env.example"))
         self.assertFalse(mr.forbidden("deploy/.env.example"))

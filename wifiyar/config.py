@@ -69,7 +69,9 @@ class Config:
         def g(k, d=None):
             """One setting: the environment value with an inline '# comment' removed, or the default."""
             v = e.get(k, d)
-            if isinstance(v, str) and k in e and k not in SECRET_ENV_KEYS:
+            if isinstance(v, str) and k in e:
+                if k in SECRET_ENV_KEYS:
+                    return v.strip()          # trim accidental outer whitespace, keep an inner ' #'
                 return re.sub(r"\s+#.*$", "", v).strip()          # "8   # comment" -> "8"
             return v
         self.APP_ENV = g("APP_ENV", "development").lower()
@@ -105,8 +107,10 @@ class Config:
             if self.PRODUCTION:
                 raise RuntimeError("MASTER_KEY must be set in production")
             mk = base64.urlsafe_b64encode(hashlib.sha256(("mk:" + sk).encode()).digest()).decode()
+        mk_text = str(mk).strip()
         try:
-            raw_key = base64.b64decode(str(mk).encode(), altchars=b"-_", validate=True)
+            # tolerate a key whose trailing '=' padding was lost in copy/paste (Fernet does)
+            raw_key = base64.b64decode(mk_text + "=" * (-len(mk_text) % 4), altchars=b"-_", validate=True)
         except ValueError:
             raw_key = b""
         if len(raw_key) != 32:
