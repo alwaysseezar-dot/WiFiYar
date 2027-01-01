@@ -100,7 +100,7 @@ class TestDueRefund(Base):
     def test_cashier_cannot_correct_an_own_sale_after_the_shift_closes(self):
         customer_id = self.e.customer("09120000088")
         order = self.sale("pos", account_id=customer_id)
-        shifts.close(self.e.conn, self.e.cfg, self.c1, 10000)
+        shifts.close(self.e.conn, self.e.cfg, self.c1, 0)
         with self.assertRaises(orders.OrderError):
             orders.correct_sale(
                 self.e.conn, self.e.cfg, order["id"], "late correction", self.c1,
