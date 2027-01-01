@@ -13,8 +13,11 @@ The concrete test modules are exposed through non-overlapping domain entrypoints
 Run a group only through the bounded runner, and always plan before execution:
 
 ```bash
-python tools/run_bounded_tests.py --plan tests.groups.reservations
-python tools/run_bounded_tests.py --run tests.groups.reservations
+python tools/run_bounded_tests.py --plan tests.groups.reservation_lifecycle
+python tools/run_bounded_tests.py --run tests.groups.reservation_lifecycle
+
+python tools/run_bounded_tests.py --plan tests.groups.floor_seating
+python tools/run_bounded_tests.py --run tests.groups.floor_seating
 ```
 
 Each concrete tests.test_*.py module has exactly one owning group. The group registry test verifies full ownership coverage, non-overlap, importability and that every group contains at most 100 cases. Existing concrete module paths remain stable for shared fixture imports and historical manual workflows. Changed-path CI reports selected group names and the concrete modules expanded from them; it counts the expanded selection before installing Chromium or starting tests. The browser requirement is enabled only when the browser group is selected. Shared fixture, global database, dependency and unmapped changes remain blocked until an explicit named-case scope is defined.
