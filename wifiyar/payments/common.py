@@ -39,6 +39,10 @@ log = logging.getLogger("wifiyar.payments")
 
 class PaymentError(Exception):
     pass
+
+class DuplicateGatewayTransactionError(PaymentError):
+    """Gateway transaction reference is already assigned to a different payment."""
+    pass
 DEFINITIVE_REFUSALS = {-51, -54}           # payment failed / invalid authority: the money did not arrive for this order
 # the bank holds a payment whose amount differs from ours: money MAY have moved - never "failed",
 # always a human decides

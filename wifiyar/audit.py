@@ -1,8 +1,28 @@
 """Tamper-evident audit log: append-only triggers + hash chain (row_hash covers prev_hash)."""
-import hashlib, json, logging
+import hashlib, json, logging, re
 from . import util
 log = logging.getLogger("wifiyar.audit")
-SENSITIVE = ("password", "secret", "code", "token", "authorization", "pass", "key", "url")
+SENSITIVE = (
+    "password", "secret", "code", "token", "authorization", "pass", "key", "url",
+    "phone", "mobile", "msisdn",
+)
+
+def customer_actor_name(name, phone, cfg):
+    """Keep phone numbers out of long-lived audit display names, even when formatted or embedded."""
+    if not phone:
+        return name or "customer"
+    normalized_phone = util.norm_phone(phone)
+    candidate_digits = util.ascii_digits(str(name or ""))
+    compact = re.sub(r"[\\s().+\\-]", "", candidate_digits)
+    phone_values = re.findall(r"(?<!\\d)(?:(?:0098|98)9\\d{9}|0?9\\d{9})(?!\\d)", compact)
+    contains_phone = any(util.norm_phone(value) == normalized_phone for value in phone_values)
+    if name and not contains_phone and util.norm_phone(str(name)) != normalized_phone:
+        return name
+    try:
+        from . import security
+        return security.login_audit_ref(cfg, phone, "customer") if cfg is not None else "customer"
+    except Exception:
+        return "customer"
 
 
 def _progress(callback, count):
@@ -51,7 +71,20 @@ def _ctx():
     elif ak:
         a.update(actor_type="api_key", actor_id=str(ak["id"]), actor_name=ak["name"])
     elif cu:
-        a.update(actor_type="customer", actor_id=str(cu["id"]), actor_name=cu["phone"] or cu["name"])
+        # Never the raw phone number: the audit log is kept for years, long after the number's
+        # owner stopped being a customer. The actor id is the join key for staff; the display
+        # name is the account name, else a keyed HMAC reference (same as login auditing) that
+        # support can recompute from a presented number but nobody can dictionary-attack offline.
+        try:
+            from .web import wy as _wy
+            cfg = _wy().cfg
+        except Exception:
+            cfg = None
+        a.update(
+            actor_type="customer",
+            actor_id=str(cu["id"]),
+            actor_name=customer_actor_name(cu["name"], cu["phone"], cfg)
+        )
     return a
 
 def _hash(prev, row):

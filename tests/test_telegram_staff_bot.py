@@ -1,5 +1,7 @@
 """Private staff bot: Telegram user -> staff mapping, role checks, confirmed sales, safe onboarding. Group reservation buttons keep working."""
+import sqlite3
 import unittest
+from unittest.mock import patch
 from tests.support.web import WebEnv
 from tests.support.fake_telegram import FakeTelegram
 from wifiyar import util, telegram, config
@@ -301,6 +303,67 @@ class TestSalesEnabled(Base):
         self.press(CASH, self.confirm_data())
         self.run_bot()
         self.assertNotIn(code, self.last(), "replaying the confirm never re-shows the raw code")
+
+    def test_sale_rolls_back_if_encrypted_code_stash_cannot_be_written(self):
+        self.msg(CASH, f"/token {self.pid} 1")
+        self.run_bot()
+        data = self.confirm_data()
+        self.press(CASH, data)
+        with patch(
+            "wifiyar.telegram._stash_sale_codes",
+            side_effect=sqlite3.OperationalError("simulated stash write failure")
+        ):
+            self.run_bot()
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0], 0)
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM tokens").fetchone()[0], 0)
+        self.assertEqual(
+            self.e.conn.execute("SELECT COUNT(*) FROM kv_state WHERE key LIKE 'tg_codes:%'").fetchone()[0],
+            0
+        )
+        self.assertIn("عملیات انجام نشد", self.last(), "the manager is told the sale did not commit")
+
+    def test_codes_survive_a_crash_between_sale_and_send(self):
+        # regression: the sale committed, then the process died before the codes were sent and
+        # before the poll offset advanced; the replayed confirm re-ran the idempotent sale,
+        # got back no codes (hashes only) and the one-time codes were lost forever. They are
+        # now stashed encrypted BEFORE sending, so the replay delivers them.
+        self.msg(CASH, f"/token {self.pid} 1")
+        self.run_bot()
+        data = self.confirm_data()
+        self.tg.fail_send = 10
+        self.press(CASH, data)
+        with self.assertRaises(telegram.requests.RequestException):
+            self.run_bot()          # dies mid-sale: send fails, offset never advances
+        self.tg.fail_send = 0
+        self.run_bot()              # the same update is replayed from the saved offset
+        self.assertIn("کدهای توکن", self.last())
+        self.assertEqual(
+            self.e.conn.execute("SELECT COUNT(*) n FROM orders").fetchone()["n"], 1, "still exactly one sale"
+        )
+
+    def test_one_transient_send_failure_cannot_consume_a_committed_sale(self):
+        # regression: ONLY the codes send fails (the error-notice send would succeed). The generic
+        # handler used to report "action failed" and return True, so poll saved the offset: the
+        # committed sale's codes stayed stranded in the encrypted stash forever, and the manager —
+        # told the action failed — could start a second, duplicate sale. A committed-but-undelivered
+        # sale must instead propagate so the update replays and the codes are delivered.
+        self.msg(CASH, f"/token {self.pid} 1")
+        self.run_bot()
+        data = self.confirm_data()
+        self.tg.fail_send = 1
+        self.press(CASH, data)
+        with self.assertRaises(telegram.requests.RequestException):
+            self.run_bot()
+        self.assertNotIn("عملیات انجام نشد", " ".join(self.texts()), "never told a committed sale failed")
+        self.run_bot()              # replayed from the un-advanced offset: codes delivered now
+        self.assertIn("کدهای توکن", self.last())
+        self.assertEqual(
+            self.e.conn.execute("SELECT COUNT(*) n FROM orders").fetchone()["n"], 1, "still exactly one sale"
+        )
+        self.assertEqual(
+            self.e.conn.execute("SELECT COUNT(*) n FROM kv_state WHERE key LIKE 'tg_codes:%'").fetchone()["n"],
+            0, "stash dropped after delivery"
+        )
 
     def test_support_cannot_sell_even_when_enabled_and_bad_inputs_fail_closed(self):
         self.msg(SUP, f"/sell {self.pid} {self.aid}")

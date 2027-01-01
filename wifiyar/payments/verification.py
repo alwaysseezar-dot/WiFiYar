@@ -1,6 +1,7 @@
 """Gateway callbacks, verification and fulfilment."""
 from .common import *
 from .common import PaymentError
+from .. import security
 
 def _ask_current(gw, pay):
     """Use the facade hook so existing callers can instrument payment verification."""
@@ -20,17 +21,38 @@ def handle_callback(conn, cfg, gw, args):
     # replayed callback
     if pay["status"] == "verified":
         return "success", order, False
+    # Every path below may ask the gateway (a verify POST that can pin a thread for seconds). The
+    # return URL is just a URL: a refresh loop, or anyone who learned an Authority, must not turn
+    # into one gateway verify per hit. Bound browser-path asks per payment (keyed by the numeric
+    # payment id, never the Authority); the worker's own reconcile schedule does not pass through
+    # here and is unaffected, and a terminal failure below still answers without asking.
+    may_ask = security.rate_limits(conn, ((f"cb:{pay['id']}", 3, 60),))
     if pay["status"] == "failed":
         # failed only because we gave up waiting: the bank may still say "paid"
         if pay["last_error"] == EXPIRED_UNPAID:
+            if not may_ask:
+                # DB-only reschedule even when throttled: the worker only re-asks EXPIRED
+                # needs_review rows that carry a next_check_at, so a throttled hit must not
+                # leave this payment unscheduled (a manager's re-check may have cleared it)
+                with tx(conn):
+                    conn.execute(
+                        "UPDATE payments SET next_check_at=?,updated_at=? WHERE id=? AND status='failed' "
+                        "AND last_error=? AND needs_review=1 AND next_check_at IS NULL",
+                        (_later(minutes=RECHECK_EVERY_MIN), util.iso(), pay["id"], EXPIRED_UNPAID)
+                    )
+                return "pending", order, False
             return _recheck_expired(conn, cfg, gw, pay)
         if (pay["last_error"] or "").startswith("manual:"):
             # a human said "not paid". If the BANK now proves "paid" the proof wins (a wrongly rejected -50 or
             # a reject that raced the money); anything else stays rejected.
+            if not may_ask:
+                return "pending", order, False
             kind, vr = _ask_current(gw, pay)
             if kind == "paid":
                 return _verify_and_fulfil(conn, cfg, gw, pay, proof=vr)
         return "failed", order, False
+    if not may_ask:
+        return "pending", order, False
     if not flag:
         # Status=NOK is only a hint carried in a browser URL (customer cancelled, or anyone can craft it):
         # never a final verdict.
@@ -151,7 +173,33 @@ def _verify_and_fulfil(conn, cfg, gw, pay, scheduled=False, proof=None):
                     {"authority": pay["authority"], "code": vr.code, "message": vr.message}
                 )
         return ("failed", _subject(conn, pay), False) if n else _settled(conn, pay)
-    return _finish_paid(conn, cfg, pay, order, vr.ref_id, vr.card_pan, vr.already_verified)
+    try:
+        return _finish_paid(conn, cfg, pay, order, vr.ref_id, vr.card_pan, vr.already_verified)
+    except PaymentError as e:
+        if "duplicate gateway transaction" not in str(e):
+            raise
+        # The gateway handed us a transaction id another payment already owns (ux_payments_txn):
+        # that is a money question for a human, not a 500 on the customer's return page. The
+        # fulfil transaction rolled back, leaving this payment 'verifying'; put it back to a
+        # re-askable state and flag it (the review queue re-asks hourly, a manager decides).
+        with tx(conn):
+            restored = conn.execute(
+                "UPDATE payments SET status='verify_pending',updated_at=? WHERE id=? AND status='verifying'",
+                (util.iso(), pay["id"])
+            ).rowcount
+            if restored:
+                _flag_review(
+                    conn,
+                    pay,
+                    "duplicate gateway transaction id: another payment already owns this transaction - "
+                    "check the bank panel, then accept or reject",
+                    {"authority": pay["authority"], "transaction_id": vr.ref_id}
+                )
+        # A manager or another verifier may have won the race after our snapshot. Never
+        # attach a stale duplicate-transaction review flag to that newer decision.
+        if not restored:
+            return _settled(conn, pay)
+        return "pending", _subject(conn, pay), False
 
 def _finish_paid(conn, cfg, pay, order, ref_id, card_pan, already_verified=False, manual=None):
     """The money is confirmed (by the gateway, or by a staff member who checked the bank panel: `manual`). Mark verified and fulfil the subject.

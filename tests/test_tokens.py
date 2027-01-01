@@ -32,9 +32,10 @@ class TestTokenDeadline(unittest.TestCase):
         self.assertEqual(len(self.e.router.active), 0)
         self.assertEqual(self.e.conn.execute("SELECT COUNT(*) n FROM credit_grants").fetchone()["n"], 0)
         self.assertIn(
-            "مهلت استفاده از توکن پایان یافته",
+            "توکن نامعتبر است.",
             w.get("/portal/").get_data(as_text=True),
-            "customer is told why"
+            "signed-out callers get one generic message (no code-state oracle); "
+            "the precise reason stays in the audit log (token.redeem_failed)"
         )
         self.e.worker.tick()
         self.assertEqual(self.e.conn.execute("SELECT status FROM tokens").fetchone()["status"], "expired")

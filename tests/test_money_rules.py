@@ -29,6 +29,24 @@ class Money(Base):
         rows = ledger.trial_balance(self.e.conn)
         self.assertEqual(sum(r["debit"] for r in rows), sum(r["credit"] for r in rows))
 
+    def test_branch_reports_include_shared_null_branch_entries(self):
+        # regression: journal/trial_balance promised "one branch plus shared entries" but
+        # filtered branch_id exactly, silently dropping every NULL-branch (shared) entry
+        branch = self.e.conn.execute("SELECT id FROM branches ORDER BY id LIMIT 1").fetchone()["id"]
+        ledger.post(self.e.conn, "test", "test", 1, [("1300", 500, 0), ("4010", 0, 500)], None, "shared-entry", "IRT")
+        ledger.post(self.e.conn, "test", "test", 2, [("1300", 700, 0), ("4010", 0, 700)], branch, "branch-entry", "IRT")
+        self.assertEqual(
+            {t["memo"] for t in ledger.journal(self.e.conn, branch_id=branch + 999)}, {"shared-entry"}
+        )
+        self.assertEqual(
+            {t["memo"] for t in ledger.journal(self.e.conn, branch_id=branch)},
+            {"shared-entry", "branch-entry"},
+        )
+        tb = {r["account"]: r for r in ledger.trial_balance(self.e.conn, branch_id=branch)}
+        self.assertEqual(tb["1300"]["debit"], 1200)
+        tb_other = {r["account"]: r for r in ledger.trial_balance(self.e.conn, branch_id=branch + 999)}
+        self.assertEqual(tb_other["1300"]["debit"], 500)
+
     def test_a_withdrawal_holds_the_money_at_once_and_is_paid_after_approval(self):
         a = self.customer()
         self.top_up(a)

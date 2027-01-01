@@ -57,6 +57,46 @@ class LoginLock(unittest.TestCase):
         blocked, _ = security.login_throttle(self.e.conn, self.e.cfg, "198.51.100.10", "boss", "staff")
         self.assertFalse(blocked)
 
+    def test_a_totp_code_cannot_be_replayed(self):
+        # regression: the accepted step was written non-atomically (verify, then UPDATE), so
+        # two concurrent sign-ins with the SAME code both succeeded; the step is now claimed
+        # with a compare-and-swap and a second claim of the same step loses
+        from wifiyar import util
+        from wifiyar.services import accounts
+        sid = self.e.conn.execute("SELECT id FROM staff WHERE username='boss'").fetchone()["id"]
+        secret = security.totp_new_secret()
+        self.e.conn.execute(
+            "UPDATE staff SET totp_enabled=1,totp_secret=?,totp_last_step=0 WHERE id=?",
+            (secrets_store.encrypt(self.e.cfg.MASTER_KEY, secret), sid)
+        )
+        code = security.totp_code(secret, int(util.now().timestamp()) // 30)
+        st, _ = accounts.staff_login(self.e.conn, self.e.cfg, "boss", "a-very-long-passphrase", code)
+        self.assertEqual(st, "ok")
+        st, _ = accounts.staff_login(self.e.conn, self.e.cfg, "boss", "a-very-long-passphrase", code)
+        self.assertEqual(st, "bad", "the same code a second time is a replay")
+        step = int(util.now().timestamp()) // 30 + 5
+        self.assertTrue(accounts._claim_totp_step(self.e.conn, sid, step))
+        self.assertFalse(
+            accounts._claim_totp_step(self.e.conn, sid, step), "CAS: a concurrent claim of the same step loses"
+        )
+        self.assertFalse(accounts._claim_totp_step(self.e.conn, sid, step - 1))
+
+    def test_totp_disable_retains_the_claimed_step(self):
+        from wifiyar.services import accounts
+        sid = self.e.conn.execute("SELECT id FROM staff WHERE username='boss'").fetchone()["id"]
+        secret = security.totp_new_secret()
+        self.e.conn.execute(
+            "UPDATE staff SET totp_enabled=1,totp_secret=?,totp_last_step=0 WHERE id=?",
+            (secrets_store.encrypt(self.e.cfg.MASTER_KEY, secret), sid)
+        )
+        step = int(self.e.clock().timestamp()) // 30
+        code = security.totp_code(secret, step)
+        accounts.totp_disable(self.e.conn, self.e.cfg, sid, "a-very-long-passphrase", code)
+        row = self.e.conn.execute(
+            "SELECT totp_enabled,totp_secret,totp_last_step FROM staff WHERE id=?", (sid,)
+        ).fetchone()
+        self.assertEqual((row["totp_enabled"], row["totp_secret"], row["totp_last_step"]), (0, None, step))
+
     def test_totp_failures_never_set_account_wide_locked_until(self):
         sid = self.e.conn.execute("SELECT id FROM staff WHERE username='boss'").fetchone()["id"]
         self.e.conn.execute(
