@@ -1673,9 +1673,12 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 const cx = sun.left + sun.width / 2;
                 const cy = sun.top + sun.height / 2;
                 const radius = Math.min(sun.width, sun.height) * .51 + 5;
-                const protectedText = innerWidth > 720
-                    ? [...hero.querySelectorAll(".tag,h1,p,.hero-actions")].map(el => el.getBoundingClientRect())
-                    : [];
+                const protectedText = [];
+                if (innerWidth > 720) {
+                    hero.querySelectorAll(".tag,h1,p,.hero-actions").forEach(el => {
+                        protectedText.push(el.getBoundingClientRect());
+                    });
+                }
                 let alphaPixels = 0, sunOverlapPixels = 0, textOverlapPixels = 0;
                 for (let y = 0; y < cloud.height; y++) {
                     for (let x = 0; x < cloud.width; x++) {
@@ -1710,7 +1713,10 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 f"no cloud pixels may cross hero text or booking controls: {probe}"
             )
             self.assertEqual(probe["cloudZ"], "-1", f"clouds remain behind hero content: {probe}")
-            self.assertEqual(probe["heroIsolation"], "isolate", f"hero contains its stacking context: {probe}")
+            self.assertEqual(
+                probe["heroIsolation"], "isolate",
+                f"hero contains its stacking context: {probe}",
+            )
             self.assertEqual(probe["sunPosition"], "relative", f"sun remains above the cloud layer: {probe}")
             before = p.evaluate("document.querySelector('.hero>.pi-clouds').toDataURL()")
             p.wait_for_timeout(550)
