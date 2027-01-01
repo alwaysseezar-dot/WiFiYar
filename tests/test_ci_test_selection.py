@@ -9,6 +9,7 @@ class TestCiTestSelection(unittest.TestCase):
         self.available = {
             "tests.test_ci_test_selection",
             "tests.test_customer_username_auth",
+            "tests.test_reservation_internet",
             "tests.test_cli_developer",
             "tests.test_documented_commands",
             "tests.test_run_tests_tool",
@@ -152,6 +153,13 @@ class TestCiTestSelection(unittest.TestCase):
             ["tests.test_customer_username_auth", "tests.test_site_public_api"],
             modules
         )
+
+    def test_reservation_connect_lease_migration_selects_owning_regression(self):
+        modules, full = select_tests(
+            ["wifiyar/migrations/0043_reservation_connect_leases.sql"], self.available
+        )
+        self.assertFalse(full)
+        self.assertEqual(["tests.test_reservation_internet"], modules)
 
     def test_dependency_changes_force_full_suite(self):
         _, full = select_tests(["requirements-lock.txt"], self.available)

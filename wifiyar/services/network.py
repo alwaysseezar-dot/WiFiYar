@@ -19,7 +19,8 @@ MESSAGES = {"login_url_invalid": "آدرس ورود هات‌اسپات معتب
     "blocked": "این دستگاه مسدود شده است.",
             "host_mismatch": "اتصال شما به شبکه وای‌فای تأیید نشد؛ دوباره به شبکه وصل شوید.", "router_down": "شبکه موقتاً در دسترس نیست؛ چند لحظه بعد تلاش کنید.",
             "suspended": "حساب شما مسدود است.", "router_error": "خطا در فعال‌سازی اینترنت؛ با پشتیبانی تماس بگیرید.",
-            "reservation_router": "این رزرو قبلاً به روتر دیگری متصل شده است؛ برای جابه‌جایی با پشتیبانی تماس بگیرید."}
+            "reservation_router": "این رزرو قبلاً به روتر دیگری متصل شده است؛ برای جابه‌جایی با پشتیبانی تماس بگیرید.",
+            "connect_busy": "درخواست اتصال شما در حال پردازش است؛ چند لحظه بعد دوباره تلاش کنید."}
 
 def note_waiting(conn, adapter, router, account_id, mac, ip, reason="no_credit"):
     """The signed-in customer's device could not be connected yet (no credit, or the device limit is full). Remember it: when credit arrives it is connected
@@ -235,98 +236,202 @@ def connect_device(conn, cfg, adapter, router, account, mac, ip, remember=True):
     }
 
 def connect_reservation_device(conn, cfg, adapter, router, account, reservation, mac, ip):
-    """Connect with only this reservation's independent RouterOS identity and grant."""
+    """Connect using the reservation identity without holding SQLite's writer lock over RouterOS I/O."""
     mac = util.norm_mac(mac)
     if not mac or not ip:
         raise ConnectError("host_mismatch", MESSAGES["host_mismatch"])
-    if account["status"] != "active":
-        raise ConnectError("suspended", MESSAGES["suspended"])
-    booking = conn.execute(
-        """SELECT r.id,r.account_id,r.status,r.ends_at,a.status account_status,
-                  a.branch_id account_branch,s.branch_id resource_branch
-           FROM reservations r
-           JOIN accounts a ON a.id=r.account_id
-           JOIN resources s ON s.id=r.resource_id
-           WHERE r.id=? AND r.account_id=?""",
-        (reservation["id"], account["id"])
-    ).fetchone()
-    if (
-        not booking
-        or booking["status"] not in ("confirmed", "checked_in")
-        or util.parse(booking["ends_at"]) <= util.now()
-    ):
-        raise ConnectError("no_credit", MESSAGES["no_credit"])
-    if booking["account_status"] != "active":
-        raise ConnectError("suspended", MESSAGES["suspended"])
-    if (
-        (booking["account_branch"] is not None and booking["account_branch"] != router["branch_id"])
-        or (booking["resource_branch"] is not None and booking["resource_branch"] != router["branch_id"])
-    ):
-        raise ConnectError("host_mismatch", MESSAGES["host_mismatch"])
-    grants = credits.usable_grants_for_reservation(
-        conn, account["id"], booking["id"], router["branch_id"]
-    )
-    if not grants:
-        raise ConnectError("no_credit", MESSAGES["no_credit"])
-    dev = conn.execute(
-        "SELECT blocked FROM devices WHERE account_id=? AND mac=?", (account["id"], mac)
-    ).fetchone()
-    if dev and dev["blocked"]:
-        raise ConnectError("blocked", MESSAGES["blocked"])
+
+    reservation_id = reservation["id"]
+    lock_token = secrets.token_urlsafe(24)
+    lock_seconds = max(180, min(600, int(getattr(cfg, "ROUTER_TIMEOUT", 6)) * 20))
+    now = util.now()
+    now_iso = util.iso(now)
+    lock_expiry = util.iso(now + timedelta(seconds=lock_seconds))
+    lock_acquired = False
+
     try:
+        # Validate and claim the reservation in one short transaction. The lease serializes
+        # concurrent connect attempts across web processes without spanning network calls.
         with tx(conn):
-            host = adapter.find_host(mac=mac)
-            if not host or host["ip"] != ip:
-                raise ConnectError("host_mismatch", MESSAGES["host_mismatch"])
-            try:
-                rra = reconcile.ensure_rra(conn, router, booking["id"], account["id"])
-            except ValueError as e:
-                if "another router" in str(e) or "account mismatch" in str(e):
-                    raise ConnectError("reservation_router", MESSAGES["reservation_router"]) from e
-                raise
-            hs = rra["hs_user"]
-            live = [a for a in adapter.list_active(router["user_prefix"]) if a["user"] == hs]
-            if any(a["mac"] == mac for a in live):
-                return {"mode": router["login_mode"], "hs_user": hs, "password": None, "already": True}
-            if host["authorized"]:
-                raise ConnectError("host_mismatch", MESSAGES["host_mismatch"])
-            allowed = grants[0]["devices"]
-            if len({a["mac"] for a in live}) >= allowed:
-                raise ConnectError("device_limit", MESSAGES["device_limit"])
-            password = secrets.token_urlsafe(12)
-            state = reconcile.reconcile_reservation(
-                conn, cfg, adapter, router, booking["id"], password=password, create=True
-            )
-            if state["state"] != "enabled":
+            booking = conn.execute(
+                """SELECT r.id,r.account_id,r.status,r.ends_at,a.status account_status,
+                          a.branch_id account_branch,s.branch_id resource_branch
+                   FROM reservations r
+                   JOIN accounts a ON a.id=r.account_id
+                   JOIN resources s ON s.id=r.resource_id
+                   WHERE r.id=? AND r.account_id=?""",
+                (reservation_id, account["id"])
+            ).fetchone()
+            if (
+                not booking
+                or booking["status"] not in ("confirmed", "checked_in")
+                or util.parse(booking["ends_at"]) <= now
+            ):
                 raise ConnectError("no_credit", MESSAGES["no_credit"])
-            if router["login_mode"] == "api":
-                adapter.login(hs, password, ip, mac)
-                reconcile.sync_sessions(conn, router, adapter.list_active(router["user_prefix"]))
-            reconcile.touch_device(conn, account["id"], mac, ip)
-            conn.execute(
-                "DELETE FROM waiting_devices WHERE account_id=? AND router_id=? AND mac=?",
-                (account["id"], router["id"], mac)
+            if booking["account_status"] != "active" or account["status"] != "active":
+                raise ConnectError("suspended", MESSAGES["suspended"])
+            if (
+                (booking["account_branch"] is not None and booking["account_branch"] != router["branch_id"])
+                or (booking["resource_branch"] is not None and booking["resource_branch"] != router["branch_id"])
+            ):
+                raise ConnectError("host_mismatch", MESSAGES["host_mismatch"])
+            grants = credits.usable_grants_for_reservation(
+                conn, booking["account_id"], booking["id"], router["branch_id"]
             )
-            audit.log(
-                conn, "reservation.device_connected", "reservation", booking["id"],
-                {"router": router["code"], "mac": mac}
+            if not grants:
+                raise ConnectError("no_credit", MESSAGES["no_credit"])
+            device = conn.execute(
+                "SELECT blocked FROM devices WHERE account_id=? AND mac=?",
+                (booking["account_id"], mac)
+            ).fetchone()
+            if device and device["blocked"]:
+                raise ConnectError("blocked", MESSAGES["blocked"])
+            claimed = conn.execute(
+                """INSERT INTO reservation_connect_locks(
+                       reservation_id,token,expires_at,created_at
+                   ) VALUES(?,?,?,?)
+                   ON CONFLICT(reservation_id) DO UPDATE SET
+                       token=excluded.token,
+                       expires_at=excluded.expires_at,
+                       created_at=excluded.created_at
+                   WHERE reservation_connect_locks.expires_at<=?""",
+                (booking["id"], lock_token, lock_expiry, now_iso, now_iso)
             )
+            if claimed.rowcount != 1:
+                raise ConnectError("connect_busy", MESSAGES["connect_busy"])
+            lock_acquired = True
+
+        # No BEGIN IMMEDIATE transaction is open below this point. RouterOS API calls can
+        # take seconds or time out without blocking POS, payments, reservations or worker writes.
+        host = adapter.find_host(mac=mac)
+        if not host or host["ip"] != ip:
+            raise ConnectError("host_mismatch", MESSAGES["host_mismatch"])
+
+        try:
+            rra = reconcile.ensure_rra(conn, router, booking["id"], booking["account_id"])
+        except ValueError as exc:
+            if "another router" in str(exc) or "account mismatch" in str(exc):
+                raise ConnectError(
+                    "reservation_router", MESSAGES["reservation_router"]
+                ) from exc
+            raise
+        hs = rra["hs_user"]
+        live = [
+            item for item in adapter.list_active(router["user_prefix"])
+            if item["user"] == hs
+        ]
+        if any(item["mac"] == mac for item in live):
             return {
                 "mode": router["login_mode"],
                 "hs_user": hs,
-                "password": password if router["login_mode"] == "form" else None,
-                "already": False
+                "password": None,
+                "already": True
             }
+        if host["authorized"]:
+            raise ConnectError("host_mismatch", MESSAGES["host_mismatch"])
+        allowed = grants[0]["devices"]
+        if len({item["mac"] for item in live}) >= allowed:
+            raise ConnectError("device_limit", MESSAGES["device_limit"])
+
+        password = secrets.token_urlsafe(12)
+        state = reconcile.reconcile_reservation(
+            conn, cfg, adapter, router, booking["id"], password=password, create=True
+        )
+        if state["state"] != "enabled":
+            raise ConnectError("no_credit", MESSAGES["no_credit"])
+
+        if router["login_mode"] == "api":
+            adapter.login(hs, password, ip, mac)
+            active = adapter.list_active(router["user_prefix"])
+            reconcile.sync_sessions(conn, router, active)
+
+        # Re-read the booking, entitlement and device block after the external side effect.
+        # A concurrent cancellation/revocation must not leave the hotspot session authorized.
+        failure = None
+        with tx(conn):
+            latest = conn.execute(
+                """SELECT r.id,r.account_id,r.status,r.ends_at,a.status account_status,
+                          a.branch_id account_branch,s.branch_id resource_branch
+                   FROM reservations r
+                   JOIN accounts a ON a.id=r.account_id
+                   JOIN resources s ON s.id=r.resource_id
+                   WHERE r.id=? AND r.account_id=?""",
+                (booking["id"], booking["account_id"])
+            ).fetchone()
+            if (
+                not latest
+                or latest["status"] not in ("confirmed", "checked_in")
+                or util.parse(latest["ends_at"]) <= util.now()
+            ):
+                failure = ConnectError("no_credit", MESSAGES["no_credit"])
+            elif latest["account_status"] != "active":
+                failure = ConnectError("suspended", MESSAGES["suspended"])
+            elif (
+                (latest["account_branch"] is not None and latest["account_branch"] != router["branch_id"])
+                or (latest["resource_branch"] is not None and latest["resource_branch"] != router["branch_id"])
+            ):
+                failure = ConnectError("host_mismatch", MESSAGES["host_mismatch"])
+            elif not credits.usable_grants_for_reservation(
+                conn, latest["account_id"], latest["id"], router["branch_id"]
+            ):
+                failure = ConnectError("no_credit", MESSAGES["no_credit"])
+            else:
+                current_device = conn.execute(
+                    "SELECT blocked FROM devices WHERE account_id=? AND mac=?",
+                    (latest["account_id"], mac)
+                ).fetchone()
+                if current_device and current_device["blocked"]:
+                    failure = ConnectError("blocked", MESSAGES["blocked"])
+            if failure is None:
+                reconcile.touch_device(conn, latest["account_id"], mac, ip)
+                conn.execute(
+                    "DELETE FROM waiting_devices WHERE account_id=? AND router_id=? AND mac=?",
+                    (latest["account_id"], router["id"], mac)
+                )
+                audit.log(
+                    conn, "reservation.device_connected", "reservation", latest["id"],
+                    {"router": router["code"], "mac": mac}
+                )
+
+        if failure is not None:
+            # Compensate outside the writer transaction. A full_sync is queued if the router
+            # became unreachable while trying to revoke the just-created authorization.
+            try:
+                adapter.kick(user=hs)
+                adapter.remove_user(hs)
+                if router["login_mode"] == "api":
+                    reconcile.sync_sessions(
+                        conn, router, adapter.list_active(router["user_prefix"])
+                    )
+            except RouterOSError:
+                queue.enqueue(conn, router["id"], "full_sync")
+            raise failure
+
+        return {
+            "mode": router["login_mode"],
+            "hs_user": hs,
+            "password": password if router["login_mode"] == "form" else None,
+            "already": False
+        }
     except ConnectError:
         raise
-    except RouterOSConnectionError as e:
-        raise ConnectError("router_down", MESSAGES["router_down"]) from e
-    except RouterOSTrap as e:
+    except RouterOSConnectionError as exc:
+        raise ConnectError("router_down", MESSAGES["router_down"]) from exc
+    except RouterOSTrap as exc:
         audit.log(
-            conn, "reservation.connect_router_trap", "reservation", booking["id"],
-            {"router": router["code"], "message": e.message}
+            conn, "reservation.connect_router_trap", "reservation", reservation_id,
+            {"router": router["code"], "message": exc.message}
         )
-        raise ConnectError("router_error", MESSAGES["router_error"], {"detail": e.message}) from e
+        raise ConnectError(
+            "router_error", MESSAGES["router_error"], {"detail": exc.message}
+        ) from exc
+    finally:
+        if lock_acquired:
+            with tx(conn):
+                conn.execute(
+                    "DELETE FROM reservation_connect_locks WHERE reservation_id=? AND token=?",
+                    (reservation_id, lock_token)
+                )
 
 
 def kick(conn, cfg, pool, account_id, mac=None, reason="kicked", router_id=None, branch_id=None):

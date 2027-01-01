@@ -97,6 +97,10 @@ MIGRATION_TESTS = {
         "tests.test_customer_username_auth",
         "tests.test_site_public_api",
     ),
+    # 0043 serializes reservation connection attempts using a short-lived database lease.
+    "0043_reservation_connect_leases.sql": (
+        "tests.test_reservation_internet",
+    ),
 }
 DEPLOY_TESTS = (
     "tests.test_installer_https",
