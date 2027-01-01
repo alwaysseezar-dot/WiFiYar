@@ -275,13 +275,19 @@ class TestPricing(Base):
 class TestGuestPhoneRateLimit(Base):
     def test_recent_booking_limit_uses_indexed_normalized_contact_phone(self):
         phone = "09121234567"
-        # Isolate per-phone throttling from the separate per-account active-booking cap.
-        settings.set_many(self.e.conn, {"max_active_reservations": 0}, "test")
+        # Keep successful requests outside the separate pending-request ceiling.
+        # The hourly phone counter includes saved requests after cancellation.
         for day in range(1, 5):
             response = self.guest(
                 phone=phone, start=self.at(10, days=day), hours=1
             )
             self.assertEqual(response.status_code, 201, response.get_json())
+            self.e.conn.execute(
+                "UPDATE reservations SET status='cancelled' WHERE id=("
+                "SELECT id FROM reservations WHERE source='site' AND status='pending' "
+                "AND contact_phone=? ORDER BY id DESC LIMIT 1)",
+                (phone,)
+            )
 
         # Emulate legacy international-format values that predate canonical storage.
         self.e.conn.execute(
