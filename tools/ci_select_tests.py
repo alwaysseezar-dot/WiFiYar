@@ -122,7 +122,10 @@ def _add_existing(
     return bool(matches)
 
 def _same_name_group(path: str, available: set[str]) -> set[str]:
-    module = "tests.test_" + PurePosixPath(path).stem
+    if path.startswith("tests/") and path.endswith(".py"):
+        module = "tests." + path[len("tests/"):-3].replace("/", ".")
+    else:
+        module = "tests.test_" + PurePosixPath(path).stem
     owner = MODULE_TO_GROUP.get(module)
     if owner is None:
         return set()
