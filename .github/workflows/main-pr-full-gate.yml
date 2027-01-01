@@ -34,8 +34,244 @@ jobs:
           gh api --paginate --slurp \
             "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" \
             > "$RUNNER_TEMP/pr-files.json"
+      - name: Verify PR head and base still match this run
+        id: head-check
+        env:
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          CURRENT_SHA_PAIR="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '[.head.sha, .base.sha] | @tsv')"
+          IFS=        env:
+          EXPECTED_CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+        run: |
+          python tools/ci_classify_docs_only.py \
+            --files-json "$RUNNER_TEMP/pr-files.json" \
+            --expected-count "$EXPECTED_CHANGED_FILES" \
+            --github-output "$GITHUB_OUTPUT"
+      - name: Validate documentation-only diff whitespace
+        if: steps.classify.outputs.docs_only == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          git diff --check "$BASE_SHA" "$GITHUB_SHA"
+          echo "Documentation-only diff whitespace check passed." >> "$GITHUB_STEP_SUMMARY"
+
+  static-checks:
+    name: Python, project style and website JavaScript checks
+    needs: scope
+    if: ${{ always() && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Fail closed when PR scope classification is unavailable
+        if: ${{ always() && needs.scope.result != 'success' }}
+        run: |
+          echo "::error::PR scope classification failed; required validation cannot be skipped."
+          exit 1
+      - name: Check out exact PR or branch commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+
+      - name: Install locked runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+
+      - name: Check project formatting and static rules
+        run: |
+          python tools/reflow.py --check
+          python tools/check_code.py
+
+      - name: Compile the complete Python project
+        run: python -m compileall -q wifiyar tests tools
+
+      - name: Check public website JavaScript syntax
+        run: |
+          find site/pi-cafe-reservation -maxdepth 2 -type f -name '*.js' -print0 |
+            xargs -0 -r -n1 node --check
+
+  python-test-suite:
+    name: Focused Python and Chromium regression tests
+    needs: scope
+    if: ${{ always() && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Fail closed when PR scope classification is unavailable
+        if: ${{ always() && needs.scope.result != 'success' }}
+        run: |
+          echo "::error::PR scope classification failed; required validation cannot be skipped."
+          exit 1
+      - name: Check out exact PR merge commit and base history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - name: Install locked runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+      - name: Select tests affected by this pull request
+        id: selection
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python tools/ci_select_tests.py --base-sha "$BASE_SHA" --github-output "$GITHUB_OUTPUT"
+      - name: Preflight exact test-case count before execution
+        id: test-plan
+        if: steps.selection.outputs.full_suite != 'true' && steps.selection.outputs.test_specs != ''
+        env:
+          TEST_SPECS: ${{ steps.selection.outputs.test_specs }}
+        run: python tools/run_bounded_tests.py --plan --github-output "$GITHUB_OUTPUT" $TEST_SPECS
+
+      - name: Install Chromium only when selected browser tests require it
+        if: steps.selection.outputs.needs_browser == 'true'
+        run: |
+          python -m pip install "playwright==1.66.1"
+          python -m playwright install --with-deps chromium
+      - name: Prepare browser evidence directory
+        if: steps.selection.outputs.needs_browser == 'true'
+        run: echo "WIFIYAR_BROWSER_ARTIFACTS=$RUNNER_TEMP/wifiyar-focused-browser-evidence" >> "$GITHUB_ENV"
+      - name: Block broad automatic test discovery
+        if: steps.selection.outputs.full_suite == 'true'
+        run: |
+          echo "::error::Automatic full-suite discovery is disabled. Select a focused set of at most 100 test cases."
+          echo "No product test cases were started."
+          exit 2
+      - name: Run bounded selected regression cases
+        if: steps.selection.outputs.full_suite != 'true' && steps.selection.outputs.test_specs != ''
+        env:
+          TEST_SPECS: ${{ steps.selection.outputs.test_specs }}
+        run: python tools/run_bounded_tests.py --run $TEST_SPECS
+      - name: Record that no product tests were affected
+        if: steps.selection.outputs.full_suite != 'true' && steps.selection.outputs.test_specs == ''
+        run: echo "No Python product tests selected; static/workflow checks still run."
+      - name: Upload focused browser screenshots
+        if: always() && steps.selection.outputs.needs_browser == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wifiyar-focused-browser-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/wifiyar-focused-browser-evidence/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Record pull-request regression scope
+        if: always()
+        run: |
+          {
+            echo "### Pull-request regression scope"
+            echo "- Tested commit: $GITHUB_SHA"
+            echo "- Base commit: ${{ github.event.pull_request.base.sha }}"
+            echo "- Selection: ${{ steps.selection.outputs.reason }}"
+            echo "- Domain groups: ${{ steps.selection.outputs.test_groups || 'none' }}"
+            echo "- Concrete modules: ${{ steps.selection.outputs.test_modules || 'none' }}"
+            echo "- Test-case count: ${{ steps.test-plan.outputs.test_count || '0' }} / 100 maximum."
+            echo "- Full-suite discovery: disabled."
+            echo "- Hard ceiling: 100 individual test cases per run."
+            echo "- Chromium: ${{ steps.selection.outputs.needs_browser }}"
+            echo "- Android remains on its separate Gradle workflow."
+            echo "- Software CI is not physical hardware or production acceptance."
+          } >> "$GITHUB_STEP_SUMMARY"
+  dependency-audit:
+    name: Locked dependency vulnerability audit
+    needs: scope
+    if: ${{ always() && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Fail closed when PR scope classification is unavailable
+        if: ${{ always() && needs.scope.result != 'success' }}
+        run: |
+          echo "::error::PR scope classification failed; required validation cannot be skipped."
+          exit 1
+      - name: Check out exact PR or branch commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install pip-audit
+        run: python -m pip install --upgrade pip pip-audit
+
+      - name: Audit locked dependencies
+        run: pip-audit -r requirements-lock.txt
+
+  bandit:
+    name: Application static security scan
+    needs: scope
+    if: ${{ always() && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Fail closed when PR scope classification is unavailable
+        if: ${{ always() && needs.scope.result != 'success' }}
+        run: |
+          echo "::error::PR scope classification failed; required validation cannot be skipped."
+          exit 1
+      - name: Check out protected main as the finding baseline
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Check out exact candidate commit in a sibling folder
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: candidate
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install Bandit
+        run: python -m pip install --upgrade pip bandit
+
+      - name: Generate the protected-main Bandit baseline report
+        run: |
+          set +e
+          bandit -ll -r wifiyar --format json --output "$RUNNER_TEMP/bandit-main-baseline.json"
+          result=$?
+          set -e
+          if [ "$result" -gt 1 ]; then
+            exit "$result"
+          fi
+          test -s "$RUNNER_TEMP/bandit-main-baseline.json"
+          echo "Bandit baseline main SHA: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail on new Bandit findings while retaining the main baseline
+        working-directory: candidate
+        run: bandit -ll -r wifiyar --baseline "$RUNNER_TEMP/bandit-main-baseline.json"
+\t' read -r CURRENT_HEAD_SHA CURRENT_BASE_SHA <<< "$CURRENT_SHA_PAIR"
+          if [[ "$CURRENT_HEAD_SHA" == "$EXPECTED_HEAD_SHA" && "$CURRENT_BASE_SHA" == "$EXPECTED_BASE_SHA" ]]; then
+            echo "head_matches=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "head_matches=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::PR head or base changed after this workflow event; running the normal gate."
+          fi
       - name: Classify documentation-only changes
         id: classify
+        if: steps.head-check.outputs.head_matches == 'true'
         env:
           EXPECTED_CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
         run: |
