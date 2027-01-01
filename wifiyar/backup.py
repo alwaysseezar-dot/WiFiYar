@@ -189,6 +189,7 @@ def verify(path, progress=None):
         if progress:
             c.set_progress_handler(lambda: (_progress(progress), 0)[1], 100000)
         try:
+            db.register_functions(c)
             r = c.execute("PRAGMA integrity_check").fetchone()[0]
             if r != "ok":
                 return False, r
