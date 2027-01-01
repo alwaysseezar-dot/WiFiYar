@@ -168,13 +168,13 @@ POST_AUDIT_TESTS = (
         "TestSalesEnabled.test_one_transient_send_failure_cannot_consume_a_committed_sale"
     ),
     "tests.test_make_release.TestVerify.test_secret_bearing_names_are_forbidden_and_the_template_is_not",
-    "tests.test_make_release.TestBuild.test_symlinked_source_files_are_not_followed_into_a_release",
+    "tests.test_make_release.TestVerify.test_symlinked_source_files_are_not_followed_into_a_release",
     "tests.test_make_release.TestVerify.test_verifier_rejects_a_symlink_entry_even_with_a_harmless_name",
     (
         "tests.test_make_release."
         "TestVerify.test_verifier_rejects_traversal_absolute_special_and_case_collision_entries"
     ),
-    "tests.test_make_release.TestBuild.test_sensitive_environment_directories_are_not_packaged_or_accepted",
+    "tests.test_make_release.TestVerify.test_sensitive_environment_directories_are_not_packaged_or_accepted",
     "tests.test_coverage_gaps.TestStaffPasswordReset.test_a_reset_sets_a_forced_change_and_ends_old_sessions",
 )
 OWNER_AUDIT_TESTS = (
