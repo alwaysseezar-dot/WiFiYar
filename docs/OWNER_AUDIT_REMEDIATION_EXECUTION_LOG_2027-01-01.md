@@ -13,6 +13,41 @@
 - No finding is marked fully resolved until the relevant exact-head CI evidence exists.
 - The separate older Cafe Pi and Alpha 9 remediation records remain historical and are not rewritten as evidence for this audit.
 
+
+## Initial PR gate failure and repair checkpoint — 2027-01-01
+
+**PR:** [#91](https://github.com/alwaysseezar-dot/WiFiYar/pull/91)  
+**Initial candidate head:** `ed5cb47d056adb48fdc4d654c806f908cc4758e6`  
+**Base:** `bce32205d43ae016a8aa12fd7fcd83e6dba6e644`  
+**Actions:** [run #53138548830](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53138548830)  
+**Regression environment:** Ubuntu 24.04, Python 3.12.16, Chromium installed.
+
+### Exact result
+
+- Locked dependency audit: **passed**.
+- Bandit static security scan: **passed**.
+- Python/style/website-JavaScript job: **failed** at `python tools/reflow.py --check`. The malformed reservation test raised `TokenError: EOF in multi-line string`; the checker also identified deterministic reflow changes in the ledger and Telegram files. Compile and website-JavaScript steps were skipped after the first command failed.
+- Python/Chromium regression job: **failed**. The selector explicitly chose the full suite because `wifiyar/db.py` is a global runtime connection module; full discovery ran **1,239 tests**, with **4 failures, 13 errors, 2 skipped**, in 1,262.942 seconds. Full suite and Chromium were enabled; 27 browser screenshots were uploaded as artifact [18401757706](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53138548830/artifacts/18401757706).
+
+### Root causes and repairs committed
+
+| Failure cause | Repair | Commit |
+|---|---|---|
+| Backup verification opened a second SQLite connection without the deterministic UDF required by migration 0042 expression indexes. | Added shared `db.register_functions(conn)`; application connections and read-only backup verification now register the same schema function. | `19db2c9c0be4d90df62ac081a908465c41dfa332`, `97ae44b51e1a6e17bc47d6aaeab3a1468095fd1c` |
+| Backup verification did not have a direct regression for databases using the phone-normalization expression index. | Added a backup/verify regression that inspects the index definition, creates a backup, and verifies the result. | `b5c914110675c2122296bc14d5190e8060f8317f` |
+| `tests/test_reservation_internet.py` was truncated, leaving a fragment of its module docstring and making the module unimportable. | Restored the complete original test module from the protected base and reinserted the RouterOS-outside-write-transaction test with its required `mock` import. | `dbf16a33bb1304add82ba9e7926ec54c57515df4` |
+| Cashier test closed a POS-only shift with a fictitious non-zero cash count. | Corrected the fixture to count zero cash; the test still verifies a closed-shift correction is rejected and the sale remains paid. | `799fd9a7fb5fe2e546bef5414737ec7115fb60b9` |
+| Phone-throttle test hit the separate per-account active-reservation cap before reaching the phone-rate-limit assertion. | Disabled only the distinct active-booking cap in that test fixture so the indexed normalized-phone limit is exercised independently. | `aa44cb824a7fbc7f0aa1d6f454736029b73b9154` |
+| Router adapter pool test passed only `{"id": 1}`, while the pool now fingerprints persisted connection fields. | Supplied a complete synthetic router row with host, port, username, secret reference, TLS settings and hotspot server; assertion still checks a single adapter under concurrent access. | `4e3e680117a7f537774b88a87662d73f9e3afb14` |
+| Project reflow reported changes in ledger and Telegram code. | Applied the deterministic line wrapping in both files; no product logic changed. | `381d4e44848bb4b6758a20ccfc475b798db4aac0`, `37617b73a50e848b5097955ca26c4eaa2929d291` |
+
+### Current disposition
+
+- Code repair checkpoint before documentation synchronization: `37617b73a50e848b5097955ca26c4eaa2929d291`.
+- Status and changelog now record the initial failed run and the repairs. This execution log and the open-issues register are being synchronized in the same PR branch.
+- **No repaired test result is claimed yet.** The final four-check PR gate must run against the final documentation-synced head and current base. Earlier and cancelled runs are diagnostic only.
+- No finding is marked resolved, and no merge, release, production migration, VPS operation, live router/payment/printer action or deployment was performed.
+
 ## Source-review findings and candidate changes
 
 | # | Finding | Candidate treatment | Review notes |
