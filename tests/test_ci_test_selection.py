@@ -39,6 +39,10 @@ class TestCiTestSelection(unittest.TestCase):
             "tests.test_payment_hardening",
             "tests.test_wallet",
             "tests.test_reservation_wallet",
+            "tests.test_cafe_tab",
+            "tests.test_pricing_rules",
+            "tests.test_token_brake_health",
+            "tests.test_e2e_journeys",
             "tests.test_edge_case_regressions",
             "tests.test_live_payment_reuse",
             "tests.test_floor",
@@ -167,6 +171,53 @@ class TestCiTestSelection(unittest.TestCase):
         )
         self.assertFalse(full)
         self.assertEqual(["tests.test_reservation_internet"], modules)
+
+    def test_global_database_runtime_change_requires_full_suite(self):
+        modules, full = select_tests(["wifiyar/db.py"], self.available)
+        self.assertTrue(full)
+        self.assertEqual(modules, [])
+
+    def test_orders_service_selects_cashier_correction_regressions(self):
+        modules, full = select_tests(["wifiyar/services/orders.py"], self.available)
+        self.assertFalse(full)
+        self.assertEqual(["tests.test_refunds"], modules)
+
+    def test_plans_service_selects_discount_validation_regressions(self):
+        modules, full = select_tests(["wifiyar/services/plans.py"], self.available)
+        self.assertFalse(full)
+        self.assertEqual(["tests.test_pricing_rules"], modules)
+
+    def test_tab_service_selects_tab_api_and_receivables_regressions(self):
+        modules, full = select_tests(["wifiyar/services/tab.py"], self.available)
+        self.assertFalse(full)
+        self.assertEqual(["tests.test_cafe_tab"], modules)
+
+    def test_ledger_service_selects_journal_and_tab_regressions(self):
+        modules, full = select_tests(["wifiyar/services/ledger.py"], self.available)
+        self.assertFalse(full)
+        self.assertEqual(["tests.test_cafe_tab", "tests.test_refunds"], modules)
+
+    def test_health_change_selects_health_and_token_brake_regressions(self):
+        modules, full = select_tests(["wifiyar/health.py"], self.available)
+        self.assertFalse(full)
+        self.assertIn("tests.test_token_brake_health", modules)
+
+    def test_customer_api_selects_customer_and_tab_regressions(self):
+        modules, full = select_tests(["wifiyar/web/api_customers.py"], self.available)
+        self.assertFalse(full)
+        self.assertIn("tests.test_cafe_tab", modules)
+        self.assertIn("tests.test_customer_username_auth", modules)
+
+    def test_catalog_api_selects_discount_regressions(self):
+        modules, full = select_tests(["wifiyar/web/api_catalog.py"], self.available)
+        self.assertFalse(full)
+        self.assertIn("tests.test_pricing_rules", modules)
+
+    def test_commerce_api_selects_sales_and_tab_regressions(self):
+        modules, full = select_tests(["wifiyar/web/api_commerce.py"], self.available)
+        self.assertFalse(full)
+        self.assertIn("tests.test_refunds", modules)
+        self.assertIn("tests.test_cafe_tab", modules)
 
     def test_dependency_changes_force_full_suite(self):
         _, full = select_tests(["requirements-lock.txt"], self.available)
