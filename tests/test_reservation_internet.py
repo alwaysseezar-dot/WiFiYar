@@ -1,38 +1,4 @@
-class TestUsageInsideTheWindow(Base):
-    def test_routeros_calls_never_run_inside_the_sqlite_writer_transaction(self):
-        booking = self.book()
-        self.tick()
-        grant = self.grants()[0]
-        self.to(grant["valid_from"], 60)
-
-        adapter = self.e.adapter()
-        original_talk = adapter._talk
-        calls = []
-
-        def checked_talk(*args, **kwargs):
-            from flask import g
-            self.assertEqual(
-                g.conn.depth, 0,
-                f"RouterOS command {args[0] if args else '<unknown>'} ran inside a request DB write transaction"
-            )
-            calls.append(args[0] if args else "<unknown>")
-            return original_talk(*args, **kwargs)
-
-        with mock.patch.object(adapter, "_talk", side_effect=checked_talk):
-            _, response = self.login(booking["public_id"])
-
-        self.assertEqual(response.status_code, 302)
-        self.assertTrue(calls, "the reservation connection should issue RouterOS commands")
-        self.assertEqual(len(self.e.router.active), 1)
-        self.assertEqual(
-            self.e.conn.execute(
-                "SELECT COUNT(*) FROM reservation_connect_locks"
-            ).fetchone()[0],
-            0,
-            "the short-lived cross-process lease is released after the attempt"
-        )
-
-ion: a window grant (usable only inside the reserved hours) that follows the booking, and sign-in with the reservation code."""
+"""Internet that comes with a reservation: a window grant (usable only inside the reserved hours) that follows the booking, and sign-in with the reservation code."""
 import unittest
 from unittest import mock
 from datetime import timedelta
@@ -340,6 +306,43 @@ class TestUsageInsideTheWindow(Base):
         }
         self.assertIsNotNone(states[r1["id"]])
         self.assertIsNone(states[r2["id"]])
+
+    def test_routeros_calls_never_run_inside_the_sqlite_writer_transaction(self):
+        booking = self.book()
+        self.tick()
+        grant = self.grants()[0]
+        self.to(grant["valid_from"], 60)
+
+        adapter = self.e.adapter()
+        original_talk = adapter._talk
+        calls = []
+
+        def checked_talk(*args, **kwargs):
+            from flask import g
+            self.assertEqual(
+                g.conn.depth,
+                0,
+                (
+                    f"RouterOS command {args[0] if args else '<unknown>'} "
+                    "ran inside a request DB write transaction"
+                )
+            )
+            calls.append(args[0] if args else "<unknown>")
+            return original_talk(*args, **kwargs)
+
+        with mock.patch.object(adapter, "_talk", side_effect=checked_talk):
+            _, response = self.login(booking["public_id"])
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(calls, "the reservation connection should issue RouterOS commands")
+        self.assertEqual(len(self.e.router.active), 1)
+        self.assertEqual(
+            self.e.conn.execute(
+                "SELECT COUNT(*) FROM reservation_connect_locks"
+            ).fetchone()[0],
+            0,
+            "the short-lived cross-process lease is released after the attempt"
+        )
 
 class TestCodeLogin(Base):
     def test_wrong_phone_wrong_code_unconfirmed_and_ended_are_refused(self):
