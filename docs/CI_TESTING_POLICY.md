@@ -42,7 +42,7 @@ For real operational testing, use `docs/BETA_MILESTONES_FA.md` and the detailed 
 
 The suite is organized by current subsystem ownership rather than historical patch/review names. The consolidation keeps existing assertions and test fixtures, but places them with their related behavior:
 
-- `tests.test_selftest`: guided, Alpha 7 automatic and VPS self-test coverage.
+- `tests.test_selftest`: guided, Alpha 7 automatic and VPS self-test coverage. The consolidated suite also owns the `wifiyar/selftest_alpha7.py` source checks through an explicit selector mapping; it must not fall through to the full-suite fallback.
 - `tests.test_worker_systemd_progress`: durable worker progress and systemd notification socket transport.
 - `tests.test_web_supervisor`: supervisor readiness/bind behavior, HTTP liveness and portal benchmark command configuration.
 - `tests.test_watchdog`: worker alerts, web outage alerts and cashier dashboard down/recovery visibility.

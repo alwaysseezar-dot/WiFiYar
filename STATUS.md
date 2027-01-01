@@ -3,7 +3,8 @@
 - Exact failed head: `1a70235f4507e4a693d1cb0e0be23a29bb5f48c6`, Actions [run #53120579195](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53120579195). Static/style/compile/JavaScript, Bandit and locked dependency audit passed; the regression job failed.
 - Root causes from the complete job log: selector fallback ran 1,211 tests because `tests/support/browser_helpers.py` changed; consolidated input tests lacked their authenticated-client/query helpers; two consumers still imported removed `test_order_refund_status`; accessibility tests used a stale helper name; the supervisor test omitted `sys`; two test lines exceeded 110 characters; and the self-test found the About page's broken local preview link.
 - Remediation is scoped to the site browser test instead of the shared browser helper, repairs the consolidated test fixtures/imports, aligns the About link to `local-preview/menu-preview.html`, and updates self-test required files/JavaScript checks for the Pi Sun asset set.
-- The full regression suite has **not** been rerun. Next validation must use changed-path selection only, confirm `full_suite=false`, inspect selected modules/counts, then run that exact selected scope. No merge or deployment.
+- The first selector re-evaluation exposed one more broad-fallback cause: `wifiyar/selftest_alpha7.py` has been consolidated into `tests.test_selftest`, but had no source-to-test mapping. An explicit mapping and selector regression are now included.
+- The full regression suite has **not** been rerun. Next validation must confirm `full_suite=false`, inspect selected modules/counts, then run that exact selected scope. No merge or deployment.
 
 
 ## Test suite consolidation — 2027-01-01

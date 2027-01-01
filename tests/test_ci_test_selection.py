@@ -183,6 +183,11 @@ class TestCiTestSelection(unittest.TestCase):
         self.assertIn("tests.test_telegram_staff_bot", modules)
         self.assertNotIn("tests.test_telegram_bot_fixes", modules)
 
+    def test_alpha7_selftest_source_uses_the_consolidated_selftest_suite(self):
+        modules, full = select_tests(["wifiyar/selftest_alpha7.py"], self.available)
+        self.assertFalse(full)
+        self.assertEqual(["tests.test_selftest"], modules)
+
     def test_android_is_handled_by_separate_workflow(self):
         modules, full = select_tests(
             ["android/app/src/main/SomeFile.kt"], self.available

@@ -218,3 +218,9 @@ No production request was sent. No VPS, live database, customer record, site dep
 - **Prepared corrections:** revert the shared helper delta and place instant-scroll behavior in `TestSiteInBrowser`; provide the existing client and row helpers to consolidated input tests; retarget refund-base imports to `tests.test_refunds`; use `read_accessibility_source`; import `sys`; wrap the two style failures; fix both static/runtime About links to `local-preview/menu-preview.html`; expand the read-only self-test to validate the current Pi Sun/navigation/local-preview package and all current site scripts.
 - The new site-local preview target exists on the candidate branch. Existing public production routing to `/order` remains unchanged.
 - **Validation state:** patch prepared; commit/CI pending. Do not rerun the full suite. Before any gate, inspect the final selector result, confirm no shared-support path remains changed, and record exact selected modules and test count. No merge, deployment, VPS, router or production data operation.
+
+## CI selector follow-up — 2027-01-01
+
+- Reconstructed the PR changed-path selection from the exact base-to-head file list. Reverting the shared browser-helper change removed the shared-support fallback; however, `wifiyar/selftest_alpha7.py` was another unclassified source path because its former test module had been consolidated into `tests.test_selftest`.
+- Added a narrow explicit source-to-owner mapping, a selector unit regression, and a CI-policy note. This preserves the full-suite fallback for genuinely unclassified product changes and does not change application behavior.
+- **Validation state:** selector patch committed; exact selector output and test/module counts must be confirmed before triggering the PR gate. No full-suite run is authorized or planned for this patch.

@@ -291,6 +291,9 @@ def select_tests(
                 )
                 if not _add_existing(selected, available, candidates):
                     full_suite = True
+            elif path == "wifiyar/selftest_alpha7.py":
+                if not _add_existing(selected, available, ("tests.test_selftest",)):
+                    full_suite = True
             elif not _add_existing(selected, available, _same_name_test(path, available)):
                 full_suite = True
             continue
