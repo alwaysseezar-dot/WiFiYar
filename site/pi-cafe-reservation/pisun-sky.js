@@ -86,7 +86,7 @@
       if (!mobile) {
         hero.querySelectorAll('.tag, h1, p, .hero-actions').forEach(function (el) {
           var boxes = stacked && el.classList.contains('hero-actions') ? Array.prototype.map.call(el.children, function (c) { return c.getBoundingClientRect(); }) : [el.getBoundingClientRect()];
-          if (stacked && !el.classList.contains('hero-actions') && !el.classList.contains('coworking-intro')) {   // full-width blocks: protect the lines of text
+          if (stacked && !el.classList.contains('hero-actions')) {   // full-width blocks: protect the lines of text
             var range = document.createRange(); range.selectNodeContents(el); boxes = Array.prototype.slice.call(range.getClientRects());
           }
           boxes.forEach(function (b) {

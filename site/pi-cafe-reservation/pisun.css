@@ -79,21 +79,19 @@ html body .track input,html body .field input,html body .dialog input{background
 @font-face{font-family:Vazirmatn;font-display:swap;src:url("fonts/Vazirmatn-Regular.woff2") format("woff2")}
 html body{font-family:Vazirmatn,Tahoma,sans-serif;background:linear-gradient(#a9d8f4,#cfe9f4 600px,#e6f4f6) #e6f4f6}
 html[data-night] body{background:var(--bg)}
-html body .hero .coworking-intro{background:#082048cc;color:#fff;text-shadow:none}
 html body .dialog .close{background:var(--sf)!important;color:var(--tx)!important;border:2px solid #FFC04D!important}
 html body .hero{touch-action:manipulation;-webkit-user-select:none;user-select:none}
 html .brand img.mark{width:44px;height:44px;object-fit:contain;vertical-align:middle}
 /* phones: every menu link visible in two even rows, nothing cut off */
 @media(max-width:720px){html body header.top nav[aria-label]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;width:100%;overflow:visible}
 html body header.top nav[aria-label] a{display:flex;align-items:center;justify-content:center;text-align:center;min-height:40px;padding:2px;font-size:12px;line-height:1.4;white-space:normal;border-radius:12px;margin:0}}
-@media(max-width:720px){html body header.top nav[aria-label] a{min-height:34px}html body header.top{padding-top:8px;padding-bottom:8px;row-gap:6px}html body .hero .hero-photo{height:200px!important}}
+@media(max-width:720px){html body header.top nav[aria-label] a{min-height:34px}html body header.top{padding-top:8px;padding-bottom:8px;row-gap:6px}html body .hero .hero-photo{height:180px!important}}
 .hero>.pi-clouds{position:absolute;top:0;left:0;width:100%;height:230px;z-index:-1;pointer-events:none}
 @media(max-width:720px){.hero>.pi-clouds{height:200px}}
 
 
-/* Calmer hero copy: a soft shade on the text side instead of a heavy boxed note */
+/* Soft shade on the text side keeps the hero copy readable on the bright sky */
 @media(min-width:721px){html body .hero{background:linear-gradient(270deg,#082a5c80,#082a5c00 55%),linear-gradient(var(--sky1),var(--sky2) 72%)}}
-html body .hero .coworking-intro{border:0;border-radius:18px;background:#082048b3}
 /* Booking grid and its legend share one set of colours */
 :root{--lo:#CDEBD9;--full:#F2BCC4}html[data-night]{--lo:#1D5A4C;--full:#6A2B3E}
 html .slot.free.lo,html .gleg span:nth-child(3) i{background:var(--lo)!important}

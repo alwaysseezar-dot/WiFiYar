@@ -284,6 +284,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p = self.page
         p.add_init_script("""
             (() => {
+                if (window !== window.top) return;
                 const nativeFetch = window.fetch.bind(window);
                 window.fetch = async function(input, init) {
                     const url = typeof input === "string" ? input : input.url;
@@ -525,6 +526,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p = self.page
         p.add_init_script("""
             (() => {
+                if (window !== window.top) return;
                 const nativeFetch = window.fetch.bind(window);
                 window.fetch = async function(input, init) {
                     const url = typeof input === "string" ? input : input.url;
@@ -615,6 +617,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.ui_login(p, phone_a)
         p.add_init_script("""
             (() => {
+                if (window !== window.top) return;
                 const nativeFetch = window.fetch.bind(window);
                 window.fetch = async function(input, init) {
                     const url = typeof input === "string" ? input : input.url;
@@ -739,6 +742,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p = self.page
         p.add_init_script("""
             (() => {
+                if (window !== window.top) return;
                 if (sessionStorage.getItem("wifiyar-e02-held")) return;
                 const nativeFetch = window.fetch.bind(window);
                 window.fetch = async function(input, init) {
@@ -1041,6 +1045,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p = self.open(d)
         p.add_init_script("""
             (() => {
+                if (window !== window.top) return;
                 const nativeFetch = window.fetch.bind(window);
                 window.fetch = async function(input, init) {
                     const url = typeof input === "string" ? input : input.url;
@@ -1546,7 +1551,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             p.locator('#waiterResource option[value="s6"]').inner_text(),
             "the waiter selector must use the same cleaned whole-only room label"
         )
-        self.assertTrue(p.locator("#gallery .gallery-empty").is_visible())
+        self.assertFalse(p.locator("#gallery").is_visible(), "no empty gallery until there are photos")
         self.assertIn("cafe-pi-additions.css", p.locator('link[rel="stylesheet"]').evaluate_all(
             "(links) => links.map(link => link.getAttribute('href')).join(' ')"
         ))
@@ -1566,12 +1571,12 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
             p.wait_for_function(
                 "() => { const c=document.querySelector('.pool-water'); "
                 "return c && c.width>0 && c.height>0 && "
-                "document.querySelector('.coworking-intro'); }"
+                "document.getElementById('welcome'); }"
             )
             p.wait_for_function("document.fonts.status === 'loaded'")
             probe = p.evaluate("""() => {
                 const canvas = document.querySelector(".pool-water");
-                const intro = document.querySelector(".coworking-intro");
+                const intro = document.getElementById("welcome");
                 const link = document.getElementById("heroMenuLink");
                 const cr = canvas.getBoundingClientRect();
                 const ir = intro.getBoundingClientRect();

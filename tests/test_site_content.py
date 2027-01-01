@@ -94,6 +94,12 @@ class TestCafePiPublicContent(unittest.TestCase):
         preview = read_site_file("preview-data.js")
         self.assertNotIn("cancel_late_fee_percent", preview)
 
+    def test_home_hero_has_one_intro_paragraph(self):
+        page = read_site_file("index.html")
+        hero = page[page.index('<section class="hero">'):page.index('<section id="book">')]
+        self.assertEqual(hero.count("<p"), 1)
+        self.assertIn('<p id="welcome">', hero)
+
     def test_home_pages_include_visit_details_and_closing_time(self):
         for path in (("index.html",), ("local-preview", "index.html")):
             with self.subTest(path=path):
