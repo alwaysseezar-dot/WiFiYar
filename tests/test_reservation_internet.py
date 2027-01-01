@@ -313,7 +313,9 @@ class TestUsageInsideTheWindow(Base):
         grant = self.grants()[0]
         self.to(grant["valid_from"], 60)
 
-        adapter = self.e.adapter()
+        # The Flask app creates its own pool; intercept that exact pooled adapter.
+        app_pool = self.e.app.extensions["wy"].pool
+        adapter = app_pool.get(self.e.routerrow())
         original_talk = adapter._talk
         calls = []
 
