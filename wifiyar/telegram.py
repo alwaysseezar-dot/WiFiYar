@@ -349,6 +349,7 @@ def _manager_callback(conn, cfg, cq, staff):
     data = str(cq.get("data", ""))
     chat_id = str(((cq.get("message") or {}).get("chat") or {}).get("id", ""))
     role = staff["role"]
+    sale_pending = None   # a COMMITTED sale whose confirmation/codes have not been delivered yet
     if not data.startswith("wy:"):
         return False
     try:
@@ -496,6 +497,7 @@ def _manager_callback(conn, cfg, cq, staff):
                 note="فروش از ربات تلگرام"
             )
             text=f"✅ فروش ثبت شد\nسفارش: #{o['id']}\nبسته: {p['name']}\nمبلغ: {_money(o['amount'])} {cfg.CURRENCY_LABEL}\nتعداد: {qty}"
+            sale_pending = o["id"]   # committed from here on: a send failure must replay, not consume the update
             tokens=delivered.get("tokens") or []
             if tokens:
                 # stash BEFORE sending: if we die here, the replayed confirm re-sends these codes
@@ -509,6 +511,7 @@ def _manager_callback(conn, cfg, cq, staff):
                     f"{t['public_no']}: `{t['code']}`" for t in tokens
                 )
             _send_user(cfg, chat_id, text, _main_keyboard())
+            sale_pending = None   # delivered: a later failure (e.g. dropping the stash) is not a lost sale
             if tokens:
                 _drop_sale_codes(conn, o["id"])
         elif data.startswith("wy:cancel:"):
@@ -519,6 +522,13 @@ def _manager_callback(conn, cfg, cq, staff):
         _send_user(cfg, chat_id, "⛔️ نقش کاربری شما اجازهٔ این عملیات را ندارد.", _main_keyboard())
     except Exception as e:
         log.warning("Telegram manager action failed: %s", type(e).__name__)
+        if sale_pending is not None:
+            # The sale is COMMITTED but its confirmation (and the one-time codes) never reached the
+            # manager. Reporting a plain failure here would consume the update (poll saves the offset
+            # when this returns True), stranding the stashed codes forever and inviting the manager
+            # to start a second, duplicate sale. Re-raise instead: poll keeps the offset and the
+            # replayed confirm re-sends the confirmation with the stashed codes.
+            raise
         _send_user(cfg, chat_id, "⚠️ عملیات انجام نشد. شناسه‌ها و دسترسی را بررسی کنید.", _main_keyboard())
     return True
 

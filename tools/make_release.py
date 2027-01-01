@@ -12,7 +12,7 @@ data/.dev_secret_key (the development MASTER_KEY is derived from it)."""
 import argparse, fnmatch, os, re, sys, zipfile
 
 SKIP_DIRS = {"__pycache__", ".git", "venv", ".venv", "node_modules", ".pytest_cache", "data"}
-SKIP_NAMES = {".env", ".dev_secret_key", ".DS_Store"}
+SKIP_NAMES = {".env", ".dev_secret_key", ".ds_store"}
 SKIP_PATTERNS = (
     "*.pyc", "*.pyo", "*.db", "*.db-wal", "*.db-shm", "*.sqlite", "*.sqlite3", ".coverage*", "*.swp", "*.log", "*.zip",
     "*.pem", "*.key", "*.p12", "*.pfx", ".env.*",
@@ -23,12 +23,12 @@ ALWAYS_OK_NAMES = {".env.example"}
 def forbidden(path):
     """True when a path (relative, with / or \\ separators) must not be in a release."""
     parts = re.split(r"[\\/]+", path.strip("/\\"))
-    if any(p in SKIP_DIRS for p in parts[:-1]):
+    if any(p.lower() in SKIP_DIRS for p in parts[:-1]):
         return True
-    name = parts[-1]
+    name = parts[-1].lower()
     if name in ALWAYS_OK_NAMES:
         return False
-    return name in SKIP_NAMES or any(fnmatch.fnmatch(name.lower(), pat) for pat in SKIP_PATTERNS)
+    return name in SKIP_NAMES or any(fnmatch.fnmatch(name, pat) for pat in SKIP_PATTERNS)
 
 def version_of(root):
     """The __version__ string of the project ('unknown' when it cannot be read)."""
@@ -48,7 +48,7 @@ def build(root, out_path, top=None):
         rel_base = os.path.relpath(base, root)
         keep = []
         for d in sorted(dirs):
-            if d in SKIP_DIRS:
+            if d.lower() in SKIP_DIRS:
                 skipped.append(os.path.normpath(os.path.join(rel_base, d)) + "/")
             else:
                 keep.append(d)

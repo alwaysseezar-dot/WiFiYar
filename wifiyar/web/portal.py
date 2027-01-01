@@ -288,9 +288,11 @@ def _login_ok(acc, kind_label, extra=None, ttl=None):
     g.portal = data
     # actor_name: never the raw phone number (see audit._ctx) — the account name, else the
     # keyed HMAC reference support can recompute from a presented number
-    actor_name = acc["name"] or (
-        security.login_audit_ref(cfg, acc["phone"], "customer") if acc["phone"] else "customer"
-    )
+    actor_name = acc["name"]
+    if actor_name and acc["phone"] and actor_name == acc["phone"]:
+        actor_name = None   # the name IS the phone (walk-in created without a name): never stamp it raw
+    if not actor_name:
+        actor_name = security.login_audit_ref(cfg, acc["phone"], "customer") if acc["phone"] else "customer"
     audit.log(
         g.conn,
         "customer.login",

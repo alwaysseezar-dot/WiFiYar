@@ -22,6 +22,12 @@ All Low/Info severity; each fix lands with regression coverage and respects the 
 - **Dead lockout machinery removed**: unused `locked_until` writes and `LOCKOUT_*` constants deleted; the self-test item now covers pair throttling.
 - Docs: STATUS.md no longer describes merged PR #91 as an open draft; the pre-existing over-long import line that failed `test_code_style` is wrapped.
 
+#### Deep-review corrections (rounds 1–3, each with regression coverage)
+
+- **Round 1:** `portal._login_ok` also stamped the raw phone as `actor_name` (now the name or HMAC reference, bypassing nothing); secret values get outer whitespace trimmed while an inner ` #` survives; a `MASTER_KEY` that lost its trailing `=` padding in copy/paste is tolerated by the boot validation; release-packager pattern exclusions are case-insensitive.
+- **Round 2:** a throttled browser callback on an expired, review-flagged payment now writes a DB-only CAS reschedule (the worker only re-asks expired review rows that carry `next_check_at`, and a manager's re-check may have cleared it); `SECRET_ENV_KEYS` narrowed to `SECRET_KEY`/`MASTER_KEY` only — fixed-format identifiers (merchant id, bot tokens) keep the usual trailing-comment stripping so commented env lines keep working (`Load-Env.ps1` mirrored); `register_customer` re-raises an `IntegrityError` that neither username nor phone duplicates explain instead of masking it as a duplicate; `totp_disable` claims the step inside the disable transaction so a failed disable cannot consume it.
+- **Round 3:** a Telegram sale whose confirmation send fails transiently after the sale committed no longer reports a plain failure and consumes the update — it re-raises so the poll offset stays put and the replayed confirm delivers the stashed codes (previously the codes were stranded in the encrypted stash and the manager could be misled into a duplicate sale); the audit actor-name guard also covers walk-in accounts whose stored name *is* the phone number; release-packager name/dir exclusions are now fully case-insensitive (`.ENV`, `.DEV_SECRET_KEY`, `DATA/`, `.GIT/`).
+
 ### Absolute bounded testing and owner-audit regression corrections — 2027-01-01
 
 - Enforce a hard ceiling of 100 individual test cases for every test execution. Add a shared exact-count preflight runner, cap the legacy per-file runner, remove full discovery from automatic/manual main workflows, route legacy Python workflows through the capped runner, and disable unbounded Android Gradle unit-test execution.

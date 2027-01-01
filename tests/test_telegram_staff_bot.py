@@ -321,6 +321,30 @@ class TestSalesEnabled(Base):
             self.e.conn.execute("SELECT COUNT(*) n FROM orders").fetchone()["n"], 1, "still exactly one sale"
         )
 
+    def test_one_transient_send_failure_cannot_consume_a_committed_sale(self):
+        # regression: ONLY the codes send fails (the error-notice send would succeed). The generic
+        # handler used to report "action failed" and return True, so poll saved the offset: the
+        # committed sale's codes stayed stranded in the encrypted stash forever, and the manager —
+        # told the action failed — could start a second, duplicate sale. A committed-but-undelivered
+        # sale must instead propagate so the update replays and the codes are delivered.
+        self.msg(CASH, f"/token {self.pid} 1")
+        self.run_bot()
+        data = self.confirm_data()
+        self.tg.fail_send = 1
+        self.press(CASH, data)
+        with self.assertRaises(telegram.requests.RequestException):
+            self.run_bot()
+        self.assertNotIn("عملیات انجام نشد", " ".join(self.texts()), "never told a committed sale failed")
+        self.run_bot()              # replayed from the un-advanced offset: codes delivered now
+        self.assertIn("کدهای توکن", self.last())
+        self.assertEqual(
+            self.e.conn.execute("SELECT COUNT(*) n FROM orders").fetchone()["n"], 1, "still exactly one sale"
+        )
+        self.assertEqual(
+            self.e.conn.execute("SELECT COUNT(*) n FROM kv_state WHERE key LIKE 'tg_codes:%'").fetchone()["n"],
+            0, "stash dropped after delivery"
+        )
+
     def test_support_cannot_sell_even_when_enabled_and_bad_inputs_fail_closed(self):
         self.msg(SUP, f"/sell {self.pid} {self.aid}")
         self.msg(CASH, "/sell 999 1")

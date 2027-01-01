@@ -66,7 +66,10 @@ def _ctx():
                 ref = _sec.login_audit_ref(_wy().cfg, cu["phone"], "customer")
             except Exception:
                 ref = ""
-        a.update(actor_type="customer", actor_id=str(cu["id"]), actor_name=cu["name"] or ref or "customer")
+        name = cu["name"]
+        if name and cu["phone"] and name == cu["phone"]:
+            name = None   # walk-in accounts created without a name carry the phone AS the name
+        a.update(actor_type="customer", actor_id=str(cu["id"]), actor_name=name or ref or "customer")
     return a
 
 def _hash(prev, row):

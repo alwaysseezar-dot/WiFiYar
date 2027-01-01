@@ -38,6 +38,11 @@ class AuditBackupAnchor(unittest.TestCase):
                 ctx = audit._ctx()
             self.assertEqual(ctx["actor_type"], "customer")
             self.assertNotIn("09121234567", str(ctx.get("actor_name")))
+            # walk-in accounts created without a name carry the phone AS the name: same leak
+            with e.app.test_request_context("/"):
+                g.customer = {"id": 7, "phone": "09121234567", "name": "09121234567"}
+                ctx = audit._ctx()
+            self.assertNotIn("09121234567", str(ctx.get("actor_name")))
         finally:
             e.close()
 
@@ -61,6 +66,18 @@ class AuditBackupAnchor(unittest.TestCase):
             ]
             self.assertTrue(names, "the login was audited")
             self.assertNotIn("09121234567", names)
+            # walk-in created with no name: its stored name is the phone number itself
+            wid, _created = accounts.create_walkin(e.conn, "", "09129876543")
+            accounts.reset_customer_password(e.conn, e.cfg, wid, "Walkin2026-pass")
+            w2 = e.client()
+            w2.portal_entry()
+            w2.post("/portal/login", {"username": "09129876543", "password": "Walkin2026-pass"})
+            names = [
+                r[0] for r in e.conn.execute(
+                    "SELECT actor_name FROM audit_log WHERE action='customer.login' AND actor_type='customer'"
+                )
+            ]
+            self.assertNotIn("09129876543", names, "walk-in name==phone must not be stamped raw either")
         finally:
             e.close()
 
