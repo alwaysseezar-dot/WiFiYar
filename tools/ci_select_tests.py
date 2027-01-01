@@ -232,20 +232,29 @@ def select_tests(
             continue
 
         if path.startswith("wifiyar/web/"):
-            candidates = set(WEB_COMMON_TESTS)
-            candidates.update(_same_name_group(path, available))
             if path.startswith("wifiyar/web/templates/"):
-                candidates.update(TEMPLATE_TESTS)
-            if path == "wifiyar/web/api_customers.py":
-                candidates.update((_group("cafe_operations"), _group("identity")))
+                candidates = set(TEMPLATE_TESTS)
+            elif path == "wifiyar/web/api_customers.py":
+                candidates = {
+                    _group("authorization"),
+                    _group("identity"),
+                    _group("cafe_operations"),
+                }
             elif path == "wifiyar/web/api_catalog.py":
-                candidates.add(_group("cafe_operations"))
+                candidates = {_group("cafe_operations")}
             elif path == "wifiyar/web/api_commerce.py":
-                candidates.update((_group("payments"), _group("cafe_operations")))
-            if path in {"wifiyar/web/portal.py", "wifiyar/web/api_reservations.py", "wifiyar/web/seats.py"}:
-                candidates.update(PORTAL_TESTS)
-            if path.endswith("/auth.py") or path.endswith("/api_auth.py"):
-                candidates.update(AUTH_TESTS)
+                candidates = {_group("payments"), _group("cafe_operations")}
+            elif path == "wifiyar/web/api_reservations.py":
+                candidates = {_group("public_api"), _group("reservations")}
+            elif path == "wifiyar/web/portal.py":
+                candidates = {_group("public_api"), _group("site_browser")}
+            elif path == "wifiyar/web/seats.py":
+                candidates = {_group("reservations")}
+            elif path.endswith("/auth.py") or path.endswith("/api_auth.py"):
+                candidates = set(AUTH_TESTS)
+            else:
+                candidates = set(WEB_COMMON_TESTS)
+                candidates.update(_same_name_group(path, available))
             if not _add_existing(selected, available, candidates):
                 full_suite = True
             continue
