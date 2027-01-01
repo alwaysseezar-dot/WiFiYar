@@ -1,5 +1,12 @@
 # وضعیت WiFiYar — Alpha 7.2.0
 
+## Cafe Pi hero refinement v2 — 2027-01-01
+
+- Applied the final two-commit state from the owner-uploaded Claude patch to the Pi Sun hero, pool, booking-grid styling, and portal cloud background.
+- Hero clouds now use constrained responsive lanes and fade out as the sky darkens. The pool uses six wide/two mobile lilies (white and blush) and a plain stone edge. Booking slot colours match the legend; actions are gold and cherry remains for selected states.
+- Added browser coverage for hero night mode, legend/grid colour consistency, and portal dark mode. The portal static asset has a dedicated portal-browser selector mapping.
+- **Validation pending** on the exact new source/test SHA. The uploaded patch's claimed local test results are not verified. PR #88 remains open/draft; no merge or deployment.
+
 ## PR #88 hardening checkpoint — 2027-01-01
 
 - Protected `main` remains at base SHA `60b809bb92d56ad67ec908eec026e1f0e546998a`; PR #88's product-code head is `b7797e6d136a88fd72120d73db53fdb1a48c9288`.

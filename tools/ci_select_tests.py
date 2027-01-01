@@ -260,6 +260,11 @@ def select_tests(
                 full_suite = True
             continue
 
+        if path == "wifiyar/web/static/pisun-sky.js":
+            if not _add_existing(selected, available, ("tests.test_portal_browser",)):
+                full_suite = True
+            continue
+
         if path.startswith("wifiyar/web/"):
             candidates = set(WEB_COMMON_TESTS)
             candidates.update(_same_name_test(path, available))

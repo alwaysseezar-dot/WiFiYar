@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Cafe Pi hero refinement v2 — 2027-01-01
+
+- Applied the owner-supplied Claude patch's final two-commit state: smaller clouds constrained to open sky lanes, responsive mid-width placement, cloud fade at dusk/night, quieter hero treatment, simplified night formulas, six wide/two mobile white-and-blush water lilies, and a plain stone pool edge.
+- Aligned booking-grid availability colours with the legend, clarified the colour roles (gold actions; cherry for selected states), and added pale hatching for past slots.
+- Added browser regressions for night-time hero clouds, slot/legend colour agreement, and portal clouds hidden under dark-mode preference. The portal static asset is mapped to portal-browser coverage only.
+- **Validation pending** on the exact source-and-test commit. The uploaded patch's local test summary is unverified input, not accepted CI evidence. No payment/API behavior, merge or deployment is included.
+
+## Unreleased
+
 ### Cafe Pi Pi Sun cloud placement and waiter-queue isolation — 2027-01-01
 
 - Refined the animated homepage clouds: reduced their visual weight, kept them in clear sky areas, and masked the Pi dial plus desktop hero copy. Actual Chromium canvas-pixel assertions require zero overlap with those protected areas at 360px and 1440px; both rendered screenshots were inspected and show the clouds still visible and animated without covering the dial or headline.

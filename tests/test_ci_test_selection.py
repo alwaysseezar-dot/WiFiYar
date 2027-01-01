@@ -61,6 +61,15 @@ class TestCiTestSelection(unittest.TestCase):
         self.assertIn("tests.test_site_browser", modules)
         self.assertTrue(requires_browser(modules, full))
 
+    def test_portal_sky_static_asset_selects_only_portal_browser_coverage(self):
+        modules, full = select_tests(
+            ["wifiyar/web/static/pisun-sky.js"], self.available
+        )
+        self.assertFalse(full)
+        self.assertEqual(["tests.test_portal_browser"], modules)
+        self.assertNotIn("tests.test_site_public_api", modules)
+        self.assertTrue(requires_browser(modules, full))
+
     def test_public_site_selects_browser_coverage(self):
         modules, full = select_tests(
             ["site/pi-cafe-reservation/index.html"], self.available

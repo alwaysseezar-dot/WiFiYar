@@ -142,3 +142,26 @@ No production request was sent. No VPS, live database, customer record, site dep
 - Browser evidence: [artifact 18383995980](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53094301993/artifacts/18383995980), 4,013,055 bytes, SHA-256 `fb06193b147d0279c1f8999ec1297b8a793a81714e4b1dc4ff762be6e2fa9d2b`. I inspected `site-pisun-clouds-behind-sun-mobile-360.png` and `site-pisun-clouds-behind-sun-desktop-1440.png`: the clouds remain visible in open sky areas and do not overlap the Pi dial or desktop hero copy.
 - Two intermediate PR runs were cancelled before the test step after follow-up commits; they are not counted as passes. The final successful run above tested the exact product-code head.
 - PR #88 remains open and draft. No merge, deployment, VPS operation, production migration, payment change or live customer-data operation was performed.
+
+
+## Claude Pi Sun hero patch v2 — 2027-01-01
+
+### Source and scope
+
+- Input: owner-uploaded `cafe-pi-hero-v2.patch`, containing two ordered commits. The second commit was applied after the first to retain the final design state.
+- The uploaded patch's recorded source blob prefixes matched the live PR #88 branch files before application. Its original commit SHAs were not present in the repository; changes were applied as new commits on this branch, not imported by SHA.
+- Applied the hero cloud, Pi Sun CSS, pool/sky animation, site browser test, and portal cloud-opacity changes. No API, reservation, payment, database, deployment, or preview-infrastructure source was changed.
+- Added a portal-specific browser regression for dark-mode cloud suppression, plus a CI-selector rule/test mapping the portal sky asset only to `tests.test_portal_browser`. Updated the CI testing policy accordingly.
+
+### Patch behavior
+
+- Clouds are smaller, slower, restricted to open hero-sky lanes, adapt around the sun and copy at narrow/intermediate widths, and fade away as the sky darkens.
+- Pi Sun water now has six wide/two mobile white-and-blush lilies, a plain stone coping edge, and fewer decorative formulas.
+- Booking legend colours now match the availability grid; gold identifies action controls while cherry marks selected states; past slots use a pale hatch.
+- Portal clouds are transparent when the device requests dark mode.
+
+### Validation
+
+- Status at commit preparation: pending exact-head GitHub Actions. The uploaded patch's local report is unverified and has not been adopted as an acceptance result.
+- Expected test selector: site browser, portal browser, site content, site consistency, accessibility audit, and selector regression only. Chromium is required; full suite is not expected.
+- No merge, production deployment, VPS, database, payment, router, or customer-data action was performed.
