@@ -184,6 +184,32 @@ class TestAccessAndOnboarding(Base):
         )
         self.assertNotIn(code, audit_details)
 
+    def test_enabled_totp_is_enforced_even_when_role_is_not_required(self):
+        from wifiyar import security, secrets_store
+
+        secret = security.totp_new_secret()
+        encrypted = secrets_store.encrypt(self.e.cfg.MASTER_KEY, secret)
+        self.e.conn.execute(
+            "UPDATE staff SET totp_secret=?,totp_enabled=1,totp_last_step=0 WHERE id=?",
+            (encrypted, self.cash)
+        )
+        self.e.cfg.REQUIRE_2FA_ROLES = ("manager",)
+
+        self.msg(CASH, "/start")
+        self.run_bot()
+        self.assertIn("/totp", self.last())
+        self.assertNotIn("ربات مدیریتی وای‌فای‌یار فعال است", " ".join(self.texts()))
+
+        step = int(self.e.clock().timestamp()) // 30
+        code = security.totp_code(secret, step)
+        self.msg(CASH, f"/totp {code}")
+        self.run_bot()
+        self.assertIn("تا پنج دقیقه", self.last())
+
+        self.msg(CASH, "/start")
+        self.run_bot()
+        self.assertIn("ربات مدیریتی وای‌فای‌یار فعال است", self.last())
+
     def test_malformed_map_entries_are_ignored(self):
         self.msg(7, "/start")
         self.msg(MGR, "/start")
