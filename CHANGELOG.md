@@ -4,7 +4,7 @@
 
 ### Domain-owned test groups and focused CI selection — 2027-01-01
 
-- Added 24 non-overlapping domain suite entrypoints in tests/groups/; split the oversized authorization, payment, reservation and RouterOS bundles into smaller feature subgroups after CI counted 135, 169, 134 and 156 cases respectively. Preserved the concrete test module paths required by fixtures and historical workflows.
+- Added 28 non-overlapping domain suite entrypoints in tests/groups/. Split the oversized authorization, payment, reservation and RouterOS bundles into smaller feature subgroups after CI counted 135, 169, 134 and 156 cases; then separated customer API, commerce, reservation lifecycle/journeys, portal routes and Cafe Pi public-site coverage to keep common changed-path selections below 100. Preserved concrete module paths for fixtures and historical workflows.
 - Replaced flat changed-path module lists with domain-group mappings; CI reports the selected groups and expanded concrete modules, and only browser-group changes install Chromium.
 - Added registry safeguards for one-owner-per-test-module, valid group imports and the absolute 100-case group ceiling. Group selection is still preflighted by the bounded runner before execution.
 - Updated contributor instructions, test policy, README and manual bounded regression examples. No application runtime behavior changes are included.
