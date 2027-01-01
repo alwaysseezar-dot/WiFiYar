@@ -1,3 +1,15 @@
+## Owner audit remediation candidate — 2027-01-01
+
+- Candidate branch: `fix/owner-audit-remediation-2027-01-01`, based on protected `main` at `bce32205d43ae016a8aa12fd7fcd83e6dba6e644`. Source/test review checkpoint: `db376ba826edf4147ae9a0821ebf25a9752c6c7e`; documentation updates are being committed on the same feature branch.
+- The candidate contains source changes for the reviewed Telegram staff-bot gate, cashier sale correction, Windows autostart bind default, retired Alpha5 direct-push workflow, RouterOS reservation connection transaction boundary, reservation-phone query/indexing, router adapter invalidation, API-key tab attribution/collection restrictions, discount plan validation, malformed health/ledger reporting, exact receivables totals and atomic private backup manifests. Migrations `0042`–`0044` are additive.
+- Independent source review found and fixed one further Telegram bypass: a staff member who enabled TOTP voluntarily must also verify it in the bot, even when their role is absent from `REQUIRE_2FA_ROLES`. A focused regression covers this.
+- **Not resolved:** claiming an existing passwordless external customer account remains deferred until the customer can prove possession of the registered phone (for example through an approved OTP flow). Do not permit a public name/phone-only password claim. The browser localStorage booking-history concern remains Low and conditional on a shared browser profile; no patch was made.
+- The unsafe Alpha5 workflow is deleted from this candidate. Its source attempted direct pushes to the selected ref, including `main` if dispatched there; whether branch protection could have been bypassed was not established.
+- The changed-path selector now maps the newly covered owner-audit service/API areas and tests its global fallback. Because `wifiyar/db.py` is changed, the PR gate is expected to run the complete Python/Chromium suite: **85 discoverable modules**, with no modules excluded by a focused-only selection. See `docs/CI_TESTING_POLICY.md`.
+- **Validation state at this checkpoint:** no tests or Actions checks have run on this candidate; no PR exists yet. The code is not merge-ready. `main` remains unchanged. No deployment, database migration, VPS operation, physical-router or payment action was performed.
+
+---
+
 ## PR #88 merge and exact-tree verification — 2027-01-01
 
 - PR [#88](https://github.com/alwaysseezar-dot/WiFiYar/pull/88) was squash-merged into protected `main` at `500d66fbfb81d2a868eb77c8b4457780c85e70d0`. Its final exact-head PR gate [#53125698191](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53125698191) passed all four required checks on branch head `046dca606a93457e5a45b90fe054ed5a6583509a` / merge candidate `305174994447bf0cac100c8ac635a3823cb7e8bf`, with base `60b809bb92d56ad67ec908eec026e1f0e546998a`.
