@@ -24,16 +24,17 @@
 - Move reservation RouterOS work outside the SQLite write transaction with an expiring connection lease and post-action eligibility check; invalidate cached router adapters when connection settings change.
 - Add indexed normalized-phone lookups and reservation anti-abuse counts; prevent API-key tab actions from being attributed to an owner and require a human for drawer/bank collections.
 - Validate discount plan references, degrade safely on malformed persisted health details, render unknown ledger codes, return exact receivables totals from one aggregate query, and publish backup manifests atomically with restrictive permissions.
-- Add owning-test mappings for affected services/APIs and document additive migration mappings 0042–0044. Existing passwordless external-account claim is intentionally deferred pending verified phone possession. Candidate validation is pending; these changes are not merged or deployed.
+- Add owning-test mappings for affected services/APIs and document additive migration mappings 0042–0044. Existing passwordless external-account claim is intentionally deferred pending verified phone possession.
+- **Merged:** PR #91 at `3ae46febc9296653eea3f0c1276966bc4165cb2c`. Exact-head [run #53148312170](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53148312170) passed all four required checks; the explicit regression selection preflighted and executed 71 cases / 100 maximum with 0 failures. No production migration or deployment is implied.
 
 
-### PR #91 initial CI triage and repair — 2027-01-01
+### PR #91 initial CI triage and repair — historical diagnostics (2027-01-01)
 
 - Initial exact-head run [#53138548830](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53138548830) failed: dependency audit and Bandit passed; formatting/static checks and Python/Chromium regression failed. Full discovery ran 1,239 tests (4 failures, 13 errors, 2 skipped). Browser evidence: artifact 18401757706.
 - Root causes: backup verification omitted the migration-0042 SQLite phone-normalization function on its independent read-only connection; the reservation Internet regression module was truncated; cashier, phone-rate-limit and RouterOS adapter-pool fixtures no longer represented the conditions under test; ledger and Telegram formatting needed deterministic reflow.
 - Repairs committed through code checkpoint `37617b73a50e848b5097955ca26c4eaa2929d291`: centralize UDF registration in `wifiyar/db.py` and reuse it in backup verification; add an expression-index backup regression; restore reservation Internet coverage and retain the RouterOS transaction-boundary test; correct fixture setup without weakening assertions; apply the formatter's changes.
 - Second gate attempt [#53142665108](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53142665108) passed dependency audit and Bandit but found one remaining Telegram reflow difference (`805 -> 813` lines); the regression job was cancelled on branch advancement. The final audit-log reflow was committed as `b01e61436fb0c3aed4bbbc82afee27e119c82cca`. The final documentation-synced gate remains pending.
-- The failed run is retained as diagnostic history. Final four-check validation remains pending on the documentation-synced PR head/base pair; no merge or deployment is implied.
+- The failed and cancelled runs are retained as diagnostic history. Final validation passed on PR #91 head `88aa2be8cd440352cc32f8bf48646783712e19ad` / base `bce32205d43ae016a8aa12fd7fcd83e6dba6e644` in [run #53148312170](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53148312170): 71 tests, 0 failures, all four required checks passed. PR #91 merged to `main` at `3ae46febc9296653eea3f0c1276966bc4165cb2c`; no deployment or production migration followed.
 
 ### Main merge-validation discipline — 2027-01-01
 
