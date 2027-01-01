@@ -53,8 +53,8 @@ def main():
     print(f"Preflight passed: {count} test cases; hard maximum {MAX_TEST_CASES}.")
     if args.github_output:
         with open(args.github_output, "a", encoding="utf-8") as output:
-            output.write(f"test_count={count}\\n")
-            output.write(f"test_limit={MAX_TEST_CASES}\\n")
+            output.write(f"test_count={count}\n")
+            output.write(f"test_limit={MAX_TEST_CASES}\n")
     if args.plan:
         print("PLAN ONLY: no tests were executed.")
         return 0
