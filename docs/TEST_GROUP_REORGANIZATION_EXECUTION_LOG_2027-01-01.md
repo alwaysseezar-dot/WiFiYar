@@ -14,7 +14,7 @@
 
 ## Implemented on the feature branch
 
-- Added 24 bounded domain entrypoints under tests/groups/: identity, access control, request hardening, reservation lifecycle, floor/seating, reservation connectivity, guest access, reservation payments, refunds/wallet, café operations, public API, site browser/content, RouterOS protocol/operations, service runtime, backup/configuration, deployment, CLI, tooling, Telegram, legacy cross-domain, Beta simulation and CHR integration.
+- Added 28 bounded domain entrypoints under tests/groups/: identity, customer API/public API, access control, request hardening, reservation lifecycle/journeys, floor/seating, reservation connectivity, guest access, reservation payments, refunds/wallet, ledger/commerce, cafe operations, portal routes, Cafe Pi public site, site content, RouterOS protocol/operations, service runtime, backup/configuration, deployment, CLI, tooling, Telegram, legacy cross-domain, Beta simulation and CHR integration.
 - The first registry gate measured four initially oversized groups: authorization 135, payments 169, reservations 134 and RouterOS 156. Each was split along feature ownership; no group-size limit was raised.
 - Added a central registry that maps every concrete test module to one group and rejects duplicate ownership.
 - Added a registry test that checks every discoverable test module has exactly one owner, all groups import without _FailedTest entries, and every group has 1–100 cases. Counting the group suite does not execute its test cases.
