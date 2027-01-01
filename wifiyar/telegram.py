@@ -149,7 +149,7 @@ def _requires_telegram_totp(staff, cfg):
     roles = getattr(cfg, "REQUIRE_2FA_ROLES", ())
     if isinstance(roles, str):
         roles = tuple(role.strip() for role in roles.split(",") if role.strip())
-    return bool(staff and staff["role"] in roles)
+    # Web login always challenges staff who enabled TOTP themselves; the Telegram\n    # entry point must not become a weaker alternative just because their role is\n    # absent from REQUIRE_2FA_ROLES.\n    return bool(staff and (staff["totp_enabled"] or staff["role"] in roles))
 
 
 def _fingerprint(value):
