@@ -14,7 +14,7 @@ class Base(unittest.TestCase):
         shifts.open_shift(self.e.conn, self.e.cfg, self.c1, 0, "")
     def tearDown(self):
         self.e.close()
-    def sale(self, method="cash"):
+    def sale(self, method="cash", account_id=None):
         return orders.sell_at_cashier(
             self.e.conn,
             self.e.cfg,
@@ -22,6 +22,7 @@ class Base(unittest.TestCase):
             plan_id=self.pid,
             payment_method=method,
             kind="token",
+            account_id=account_id,
             idem_key=uuid.uuid4().hex
         )[0]
     def net(self, code, side="debit"):
@@ -97,7 +98,8 @@ class TestDueRefund(Base):
         self.assertEqual(self.refund_row(rid)["status"], "due")
 
     def test_cashier_cannot_correct_an_own_sale_after_the_shift_closes(self):
-        order = self.sale("cash")
+        customer_id = self.e.customer("09120000088")
+        order = self.sale("pos", account_id=customer_id)
         shifts.close(self.e.conn, self.e.cfg, self.c1, 10000)
         with self.assertRaises(orders.OrderError):
             orders.correct_sale(

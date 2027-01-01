@@ -320,30 +320,26 @@ def connect_reservation_device(conn, cfg, adapter, router, account, reservation,
             item for item in adapter.list_active(router["user_prefix"])
             if item["user"] == hs
         ]
-        if any(item["mac"] == mac for item in live):
-            return {
-                "mode": router["login_mode"],
-                "hs_user": hs,
-                "password": None,
-                "already": True
-            }
-        if host["authorized"]:
-            raise ConnectError("host_mismatch", MESSAGES["host_mismatch"])
-        allowed = grants[0]["devices"]
-        if len({item["mac"] for item in live}) >= allowed:
-            raise ConnectError("device_limit", MESSAGES["device_limit"])
+        already = any(item["mac"] == mac for item in live)
+        password = None
+        if not already:
+            if host["authorized"]:
+                raise ConnectError("host_mismatch", MESSAGES["host_mismatch"])
+            allowed = grants[0]["devices"]
+            if len({item["mac"] for item in live}) >= allowed:
+                raise ConnectError("device_limit", MESSAGES["device_limit"])
 
-        password = secrets.token_urlsafe(12)
-        state = reconcile.reconcile_reservation(
-            conn, cfg, adapter, router, booking["id"], password=password, create=True
-        )
-        if state["state"] != "enabled":
-            raise ConnectError("no_credit", MESSAGES["no_credit"])
+            password = secrets.token_urlsafe(12)
+            state = reconcile.reconcile_reservation(
+                conn, cfg, adapter, router, booking["id"], password=password, create=True
+            )
+            if state["state"] != "enabled":
+                raise ConnectError("no_credit", MESSAGES["no_credit"])
 
-        if router["login_mode"] == "api":
-            adapter.login(hs, password, ip, mac)
-            active = adapter.list_active(router["user_prefix"])
-            reconcile.sync_sessions(conn, router, active)
+            if router["login_mode"] == "api":
+                adapter.login(hs, password, ip, mac)
+                active = adapter.list_active(router["user_prefix"])
+                reconcile.sync_sessions(conn, router, active)
 
         # Re-read the booking, entitlement and device block after the external side effect.
         # A concurrent cancellation/revocation must not leave the hotspot session authorized.
@@ -382,7 +378,7 @@ def connect_reservation_device(conn, cfg, adapter, router, account, reservation,
                 ).fetchone()
                 if current_device and current_device["blocked"]:
                     failure = ConnectError("blocked", MESSAGES["blocked"])
-            if failure is None:
+            if failure is None and not already:
                 reconcile.touch_device(conn, latest["account_id"], mac, ip)
                 conn.execute(
                     "DELETE FROM waiting_devices WHERE account_id=? AND router_id=? AND mac=?",
@@ -413,8 +409,8 @@ def connect_reservation_device(conn, cfg, adapter, router, account, reservation,
         return {
             "mode": router["login_mode"],
             "hs_user": hs,
-            "password": password if router["login_mode"] == "form" else None,
-            "already": False
+            "password": password if router["login_mode"] == "form" and not already else None,
+            "already": already
         }
     except ConnectError:
         raise
