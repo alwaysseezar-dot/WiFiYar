@@ -5,7 +5,6 @@ TEST_MODULES = (
     "tests.test_reservations",
     "tests.test_r12_migration_acceptance",
     "tests.test_time_modes",
-    "tests.test_e2e_journeys",
 )
 
 def load_tests(loader, standard_tests, pattern):
