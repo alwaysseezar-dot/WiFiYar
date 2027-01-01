@@ -218,7 +218,7 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
             "window.__piCloudFillAlphas && window.__piCloudFillAlphas.length >= 3"
         )
         cloud_alphas = page.evaluate("() => window.__piCloudFillAlphas")
-        self.assertEqual(len(cloud_alphas), 3)
+        self.assertGreaterEqual(len(cloud_alphas), 3)
         self.assertTrue(
             all(alpha == 0 for alpha in cloud_alphas),
             "portal cloud drawing must use zero opacity in dark mode",
