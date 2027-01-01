@@ -14,6 +14,15 @@ python tools/run_bounded_tests.py --run tests.groups.reservations
 
 python tools/run_bounded_tests.py --plan tests.groups.site_browser
 python tools/run_bounded_tests.py --run tests.groups.site_browser
+
+python tools/run_bounded_tests.py --plan tests.groups.site_content
+python tools/run_bounded_tests.py --run tests.groups.site_content
+
+python tools/run_bounded_tests.py --plan tests.groups.payments
+python tools/run_bounded_tests.py --run tests.groups.payments
+
+python tools/run_bounded_tests.py --plan tests.groups.cafe_operations
+python tools/run_bounded_tests.py --run tests.groups.cafe_operations
 ```
 
 Always use `--plan` first. The shared runner refuses any selection above 100
