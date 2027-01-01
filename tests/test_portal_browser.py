@@ -202,7 +202,7 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
         page = self.page
         page.emulate_media(color_scheme="dark", reduced_motion="reduce")
         page.add_init_script(
-            """() => {
+            """(() => {
                 const originalFill = CanvasRenderingContext2D.prototype.fill;
                 window.__piCloudFillAlphas = [];
                 function publish() {
@@ -231,7 +231,7 @@ class TestPortalPagesInBrowser(BrowserHelpers, unittest.TestCase):
                     return originalFill.apply(this, arguments);
                 };
                 publish();
-            }"""
+            })();"""
         )
         page.goto(f"{self.base}/portal/")
         probe = page.locator("#pi-cloud-probe")

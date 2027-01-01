@@ -775,11 +775,6 @@ class TestSeed(Base):
         got = {r["code"]: (r["map_x"], r["map_y"], r["capacity"]) for r in self.e.conn.execute(
             "SELECT code,map_x,map_y,capacity FROM resources WHERE code IN ('s1','s2','s7')")}
         self.assertEqual(got, {"s1": (49.3, 77.6, 2), "s2": (10, 20, 1), "s7": (83.4, 45.1, 13)})
-
-
-if __name__ == "__main__":
-    unittest.main()
-
 class TestRoomsAreBookedWhole(Base):
     def test_one_booking_takes_the_whole_room_whatever_the_head_count(self):
         a = self.guest(resource="s6", people=1)
@@ -1205,3 +1200,28 @@ class TestCafeServiceCalls(Base):
         support.staff_login("svc-support")
         self.assertEqual(support.get("/admin/service-calls").status_code, 403)
 
+
+class BlueprintRegistry(unittest.TestCase):
+    def test_api_and_admin_route_contracts_are_registered_once(self):
+        env = WebEnv(gateway=False)
+        try:
+            rules = list(env.app.url_map.iter_rules())
+            api_rules = [rule for rule in rules if rule.rule.startswith("/api/v1")]
+            admin_rules = [rule for rule in rules if rule.rule.startswith("/admin")]
+
+            self.assertEqual(len(api_rules), 108, "the API route inventory changed")
+            self.assertEqual(len(admin_rules), 93, "the admin route inventory changed")
+
+            for label, selected in (("API", api_rules), ("admin", admin_rules)):
+                seen = set()
+                for rule in selected:
+                    methods = tuple(sorted(rule.methods - {"HEAD", "OPTIONS"}))
+                    key = (rule.rule, methods)
+                    self.assertNotIn(key, seen, f"duplicate {label} route: {key}")
+                    seen.add(key)
+        finally:
+            env.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

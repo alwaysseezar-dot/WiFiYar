@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Test suite consolidation — 2027-01-01
+
+- Reduced the test-module inventory from 106 to an expected 88 by grouping historical test files under current subsystem owners; assertions were preserved except for one duplicate Section 5 smoke test superseded by fuller coverage.
+- Consolidated self-test/VPS variants, worker/systemd, web supervisor/liveness/benchmark, watchdog/dashboard, site content/accessibility, public API/route registry, branch isolation, input hardening, payment verification, reservation occupancy, refunds, Telegram configuration, token digits, timezone and version metadata.
+- Updated the changed-path CI selector and regression tests to select the new owning modules.
+- Fixed the portal dark-mode test initializer and public contact-hours expectation identified by exact-head run #53113105043. Validation of the consolidated suite is pending.
+
+## Unreleased
+
 ### Cafe Pi source-content alignment — 2027-01-01
 
 - Corrected the imported public About/footer hours to 10:00–23:00 while retaining the 22:30 final reservation cutoff.

@@ -1,11 +1,15 @@
 """The systemd watchdog is fed only after durable application progress."""
 import json
+import socket
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from tests.support.env import Env
 from wifiyar import health
 from wifiyar.worker import Worker
+from wifiyar import systemd_notify
 
 
 class WorkerSystemdProgressTests(unittest.TestCase):
@@ -75,6 +79,35 @@ class WorkerSystemdProgressTests(unittest.TestCase):
         limit = health.worker_stale_after(self.env.cfg)
         self.assertGreaterEqual(limit, health.WORKER_STALE_MIN_S)
         self.assertEqual(limit, 720)
+
+
+class SystemdNotificationTransportTests(unittest.TestCase):
+    def test_notifications_support_filesystem_and_abstract_sockets(self):
+        cases = (
+            ("filesystem", lambda path: (path, path)),
+            ("abstract", lambda _path: ("\0wifiyar-test-notify", "@wifiyar-test-notify")),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            for name, addresses in cases:
+                with self.subTest(socket_type=name):
+                    bind_address, env_address = addresses(str(Path(directory) / "notify.sock"))
+                    server = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+                    try:
+                        server.bind(bind_address)
+                        message = "WATCHDOG=1" if name == "filesystem" else "READY=1"
+                        self.assertTrue(systemd_notify.notify(message, {"NOTIFY_SOCKET": env_address}))
+                        self.assertEqual(server.recv(128), message.encode())
+                    finally:
+                        server.close()
+
+    def test_missing_or_unavailable_socket_is_a_safe_noop(self):
+        self.assertFalse(systemd_notify.notify("WATCHDOG=1", environ={}))
+        self.assertFalse(
+            systemd_notify.notify(
+                "WATCHDOG=1",
+                {"NOTIFY_SOCKET": "/tmp/wifiyar-notify-socket-that-does-not-exist"},
+            )
+        )
 
 
 if __name__ == "__main__":

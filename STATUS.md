@@ -1,3 +1,13 @@
+
+## Test suite consolidation — 2027-01-01
+
+- Refactored historical test-module fragments into current subsystem owners. Expected inventory: **88 modules**, down from 106; the new `tests/test_refunds.py` combines order and reservation refund coverage.
+- Consolidated self-test variants, systemd/worker progress, web supervisor/liveness/benchmark, watchdog/dashboard warning, site content/accessibility, public API/route registry, branch isolation, API input hardening, payment verification, reservation occupancy, refunds, Telegram bot configuration, token digits, timezone and version metadata.
+- Retained distinct assertions; removed one Section 5 smoke test subsumed by the broader automatic-check test and combined only same-lifecycle down/recovery or transport cases.
+- Updated the changed-path CI selector and its tests to use the consolidated module names.
+- Fixed the two failures from exact-head run [#53113105043](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53113105043): invoked the portal probe initializer and updated the contact-hours assertion to 10:00–23:00.
+- **Validation pending** on the exact commit after this consolidation. No merge or deployment.
+
 # وضعیت WiFiYar — Alpha 7.2.0
 
 ## Cafe Pi imported-content corrections — 2027-01-01

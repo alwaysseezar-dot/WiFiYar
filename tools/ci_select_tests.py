@@ -24,15 +24,13 @@ AUTH_TESTS = (
     "tests.test_security_review",
 )
 WEB_COMMON_TESTS = (
-    "tests.test_api_branch_access",
-    "tests.test_api_input_checks",
     "tests.test_branch_isolation",
+    "tests.test_input_hardening",
     "tests.test_security_rbac",
     "tests.test_security_review",
     "tests.test_web_helpers",
-    "tests.test_web_liveness",
     "tests.test_web_supervisor",
-    "tests.test_web_watchdog",
+    "tests.test_watchdog",
     "tests.test_site_public_api",
 )
 PORTAL_TESTS = (
@@ -45,7 +43,6 @@ PORTAL_TESTS = (
 TEMPLATE_TESTS = (
     "tests.test_portal_browser",
     "tests.test_site_browser",
-    "tests.test_accessibility_audit",
     "tests.test_site_content",
 )
 ROUTEROS_TESTS = (
@@ -53,8 +50,6 @@ ROUTEROS_TESTS = (
     "tests.test_routeros_limits",
     "tests.test_router_update",
     "tests.test_selftest",
-    "tests.test_selftest_alpha7",
-    "tests.test_selftest_vps",
     "tests.test_waiting_connect",
     "tests.test_guest_internet",
     "tests.test_reservation_internet",
@@ -63,11 +58,9 @@ ROUTEROS_TESTS = (
 PAYMENT_TESTS = (
     "tests.test_payment_hardening",
     "tests.test_edge_case_regressions",
-    "tests.test_payment_verify_codes",
     "tests.test_live_payment_reuse",
     "tests.test_reservation_payment",
-    "tests.test_reservation_refund_inperson",
-    "tests.test_order_refund_status",
+    "tests.test_refunds",
     "tests.test_wallet",
     "tests.test_reservation_wallet",
     "tests.test_e2e_journeys",
@@ -84,24 +77,18 @@ NETWORK_TESTS = (
 INFRA_TESTS = (
     "tests.test_backup_restore",
     "tests.test_db_connection",
-    "tests.test_web_liveness",
     "tests.test_web_supervisor",
-    "tests.test_web_watchdog",
     "tests.test_watchdog",
-    "tests.test_systemd_notify",
     "tests.test_worker_systemd_progress",
-    "tests.test_dashboard_worker_alert",
 )
 SITE_TESTS = (
     "tests.test_site_content",
     "tests.test_site_consistency",
     "tests.test_site_browser",
-    "tests.test_accessibility_audit",
 )
 MIGRATION_TESTS = {
     # 0041 adds an isolated waiter-call table/index; owning migration/API tests cover it.
     "0041_cafe_service_calls.sql": (
-        "tests.test_blueprint_registry",
         "tests.test_r12_migration_acceptance",
         "tests.test_site_public_api",
     ),
@@ -111,18 +98,16 @@ DEPLOY_TESTS = (
     "tests.test_windows_scripts",
     "tests.test_watchdog",
     "tests.test_web_supervisor",
-    "tests.test_selftest_vps",
-    "tests.test_systemd_notify",
+    "tests.test_selftest",
     "tests.test_worker_systemd_progress",
 )
 SERVICE_TESTS = {
     "accounts": AUTH_TESTS,
     "reservations": (
         "tests.test_reservations",
-        "tests.test_reservation_occupancy",
         "tests.test_reservation_internet",
         "tests.test_reservation_payment",
-        "tests.test_reservation_refund_inperson",
+        "tests.test_refunds",
         "tests.test_reservation_wallet",
         "tests.test_floor",
         "tests.test_e2e_journeys",
@@ -130,12 +115,12 @@ SERVICE_TESTS = {
     "seats": (
         "tests.test_seats",
         "tests.test_floor",
-        "tests.test_reservation_occupancy",
+        "tests.test_reservations",
     ),
     "food": (
         "tests.test_food_orders",
         "tests.test_cafe_tab",
-        "tests.test_order_refund_status",
+        "tests.test_refunds",
         "tests.test_e2e_journeys",
     ),
     "pricing": ("tests.test_pricing_rules", "tests.test_money_rules"),
@@ -148,7 +133,7 @@ TOOL_TESTS = {
     "check_code.py": ("tests.test_code_style",),
     "reflow.py": ("tests.test_code_style",),
     "audit_historical_archives.py": ("tests.test_historical_secret_scan",),
-    "benchmark_portal.py": ("tests.test_benchmark_portal", "tests.test_load_test_tool"),
+    "benchmark_portal.py": ("tests.test_web_supervisor", "tests.test_load_test_tool"),
     "run_tests.py": ("tests.test_run_tests_tool",),
 }
 
@@ -301,7 +286,6 @@ def select_tests(
                     full_suite = True
             elif path == "wifiyar/telegram.py":
                 candidates = (
-                    "tests.test_telegram_bot_fixes",
                     "tests.test_telegram_staff_bot",
                     "tests.test_offsite_reminder",
                 )

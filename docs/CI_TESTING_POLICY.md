@@ -8,7 +8,7 @@ The selector is `tools/ci_select_tests.py`; its own tests are in `tests/test_ci_
 
 The selector deliberately chooses the full Python/Chromium suite for dependency-lock changes, schema/database changes, unmapped migrations, shared test-support changes, global runtime modules, and unclassified product-source changes. The isolated additive `0041_cafe_service_calls.sql` migration is mapped to migration acceptance, route registry and public site API regressions; every other migration remains a full-suite fallback. An uncertain change must not receive a green check merely because no test was selected.
 
-Static Cafe Pi presentation changes under `site/pi-cafe-reservation/` select browser, content, consistency and accessibility tests. The isolated portal background asset `wifiyar/web/static/pisun-sky.js` selects only `tests.test_portal_browser`; it does not select unrelated web/API tests. Other `wifiyar/web/` changes retain the broader mapping below. Static site and portal presentation changes do not select `tests.test_site_public_api` unless reservation/API implementation or API tests changed. This keeps front-end-only changes from spending time on an unrelated API module while retaining site and accessibility coverage. JavaScript syntax checks include both root-level files and one-level design-slot files.
+Static Cafe Pi presentation changes under `site/pi-cafe-reservation/` select browser, content (including the consolidated accessibility audit) and consistency tests. The isolated portal background asset `wifiyar/web/static/pisun-sky.js` selects only `tests.test_portal_browser`; it does not select unrelated web/API tests. Other `wifiyar/web/` changes retain the broader mapping below. Static site and portal presentation changes do not select `tests.test_site_public_api` unless reservation/API implementation or API tests changed. This keeps front-end-only changes from spending time on an unrelated API module while retaining site and accessibility coverage. JavaScript syntax checks include both root-level files and one-level design-slot files.
 
 Documentation-only and workflow-only changes do not run the Python product suite. Android-only changes remain covered by the dedicated Gradle workflow.
 
@@ -36,3 +36,28 @@ For real operational testing, use `docs/BETA_MILESTONES_FA.md` and the detailed 
 2. Add focused selector regression tests in `tests/test_ci_test_selection.py`.
 3. If the mapping cannot confidently identify affected tests, retain the full-suite fallback.
 4. Update this document and contributor instructions when the CI contract changes.
+
+
+## Consolidated test module ownership — 2027-01-01
+
+The suite is organized by current subsystem ownership rather than historical patch/review names. The consolidation keeps existing assertions and test fixtures, but places them with their related behavior:
+
+- `tests.test_selftest`: guided, Alpha 7 automatic and VPS self-test coverage.
+- `tests.test_worker_systemd_progress`: durable worker progress and systemd notification socket transport.
+- `tests.test_web_supervisor`: supervisor readiness/bind behavior, HTTP liveness and portal benchmark command configuration.
+- `tests.test_watchdog`: worker alerts, web outage alerts and cashier dashboard down/recovery visibility.
+- `tests.test_site_content`: public site content and static accessibility checks.
+- `tests.test_site_public_api`: public Cafe Pi API plus route-registry uniqueness.
+- `tests.test_branch_isolation`: cross-branch authorization and missing-row guard cases.
+- `tests.test_input_hardening`: generic malformed-input handling plus resource/menu API numeric and text validation.
+- `tests.test_payment_hardening`: payment concurrency/review races and verification error classifications.
+- `tests.test_reservations`: reservation flows plus sweep-line occupancy calculations.
+- `tests.test_refunds`: order and reservation refund/payout lifecycle.
+- `tests.test_telegram_staff_bot`: staff-bot behavior and alert-bot configuration.
+- `tests.test_token_codes`: token format and digit-only code behavior.
+- `tests.test_units`: utility/formatting and configured timezone helpers.
+- `tests.test_documented_commands`: documented CLI entry points and project version metadata.
+
+One redundant Section 5 smoke test was removed because the adjacent automatic-check regression asserts the same successful Section 5 path plus its complete output contract. Split lifecycle assertions were combined only where one test still asserts both states in sequence. No distinct security, payment, refund, RouterOS or browser assertion was intentionally dropped.
+
+After consolidation, the inventory is expected to be **88 test modules** (from 106). The PR CI selector maps changed paths to the new owning modules. Record the actual selected-module list and executed test count from the exact-head Actions result; do not infer them from this expected inventory.

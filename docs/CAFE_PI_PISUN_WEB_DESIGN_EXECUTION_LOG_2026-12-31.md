@@ -200,3 +200,13 @@ No production request was sent. No VPS, live database, customer record, site dep
 - Removed the customer-facing statement explaining the start of the seven-day withdrawal period, while retaining the seven-day right and the phone contact instruction for refunds.
 - Added focused content assertions for these facts. Exact-head CI is pending; no deployment or merge.
 
+
+
+## Test suite consolidation — 2027-01-01
+
+- Started from 106 test modules. Consolidated 19 historical/specialized test modules into existing owners and one new `tests/test_refunds.py` module, for an expected final inventory of 88.
+- Merged related behavior under current owners: guided/automatic/VPS self-tests; systemd notification transport with worker progress; liveness/benchmark with web supervision; worker/web watchdog and cashier warning; static accessibility with site content; route inventory with public API; missing-row branch access with branch isolation; resource/menu API validation with input hardening; transient payment verification with payment hardening; occupancy with reservations; order/reservation refund flow; Telegram alert configuration with the staff bot; digit-only code with token codes; timezone helpers with utility tests; version metadata with documented commands.
+- Kept distinct assertions; removed one Section 5 smoke test covered by the more complete adjacent automatic-check test. Combined same-lifecycle down/recovery and notification transport checks without dropping either state assertion.
+- Updated CI selector mappings and selector regressions to reference the consolidated owner modules.
+- Exact-head baseline [#53113105043](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53113105043) ran 1,233 tests and exposed 1 failure + 1 error: a public contact-hours assertion still expected 22:30 after opening hours were corrected to 23:00, and the portal probe initializer was defined but not invoked. Both test defects are corrected in this work.
+- Validation pending: static checks and all selected owning modules must pass on the final consolidated commit. No product runtime behavior, database schema, payment code, VPS or production deployment is changed by this test-only refactor.

@@ -11,22 +11,40 @@ class TestCiTestSelection(unittest.TestCase):
             "tests.test_cli_developer",
             "tests.test_documented_commands",
             "tests.test_run_tests_tool",
-            "tests.test_version",
             "tests.test_units",
+            "tests.test_selftest",
             "tests.test_reservations",
             "tests.test_reservation_internet",
+            "tests.test_reservation_payment",
+            "tests.test_refunds",
             "tests.test_portal_browser",
             "tests.test_site_browser",
             "tests.test_site_content",
             "tests.test_site_consistency",
-            "tests.test_accessibility_audit",
             "tests.test_site_public_api",
-            "tests.test_api_branch_access",
+            "tests.test_branch_isolation",
+            "tests.test_input_hardening",
+            "tests.test_security_rbac",
+            "tests.test_security_review",
             "tests.test_web_helpers",
+            "tests.test_web_supervisor",
+            "tests.test_watchdog",
             "tests.test_routeros_limits",
             "tests.test_backup_restore",
-            "tests.test_blueprint_registry",
             "tests.test_r12_migration_acceptance",
+            "tests.test_guest_internet",
+            "tests.test_waiting_connect",
+            "tests.test_payment_hardening",
+            "tests.test_wallet",
+            "tests.test_reservation_wallet",
+            "tests.test_edge_case_regressions",
+            "tests.test_live_payment_reuse",
+            "tests.test_floor",
+            "tests.test_seats",
+            "tests.test_token_codes",
+            "tests.test_installer_https",
+            "tests.test_windows_scripts",
+            "tests.test_worker_systemd_progress",
         }
 
     def test_cli_change_selects_cli_regressions(self):
@@ -77,7 +95,6 @@ class TestCiTestSelection(unittest.TestCase):
         self.assertFalse(full)
         self.assertEqual(
             [
-                "tests.test_accessibility_audit",
                 "tests.test_site_browser",
                 "tests.test_site_consistency",
                 "tests.test_site_content",
@@ -117,7 +134,6 @@ class TestCiTestSelection(unittest.TestCase):
         self.assertFalse(full)
         self.assertEqual(
             [
-                "tests.test_blueprint_registry",
                 "tests.test_r12_migration_acceptance",
                 "tests.test_site_public_api",
             ],
@@ -140,6 +156,31 @@ class TestCiTestSelection(unittest.TestCase):
     def test_unknown_tool_fails_safe(self):
         _, full = select_tests(["tools/new_ci_tool.py"], self.available)
         self.assertTrue(full)
+
+
+    def test_web_module_uses_consolidated_regression_owners(self):
+        modules, full = select_tests(["wifiyar/web/admin.py"], self.available)
+        self.assertFalse(full)
+        self.assertIn("tests.test_branch_isolation", modules)
+        self.assertIn("tests.test_input_hardening", modules)
+        self.assertIn("tests.test_web_supervisor", modules)
+        self.assertIn("tests.test_watchdog", modules)
+        self.assertNotIn("tests.test_api_branch_access", modules)
+        self.assertNotIn("tests.test_api_input_checks", modules)
+        self.assertNotIn("tests.test_web_liveness", modules)
+
+    def test_routeros_module_uses_the_combined_selftest_suite(self):
+        modules, full = select_tests(["wifiyar/routeros/adapter.py"], self.available)
+        self.assertFalse(full)
+        self.assertIn("tests.test_selftest", modules)
+        self.assertNotIn("tests.test_selftest_alpha7", modules)
+        self.assertNotIn("tests.test_selftest_vps", modules)
+
+    def test_telegram_module_uses_the_combined_staff_bot_suite(self):
+        modules, full = select_tests(["wifiyar/telegram.py"], self.available)
+        self.assertFalse(full)
+        self.assertIn("tests.test_telegram_staff_bot", modules)
+        self.assertNotIn("tests.test_telegram_bot_fixes", modules)
 
     def test_android_is_handled_by_separate_workflow(self):
         modules, full = select_tests(

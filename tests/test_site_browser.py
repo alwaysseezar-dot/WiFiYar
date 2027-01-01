@@ -1290,7 +1290,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p = self.open(self.tomorrow())
         fallback = p.inner_text("#contact")
         self.assertIn("فودکورت برج بلور", fallback)
-        self.assertIn("۱۰:۰۰ تا ۲۲:۳۰", fallback)
+        self.assertIn("۱۰:۰۰ تا ۲۳:۰۰", fallback)
         self.assertEqual(p.locator("[data-contact-phone]").count(), 0)
         self.assertEqual(p.locator("[data-contact-instagram]").count(), 0)
         self.assertEqual(p.locator("[data-contact-map]").count(), 0)
@@ -1313,7 +1313,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         configured = p.inner_text("#contact")
         self.assertIn("نشانی آزمایشی کافه", configured)
         self.assertNotIn("فودکورت برج بلور", configured)
-        self.assertIn("۱۰:۰۰ تا ۲۲:۳۰", configured)
+        self.assertIn("۱۰:۰۰ تا ۲۳:۰۰", configured)
         self.assertEqual(
             p.get_attribute("[data-contact-phone]", "href"), "tel:09125550123"
         )
@@ -1335,7 +1335,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         )
         restored = p.inner_text("#contact")
         self.assertIn("فودکورت برج بلور", restored)
-        self.assertIn("۱۰:۰۰ تا ۲۲:۳۰", restored)
+        self.assertIn("۱۰:۰۰ تا ۲۳:۰۰", restored)
         self.assertEqual(p.locator("[data-contact-phone]").count(), 0)
         self.assertEqual(p.locator("[data-contact-instagram]").count(), 0)
         self.assertEqual(p.locator("[data-contact-map]").count(), 0)
