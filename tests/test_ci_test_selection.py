@@ -68,6 +68,14 @@ class TestCiTestSelection(unittest.TestCase):
         self.assertFalse(blocked)
         self.assertEqual(["tests.groups.tooling"], groups)
 
+    def test_portal_base_brand_only_selects_branding_group(self):
+        groups, blocked = select_tests(
+            ["wifiyar/web/templates/portal/base.html"],
+            self.available,
+        )
+        self.assertFalse(blocked)
+        self.assertEqual(["tests.groups.cafe_branding"], groups)
+
     def test_web_template_selects_only_browser_and_content_groups(self):
         groups, blocked = select_tests(
             ["wifiyar/web/templates/portal/home.html"], self.available

@@ -237,6 +237,11 @@ def select_tests(
                 full_suite = True
             continue
 
+        if path == "wifiyar/web/templates/portal/base.html":
+            if not _add_existing(selected, available, (_group("cafe_branding"),)):
+                full_suite = True
+            continue
+
         if path == "wifiyar/web/static/pisun-sky.js":
             if not _add_existing(selected, available, (_group("cafe_public_site"),)):
                 full_suite = True
