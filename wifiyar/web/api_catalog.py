@@ -1,4 +1,5 @@
 """API routes: catalog domain."""
+import sqlite3
 from .api import bp
 from .api_common import *
 
@@ -95,7 +96,7 @@ def discounts_create():
         with tx(g.conn):
             did = plans.create_discount(g.conn, data)
             audit.log(g.conn, "discount.created", "discount", did, data)
-    except (plans.PlanError, KeyError, ValueError) as e:
+    except (plans.PlanError, KeyError, ValueError, sqlite3.IntegrityError) as e:
         return err(422, "invalid_discount", str(e))
     return ok({"id": did}, 201)
 

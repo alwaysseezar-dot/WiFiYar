@@ -236,6 +236,23 @@ class TestTabPanelAndApi(Base):
             headers={**H, "Idempotency-Key": "a1"}
         )
         self.assertEqual(r.status_code, 201)
+        api_key_id = self.e.conn.execute("SELECT id FROM api_keys WHERE name='site'").fetchone()["id"]
+        charge_id = r.get_json()["data"]["id"]
+        self.assertIsNone(
+            self.e.conn.execute("SELECT staff_id FROM charges WHERE id=?", (charge_id,)).fetchone()["staff_id"]
+        )
+        charge_actor = self.e.conn.execute(
+            "SELECT actor_type,actor_id FROM audit_log WHERE action='charge.created' AND target_id=? ORDER BY id DESC LIMIT 1",
+            (str(charge_id),)
+        ).fetchone()
+        self.assertEqual((charge_actor["actor_type"], charge_actor["actor_id"]), ("api_key", str(api_key_id)))
+        denied_collect = w.jpost(
+            f"/api/v1/customers/{self.aid}/collect",
+            {"amount": 1000, "method": "cash"},
+            headers=H
+        )
+        self.assertEqual(denied_collect.status_code, 403, denied_collect.get_data(as_text=True))
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM charge_payments").fetchone()[0], 0)
         r2 = w.jpost(
             f"/api/v1/customers/{self.aid}/charges",
             {"amount": 12000, "description": "x"},

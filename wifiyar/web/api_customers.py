@@ -352,7 +352,7 @@ def tab_charge(aid):
         ch, created = tab_svc.create_charge(
             g.conn, wy().cfg, account_id=aid, items=b.get("items"),
             amount=b.get("amount"), description=b.get("description", ""),
-            staff=_staff_or_owner() if g.staff else None,
+            staff=g.staff,
             idem_scope=scope, idem_key=key,
             allow_over_limit=bool(g.staff and g.staff["role"] in ("owner", "developer", "manager")
                                   and flag(b, "allow_over_limit", False)))
@@ -373,14 +373,20 @@ def tab_collect(aid):
     if not branch_access("account", aid):
         return err(404, "not_found", "customer not found")
     b = body()
+    method = b.get("method", "cash")
+    if g.api_key and method != "wallet":
+        return err(
+            403, "human_staff_required",
+            "A human cashier or manager must record drawer and bank collections."
+        )
     try:
         res = tab_svc.collect(
             g.conn,
             wy().cfg,
             account_id=aid,
             amount=b.get("amount"),
-            method=b.get("method", "cash"),
-            staff=_staff_or_owner()
+            method=method,
+            staff=g.staff
         )
     except (tab_svc.TabError, ValueError, TypeError) as e:
         return err(422, "collect_failed", str(e))

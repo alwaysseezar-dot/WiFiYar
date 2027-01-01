@@ -147,8 +147,17 @@ def create_discount(conn, d):
         raise PlanError("invalid discount")
     code = (d.get("code") or None)
     code = code.strip().upper() if code else None
+    raw_plan_id = d.get("plan_id")
+    plan_id = None
+    if raw_plan_id not in (None, ""):
+        try:
+            plan_id = int(raw_plan_id)
+        except (TypeError, ValueError):
+            raise PlanError("plan_id must be a valid plan id")
+        if plan_id < 1 or not conn.execute("SELECT 1 FROM plans WHERE id=?", (plan_id,)).fetchone():
+            raise PlanError("plan not found")
     cur = conn.execute("INSERT INTO discounts(name,code,kind,value,plan_id,channel,starts_at,ends_at,active,created_at) VALUES(?,?,?,?,?,?,?,?,1,?)",
-                       (d["name"], code, kind, value, d.get("plan_id") or None, d.get("channel") or None,
+                       (d["name"], code, kind, value, plan_id, d.get("channel") or None,
                         d.get("starts_at") or None, d.get("ends_at") or None, util.iso()))
     return cur.lastrowid
 
