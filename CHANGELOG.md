@@ -5,7 +5,7 @@
 ### Main PR documentation-only fast path — 2027-01-01
 
 - Added a count-verified, fail-closed classifier for the main PR workflow. Verified docs-only changes run a lightweight whitespace check and skip the expensive static/dependency/security/regression job bodies while preserving the four existing required check names; mixed, unknown, malformed, stale, or incomplete scopes use the normal gate.
-- Added bounded tooling-group regression coverage and documented the skip/failure semantics. Exact-head CI validation is pending; no merge, application release, VPS deployment, or production change is included.
+- Added bounded tooling-group regression coverage and documented the skip/failure semantics. Exact-head run [#53182894433](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53182894433) passed all five jobs; 92 focused tooling cases passed with zero failures. The fast-path skip branch has classifier unit coverage but awaits a live docs-only PR measurement. No merge, application release, VPS deployment, or production change is included.
 
 ### Keep Android CI out of unrelated pull requests — 2027-01-01
 
