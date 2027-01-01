@@ -12,11 +12,58 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    name: Classify PR scope (fail closed)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only }}
+    steps:
+      - name: Check out PR merge commit for lightweight diff validation
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+      - name: Fetch the complete changed-file list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --paginate --slurp \
+            "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" \
+            > "$RUNNER_TEMP/pr-files.json"
+      - name: Classify documentation-only changes
+        id: classify
+        env:
+          EXPECTED_CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+        run: |
+          python tools/ci_classify_docs_only.py \
+            --files-json "$RUNNER_TEMP/pr-files.json" \
+            --expected-count "$EXPECTED_CHANGED_FILES" \
+            --github-output "$GITHUB_OUTPUT"
+      - name: Validate documentation-only diff whitespace
+        if: steps.classify.outputs.docs_only == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          git diff --check "$BASE_SHA" "$GITHUB_SHA"
+          echo "Documentation-only diff whitespace check passed." >> "$GITHUB_STEP_SUMMARY"
+
   static-checks:
     name: Python, project style and website JavaScript checks
+    needs: scope
+    if: ${{ always() && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - name: Fail closed when PR scope classification is unavailable
+        if: ${{ always() && needs.scope.result != 'success' }}
+        run: |
+          echo "::error::PR scope classification failed; required validation cannot be skipped."
+          exit 1
       - name: Check out exact PR or branch commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,9 +96,16 @@ jobs:
 
   python-test-suite:
     name: Focused Python and Chromium regression tests
+    needs: scope
+    if: ${{ always() && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
+      - name: Fail closed when PR scope classification is unavailable
+        if: ${{ always() && needs.scope.result != 'success' }}
+        run: |
+          echo "::error::PR scope classification failed; required validation cannot be skipped."
+          exit 1
       - name: Check out exact PR merge commit and base history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -128,9 +182,16 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
   dependency-audit:
     name: Locked dependency vulnerability audit
+    needs: scope
+    if: ${{ always() && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - name: Fail closed when PR scope classification is unavailable
+        if: ${{ always() && needs.scope.result != 'success' }}
+        run: |
+          echo "::error::PR scope classification failed; required validation cannot be skipped."
+          exit 1
       - name: Check out exact PR or branch commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -149,9 +210,16 @@ jobs:
 
   bandit:
     name: Application static security scan
+    needs: scope
+    if: ${{ always() && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - name: Fail closed when PR scope classification is unavailable
+        if: ${{ always() && needs.scope.result != 'success' }}
+        run: |
+          echo "::error::PR scope classification failed; required validation cannot be skipped."
+          exit 1
       - name: Check out protected main as the finding baseline
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
