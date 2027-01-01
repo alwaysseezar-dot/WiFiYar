@@ -41,9 +41,22 @@
 | Router adapter pool test passed only `{"id": 1}`, while the pool now fingerprints persisted connection fields. | Supplied a complete synthetic router row with host, port, username, secret reference, TLS settings and hotspot server; assertion still checks a single adapter under concurrent access. | `4e3e680117a7f537774b88a87662d73f9e3afb14` |
 | Project reflow reported changes in ledger and Telegram code. | Applied the deterministic line wrapping in both files; no product logic changed. | `381d4e44848bb4b6758a20ccfc475b798db4aac0`, `37617b73a50e848b5097955ca26c4eaa2929d291` |
 
+## Second candidate gate attempt and final formatting follow-up — 2027-01-01
+
+**Run:** [#53142665108](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53142665108)  
+**Tested PR head:** `2f71a68098ba607f017be4ea8bd9e0dad16366ff`  
+**Base:** `bce32205d43ae016a8aa12fd7fcd83e6dba6e644`
+
+- Dependency audit: **passed**.
+- Bandit static security scan: **passed**.
+- Formatting/static job: **failed only because** `python tools/reflow.py --check` still reported `wifiyar/telegram.py` would change from 805 to 813 lines. The four long staff-denial `audit.log(...)` calls were still on single lines.
+- The regression job was **cancelled** when the branch advanced; it produced no final test result and is not acceptance evidence.
+- Applied the formatter-equivalent multiline layout to the four audit-log calls in `wifiyar/telegram.py` as commit `b01e61436fb0c3aed4bbbc82afee27e119c82cca`. No behavior, audit detail or authorization condition was changed.
+- The latest final gate is expected to run on the new head after status/changelog/issue-register/execution-log synchronization. Its four required results remain pending until GitHub reports completion.
+
 ### Current disposition
 
-- Code repair checkpoint before documentation synchronization: `37617b73a50e848b5097955ca26c4eaa2929d291`.
+- Latest code repair checkpoint before documentation synchronization: `b01e61436fb0c3aed4bbbc82afee27e119c82cca`.
 - Status and changelog now record the initial failed run and the repairs. This execution log and the open-issues register are being synchronized in the same PR branch.
 - **No repaired test result is claimed yet.** The final four-check PR gate must run against the final documentation-synced head and current base. Earlier and cancelled runs are diagnostic only.
 - No finding is marked resolved, and no merge, release, production migration, VPS operation, live router/payment/printer action or deployment was performed.
