@@ -8,7 +8,7 @@
 - Replaced flat changed-path module lists with domain-group mappings; CI reports the selected groups and expanded concrete modules, and only browser-group changes install Chromium.
 - Added registry safeguards for one-owner-per-test-module, valid group imports and the absolute 100-case group ceiling. Group selection is still preflighted by the bounded runner before execution.
 - Updated contributor instructions, test policy, README and manual bounded regression examples. No application runtime behavior changes are included.
-- Validation is pending on the final exact PR head; this entry does not claim the new registry or group suites have passed yet.
+- Exact code candidate `7697277bf98c552eb94b6293b2efe52d9884992c` passed all four required PR checks in [run #53177879982](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53177879982): 78 selected tooling tests, zero failures, all 28 groups import/ownership/size checks green, and representative changed-path mappings all below 100 cases. A follow-up documentation-only commit records the detailed evidence.
 
 ### Absolute bounded testing and owner-audit regression corrections — 2027-01-01
 
