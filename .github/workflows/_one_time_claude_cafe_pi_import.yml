@@ -193,7 +193,7 @@ jobs:
               raise SystemExit("The ZIP and patch produced no changes against the current page branch.")
           about_path = root / "site/pi-cafe-reservation/about.html"
           about_bytes = about_path.read_bytes()
-          about_clean, whitespace_count = re.subn(rb"[ \\t]+(?=\\r?\\n)", b"", about_bytes)
+          about_clean, whitespace_count = re.subn(rb"[ \t]+(?=\r?\n)", b"", about_bytes)
           if whitespace_count != 1:
               raise SystemExit(
                   f"Expected exactly the one reported trailing-whitespace line in about.html; found {whitespace_count}."
