@@ -1,13 +1,32 @@
-## Android Alpha CI trigger correction — 2027-01-01
+## Current project checkpoint — 2027-01-01
 
-- Root cause confirmed from PR #91's changed-file list: it modified `.github/workflows/android-alpha.yml`, and that path was included in both automatic `push` and `pull_request` filters. GitHub path filters therefore launched Android CI even though no Android source changed.
-- The resulting Android run [#53148312101](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53148312101) passed lint, assembled a debug APK and uploaded Actions artifact `18404364224` (2.55 MB). No app-store publication or device deployment occurred.
-- The corrective branch restricts both automatic triggers to `android/**`; manual `workflow_dispatch` remains. Android source and application behavior are untouched.
-- **Validation pending:** review the exact PR diff and ensure the main PR gate selects no product tests for this workflow/docs-only change. The 100-case maximum remains absolute; no Android build is expected from this corrective PR.
+- Protected `main` is at `e7cb8aa614e50547f69f644533ca4fe1afae0025`. Owner-audit PR [#91](https://github.com/alwaysseezar-dot/WiFiYar/pull/91) and bounded test-group PR [#93](https://github.com/alwaysseezar-dot/WiFiYar/pull/93) are merged.
+- PR #91 final exact-head gate [run #53148312170](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53148312170) passed all four required checks and executed **71 / 100 test cases**, 0 failures.
+- PR #93 final exact-head gate [run #53179154779](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53179154779) passed all four required checks and executed **78 / 100 test cases**, 0 failures. Its merged `main` tree is identical to the tested candidate tree; no redundant post-merge run was needed.
+- PR [#92](https://github.com/alwaysseezar-dot/WiFiYar/pull/92) remains the Android Alpha trigger correction on `fix/android-ci-path-trigger-2027-01-01`. Its earlier green run #53149077991 used the pre-PR-93 base and is not merge evidence now; the branch is being refreshed onto current `main` before a new exact-head gate.
+- The global limit remains **100 individual test cases per execution**, with preflight required before every run. No full-suite discovery or parallel over-limit chunks.
+- Passwordless external-customer account claiming remains deliberately deferred pending proof-of-phone-possession. Shared-browser localStorage booking-history exposure remains Low/conditional.
+- Cafe Pi preview and design work stays separate from the main application. No preview implementation, data, deployment or infrastructure is included in this integration.
+
+## Domain test-group refactor — merged to protected main (PR #93, 2027-01-01)
+
+- Added 28 named, non-overlapping test entrypoints under `tests/groups/`, while preserving all concrete `tests.test_*.py` import paths used by shared fixtures and historical workflows.
+- The changed-path selector maps product/test changes to narrow domain groups, reports expanded modules, and installs Chromium only for portal/public-site browser groups. Broad, global database, dependency and shared-fixture changes remain fail-closed until an explicit bounded selection is defined.
+- The registry verifies one owner per concrete test module, imports every group, and keeps every group at or below 100 cases. The largest group is `reservation_payments` at **94 cases**; the common changed-path matrix also stays within the hard limit.
+- Final exact-head PR gate [run #53179154779](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53179154779) passed all four required checks on head `3f0e72a996f44752de83f949d8231de1679fdda7`. The selector chose only `tooling`, expanded seven concrete modules, preflighted **78 cases**, and executed **78 tests with zero failures**. Chromium and full-suite discovery were skipped.
+- PR #93 was squash-merged at `e7cb8aa614e50547f69f644533ca4fe1afae0025`. The merged tree exactly matches the tested candidate tree `b7b043d7ebf6cd797bceb5a711e23d891ce3703d`; no post-merge test rerun was needed.
+- No application runtime behavior, VPS, database, payment, router, customer or production state changed.
+
+## Android Alpha CI trigger correction — PR #92 candidate (2027-01-01)
+
+- Root cause: `.github/workflows/android-alpha.yml` was listed in both automatic trigger path filters, so editing the workflow alone caused Android lint/APK assembly to run on unrelated changes. PR #91's accidental build is recorded in [run #53148312101](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53148312101); it uploaded debug artifact `18404364224` (2.55 MB), not a release or deployment.
+- The candidate removes the workflow-file path from both automatic filters. Push and pull-request builds now require `android/**`; intentional `workflow_dispatch` remains available. Android source and application behavior are untouched.
+- The branch is being refreshed to include the merged PR #93 baseline. A new exact-head main PR gate is required before merge; Android build, APK publication and device deployment are not authorized or expected from this workflow/docs-only PR.
+
 
 ---
 
-## Owner audit remediation — bounded repair checkpoint (2027-01-01)
+## Historical owner-audit repair checkpoint — pre-merge diagnostics (2027-01-01)
 
 - PR #91 base remains `bce32205d43ae016a8aa12fd7fcd83e6dba6e644`. The previous run [#53143005318](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53143005318) ran 1,256 tests under the old global-database full-suite fallback and found two test mistakes.
 - Corrected the reservation connection test to expect HTTP 200 because API-mode success renders the connected page. Corrected the phone-throttle fixture to cancel each successfully asserted request before the next submission, preserving the separate three-pending-request ceiling while the hourly normalized-phone count still includes saved requests.
@@ -16,7 +35,7 @@
 - **No test command in this repair session has executed more than 100 cases.** The next validation is the bounded exact-head PR gate; it may execute only after the no-execution preflight reports 100 or fewer.
 - No merge, production migration, VPS deployment, live router/payment/printer action or release is included in this checkpoint.
 
-## Owner audit remediation candidate — latest checkpoint 2027-01-01
+## Historical owner-audit candidate checkpoint — superseded by PR #91 merge (2027-01-01)
 
 - **PR:** [#91 — security: remediate owner audit findings](https://github.com/alwaysseezar-dot/WiFiYar/pull/91), open draft on `fix/owner-audit-remediation-2027-01-01`, targeting protected `main` at `bce32205d43ae016a8aa12fd7fcd83e6dba6e644`.
 - The candidate includes the reviewed Telegram staff-bot password-change/TOTP gate, cashier correction boundary, Windows loopback default, obsolete Alpha5 workflow removal, reservation RouterOS connection lease, indexed phone queries, router-adapter invalidation, API-key actor/collection restrictions, discount validation, resilient health/ledger reporting, exact receivables totals, and atomic private backup manifests. Migrations `0042`–`0044` are additive.

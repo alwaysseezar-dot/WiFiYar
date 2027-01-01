@@ -1,4 +1,18 @@
-## Owner audit remediation — bounded repair checkpoint (2027-01-01)
+## Final PR #91 acceptance and merge — 2027-01-01
+
+- **PR:** [#91 — security: remediate owner audit findings](https://github.com/alwaysseezar-dot/WiFiYar/pull/91).
+- **Final PR head/base:** head `88aa2be8cd440352cc32f8bf48646783712e19ad`; base `bce32205d43ae016a8aa12fd7fcd83e6dba6e644`.
+- **Final required checks:** [Actions run #53148312170](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53148312170) completed successfully. Static/style/compile/website JavaScript, Bandit, locked dependency audit and bounded regression checks all passed.
+- **Exact regression scope:** 24 explicit test specifications, expanded and preflighted at **71 individual cases / 100 maximum**. The runner then executed **71 tests in 12.594 seconds, 0 failures**. Chromium was not required; unrestricted full-suite discovery was disabled.
+- **Merge:** GitHub reports PR #91 merged into protected `main` at `3ae46febc9296653eea3f0c1276966bc4165cb2c`.
+- **Still deferred:** passwordless external customer account claiming requires proof of phone possession and an approved recovery/abuse-control design. Shared-browser localStorage booking-history visibility remains Low/conditional.
+- **Operational boundary:** no production migration, VPS deployment, live router/payment/printer action, customer-data operation or release was performed by this source merge.
+
+The earlier failed/cancelled runs and pre-merge candidate dispositions below are preserved as diagnostic history only. They are superseded by this final exact-head result and must not be reported as the current PR #91 state.
+
+---
+
+## Historical owner-audit bounded repair checkpoint — before final validation (2027-01-01)
 
 - PR #91 base remains `bce32205d43ae016a8aa12fd7fcd83e6dba6e644`. The previous run [#53143005318](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53143005318) ran 1,256 tests under the old global-database full-suite fallback and found two test mistakes.
 - Corrected the reservation connection test to expect HTTP 200 because API-mode success renders the connected page. Corrected the phone-throttle fixture to cancel each successfully asserted request before the next submission, preserving the separate three-pending-request ceiling while the hourly normalized-phone count still includes saved requests.
@@ -63,7 +77,7 @@
 - Applied the formatter-equivalent multiline layout to the four audit-log calls in `wifiyar/telegram.py` as commit `b01e61436fb0c3aed4bbbc82afee27e119c82cca`. No behavior, audit detail or authorization condition was changed.
 - The latest final gate is expected to run on the new head after status/changelog/issue-register/execution-log synchronization. Its four required results remain pending until GitHub reports completion.
 
-### Current disposition
+### Historical pre-merge disposition (superseded by the final acceptance above)
 
 - Latest code repair checkpoint before documentation synchronization: `b01e61436fb0c3aed4bbbc82afee27e119c82cca`.
 - Status and changelog now record the initial failed run and the repairs. This execution log and the open-issues register are being synchronized in the same PR branch.

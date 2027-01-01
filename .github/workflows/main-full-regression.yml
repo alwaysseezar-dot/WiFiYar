@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       test_specs:
-        description: "Explicit unittest modules or dotted test cases (maximum 100 individual tests)"
+        description: "Explicit domain-group entrypoints, unittest modules or dotted cases (maximum 100 individual tests)"
         required: true
-        default: "tests.test_db_connection tests.test_backup_restore"
+        default: "tests.groups.backup_configuration"
 
 permissions:
   contents: read

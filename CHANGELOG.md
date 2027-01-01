@@ -6,7 +6,15 @@
 
 - Restrict automatic Android Alpha push and pull-request triggers to changes under `android/**`. Editing the workflow file or unrelated backend/docs files no longer starts Android lint, APK assembly or artifact upload; intentional manual dispatch remains available.
 - Record the PR #91 trigger mistake: workflow run [#53148312101](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53148312101) ran Android lint, assembled a debug APK and uploaded Actions artifact `18404364224` (2.55 MB). It was not an app-store release or deployment.
+- PR #92 is the corrective workflow/docs change; its earlier green run used the pre-PR-93 main revision and is not current merge evidence.
 
+### Domain-owned test groups and focused CI selection — 2027-01-01
+
+- Added 28 non-overlapping domain suite entrypoints in tests/groups/. Split the oversized authorization, payment, reservation and RouterOS bundles into smaller feature subgroups after CI counted 135, 169, 134 and 156 cases; then separated customer API, commerce, reservation lifecycle/journeys, portal routes and Cafe Pi public-site coverage to keep common changed-path selections below 100. Preserved concrete module paths for fixtures and historical workflows.
+- Replaced flat changed-path module lists with domain-group mappings; CI reports the selected groups and expanded concrete modules, and only browser-group changes install Chromium.
+- Added registry safeguards for one-owner-per-test-module, valid group imports and the absolute 100-case group ceiling. Group selection is still preflighted by the bounded runner before execution.
+- Updated contributor instructions, test policy, README and manual bounded regression examples. No application runtime behavior changes are included.
+- Exact code candidate `7697277bf98c552eb94b6293b2efe52d9884992c` passed the initial four-check gate in [run #53177879982](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53177879982): 78 selected tooling tests, zero failures, all 28 groups import/ownership/size checks green, and representative changed-path mappings all below 100 cases. The final documentation-corrected PR head `3f0e72a996f44752de83f949d8231de1679fdda7` also passed all four checks in [run #53179154779](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53179154779), with 78 tests and zero failures. PR #93 was squash-merged to protected `main` at `e7cb8aa614e50547f69f644533ca4fe1afae0025`; its merged tree exactly matched the tested candidate tree.
 
 ### Absolute bounded testing and owner-audit regression corrections — 2027-01-01
 
@@ -22,16 +30,17 @@
 - Move reservation RouterOS work outside the SQLite write transaction with an expiring connection lease and post-action eligibility check; invalidate cached router adapters when connection settings change.
 - Add indexed normalized-phone lookups and reservation anti-abuse counts; prevent API-key tab actions from being attributed to an owner and require a human for drawer/bank collections.
 - Validate discount plan references, degrade safely on malformed persisted health details, render unknown ledger codes, return exact receivables totals from one aggregate query, and publish backup manifests atomically with restrictive permissions.
-- Add owning-test mappings for affected services/APIs and document additive migration mappings 0042–0044. Existing passwordless external-account claim is intentionally deferred pending verified phone possession. Candidate validation is pending; these changes are not merged or deployed.
+- Add owning-test mappings for affected services/APIs and document additive migration mappings 0042–0044. Existing passwordless external-account claim is intentionally deferred pending verified phone possession.
+- **Merged:** PR #91 at `3ae46febc9296653eea3f0c1276966bc4165cb2c`. Exact-head [run #53148312170](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53148312170) passed all four required checks; the explicit regression selection preflighted and executed 71 cases / 100 maximum with 0 failures. No production migration or deployment is implied.
 
 
-### PR #91 initial CI triage and repair — 2027-01-01
+### PR #91 initial CI triage and repair — historical diagnostics (2027-01-01)
 
 - Initial exact-head run [#53138548830](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53138548830) failed: dependency audit and Bandit passed; formatting/static checks and Python/Chromium regression failed. Full discovery ran 1,239 tests (4 failures, 13 errors, 2 skipped). Browser evidence: artifact 18401757706.
 - Root causes: backup verification omitted the migration-0042 SQLite phone-normalization function on its independent read-only connection; the reservation Internet regression module was truncated; cashier, phone-rate-limit and RouterOS adapter-pool fixtures no longer represented the conditions under test; ledger and Telegram formatting needed deterministic reflow.
 - Repairs committed through code checkpoint `37617b73a50e848b5097955ca26c4eaa2929d291`: centralize UDF registration in `wifiyar/db.py` and reuse it in backup verification; add an expression-index backup regression; restore reservation Internet coverage and retain the RouterOS transaction-boundary test; correct fixture setup without weakening assertions; apply the formatter's changes.
 - Second gate attempt [#53142665108](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53142665108) passed dependency audit and Bandit but found one remaining Telegram reflow difference (`805 -> 813` lines); the regression job was cancelled on branch advancement. The final audit-log reflow was committed as `b01e61436fb0c3aed4bbbc82afee27e119c82cca`. The final documentation-synced gate remains pending.
-- The failed run is retained as diagnostic history. Final four-check validation remains pending on the documentation-synced PR head/base pair; no merge or deployment is implied.
+- The failed and cancelled runs are retained as diagnostic history. Final validation passed on PR #91 head `88aa2be8cd440352cc32f8bf48646783712e19ad` / base `bce32205d43ae016a8aa12fd7fcd83e6dba6e644` in [run #53148312170](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53148312170): 71 tests, 0 failures, all four required checks passed. PR #91 merged to `main` at `3ae46febc9296653eea3f0c1276966bc4165cb2c`; no deployment or production migration followed.
 
 ### Main merge-validation discipline — 2027-01-01
 

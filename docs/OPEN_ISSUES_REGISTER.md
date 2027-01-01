@@ -1,10 +1,3 @@
-## Owner audit update — bounded testing and two test-fixture corrections (2027-01-01)
-
-- The former global-database fallback started 1,256 tests in [run #53143005318](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53143005318). Two assertions failed: successful API-mode reservation connection renders HTTP 200, and the phone-throttle fixture first hit the separate three-pending-request cap.
-- Corrected the expected portal response and cancelled each successful fixture booking after assertion; the hourly normalized-phone throttle still counts saved bookings and the pending-request safety cap is unchanged.
-- **Absolute rule:** no execution may contain more than 100 individual tests, directly or indirectly. Full discovery is removed from main automatic/manual workflows. A common runner counts the exact selected cases before execution and rejects anything over 100. Broad/unmapped selector decisions are blocked until narrowed. Legacy Python workflows use the guard; Android CI no longer runs an unbounded Gradle unit-test task.
-- PR #91 remains pending the bounded exact-head gate. No production deployment or migration has occurred.
-
 # WiFiYar Open Issues Register
 
 **Purpose:** Durable working register for unresolved defects, test gaps, owner decisions, and review limitations. Update this file when an item is fixed, rejected, deferred, or superseded. Do not mark an item resolved merely because a branch or PR exists; verify the relevant change and its focused regression evidence first.
@@ -14,7 +7,17 @@
 **Previous review baseline:** main at f40dc4191c7dcb0350deb3a8f1112583f0cc23fc (historical review baseline; Alpha 9 merged to main at 36feeeed9554fd267fd97c357f790cfddb25e92d)  
 **Baseline verification:** this was the latest main SHA when the owner review was performed. It is now a historical review baseline; current main includes the Alpha 9 squash merge.
 
-## Current checkpoint — 2027-01-01 owner audit
+## Latest owner-audit disposition — 2027-01-01
+
+- PR [#91](https://github.com/alwaysseezar-dot/WiFiYar/pull/91) merged into protected `main` at `3ae46febc9296653eea3f0c1276966bc4165cb2c`.
+- Final exact-head [run #53148312170](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53148312170) passed all four required checks on PR head `88aa2be8cd440352cc32f8bf48646783712e19ad` / base `bce32205d43ae016a8aa12fd7fcd83e6dba6e644`. The explicit regression set preflighted at **71 cases** and ran **71 tests, 0 failures**. Full discovery and Chromium were disabled.
+- The merged code covers staff Telegram password-change/TOTP gates, cashier correction boundaries, Windows loopback defaults, obsolete Alpha5 workflow removal, reservation RouterOS transaction leases, indexed normalized-phone lookups, adapter invalidation, API-key actor/collection restrictions, discount validation, safe health/ledger reporting, exact receivables totals and atomic backup manifests.
+- Passwordless external-customer account claiming remains **deferred / unresolved** until an owner-approved proof-of-phone-possession flow and abuse/rate-limit design exist. Do not allow name/phone-only takeover.
+- Browser-localStorage booking-history visibility remains **Low / conditional** on a shared browser profile; no code change was included.
+- No production migration, VPS deployment, live payment/router/printer operation, customer-data change or release was performed as part of PR #91.
+- PR #93 is merged to protected `main` at `e7cb8aa614e50547f69f644533ca4fe1afae0025`. Its final exact-head run #53179154779 passed all four required checks and executed 78 cases / 0 failures; the merged tree matches the tested candidate. PR #92 remains open for the Android workflow path-filter correction and is being refreshed against this new main base; the earlier run #53149077991 is historical only.
+
+## Historical pre-merge owner-audit checkpoint — superseded by PR #91 merge
 
 - Static owner audit baseline: protected `main` at `bce32205d43ae016a8aa12fd7fcd83e6dba6e644`; candidate branch `fix/owner-audit-remediation-2027-01-01`; draft PR [#91](https://github.com/alwaysseezar-dot/WiFiYar/pull/91).
 - Initial exact-head gate [#53138548830](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53138548830) **failed**. Dependency audit and Bandit passed. Formatting/static checks failed on a truncated reservation test file plus pending reflow; the full Python/Chromium run executed 1,239 tests and reported 4 failures, 13 errors and 2 skipped.
@@ -27,6 +30,8 @@
 - LocalStorage booking-history exposure is Low and conditional on a shared browser profile; no code change is included.
 - The removed Alpha5 workflow attempted direct pushes to the selected ref. Its presence does not establish that branch protection was bypassed; no successful bypass was verified.
 - Candidate changes are not merged or deployed. Protected `main`, the VPS and live services remain unchanged.
+
+### Pre-merge finding assessment (historical; superseded by the final PR #91 gate)
 
 | Finding | Candidate disposition | Evidence still required |
 |---|---|---|

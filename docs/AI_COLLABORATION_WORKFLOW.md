@@ -36,7 +36,7 @@ For imported archives:
 ## 4. Test only the affected behavior
 
 - Focused tests are the default. Select tests from changed behavior and direct dependencies, not from broad module names or obsolete branch workflows.
-- Before dispatch, inspect the diff and report exact selected and excluded test modules/counts. Exclude unrelated tests with a documented reason; do not omit relevant regressions.
+- Before dispatch, inspect the diff and report exact selected and excluded domain groups, expanded concrete test modules and counts. The tests/groups/ suite entrypoints are non-overlapping and each concrete test module has one owner. Exclude unrelated groups with a documented reason; do not omit relevant regressions. Always preflight the expanded selection with tools/run_bounded_tests.py --plan before any test execution.
 - Do not run the full suite after every small patch. Reserve full Python/Chromium or broad matrices for integration milestones, release candidates, cross-cutting changes, security/data-integrity risk or explicit owner request.
 - For documentation-only changes, validate Markdown, links and referenced paths. Do not run product suites unless executable workflow/configuration behavior changed.
 - Inspect workflow triggers, branch/path filters, permissions, concurrency, runner, job dependencies and commands before relying on or dispatching it.
