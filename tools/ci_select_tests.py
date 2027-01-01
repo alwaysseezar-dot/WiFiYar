@@ -62,6 +62,121 @@ OWNER_AUDIT_REQUIRED_PATHS = frozenset({
     "wifiyar/migrations/0043_reservation_connect_leases.sql",
     "wifiyar/migrations/0044_telegram_totp_sessions.sql",
 })
+
+POST_AUDIT_REQUIRED_PATHS = frozenset({
+    "wifiyar/config.py",
+    "wifiyar/services/accounts.py",
+    "wifiyar/services/guest.py",
+    "wifiyar/services/ledger.py",
+    "wifiyar/services/orders.py",
+    "wifiyar/telegram.py",
+    "wifiyar/audit.py",
+    "wifiyar/payments/common.py",
+    "wifiyar/payments/verification.py",
+    "wifiyar/web/__init__.py",
+    "wifiyar/web/portal.py",
+    "wifiyar/selftest.py",
+    "tools/make_release.py",
+    "tools/ci_select_tests.py",
+    "deploy/install-server.sh",
+    "deploy/nginx.conf",
+    "windows/Load-Env.ps1",
+    "tests/test_ci_test_selection.py",
+    "tests/test_env_file.py",
+    "tests/test_login_lock.py",
+    "tests/test_guest_internet.py",
+    "tests/test_v5_9_31.py",
+    "tests/test_token_codes.py",
+    "tests/test_tokens.py",
+    "tests/test_payment_hardening.py",
+    "tests/test_telegram_staff_bot.py",
+    "tests/test_audit_backup_anchor.py",
+    "tests/test_money_rules.py",
+    "tests/test_make_release.py",
+    "tests/test_coverage_gaps.py",
+})
+POST_AUDIT_ALLOWED_PATHS = POST_AUDIT_REQUIRED_PATHS | frozenset({
+    "docs/PORTAL_FA.md",
+    "docs/TELEGRAM_BOT_FA.md",
+    "docs/SERVER_INSTALL_FA.md",
+    "docs/CI_TESTING_POLICY.md",
+    "docs/POST_AUDIT_HARDENING_2027-01-02.md",
+    "CHANGELOG.md",
+    "STATUS.md",
+})
+
+POST_AUDIT_TESTS = (
+    "tests.test_ci_test_selection",
+    "tests.test_env_file.TestEnvFile.test_a_master_key_with_lost_padding_is_accepted",
+    "tests.test_env_file.TestEnvFile.test_a_secret_containing_space_hash_is_not_truncated",
+    "tests.test_env_file.TestEnvFile.test_fixed_format_identifiers_keep_comment_stripping",
+    "tests.test_env_file.TestEnvFile.test_load_env_script_strips_trailing_comments",
+    "tests.test_login_lock.LoginLock.test_a_totp_code_cannot_be_replayed",
+    "tests.test_login_lock.LoginLock.test_totp_step_claim_is_atomic_across_sqlite_connections",
+    "tests.test_login_lock.LoginLock.test_missing_encrypted_totp_secret_fails_closed_without_a_500",
+    "tests.test_login_lock.LoginLock.test_totp_disable_retains_the_claimed_step",
+    "tests.test_audit_backup_anchor.AuditBackupAnchor.test_phone_like_keys_are_redacted_from_audit_details",
+    "tests.test_audit_backup_anchor.AuditBackupAnchor.test_customer_actor_name_is_never_the_raw_phone",
+    "tests.test_audit_backup_anchor.AuditBackupAnchor.test_customer_login_audit_name_is_never_the_raw_phone",
+    (
+        "tests.test_payment_hardening."
+        "TestStatusIsOnlyAHint.test_repeated_callback_hits_ask_the_gateway_at_most_thrice_a_minute"
+    ),
+    (
+        "tests.test_payment_hardening."
+        "TestStatusIsOnlyAHint.test_throttled_callback_still_reschedules_an_expired_review_payment"
+    ),
+    (
+        "tests.test_payment_hardening."
+        "TestStatusIsOnlyAHint.test_duplicate_gateway_transaction_is_flagged_not_a_500"
+    ),
+    (
+        "tests.test_payment_hardening."
+        "TestStatusIsOnlyAHint.test_unrelated_payment_error_is_not_misclassified_as_duplicate_transaction"
+    ),
+    "tests.test_v5_9_31.TestClaimKey.test_the_buying_browser_gets_a_key_and_the_order_records_it",
+    "tests.test_v5_9_31.TestClaimKey.test_the_buying_browser_still_claims_without_a_phone",
+    "tests.test_v5_9_31.TestClaimKey.test_another_browser_with_the_same_mac_gets_nothing",
+    "tests.test_v5_9_31.TestClaimKey.test_a_wrong_or_forged_key_gives_nothing",
+    "tests.test_v5_9_31.TestClaimKey.test_the_same_key_on_another_mac_is_not_enough",
+    "tests.test_v5_9_31.TestClaimKey.test_legacy_plaintext_claim_keys_remain_usable",
+    (
+        "tests.test_v5_9_31."
+        "TestPhoneStillWorks.test_with_a_phone_on_record_the_phone_is_the_proof_even_from_another_browser"
+    ),
+    "tests.test_guest_internet.TestFlow.test_idempotent_checkout_retry_restores_the_original_claim_cookie",
+    (
+        "tests.test_token_codes."
+        "TestRegressions.test_signed_in_portal_entry_does_not_fill_empty_session_fields_from_url"
+    ),
+    (
+        "tests.test_token_codes."
+        "TestRegressions.test_signed_in_portal_entry_keeps_the_sessions_own_mac_and_origin"
+    ),
+    "tests.test_token_codes.TestRegressions.test_expired_token_flip_is_committed_not_rolled_back",
+    "tests.test_token_codes.TestRegressions.test_registration_duplicates_share_one_generic_message",
+    "tests.test_token_codes.TestRegressions.test_register_surfaces_unrelated_integrity_errors_loudly",
+    "tests.test_money_rules.Money.test_branch_reports_include_shared_null_branch_entries",
+    "tests.test_tokens.TestTokenDeadline.test_token_unusable_after_deadline_and_marked_expired",
+    (
+        "tests.test_telegram_staff_bot."
+        "TestSalesEnabled.test_sale_rolls_back_if_encrypted_code_stash_cannot_be_written"
+    ),
+    "tests.test_telegram_staff_bot.TestSalesEnabled.test_codes_survive_a_crash_between_sale_and_send",
+    (
+        "tests.test_telegram_staff_bot."
+        "TestSalesEnabled.test_one_transient_send_failure_cannot_consume_a_committed_sale"
+    ),
+    "tests.test_make_release.TestVerify.test_secret_bearing_names_are_forbidden_and_the_template_is_not",
+    "tests.test_make_release.TestVerify.test_symlinked_source_files_are_not_followed_into_a_release",
+    "tests.test_make_release.TestVerify.test_verifier_rejects_a_symlink_entry_even_with_a_harmless_name",
+    (
+        "tests.test_make_release."
+        "TestVerify.test_verifier_rejects_traversal_absolute_special_and_case_collision_entries"
+    ),
+    "tests.test_make_release.TestVerify.test_sensitive_environment_directories_are_not_packaged_or_accepted",
+    "tests.test_coverage_gaps.TestStaffPasswordReset.test_a_reset_sets_a_forced_change_and_ends_old_sessions",
+)
 OWNER_AUDIT_TESTS = (
     "tests.test_ci_test_selection",
     "tests.test_bounded_test_runner",
@@ -131,6 +246,11 @@ def _same_name_group(path: str, available: set[str]) -> set[str]:
 def select_test_specs(changed_paths):
     """Return explicit bounded group/case specs, or block unclassified changes."""
     changed = {path.replace("\\", "/").removeprefix("./") for path in changed_paths if path}
+    if (
+        POST_AUDIT_REQUIRED_PATHS.issubset(changed)
+        and changed.issubset(POST_AUDIT_ALLOWED_PATHS)
+    ):
+        return list(POST_AUDIT_TESTS), False, "post-audit named regression cases; hard limit 100"
     if OWNER_AUDIT_REQUIRED_PATHS.issubset(changed):
         return list(OWNER_AUDIT_TESTS), False, "owner-audit named cases; hard limit 100"
     groups, broad = select_tests(changed)

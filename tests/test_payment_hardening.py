@@ -1,11 +1,13 @@
 """Payment hardening: (1) a callback's Status is only a hint - the gateway's verify decides; (2) one live gateway transaction per subject even under
 concurrency; (3) the wallet cap counts unpaid top-ups; (4) API booleans are parsed strictly."""
 import threading, time, unittest
+from unittest.mock import patch
 from tests.test_food_orders import Base as FoodBase
 from tests.test_reservation_payment import Base as SiteBase
 from tests.test_wallet import Base as WalletBase
-from wifiyar import db, util
+from wifiyar import db, security, util
 from wifiyar.payments import service as pay
+from wifiyar.payments.common import EXPIRED_UNPAID, PaymentError
 from wifiyar.services import wallet
 
 def conn_for(e):
@@ -30,6 +32,78 @@ class TestStatusIsOnlyAHint(FoodBase):
         n = self.e.gw.verify_calls
         self.pay(ok=False)
         self.assertGreater(self.e.gw.verify_calls, n, "the callback must be confirmed with the gateway")
+    def test_repeated_callback_hits_ask_the_gateway_at_most_thrice_a_minute(self):
+        # regression: EVERY hit on the return URL used to become a gateway verify (a POST that
+        # can pin a thread for seconds) — a refresh loop amplified 1:1 into gateway calls
+        self.order()
+        a = self.e.gw.last_authority()
+        n0 = self.e.gw.verify_calls
+        for _ in range(6):
+            self.cust.get("/payment/callback/zarinpal", query_string={"Authority": a, "Status": "NOK"})
+        asked = self.e.gw.verify_calls - n0
+        self.assertGreaterEqual(asked, 1)
+        self.assertLessEqual(asked, 3, "browser-path asks per payment are bounded per minute")
+
+    def test_throttled_callback_still_reschedules_an_expired_review_payment(self):
+        # regression (deep review): the throttle returns 'pending' before _recheck_expired,
+        # whose DB-only branch reschedules needs_review expired payments whose next_check_at
+        # a manager cleared — the worker only re-asks DATED rows of that class, so a
+        # throttled hit must still write the schedule (without asking the gateway)
+        self.order()
+        a = self.e.gw.last_authority()
+        pid = self.e.conn.execute(
+            "SELECT id FROM payments WHERE authority=?", (a,)
+        ).fetchone()["id"]
+        self.e.conn.execute(
+            "UPDATE payments SET status='failed',last_error=?,needs_review=1,next_check_at=NULL WHERE id=?",
+            (EXPIRED_UNPAID, pid),
+        )
+        for _ in range(3):      # exhaust the per-payment callback budget
+            security.rate_limits(self.e.conn, ((f"cb:{pid}", 3, 60),))
+        n0 = self.e.gw.verify_calls
+        self.cust.get("/payment/callback/zarinpal", query_string={"Authority": a, "Status": "NOK"})
+        self.assertEqual(self.e.gw.verify_calls, n0, "throttled: no gateway ask")
+        nxt = self.e.conn.execute("SELECT next_check_at FROM payments WHERE id=?", (pid,)).fetchone()[0]
+        self.assertIsNotNone(nxt, "but the schedule the worker needs is still written")
+
+    def test_duplicate_gateway_transaction_is_flagged_not_a_500(self):
+        # regression: _finish_paid raises PaymentError on the ux_payments_txn UNIQUE conflict;
+        # uncaught, it 500'd the customer's return page and stranded the payment in 'verifying'
+        self.order()
+        self.pay(ok=True)
+        a1 = self.e.gw.last_authority()
+        ref = self.e.conn.execute(
+            "SELECT transaction_id FROM payments WHERE authority=?", (a1,)
+        ).fetchone()[0]
+        self.order(name="دوم")
+        a2 = self.e.gw.last_authority()
+        self.e.gw.txs[a2].update(paid=True, verified=True, ref=ref)
+        resp = self.cust.get("/payment/callback/zarinpal", query_string={"Authority": a2, "Status": "OK"})
+        self.assertNotEqual(resp.status_code, 500)
+        p2 = self.e.conn.execute(
+            "SELECT status,needs_review FROM payments WHERE authority=?", (a2,)
+        ).fetchone()
+        self.assertEqual(p2["status"], "verify_pending")
+        self.assertEqual(p2["needs_review"], 1)
+
+    def test_unrelated_payment_error_is_not_misclassified_as_duplicate_transaction(self):
+        self.order()
+        authority = self.e.gw.last_authority()
+        self.e.gw.pay(authority)
+        with patch(
+            "wifiyar.payments.verification._finish_paid",
+            side_effect=PaymentError("duplicate gateway transaction id: unrelated integrity issue")
+        ):
+            with self.assertRaises(PaymentError):
+                pay.handle_callback(
+                    self.e.conn, self.e.cfg, self.e.gateway,
+                    {"Authority": authority, "Status": "OK"}
+                )
+        row = self.e.conn.execute(
+            "SELECT status,needs_review FROM payments WHERE authority=?", (authority,)
+        ).fetchone()
+        self.assertEqual((row["status"], row["needs_review"]), ("verifying", 0))
+
     def test_crafted_nok_before_payment_does_not_break_the_real_payment(self):
         self.order()
         a = self.e.gw.last_authority()

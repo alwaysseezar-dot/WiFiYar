@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Independent post-audit remediation candidate — 2027-01-02
+
+- Reworked the useful portions of agent PR #96 on a separate branch from current `main`; the agent branch and PR are not modified or merged.
+- Preserve atomic TOTP-step claims and fail-closed secret handling; normalize validated Fernet keys before storing; keep duplicate registration checks inside the write transaction while avoiding unnecessary scrypt for obvious duplicates.
+- Bound browser payment verification calls per payment, classify duplicate gateway transaction IDs with a typed error, and send only confirmed conflicts to the manager review queue with a compare-and-set state transition.
+- Retain the documented guest-purchase contract: purchases with a recorded phone remain reclaimable by MAC plus the same phone; purchases without a phone require the buying browser's claim key. New DB rows store a one-way lookup fingerprint plus a Fernet-encrypted recovery copy, while legacy raw-key and keyless rows remain compatible. Idempotent retries reissue the original cookie, not a new capability; no-phone lost-cookie recovery remains unavailable.
+- Preserve signed-in portal context by key presence, redact phone values from audit details and customer display names, include shared NULL-branch entries in branch journal/trial-balance reports, and commit expired-token status separately from its error response.
+- Keep Telegram sale, token creation and encrypted code-recovery stash in one database transaction. Delivery retries reuse the committed sale; Telegram at-least-once duplicate-message and encrypted-stash retention limitations are documented.
+- Harden release archives against secret/certificate names, sensitive `.env.*` directory components and their contents, and symlink entries. Disable forwarded-host trust in the app and set the forwarded host explicitly in supplied Nginx templates. Remove unused account-wide lockout constants/writes without deleting legacy database columns.
+- Regression tests added/updated for the corrected failure windows. The final code/test candidate `75b33ba5601018a511a393f11522b817a8365c4b` passed exact-head workflow run [#53206578621](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53206578621): 96/100 focused tests passed and all five required jobs succeeded. Windows PowerShell runtime, real gateway, live Telegram, RouterOS and deployed Nginx remain external acceptance items.
+
 ### Fast PR finalization and merge discipline — 2027-01-01
 
 - Standardize a single-pass PR closeout: complete the substantive diff/review/documentation pass before final validation; freeze the head/base while checks run; defer non-blocking polish; and merge in the same session once exact-head checks, required reviews and mergeability are confirmed and the owner has authorized it.

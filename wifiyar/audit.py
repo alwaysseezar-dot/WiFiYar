@@ -2,9 +2,27 @@
 import hashlib, json, logging
 from . import util
 log = logging.getLogger("wifiyar.audit")
-SENSITIVE = ("password", "secret", "code", "token", "authorization", "pass", "key", "url")
+SENSITIVE = (
+    "password", "secret", "code", "token", "authorization", "pass", "key", "url",
+    "phone", "mobile", "msisdn",
+)
 
-
+def customer_actor_name(name, phone, cfg):
+    """Keep phone numbers out of long-lived audit display names, even when formatted or embedded."""
+    if not phone:
+        return name or "customer"
+    canonical = util.norm_phone(phone)
+    digits = "".join(ch for ch in util.ascii_digits(str(name or "")) if ch.isdigit())
+    mobile = canonical[1:] if canonical.startswith("0") else canonical
+    variants = (canonical, mobile, "98" + mobile, "0098" + mobile)
+    contains_phone = any(value and value in digits for value in variants)
+    if name and not contains_phone:
+        return name
+    try:
+        from . import security
+        return security.login_audit_ref(cfg, phone, "customer") if cfg is not None else "customer"
+    except Exception:
+        return "customer"
 def _progress(callback, count):
     """Call a progress callback every 512 verified audit rows."""
     if callback and count % 512 == 0:
@@ -51,7 +69,20 @@ def _ctx():
     elif ak:
         a.update(actor_type="api_key", actor_id=str(ak["id"]), actor_name=ak["name"])
     elif cu:
-        a.update(actor_type="customer", actor_id=str(cu["id"]), actor_name=cu["phone"] or cu["name"])
+        # Never the raw phone number: the audit log is kept for years, long after the number's
+        # owner stopped being a customer. The actor id is the join key for staff; the display
+        # name is the account name, else a keyed HMAC reference (same as login auditing) that
+        # support can recompute from a presented number but nobody can dictionary-attack offline.
+        try:
+            from .web import wy as _wy
+            cfg = _wy().cfg
+        except Exception:
+            cfg = None
+        a.update(
+            actor_type="customer",
+            actor_id=str(cu["id"]),
+            actor_name=customer_actor_name(cu["name"], cu["phone"], cfg)
+        )
     return a
 
 def _hash(prev, row):

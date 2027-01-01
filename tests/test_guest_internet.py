@@ -2,6 +2,7 @@
 import re, unittest
 from tests.support.web import WebEnv
 from wifiyar import util
+from wifiyar.services import guest as guest_svc
 
 MAC, IP, PHONE = "aa:bb:cc:00:00:31", "10.5.0.31", "09121234567"
 MAC2, IP2 = "aa:bb:cc:00:00:32", "10.5.0.32"
@@ -84,6 +85,24 @@ class TestFlow(Base):
         self.assertNotRegex(g["code_enc"], r"^[A-Z0-9]{4}-[A-Z0-9]{4}-")
         self.assertEqual(self.one("SELECT status FROM orders")["status"], "paid")
         self.assertEqual(self.count("tokens"), 1)
+    def test_idempotent_checkout_retry_restores_the_original_claim_cookie(self):
+        first = self.buy()
+        self.assertEqual(first.status_code, 303)
+        original_key = guest_svc.claim_key_for_cookie(
+            self.e.cfg, self.one("SELECT * FROM guest_orders")
+        )
+        self.assertTrue(original_key)
+        # Simulate losing the first response (including its Set-Cookie) but retaining the
+        # original form's idempotency key in the browser's retry.
+        self.w.c.delete_cookie("wy_gk", path="/portal")
+        second = self.buy()
+        self.assertEqual(second.status_code, 303)
+        cookie = self.w.c.get_cookie("wy_gk", path="/portal")
+        self.assertIsNotNone(cookie)
+        self.assertEqual(cookie.value, original_key, "retry restores, never rotates, the original capability")
+        self.assertEqual(self.count("orders"), 1)
+        self.assertEqual(self.count("payments"), 1)
+
     def test_replayed_callback_and_double_submit_make_one_purchase(self):
         self.buy()
         self.buy()

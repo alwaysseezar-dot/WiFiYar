@@ -1,4 +1,4 @@
-"""v5.9.31: a guest purchase without a phone number is offered / claimed only to the browser that bought it (a typed MAC address is not a proof); old unread notifications are purged."""
+"""Guest claims: buying-browser key for no-phone purchases; same-phone reclaim when a phone was recorded."""
 import unittest
 from datetime import timedelta
 from tests.test_guest_internet import Base, MAC, IP, MAC2, IP2
@@ -11,19 +11,38 @@ class TestClaimKey(Base):
         super().setUp()
         o = self.e.client()
         o.staff_login("own")
-        o.jpost("/api/v1/settings", {"guest_phone_required": False}, method="put")      # a purchase with NO phone on record
+        # a purchase with NO phone on record
+        o.jpost("/api/v1/settings", {"guest_phone_required": False}, method="put")
 
     def paid(self):
-        self.assertEqual(self.buy(phone="").status_code, 303)
+        response = self.buy(phone="")
+        self.assertEqual(response.status_code, 303)
         a = self.e.gw.last_authority()
         self.e.gw.pay(a)
         self.e.clock.advance(240)
         self.e.worker.tick(force=True)
+        return response
 
     def test_the_buying_browser_gets_a_key_and_the_order_records_it(self):
-        r = self.buy(phone="")
+        # Pending-claim lookup is intentionally limited to purchases with an issued code.
+        r = self.paid()
         self.assertIn("wy_gk=", ";".join(r.headers.getlist("Set-Cookie")))
-        self.assertRegex(self.one("SELECT claim_key FROM guest_orders")["claim_key"], r"^[0-9a-f]{24}$")
+        row = self.one("SELECT * FROM guest_orders")
+        raw_key = guest_svc.claim_key_for_cookie(self.e.cfg, row)
+        self.assertRegex(raw_key, r"^[0-9a-f]{24}$")
+        self.assertTrue(
+            row["claim_key"].startswith("v2."),
+            "new claim keys are fingerprinted and encrypted at rest"
+        )
+        self.assertNotIn(raw_key, row["claim_key"], "the raw bearer capability is not stored in SQLite")
+        self.assertEqual(
+            guest_svc.pending_for_device(self.e.conn, util.norm_mac(MAC), [raw_key])["order_id"],
+            row["order_id"]
+        )
+        self.assertIsNone(
+            guest_svc.pending_for_device(self.e.conn, util.norm_mac(MAC), [row["claim_key"]]),
+            "the database representation itself is not a browser capability"
+        )
 
     def test_the_buying_browser_still_claims_without_a_phone(self):
         self.paid()
@@ -45,15 +64,29 @@ class TestClaimKey(Base):
         self.assertIsNone(guest_svc.pending_for_device(self.e.conn, util.norm_mac(MAC), ["0" * 24]))
         self.assertIsNone(guest_svc.pending_for_device(self.e.conn, util.norm_mac(MAC), ["' OR 1=1 --"]))
         self.assertIsNone(guest_svc.pending_for_device(self.e.conn, util.norm_mac(MAC), []))
+        raw_key = guest_svc.claim_key_for_cookie(self.e.cfg, row)
         self.assertEqual(
-            guest_svc.pending_for_device(self.e.conn, util.norm_mac(MAC), [row["claim_key"]])["order_id"],
+            guest_svc.pending_for_device(self.e.conn, util.norm_mac(MAC), [raw_key])["order_id"],
             row["order_id"]
         )
 
     def test_the_same_key_on_another_mac_is_not_enough(self):
         self.paid()
-        key = self.one("SELECT claim_key FROM guest_orders")["claim_key"]
+        row = self.one("SELECT * FROM guest_orders")
+        key = guest_svc.claim_key_for_cookie(self.e.cfg, row)
         self.assertIsNone(guest_svc.pending_for_device(self.e.conn, util.norm_mac(MAC2), [key]))
+
+    def test_legacy_plaintext_claim_keys_remain_usable(self):
+        self.paid()
+        row = self.one("SELECT * FROM guest_orders")
+        raw = guest_svc.claim_key_for_cookie(self.e.cfg, row)
+        self.e.conn.execute("UPDATE guest_orders SET claim_key=? WHERE order_id=?", (raw, row["order_id"]))
+        legacy = self.one("SELECT * FROM guest_orders")
+        self.assertEqual(guest_svc.claim_key_for_cookie(self.e.cfg, legacy), raw)
+        self.assertEqual(
+            guest_svc.pending_for_device(self.e.conn, util.norm_mac(MAC), [raw])["order_id"],
+            legacy["order_id"]
+        )
 
     def test_cookie_parsing_drops_junk_and_keeps_the_last_three(self):
         ks = [guest_svc.new_key() for _ in range(5)]
@@ -76,7 +109,6 @@ class TestPhoneStillWorks(Base):
         self.assertIsNone(self.voucher())
         other.post("/portal/internet/claim", {"phone": "09121234567"}, page="/portal/")
         self.assertIsNotNone(self.voucher())
-
 
 class TestNotificationRetention(Base):
     def test_old_unread_notifications_are_purged_but_recent_ones_stay(self):

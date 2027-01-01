@@ -1003,8 +1003,9 @@ def sec2(ctx):
     ctx.manual(
         "m_lockout",
         S,
-        "Lock-out after 5 wrong passwords (optional)",
-        "Enter a wrong password 5 times. Did it lock for a few minutes? (s = skip)",
+        "Login throttling after repeated wrong passwords (optional)",
+        "Enter a wrong password many times in a row. Did sign-in slow down or refuse for a while, "
+        "while the correct password still worked from another network? (s = skip)",
         ""
     )
     rep.add(

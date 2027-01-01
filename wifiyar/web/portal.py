@@ -90,6 +90,23 @@ def _guest_keys():
     return guest_svc.keys_from_cookie(request.cookies.get(GUEST_COOKIE))
 
 
+def _guest_claim_cookie(response, key, cfg):
+    """Restore an existing claim capability after a retried checkout without rotating it."""
+    if key and guest_svc.KEY_RE.fullmatch(key):
+        keys = [value for value in _guest_keys() if value != key]
+        keys = (keys + [key])[-3:]
+        response.set_cookie(
+            GUEST_COOKIE,
+            ",".join(keys),
+            max_age=guest_svc.CLAIM_HOURS * 3600,
+            httponly=True,
+            samesite="Lax",
+            secure=cfg.COOKIE_SECURE,
+            path="/portal"
+        )
+    return response
+
+
 PORTAL_ACCOUNT_LOGIN_METHODS = ("password", "register", "voucher", "token", "guest")
 RESERVATION_LIVE = ("confirmed", "checked_in")
 
@@ -194,6 +211,15 @@ def entry(code):
                     for key in ("via", "reservation_id", "reservation_public_id"):
                         if key in g.portal:
                             ctx[key] = g.portal[key]
+                # A signed-in session keeps ITS device and destination: anyone can craft a portal link
+                # (mac / link-orig are just query args), so a later hit must never rebind this browser to
+                # another MAC or rewrite where it was headed. Only fill what the session lacks yet.
+                previous_context = g.portal or {}
+                for key in ("mac", "orig"):
+                    # Presence, not truthiness, defines the signed-in session's authority.
+                    # An intentionally empty value must not be filled from an untrusted URL.
+                    if key in previous_context:
+                        ctx[key] = previous_context[key]
                 security.update_session(g.conn, g.cust_token, data=ctx)
             else:
                 # nobody is signed in yet: this row only carries the hotspot context, so it lives hours, not
@@ -280,15 +306,16 @@ def _login_ok(acc, kind_label, extra=None, ttl=None):
     )
     g.customer = acc
     g.portal = data
+    # actor_name: never the raw phone number (see audit._ctx) — the account name, else the
+    # keyed HMAC reference support can recompute from a presented number
+    actor_name = audit.customer_actor_name(acc["name"], acc["phone"], cfg)
     audit.log(
         g.conn,
         "customer.login",
         "account",
         acc["id"],
         {"via": kind_label},
-        actor={
-            "actor_type": "customer", "actor_id": str(acc["id"]), "actor_name": acc["phone"] or acc["name"]
-        }
+        actor={"actor_type": "customer", "actor_id": str(acc["id"]), "actor_name": actor_name}
     )
 
 @bp.post("/portal/reservation-login")
@@ -387,20 +414,26 @@ def token_login():
     if st == "ok":
         _login_ok(acc, "voucher")
     elif st == "suspended":
-        flash("حساب شما مسدود است.", "error")
+        # An unauthenticated caller learns only "invalid": saying WHICH state a code is in
+        # (used / expired / revoked / suspended) is an oracle for probing other people's codes.
+        # The precise reason stays in the audit log. A signed-in customer redeeming a code
+        # still sees the specific reason for their own attempt.
+        flash("حساب شما مسدود است." if g.customer else "توکن نامعتبر است.", "error")
         return redirect(url_for("portal.home"))
     else:
         try:
             aid, _ = orders.redeem_token(g.conn, cfg, code)
         except orders.OrderError as e:
             audit.log(g.conn, "token.redeem_failed", "token", None, {"reason": str(e)})
+            # "busy" is global throttle state (true for ANY code right now), not information about
+            # this code, so it stays visible; every code-state reason collapses to "invalid" above.
             flash(
                 {
                     "busy": "تلاش‌های ناموفق زیاد بوده؛ چند دقیقه بعد دوباره امتحان کنید.",
                     "used": "این توکن قبلاً استفاده شده است.",
                     "expired": "مهلت استفاده از توکن پایان یافته است.",
                     "revoked": "این توکن باطل شده است."
-                }.get(str(e), "توکن نامعتبر است."),
+                }.get(str(e), "توکن نامعتبر است.") if g.customer or str(e) == "busy" else "توکن نامعتبر است.",
                 "error"
             )
             return redirect(url_for("portal.home"))
@@ -791,41 +824,39 @@ def internet_buy(plan_id):
         return redirect(url_for("portal.internet_page"))
     if _limited("gi", (6, 600)):
         abort(429)
+    claim_key = None
     try:
         phone = guest_svc.clean_phone(g.conn, request.form.get("phone"))
         order, created = orders.create_order(g.conn, cfg, channel="online", plan_id=plan_id,
             account_id=None, kind="token", payment_method="gateway", branch_id=r["branch_id"],
                                              idem_scope=f"guest:{mac}",
                                              idem_key=(request.form.get("idem") or "")[:64] or None)
-        key = guest_svc.new_key()
-        if created:
+        guest_row = guest_svc.row_for_order(g.conn, order["id"])
+        if guest_row is None:
+            # A process may have stopped after creating the idempotent order but before
+            # recording its device/capability. Repair that incomplete first-attempt state.
+            claim_key = guest_svc.new_key()
             guest_svc.record(
-                g.conn, order, mac=mac, ip=g.portal.get("ip"), router_id=r["id"], phone=phone, claim_key=key
+                g.conn, cfg, order, mac=mac, ip=g.portal.get("ip"), router_id=r["id"],
+                phone=phone, claim_key=claim_key
             )
+        else:
+            # On a duplicate POST, reuse the original purchase's capability and contact
+            # details. Never rotate the claim key or silently strand the original browser.
+            claim_key = guest_svc.claim_key_for_cookie(cfg, guest_row)
+            phone = guest_row["phone"] or ""
         url = pay.start(g.conn, cfg, gw, order, phone or None)
     except (guest_svc.GuestError, orders.OrderError, pay.PaymentError) as e:
         flash(str(e), "error")
-        return redirect(url_for("portal.internet_page"))
+        return _guest_claim_cookie(redirect(url_for("portal.internet_page")), claim_key, cfg)
     except (GatewayRejected, GatewayUnavailable) as e:
         g.conn.execute(
             "UPDATE orders SET status='failed' WHERE id=? AND status='awaiting_payment'", (order["id"],)
         )
         audit.log(g.conn, "payment.start_failed", "order", order["id"], {"error": str(e)[:200]})
         flash("اتصال به درگاه پرداخت برقرار نشد؛ دوباره تلاش کنید.", "error")
-        return redirect(url_for("portal.internet_page"))
-    resp = redirect(url, 303)
-    if created:
-        keys = (_guest_keys() + [key])[-3:]
-        resp.set_cookie(
-            GUEST_COOKIE,
-            ",".join(keys),
-            max_age=guest_svc.CLAIM_HOURS * 3600,
-            httponly=True,
-            samesite="Lax",
-            secure=cfg.COOKIE_SECURE,
-            path="/portal"
-        )
-    return resp
+        return _guest_claim_cookie(redirect(url_for("portal.internet_page")), claim_key, cfg)
+    return _guest_claim_cookie(redirect(url, 303), claim_key, cfg)
 
 @bp.post("/portal/internet/claim")
 def internet_claim():

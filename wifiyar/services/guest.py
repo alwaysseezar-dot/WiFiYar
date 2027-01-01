@@ -1,7 +1,7 @@
 """Internet bought online WITHOUT an account. The purchase is an ordinary online order of kind 'token' (the same thing a cashier sells on paper): when the payment is
 verified a token exists, and the device that paid CLAIMS it - redeem -> anonymous voucher account -> signed in -> connected. Nobody has to make an account or remember a
 password. The token code stays encrypted for a while so the customer can sign in again later (another device, cleared browser); only a phone number is asked, for support."""
-import re, secrets
+import hashlib, hmac, re, secrets
 from datetime import timedelta
 from .. import util, audit, settings, secrets_store
 from ..db import tx
@@ -29,6 +29,7 @@ def clean_phone(conn, raw):
     return p
 
 KEY_RE = re.compile(r"[0-9a-f]{24}")
+CLAIM_KEY_PREFIX_LEN = 68  # "v2." + 64 lowercase hex chars + "."
 
 def new_key():
     """A random secret handed to the BUYING browser only (cookie): the MAC address is visible on open Wi-Fi and can be typed into the portal URL, this cannot."""
@@ -38,13 +39,65 @@ def keys_from_cookie(value):
     """The keys a browser presents (a cookie holds the last few purchases); anything that is not a key is dropped."""
     return [k for k in (value or "").split(",") if KEY_RE.fullmatch(k)][-3:]
 
-def record(conn, order, *, mac, ip, router_id, phone, claim_key=None):
-    """Record a guest order with its device, router and phone; an order already recorded is left alone."""
+def _claim_key_prefix(key):
+    """Deterministic lookup prefix; the raw bearer key is never stored in new rows."""
+    digest = hashlib.sha256(key.encode("ascii")).hexdigest()
+    return "v2." + digest + "."
+
+def _stored_claim_key(cfg, key):
+    """Store a one-way lookup fingerprint and an encrypted recovery copy in the existing TEXT column."""
+    if not key or not KEY_RE.fullmatch(key):
+        return None
+    return _claim_key_prefix(key) + secrets_store.encrypt(cfg.MASTER_KEY, key)
+
+def claim_key_for_cookie(cfg, row):
+    """Recover a new encrypted claim key, or return a legacy plaintext key for compatibility."""
+    stored = row["claim_key"]
+    if not stored:
+        return None
+    if KEY_RE.fullmatch(stored):
+        return stored
+    parts = stored.split(".", 2)
+    if len(parts) != 3 or parts[0] != "v2" or not re.fullmatch(r"[0-9a-f]{64}", parts[1]):
+        return None
+    try:
+        key = secrets_store.resolve(cfg.MASTER_KEY, parts[2])
+    except secrets_store.SecretError:
+        return None
+    if not isinstance(key, str) or not KEY_RE.fullmatch(key):
+        return None
+    return key if hmac.compare_digest(_claim_key_prefix(key), "v2." + parts[1] + ".") else None
+
+def record(conn, cfg, order, *, mac, ip, router_id, phone, claim_key=None):
+    """Record a guest order with a hashed claim-key lookup and encrypted recovery copy; existing rows are left alone."""
+    stored_key = _stored_claim_key(cfg, claim_key)
     conn.execute(
         "INSERT OR IGNORE INTO guest_orders(order_id,mac,ip,router_id,phone,created_at,claim_key) VALUES(?,?,?,?,?,?,?)",
-        (order["id"], mac, ip, router_id, phone or None, util.iso(), claim_key)
+        (order["id"], mac, ip, router_id, phone or None, util.iso(), stored_key)
     )
 
+def pending_for_device(conn, mac, keys=()):
+    """A paid purchase is offered to the buying browser's claim key; legacy keyless rows with phone retain the old fallback."""
+    if not mac:
+        return None
+    since = util.iso(util.now() - timedelta(hours=CLAIM_HOURS))
+    keys = [k for k in keys if KEY_RE.fullmatch(k)]
+    prefixes = [_claim_key_prefix(k) for k in keys]
+    conditions, params = [], [mac, since]
+    if keys:
+        conditions.append("claim_key IN (%s)" % ",".join("?" for _ in keys))
+        params.extend(keys)  # legacy plaintext claim keys
+    if prefixes:
+        conditions.append("substr(claim_key,1,?) IN (%s)" % ",".join("?" for _ in prefixes))
+        params.append(CLAIM_KEY_PREFIX_LEN)
+        params.extend(prefixes)
+    key_match = "(" + " OR ".join(conditions) + ")" if conditions else "0"
+    return conn.execute(
+        "SELECT * FROM guest_orders WHERE mac=? AND code_enc IS NOT NULL AND claimed_at IS NULL AND created_at>? "
+        "AND (phone IS NOT NULL OR " + key_match + ") "
+        "ORDER BY created_at DESC LIMIT 1",
+        params
+    ).fetchone()
 def stash_code(conn, cfg, order, delivered):
     """Runs inside the transaction that verifies the payment: keep the one and only copy of the token code, encrypted."""
     if not delivered["tokens"]:
@@ -53,19 +106,6 @@ def stash_code(conn, cfg, order, delivered):
         "UPDATE guest_orders SET code_enc=? WHERE order_id=?",
         (secrets_store.encrypt(cfg.MASTER_KEY, delivered["tokens"][0]["code"]), order["id"])
     )
-
-def pending_for_device(conn, mac, keys=()):
-    """A paid purchase of THIS device that has not been claimed yet (the browser never came back from the bank, or the person left the page).
-    The MAC alone is not a proof: a purchase WITH a phone number is claimed by typing that number; one without a phone only by the browser that holds its key."""
-    if not mac:
-        return None
-    since = util.iso(util.now() - timedelta(hours=CLAIM_HOURS))
-    keys = [k for k in keys if KEY_RE.fullmatch(k)]
-    return conn.execute(
-        "SELECT * FROM guest_orders WHERE mac=? AND code_enc IS NOT NULL AND claimed_at IS NULL AND created_at>? "
-        "AND (phone IS NOT NULL OR claim_key IN (%s)) ORDER BY created_at DESC LIMIT 1" % ",".join("?" * len(keys) or "0"),
-        (mac, since, *keys)
-    ).fetchone()
 
 def row_for_order(conn, order_id):
     """The guest order row of an order, or None."""

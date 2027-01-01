@@ -349,6 +349,7 @@ def _manager_callback(conn, cfg, cq, staff):
     data = str(cq.get("data", ""))
     chat_id = str(((cq.get("message") or {}).get("chat") or {}).get("id", ""))
     role = staff["role"]
+    sale_pending = None   # a COMMITTED sale whose confirmation/codes have not been delivered yet
     if not data.startswith("wy:"):
         return False
     try:
@@ -483,24 +484,41 @@ def _manager_callback(conn, cfg, cq, staff):
                     raise ValueError("شناسهٔ مشتری معتبر نیست.")
                 if staff["branch_id"] is not None and account["branch_id"] not in (None, staff["branch_id"]):
                     raise ValueError("این مشتری متعلق به شعبهٔ دیگری است.")
-            o, delivered, created=orders.sell_at_cashier(
-                conn,
-                cfg,
-                staff,
-                plan_id=pid,
-                payment_method="cash",
-                kind="token" if kind=="token" else "credit",
-                account_id=aid,
-                quantity=qty,
-                idem_key=f"telegram:{cq['from']['id']}:{nonce}",
-                note="فروش از ربات تلگرام"
-            )
+            # The sale, token hashes and encrypted raw-code recovery payload must commit
+            # together. A crash between two independent commits would lose the only raw codes.
+            with tx(conn):
+                o, delivered, created=orders.sell_at_cashier(
+                    conn,
+                    cfg,
+                    staff,
+                    plan_id=pid,
+                    payment_method="cash",
+                    kind="token" if kind=="token" else "credit",
+                    account_id=aid,
+                    quantity=qty,
+                    idem_key=f"telegram:{cq['from']['id']}:{nonce}",
+                    note="فروش از ربات تلگرام"
+                )
+                tokens=delivered.get("tokens") or []
+                if tokens:
+                    _stash_sale_codes(conn, cfg, o["id"], tokens)
             text=f"✅ فروش ثبت شد\nسفارش: #{o['id']}\nبسته: {p['name']}\nمبلغ: {_money(o['amount'])} {cfg.CURRENCY_LABEL}\nتعداد: {qty}"
-            if delivered.get("tokens"):
+            sale_pending = o["id"]   # committed sale: a send failure must replay, not consume the update
+            if not created:
+                # a replayed confirm (crash/retry): the codes are the ones stashed pre-send
+                tokens=_stashed_sale_codes(conn, cfg, o["id"]) or []
+            if tokens:
                 text += "\n\nکدهای توکن (فقط همین‌بار نمایش داده می‌شوند):\n" + "\n".join(
-                    f"{t['public_no']}: `{t['code']}`" for t in delivered['tokens']
+                    f"{t['public_no']}: `{t['code']}`" for t in tokens
                 )
             _send_user(cfg, chat_id, text, _main_keyboard())
+            sale_pending = None   # Telegram accepted the confirmation; cleanup must not misreport a failed sale
+            if tokens:
+                try:
+                    _drop_sale_codes(conn, o["id"])
+                except Exception:
+                    # The manager has the codes; leave the encrypted stash for later cleanup/recovery.
+                    log.exception("Telegram sale code stash cleanup failed for order %s", o["id"])
         elif data.startswith("wy:cancel:"):
             _send_user(cfg, chat_id, "عملیات لغو شد.", _main_keyboard())
         else:
@@ -509,6 +527,13 @@ def _manager_callback(conn, cfg, cq, staff):
         _send_user(cfg, chat_id, "⛔️ نقش کاربری شما اجازهٔ این عملیات را ندارد.", _main_keyboard())
     except Exception as e:
         log.warning("Telegram manager action failed: %s", type(e).__name__)
+        if sale_pending is not None:
+            # The sale is COMMITTED but its confirmation (and the one-time codes) never reached the
+            # manager. Reporting a plain failure here would consume the update (poll saves the offset
+            # when this returns True), stranding the stashed codes forever and inviting the manager
+            # to start a second, duplicate sale. Re-raise instead: poll keeps the offset and the
+            # replayed confirm re-sends the confirmation with the stashed codes.
+            raise
         _send_user(cfg, chat_id, "⚠️ عملیات انجام نشد. شناسه‌ها و دسترسی را بررسی کنید.", _main_keyboard())
     return True
 
@@ -639,6 +664,48 @@ def _group_staff(conn, cfg, cq):
         and rbac.can(staff["role"], "reservations.manage") else None
     )
 
+def _tg_save_offset(conn, offset):
+    """Persist the poll offset after ONE update, so a crash replays at most the update that was
+    being handled (a whole batch replaying could re-run commands and lose one-time sale codes)."""
+    with tx(conn):
+        conn.execute(
+            "INSERT INTO kv_state(key,value) VALUES('tg_offset',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (str(offset),)
+        )
+
+def _stash_sale_codes(conn, cfg, order_id, tokens):
+    """Keep a sale's one-time token codes (encrypted) BEFORE they are sent, keyed by order.
+
+    The sale commits and the codes exist only in `delivered`; if the process dies between the
+    sale and the Telegram send, a replayed confirm would re-run the idempotent sale and get
+    back NO codes (the database stores only their hashes) — the codes would be lost forever.
+    Stashing them first lets the replay re-send them; the stash is dropped once sent. A stash
+    whose send never succeeds simply stays (encrypted, keyed by order) for support to recover,
+    instead of the codes vanishing."""
+    payload = secrets_store.encrypt(cfg.MASTER_KEY, json.dumps(
+        [{"public_no": t["public_no"], "code": t["code"]} for t in tokens], ensure_ascii=False
+    ))
+    with tx(conn):
+        conn.execute(
+            "INSERT INTO kv_state(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (f"tg_codes:{order_id}", payload)
+        )
+
+def _stashed_sale_codes(conn, cfg, order_id):
+    """The stashed one-time codes of a sale, or None; the caller drops them after sending."""
+    r = conn.execute("SELECT value FROM kv_state WHERE key=?", (f"tg_codes:{order_id}",)).fetchone()
+    if not r:
+        return None
+    try:
+        return json.loads(secrets_store.resolve(cfg.MASTER_KEY, r["value"]))
+    except (secrets_store.SecretError, ValueError):
+        return None
+
+def _drop_sale_codes(conn, order_id):
+    """Forget a sale's stashed codes once they have been sent."""
+    with tx(conn):
+        conn.execute("DELETE FROM kv_state WHERE key=?", (f"tg_codes:{order_id}",))
+
 def poll(conn, cfg):
     """Poll staff commands using the bot token. Group IDs are optional for private management."""
     if not polling_enabled(cfg):
@@ -712,8 +779,10 @@ def poll(conn, cfg):
                                    f"شناسهٔ عددی تلگرام شما: {sender['id']}\nبرای دسترسی مدیریتی، این شناسه را فقط به مالک وای‌فای‌یار بده تا به یک حساب کارمند فعال متصل کند.")
                     except requests.RequestException:
                         log.warning("Could not send Telegram onboarding message")
+            _tg_save_offset(conn, offset)
             continue
         if not cq:
+            _tg_save_offset(conn, offset)
             continue
         staff, uid = _staff_for_update(conn, cfg, u)
         reason = _staff_gate_reason(conn, cfg, staff, uid) if staff else None
@@ -737,12 +806,14 @@ def poll(conn, cfg):
                 )
             except requests.RequestException:
                 pass
+            _tg_save_offset(conn, offset)
             continue
         if staff and _manager_callback(conn, cfg, cq, staff):
             try:
                 _api(cfg, "answerCallbackQuery", callback_query_id=cq["id"], text="انجام شد")
             except requests.RequestException:
                 pass
+            _tg_save_offset(conn, offset)
             continue
         chat = str(((cq.get("message") or {}).get("chat") or {}).get("id", ""))
         who = (cq.get("from") or {}).get("username") or (cq.get("from") or {}).get("first_name") or "تلگرام"
@@ -773,6 +844,7 @@ def poll(conn, cfg):
                     )
                 except requests.RequestException:
                     pass
+                _tg_save_offset(conn, offset)
                 continue
             try:
                 _, pid, act = cq["data"].split(":")
@@ -805,9 +877,5 @@ def poll(conn, cfg):
             _api(cfg, "answerCallbackQuery", callback_query_id=cq["id"], text=answer)
         except requests.RequestException:
             pass
-    with tx(conn):
-        conn.execute(
-            "INSERT INTO kv_state(key,value) VALUES('tg_offset',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-            (str(offset),)
-        )
+        _tg_save_offset(conn, offset)
     return n

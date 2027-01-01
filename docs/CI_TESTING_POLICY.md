@@ -60,3 +60,8 @@ A routine merge does not trigger a second test run solely because the merge has 
 3. Run `python tools/run_bounded_tests.py --plan <explicit names>` to establish the real case count before execution.
 4. Narrow the selection if it exceeds 100; never split it or raise the ceiling.
 5. Keep the same rule in workflow, helper, contributor and recovery documentation.
+
+
+## Named post-audit remediation selection
+
+Changes spanning global configuration and authentication, payments, guest claim, Telegram, audit, packaging and deployment may be broader than a single domain group. The main PR changed-path selector must recognize the complete post-audit path set and return a fixed list of named regression cases for it; partial or unknown mixes must remain blocked, not fall back to discovery. The bounded runner still counts the final explicit selection and refuses anything above 100. The named list includes selector-registry tests plus the focused TOTP, secret round-trip, payment callback/duplicate, guest-cookie retry/claim, portal session, audit redaction, ledger shared-entry, expired-token, Telegram crash/stash, release symlink and self-test regressions. Exact selected names and the resulting count are recorded in the PR gate log.

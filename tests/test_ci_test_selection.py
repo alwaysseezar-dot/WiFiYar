@@ -10,6 +10,9 @@ from tools.ci_classify_docs_only import (
 from tools.ci_select_tests import (
     OWNER_AUDIT_REQUIRED_PATHS,
     OWNER_AUDIT_TESTS,
+    POST_AUDIT_REQUIRED_PATHS,
+    POST_AUDIT_ALLOWED_PATHS,
+    POST_AUDIT_TESTS,
     requires_browser,
     select_test_specs,
     select_tests,
@@ -292,6 +295,47 @@ class TestCiTestSelection(unittest.TestCase):
         groups, blocked = select_tests(["android/app/src/main/SomeFile.kt"], self.available)
         self.assertFalse(blocked)
         self.assertEqual([], groups)
+
+    def test_post_audit_bundle_selects_named_regressions_within_the_hard_limit(self):
+        specs, blocked, reason = select_test_specs(POST_AUDIT_REQUIRED_PATHS | {
+            "docs/PORTAL_FA.md", "docs/TELEGRAM_BOT_FA.md", "docs/SERVER_INSTALL_FA.md",
+            "docs/CI_TESTING_POLICY.md", "docs/POST_AUDIT_HARDENING_2027-01-02.md",
+            "CHANGELOG.md", "STATUS.md",
+        })
+        self.assertFalse(blocked)
+        self.assertEqual(list(POST_AUDIT_TESTS), specs)
+        self.assertIn("hard limit 100", reason)
+        self.assertLessEqual(len(specs), 100)
+        expected_fragments = (
+            "test_totp_step_claim_is_atomic_across_sqlite_connections",
+            "test_missing_encrypted_totp_secret_fails_closed_without_a_500",
+            "test_signed_in_portal_entry_does_not_fill_empty_session_fields_from_url",
+            "test_codes_survive_a_crash_between_sale_and_send",
+            "test_the_buying_browser_gets_a_key_and_the_order_records_it",
+            "test_the_buying_browser_still_claims_without_a_phone",
+            "test_another_browser_with_the_same_mac_gets_nothing",
+            "test_a_wrong_or_forged_key_gives_nothing",
+            "test_the_same_key_on_another_mac_is_not_enough",
+            "test_with_a_phone_on_record_the_phone_is_the_proof_even_from_another_browser",
+            "test_verifier_rejects_traversal_absolute_special_and_case_collision_entries",
+            "test_sensitive_environment_directories_are_not_packaged_or_accepted",
+        )
+        selected_text = "\n".join(specs)
+        for fragment in expected_fragments:
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, selected_text)
+        self.assertNotIn("test_another_browser_cannot_claim_with_mac_and_phone_alone", selected_text)
+
+    def test_partial_or_unknown_post_audit_bundle_stays_blocked(self):
+        for changed in (
+            {"wifiyar/config.py", "wifiyar/services/accounts.py"},
+            POST_AUDIT_REQUIRED_PATHS | {"wifiyar/unreviewed_new_module.py"},
+        ):
+            with self.subTest(changed_count=len(changed)):
+                specs, blocked, reason = select_test_specs(changed)
+                self.assertTrue(blocked)
+                self.assertEqual([], specs)
+                self.assertIn("BLOCKED", reason)
 
     def test_owner_audit_uses_exact_named_cases_and_never_full_discovery(self):
         specs, blocked, reason = select_test_specs(OWNER_AUDIT_REQUIRED_PATHS)

@@ -98,19 +98,16 @@ class TestTokenRevoke(Base):
 
 
 class TestStaffPasswordReset(Base):
-    def test_a_reset_sets_a_forced_change_clears_the_lockout_and_ends_old_sessions(self):
+    def test_a_reset_sets_a_forced_change_and_ends_old_sessions(self):
+        # (the former locked_until assertion went with the dead lockout machinery: the column
+        # is never read anywhere — pair-throttling is the brute-force defence, by design)
         sid = self.one("SELECT id FROM staff WHERE username='c1'")["id"]
         old = self.login("c1")
         self.assertEqual(old.get("/admin/").status_code, 200)
-        self.e.conn.execute(
-            "UPDATE staff SET failed_attempts=5, locked_until=? WHERE id=?",
-            (util.iso(util.now() + timedelta(hours=1)), sid)
-        )
+        self.e.conn.execute("UPDATE staff SET failed_attempts=5 WHERE id=?", (sid,))
         accounts.reset_staff_password(self.e.conn, self.e.cfg, sid, "another-long-passphrase")
         row = self.one("SELECT * FROM staff WHERE id=?", sid)
-        self.assertEqual(
-            (row["must_change_password"], row["failed_attempts"], row["locked_until"]), (1, 0, None)
-        )
+        self.assertEqual((row["must_change_password"], row["failed_attempts"]), (1, 0))
         self.assertTrue(security.verify_password("another-long-passphrase", row["password_hash"])[0])
         self.assertFalse(security.verify_password("a-very-long-passphrase", row["password_hash"])[0])
         self.assertNotEqual(old.get("/admin/").status_code, 200, "the old session was revoked")
