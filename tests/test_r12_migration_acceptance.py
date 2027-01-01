@@ -296,7 +296,13 @@ class TestDeveloperStaffRoleMigration0040(unittest.TestCase):
             (owner_id, now)
         ).lastrowid
 
-        db.MIGRATIONS_DIR = self.original_migrations_dir
+        post_0040_dir = os.path.join(self.temp_dir, "migrations-0040")
+        os.makedirs(post_0040_dir)
+        for path in source_files:
+            version = int(os.path.basename(path).split("_", 1)[0])
+            if version <= 40:
+                shutil.copy2(path, post_0040_dir)
+        db.MIGRATIONS_DIR = post_0040_dir
         applied = db.migrate(self.conn)
         self.assertEqual(applied, ["0040_developer_staff_role.sql"])
         self.assertEqual(db.schema_version(self.conn), 40)

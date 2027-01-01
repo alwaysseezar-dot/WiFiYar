@@ -1,4 +1,7 @@
 import datetime, os, sqlite3, tempfile, unittest, shutil
+from datetime import datetime as _tz_datetime, timezone as _tz_timezone
+from types import SimpleNamespace as _tz_SimpleNamespace
+from zoneinfo import ZoneInfoNotFoundError as _tz_ZoneInfoNotFoundError
 from pathlib import Path
 from tests.support.env import Env
 from tests.support.fake_routeros import FakeRouterOS
@@ -584,6 +587,22 @@ class TestLegacyImport(unittest.TestCase):
         finally:
             e.close()
             shutil.rmtree(d, ignore_errors=True)
+
+
+class CafeTimezoneTests(unittest.TestCase):
+    def test_timezone_helper_returns_configured_zone_info(self):
+        cfg = _tz_SimpleNamespace(TIMEZONE="Asia/Tehran")
+        zone = util.cafe_timezone(cfg)
+
+        self.assertEqual(zone.key, "Asia/Tehran")
+        local_noon = _tz_datetime(2026, 12, 26, 12, tzinfo=_tz_timezone.utc).astimezone(zone)
+        self.assertEqual(local_noon.utcoffset().total_seconds(), 3.5 * 60 * 60)
+
+    def test_invalid_timezone_is_not_silently_replaced(self):
+        cfg = _tz_SimpleNamespace(TIMEZONE="Not/A_Real_Zone")
+        with self.assertRaises(_tz_ZoneInfoNotFoundError):
+            util.cafe_timezone(cfg)
+
 
 if __name__ == "__main__":
     unittest.main()

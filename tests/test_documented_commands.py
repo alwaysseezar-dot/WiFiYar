@@ -1,5 +1,6 @@
 """R-106: a command written in the docs must do something (`python -m wifiyar.selftest` once ran nothing and exited 0)."""
 import glob, os, re, unittest
+from wifiyar import __version__
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -19,3 +20,12 @@ class TestDocumentedCommands(unittest.TestCase):
             path = base + ".py" if os.path.isfile(base + ".py") else os.path.join(base, "__main__.py")
             with open(path, encoding="utf-8") as fh:
                 self.assertIn("__main__", fh.read(), f"python -m {mod} would run nothing")
+
+
+class VersionMetadata(unittest.TestCase):
+    def test_project_version_is_alpha_7_2_0(self):
+        self.assertEqual(__version__, "alpha-7.2.0")
+
+
+if __name__ == "__main__":
+    unittest.main()

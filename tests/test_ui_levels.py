@@ -32,7 +32,7 @@ class TestPanelMenu(unittest.TestCase):
         return c, c.get("/admin/").get_data(as_text=True)
 
     LINKS = {"/admin/": "dashboard.view", "/admin/tab": "tab.manage",
-        "/admin/reservations": "reservations.view", "/admin/customers": "customers.view",
+        "/admin/service-calls": "queue.manage", "/admin/reservations": "reservations.view", "/admin/customers": "customers.view",
         "/admin/sessions": "sessions.view", "/admin/tokens": "tokens.view",
              "/admin/orders": "sales.view", "/admin/withdrawals": "wallet.payout", "/admin/shifts": "shifts.view_all",
              "/admin/reports": "reports.view", "/admin/settings": "settings.manage",
@@ -227,7 +227,7 @@ class TestSeparationRules(unittest.TestCase):
             )
             pages.append(w.get("/portal/account").get_data(as_text=True))
             for h in pages:
-                self.assertRegex(h, r'<body class="portal( cafe-order)?">')
+                self.assertRegex(h, r'<body class="portal pi( cafe-order)?">')
                 self.assertNotRegex(h, r'href="/admin')
                 self.assertNotIn('class="top"', h)
                 self.assertNotIn('class="nav"', h)

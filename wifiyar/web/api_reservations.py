@@ -617,4 +617,88 @@ def rrefunds_done(fid):
         return err(409, "invalid_state", str(e))
     return ok({"id": fid, "status": "done", "method": m})
 
+
+# ---- public, on-site service requests (no customer account or phone verification) ----
+@bp.post("/public/service-calls")
+@api(public=True)
+def public_service_call():
+    """Create an idempotent, rate-limited request for café staff to visit a selected public room/table."""
+    import hashlib
+    import secrets
+
+    data = body()
+    if data.get("website"):
+        return err(422, "invalid_input", "Invalid request")
+    ident = data.get("resource")
+    if isinstance(ident, bool) or not isinstance(ident, (str, int)) or not str(ident).strip():
+        return err(422, "invalid_resource", "Choose a room or table")
+    note = data.get("note", "")
+    if not isinstance(note, str):
+        return err(422, "invalid_input", "The note must be text")
+    note = " ".join(note.split())
+    if len(note) > 160:
+        return err(422, "invalid_input", "The note must be 160 characters or fewer")
+    idem = request.headers.get("Idempotency-Key", "").strip()
+    if not (16 <= len(idem) <= 64 and all(c.isalnum() or c in "-_" for c in idem)):
+        return err(422, "idempotency_key_required", "Send a valid Idempotency-Key")
+    try:
+        resource = resv.resolve_resource(g.conn, ident)
+    except resv.ResError:
+        return err(422, "invalid_resource", "That room or table is not available for service requests")
+    device = str(g.device)
+    fingerprint = hashlib.sha256(
+        (str(resource["id"]) + "\0" + note).encode("utf-8")
+    ).hexdigest()
+
+    def replay(row):
+        """Return the existing call for an identical key, or refuse a conflicting retry."""
+        if row["request_hash"] != fingerprint:
+            return err(
+                409, "idempotency_conflict", "This request key was already used for a different request"
+            )
+        return ok({
+            "public_id": row["public_id"],
+            "resource": row["resource_name"],
+            "status": row["status"],
+            "created_at": row["created_at"]
+        })
+
+    previous = g.conn.execute(
+        "SELECT c.*,x.name resource_name FROM cafe_service_calls c "
+        "JOIN resources x ON x.id=c.resource_id WHERE c.device_id=? AND c.idempotency_key=?",
+        (device, idem)
+    ).fetchone()
+    if previous:
+        return replay(previous)
+    if nat_limited("cafe-service-call", (3, 900)):
+        return err(429, "rate_limited", "Too many service requests; please try again shortly")
+
+    with tx(g.conn):
+        # Recheck under the write lock so simultaneous retries cannot create duplicate calls.
+        previous = g.conn.execute(
+            "SELECT c.*,x.name resource_name FROM cafe_service_calls c "
+            "JOIN resources x ON x.id=c.resource_id WHERE c.device_id=? AND c.idempotency_key=?",
+            (device, idem)
+        ).fetchone()
+        if previous:
+            return replay(previous)
+        public_id = "svc_" + secrets.token_urlsafe(12)
+        created_at = util.iso()
+        g.conn.execute(
+            "INSERT INTO cafe_service_calls(public_id,resource_id,note,status,device_id,idempotency_key,"
+            "request_hash,created_at) VALUES(?,?,?,'open',?,?,?,?)",
+            (public_id, resource["id"], note, device, idem, fingerprint, created_at)
+        )
+        summary = "🛎 درخواست گارسون کافه پای\nفضا: " + resource["name"]
+        if note:
+            summary += "\nتوضیح: " + note
+        summary += "\nکد درخواست: " + public_id
+        tg.enqueue(g.conn, wy().cfg, summary, ref=public_id)
+    return ok({
+        "public_id": public_id,
+        "resource": resource["name"],
+        "status": "open",
+        "created_at": created_at
+    }, status=201)
+
 __all__ = [name for name in globals() if not name.startswith('__')]

@@ -1,12 +1,90 @@
 # Changelog
 
-## [Unreleased]
+## Unreleased
 
 ### Main merge-validation discipline — 2027-01-01
 
 - Require the four current PR checks to validate the latest PR head/base pair and use the final candidate's selector over the complete diff; earlier test scopes are not additive evidence.
 - Avoid a duplicate full Python/Chromium run after an ordinary merge when the merged `main` tree matches the tested candidate tree. Recheck a different tree and reserve full-suite runs for selector/risk fallback, milestones, release candidates or explicit owner requests.
-- Documentation-only clarification; no CI workflow implementation, branch-protection setting, application code or deployment state changed.
+
+### Cafe Pi Pi Sun integration merged to main — 2027-01-01
+
+- PR #88 squash-merged at `500d66fbfb81d2a868eb77c8b4457780c85e70d0`. Exact-head run #53125698191 passed all four required checks; focused coverage ran 29 modules / **562 tests, 0 failures**, Chromium enabled, with the full-suite fallback skipped.
+- The merged tree exactly matched tested merge candidate `305174994447bf0cac100c8ac635a3823cb7e8bf`. Browser evidence artifact 18395499974 contains 27 PNGs. No deployment or live-system acceptance is implied.
+
+### PR #88 CI and public-site self-test corrections — 2027-01-01
+
+- Fix the About-page local menu-preview destination and keep the deployed `/order` routing unchanged.
+- Extend the read-only self-test's packaged-file and JavaScript syntax inventories to cover the Pi Sun, navigation and local-preview files currently shipped.
+- Repair consolidated regression-test fixtures/imports, accessibility helper references, missing test imports and style violations. Keep instant scrolling scoped to the public-site browser test rather than changing shared test infrastructure.
+- Map the consolidated `wifiyar/selftest_alpha7.py` source file to `tests.test_selftest` so this rename/consolidation receives its owning regression module rather than an unnecessary full-suite fallback.
+
+### Test suite consolidation — 2027-01-01
+
+- Reduced the discoverable test-module inventory from 106 to 85 by grouping historical test files under current subsystem owners; assertions were preserved except for one duplicate Section 5 smoke test superseded by fuller coverage.
+- Consolidated self-test/VPS variants, worker/systemd, web supervisor/liveness/benchmark, watchdog/dashboard, site content/accessibility, public API/route registry, branch isolation, input hardening, payment verification, reservation occupancy, refunds, Telegram configuration, token digits, timezone and version metadata.
+- Updated the changed-path CI selector and regression tests to select the new owning modules.
+- Fixed the portal dark-mode test initializer and public contact-hours expectation identified by exact-head run #53113105043. The consolidated suite's owning regressions were included in PR #88's final focused gate (562 tests, 0 failures); the full suite was not run.
+
+## Unreleased
+
+### Cafe Pi source-content alignment — 2027-01-01
+
+- Corrected the imported public About/footer hours to 10:00–23:00 while retaining the 22:30 final reservation cutoff.
+- Changed the map from an unconfirmed point coordinate to an approximate Food Court Borj-e Bolour / University Square area search; removed exact-coordinate directions.
+- Removed the seven-day cancellation start-date explanation from the customer-facing Terms page, retaining the seven-day right and refund contact instruction.
+- Added/updated site-content tests for these boundaries. The separate local-preview files remain unchanged. Exact-head validation is pending.
+
+## Unreleased
+
+### Cafe Pi site refresh from Claude branch — 2027-01-01
+
+- Imported the supplied landing page, About, Terms, Pi Sun, navigation, portal template, and related browser/content-test files from `claud-site-work`.
+- Added the responsive mobile navigation overflow control, Cafe Pi additions styling and About image, refreshed customer portal page, and applied the supplied patch's matching final page files.
+- The source ZIP and patch were cross-checked by Git blob hashes across all 13 files. One trailing-whitespace-only line was removed from About HTML after the repository whitespace check flagged it.
+- Added a CSP-safe portal dark-mode cloud regression using a DOM-backed probe; exact-head validation is pending. No API/payment/database behavior, merge, or deployment is included.
+
+## Unreleased
+
+### Cafe Pi hero refinement v2 — 2027-01-01
+
+- Applied the owner-supplied Claude patch's final two-commit state: smaller clouds constrained to open sky lanes, responsive mid-width placement, cloud fade at dusk/night, quieter hero treatment, simplified night formulas, six wide/two mobile white-and-blush water lilies, and a plain stone pool edge.
+- Aligned booking-grid availability colours with the legend, clarified the colour roles (gold actions; cherry for selected states), and added pale hatching for past slots.
+- Added browser regressions for night-time hero clouds, slot/legend colour agreement, and portal clouds hidden under dark-mode preference. The portal static asset is mapped to portal-browser coverage only.
+- **Validation pending** on the exact source-and-test commit. The uploaded patch's local test summary is unverified input, not accepted CI evidence. No payment/API behavior, merge or deployment is included.
+
+## Unreleased
+
+### Cafe Pi Pi Sun cloud placement and waiter-queue isolation — 2027-01-01
+
+- Refined the animated homepage clouds: reduced their visual weight, kept them in clear sky areas, and masked the Pi dial plus desktop hero copy. Actual Chromium canvas-pixel assertions require zero overlap with those protected areas at 360px and 1440px; both rendered screenshots were inspected and show the clouds still visible and animated without covering the dial or headline.
+- Added a two-branch waiter-queue regression: each manager sees and completes their own branch's calls, cannot view or complete another branch's calls, and both can see shared-resource calls. A foreign completion returns 404 without changing the request.
+- Exact product-code head `b7797e6d136a88fd72120d73db53fdb1a48c9288` passed all four required PR checks in [run #53094301993](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53094301993): 22 selected modules, 311 tests, 0 failures, 81 of 103 modules excluded, Chromium enabled, and the full suite skipped by design. Browser evidence: [artifact 18383995980](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53094301993/artifacts/18383995980).
+- No payment service/API change, merge, or deployment is included.
+
+## هماهنگی صفحه‌های مشتری با طرح خورشید π — 2027-01-01
+
+- صفحه‌های پورتال، سفارش، حساب، خطا، «درباره ما» و «قوانین» با طرح صفحهٔ اصلی هماهنگ شدند؛ پنل مدیریت تغییر نکرده است.
+- حالت روشن/تاریک پیش‌فرض تابع تنظیم گوشی است.
+- تأیید نهایی PR روی commit `1868eb756ceec6e46b18f8b4f856114c3f77f0d6` و [run #53045514202](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53045514202): چهار بررسی اصلی موفق، ۲۲ ماژول و ۳۱۰ تست بدون شکست؛ مجموعهٔ کامل اجرا نشد. ۲۷ تصویر مرورگر در [artifact 18363795800](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53045514202/artifacts/18363795800) ثبت شد.
+- تست مرورگر وجود و حرکت ابرها پشت خورشید را در نمای موبایل و دسکتاپ بررسی می‌کند و تصویر تازه می‌گیرد؛ وضعیت سفارش نیز در چهار مرحلهٔ پرداخت، آماده‌سازی، آماده و تحویل‌شده با تعداد پرتوهای مشخص خورشید ثبت می‌شود.
+- این تغییرات منطق پرداخت یا API پرداخت را عوض نمی‌کنند؛ گزارش یک خطای گذرای پرداخت هنوز به نام تست و لاگ دقیق نیاز دارد.
+- لمس آب روی موبایل از زیر متن هم موج می‌سازد؛ کنتراست متن معرفی و دکمهٔ بستن اصلاح شد.
+- ابرهای متحرک، نیلوفرهای آبی، رنگ آسمان بر اساس ساعت، فرمول‌های π در حالت تاریک و خورشیدِ وضعیت سفارش.
+- صفحهٔ ورود وای‌فای جمع‌وجورتر شد، سربرگ سفارش فشرده شد و در موبایل همهٔ لینک‌های منوی سایت دیده می‌شوند.
+
+## [Unreleased]
+
+### Cafe Pi Pi Sun website and waiter calls — 2026-12-31
+
+- Integrated the owner-supplied Pi Sun visual layer and artwork into the current Cafe Pi website while retaining the current reservation/API implementation and the existing mobile navigation fixes. The default display mode follows the device preference; visitors can still choose light or dark explicitly.
+- Set Table 7 as the initial room in the reservation-view selector. Whole-only resources no longer display seat/person counts in price cards or availability rows.
+- Added coworking-focused introduction copy, an empty gallery section ready for owner-approved real photos, and a Google Maps address-search panel near the page footer. The current map query uses the approximate published area and is not an owner-confirmed exact pin.
+- Added a public, rate-limited, idempotent waiter-call endpoint with durable request records, optional Telegram outbox notification when Telegram is configured, and a staff queue protected by `queue.manage`.
+- Fix waiter-call retries after a lost response by retaining the pending idempotency key until success. A changed payload rotates the key only after the backend explicitly reports an idempotency conflict, preventing duplicate staff calls and notifications.
+- Map only the isolated `0041_cafe_service_calls.sql` migration to focused acceptance tests; unrecognized migrations still require the full suite.
+- Applied the Pi Sun night-mode layer to the About and Terms pages. No production deployment or merge to `main` is part of this branch.
+- Fixed mobile Pi Sun pool hit-testing: the text keeps its layout but no longer blocks pool taps; the hero booking/menu links retain pointer access. Added Chromium coverage for moving water frames and tap-generated ripples at 320px and 360px.
 
 
 

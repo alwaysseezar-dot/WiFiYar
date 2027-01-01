@@ -33,6 +33,16 @@ def free_port():
 
 @unittest.skipUnless(HAVE, "Playwright/Chromium not available")
 class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
+    def pick(self, p, code, start, end_last_slot):
+        """Scroll selected public-site slots instantly so the sticky grid can be clicked reliably."""
+        for hhmm in (start, end_last_slot):
+            selector = self.slot(code, hhmm)
+            p.eval_on_selector(
+                selector,
+                "e => e.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'})"
+            )
+            p.click(selector)
+
     @classmethod
     def setUpClass(cls):
         cls.tg = FakeTelegram()
@@ -284,6 +294,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p = self.page
         p.add_init_script("""
             (() => {
+                if (window !== window.top) return;
                 const nativeFetch = window.fetch.bind(window);
                 window.fetch = async function(input, init) {
                     const url = typeof input === "string" ? input : input.url;
@@ -525,6 +536,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p = self.page
         p.add_init_script("""
             (() => {
+                if (window !== window.top) return;
                 const nativeFetch = window.fetch.bind(window);
                 window.fetch = async function(input, init) {
                     const url = typeof input === "string" ? input : input.url;
@@ -615,6 +627,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         self.ui_login(p, phone_a)
         p.add_init_script("""
             (() => {
+                if (window !== window.top) return;
                 const nativeFetch = window.fetch.bind(window);
                 window.fetch = async function(input, init) {
                     const url = typeof input === "string" ? input : input.url;
@@ -739,6 +752,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p = self.page
         p.add_init_script("""
             (() => {
+                if (window !== window.top) return;
                 if (sessionStorage.getItem("wifiyar-e02-held")) return;
                 const nativeFetch = window.fetch.bind(window);
                 window.fetch = async function(input, init) {
@@ -1041,6 +1055,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p = self.open(d)
         p.add_init_script("""
             (() => {
+                if (window !== window.top) return;
                 const nativeFetch = window.fetch.bind(window);
                 window.fetch = async function(input, init) {
                     const url = typeof input === "string" ? input : input.url;
@@ -1285,7 +1300,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         p = self.open(self.tomorrow())
         fallback = p.inner_text("#contact")
         self.assertIn("فودکورت برج بلور", fallback)
-        self.assertIn("۱۰:۰۰ تا ۲۲:۳۰", fallback)
+        self.assertIn("۱۰:۰۰ تا ۲۳:۰۰", fallback)
         self.assertEqual(p.locator("[data-contact-phone]").count(), 0)
         self.assertEqual(p.locator("[data-contact-instagram]").count(), 0)
         self.assertEqual(p.locator("[data-contact-map]").count(), 0)
@@ -1308,7 +1323,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         configured = p.inner_text("#contact")
         self.assertIn("نشانی آزمایشی کافه", configured)
         self.assertNotIn("فودکورت برج بلور", configured)
-        self.assertIn("۱۰:۰۰ تا ۲۲:۳۰", configured)
+        self.assertIn("۱۰:۰۰ تا ۲۳:۰۰", configured)
         self.assertEqual(
             p.get_attribute("[data-contact-phone]", "href"), "tel:09125550123"
         )
@@ -1330,7 +1345,7 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
         )
         restored = p.inner_text("#contact")
         self.assertIn("فودکورت برج بلور", restored)
-        self.assertIn("۱۰:۰۰ تا ۲۲:۳۰", restored)
+        self.assertIn("۱۰:۰۰ تا ۲۳:۰۰", restored)
         self.assertEqual(p.locator("[data-contact-phone]").count(), 0)
         self.assertEqual(p.locator("[data-contact-instagram]").count(), 0)
         self.assertEqual(p.locator("[data-contact-map]").count(), 0)
@@ -1415,9 +1430,12 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 map_area["y"] + 1,
                 "the alternate-date control must remain before the map and time picker"
             )
-            self.assertIn(
-                p.locator("header.top nav").evaluate("(el) => getComputedStyle(el).overflowX"),
-                ("auto", "scroll")
+            self.assertTrue(
+                p.evaluate(
+                    "[...document.querySelectorAll('header.top nav a')].every(a => {"
+                    "const r = a.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth})"
+                ),
+                "every menu link is fully on screen"
             )
             metrics = p.evaluate(
                 "() => ({client: document.documentElement.clientWidth, "
@@ -1510,6 +1528,312 @@ class TestSiteInBrowser(BrowserHelpers, unittest.TestCase):
                 metrics["scroll"], metrics["client"] + 1,
                 f"public site overflows at {width}px: {metrics}"
             )
+
+
+    def test_pi_sun_follows_the_phone_and_table_seven_and_hides_whole_room_capacity(self):
+        self.e.conn.execute("UPDATE resources SET whole_only=1 WHERE code='s6'")
+        table_name = self.e.conn.execute(
+            "SELECT name FROM resources WHERE code='s7'"
+        ).fetchone()["name"]
+        p = self.open(self.tomorrow())
+        night = "document.documentElement.hasAttribute('data-night')"
+        self.assertFalse(p.evaluate(night), "a light phone shows the day design")
+        p.emulate_media(color_scheme="dark")
+        p.wait_for_function(night)
+        self.assertEqual(
+            p.locator('#pieRooms button[aria-pressed="true"]').inner_text(),
+            table_name,
+            "Table 7 is the initial room selected in the booking view"
+        )
+        card = p.locator('#cards article[data-resource-code="s6"]')
+        self.assertNotIn(
+            "نفر",
+            card.inner_text(),
+            "a whole-only room card and title must not show a seat count"
+        )
+        self.assertNotIn(
+            "نفر",
+            p.locator('.rname[data-rowcode="s6"]').inner_text(),
+            "a whole-only availability row must not show a seat count"
+        )
+        self.assertNotIn(
+            "نفر",
+            p.locator('#waiterResource option[value="s6"]').inner_text(),
+            "the waiter selector must use the same cleaned whole-only room label"
+        )
+        self.assertFalse(p.locator("#gallery").is_visible(), "no empty gallery until there are photos")
+        self.assertIn("cafe-pi-additions.css", p.locator('link[rel="stylesheet"]').evaluate_all(
+            "(links) => links.map(link => link.getAttribute('href')).join(' ')"
+        ))
+        self.assertTrue(
+            p.locator("#visit iframe").get_attribute("src").startswith("https://maps.google.com/maps?")
+        )
+
+
+    def test_mobile_pi_sun_pool_is_tappable_under_copy_and_wave_animation_runs(self):
+        """Mobile copy stays put while the pool beneath it keeps animating and responds to taps."""
+        p = self.page
+        p.emulate_media(reduced_motion="no-preference")
+        artifacts = os.environ.get("WIFIYAR_BROWSER_ARTIFACTS")
+        for width in (320, 360):
+            p.set_viewport_size({"width": width, "height": 800})
+            p.goto(self.origin + "/index.html")
+            p.wait_for_function(
+                "() => { const c=document.querySelector('.pool-water'); "
+                "return c && c.width>0 && c.height>0 && "
+                "document.getElementById('welcome'); }"
+            )
+            p.wait_for_function("document.fonts.status === 'loaded'")
+            probe = p.evaluate("""() => {
+                const canvas = document.querySelector(".pool-water");
+                const intro = document.getElementById("welcome");
+                const link = document.getElementById("heroMenuLink");
+                const cr = canvas.getBoundingClientRect();
+                const ir = intro.getBoundingClientRect();
+                const lr = link.getBoundingClientRect();
+                const top = Math.max(cr.top, ir.top);
+                const bottom = Math.min(cr.bottom, ir.bottom);
+                const x = ir.left + ir.width / 2;
+                const y = top + (bottom - top) / 2;
+                const hit = document.elementFromPoint(x, y);
+                const actionHit = document.elementFromPoint(
+                    lr.left + lr.width / 2, lr.top + lr.height / 2
+                );
+                return {
+                    overlap: bottom - top,
+                    tapX: x,
+                    tapY: y,
+                    tapTarget: hit && hit.classList.contains("pool-water"),
+                    actionTarget: actionHit === link,
+                    copyPointerEvents: getComputedStyle(intro).pointerEvents,
+                    actionPointerEvents: getComputedStyle(link).pointerEvents,
+                    canvasWidth: canvas.width,
+                    canvasHeight: canvas.height
+                };
+            }""")
+            self.assertGreater(
+                probe["overlap"], 0,
+                f"the pool canvas must extend behind the mobile intro at {width}px: {probe}"
+            )
+            self.assertTrue(
+                probe["tapTarget"],
+                f"taps on the copy area must hit the pool canvas at {width}px: {probe}"
+            )
+            self.assertEqual(probe["copyPointerEvents"], "none")
+            self.assertTrue(
+                probe["actionTarget"],
+                f"the menu CTA must remain the pointer target at {width}px: {probe}"
+            )
+            self.assertEqual(probe["actionPointerEvents"], "auto")
+
+            p.evaluate("""() => {
+                const canvas = document.querySelector(".pool-water");
+                const context = canvas.getContext("2d");
+                const originalEllipse = context.ellipse;
+                window.__poolTapCount = 0;
+                window.__poolRingDraws = 0;
+                context.ellipse = function () {
+                    window.__poolRingDraws += 1;
+                    return originalEllipse.apply(this, arguments);
+                };
+                canvas.addEventListener("pointerdown", () => {
+                    window.__poolTapCount += 1;
+                });
+            }""")
+            before = p.evaluate("document.querySelector('.pool-water').toDataURL()")
+            p.wait_for_timeout(140)
+            after = p.evaluate("document.querySelector('.pool-water').toDataURL()")
+            self.assertNotEqual(
+                before, after,
+                f"the pool water frame must keep animating at {width}px"
+            )
+            p.mouse.click(probe["tapX"], probe["tapY"])
+            p.wait_for_function("window.__poolTapCount === 1 && window.__poolRingDraws > 0")
+            self.assertEqual(p.evaluate("window.__poolTapCount"), 1)
+            if artifacts:
+                os.makedirs(artifacts, exist_ok=True)
+                p.locator(".hero").screenshot(
+                    path=os.path.join(artifacts, f"site-pisun-pool-mobile-{width}.png")
+                )
+
+
+    def test_pi_sun_clouds_render_only_in_safe_sky_and_are_captured(self):
+        """Animated clouds remain visible but never cover the Pi dial or hero text."""
+        p = self.page
+        p.emulate_media(color_scheme="light", reduced_motion="no-preference")
+        artifacts = os.environ.get("WIFIYAR_BROWSER_ARTIFACTS")
+        for label, width in (("mobile-360", 360), ("desktop-1440", 1440)):
+            p.set_viewport_size({"width": width, "height": 900})
+            p.goto(self.origin + "/index.html")
+            p.wait_for_function("document.fonts.status === 'loaded'")
+            p.wait_for_function(
+                "() => { const c=document.querySelector('.hero>.pi-clouds'); "
+                "return c && c.width>0 && c.height>0; }"
+            )
+            p.wait_for_function("""() => {
+                const c = document.querySelector(".hero>.pi-clouds");
+                if (!c) return false;
+                const d = c.getContext("2d").getImageData(0,0,c.width,c.height).data;
+                for (let i=3; i<d.length; i+=4) if (d[i] > 0) return true;
+                return false;
+            }""")
+            probe = p.evaluate("""() => {
+                const hero = document.querySelector(".hero");
+                const cloud = document.querySelector(".hero>.pi-clouds");
+                const canvasRect = cloud.getBoundingClientRect();
+                const sun = document.querySelector(".hero-photo").getBoundingClientRect();
+                const data = cloud.getContext("2d").getImageData(0,0,cloud.width,cloud.height).data;
+                const sx = cloud.width / canvasRect.width;
+                const sy = cloud.height / canvasRect.height;
+                const cx = sun.left + sun.width / 2;
+                const cy = sun.top + sun.height / 2;
+                const radius = Math.min(sun.width, sun.height) * .51 + 5;
+                const protectedText = [];
+                if (innerWidth > 720) {
+                    hero.querySelectorAll(".tag,h1,p,.hero-actions").forEach(el => {
+                        protectedText.push(el.getBoundingClientRect());
+                    });
+                }
+                let alphaPixels = 0, sunOverlapPixels = 0, textOverlapPixels = 0;
+                for (let y = 0; y < cloud.height; y++) {
+                    for (let x = 0; x < cloud.width; x++) {
+                        if (data[(y * cloud.width + x) * 4 + 3] === 0) continue;
+                        alphaPixels++;
+                        const px = canvasRect.left + (x + .5) / sx;
+                        const py = canvasRect.top + (y + .5) / sy;
+                        if ((px - cx) ** 2 + (py - cy) ** 2 <= radius ** 2) sunOverlapPixels++;
+                        if (protectedText.some(b =>
+                            px >= b.left - 2 && px <= b.right + 2 &&
+                            py >= b.top - 2 && py <= b.bottom + 2
+                        )) textOverlapPixels++;
+                    }
+                }
+                return {
+                    alphaPixels, sunOverlapPixels, textOverlapPixels,
+                    cloudZ: getComputedStyle(cloud).zIndex,
+                    heroIsolation: getComputedStyle(hero).isolation,
+                    sunPosition: getComputedStyle(document.querySelector(".hero-photo")).position,
+                    viewport: innerWidth,
+                    canvasHeight: canvasRect.height,
+                    sunRect: {x:sun.left,y:sun.top,width:sun.width,height:sun.height}
+                };
+            }""")
+            self.assertGreater(probe["alphaPixels"], 0, f"cloud canvas must actually draw: {probe}")
+            self.assertEqual(
+                probe["sunOverlapPixels"], 0,
+                f"no cloud pixels may cover the Pi dial's protected circle: {probe}"
+            )
+            self.assertEqual(
+                probe["textOverlapPixels"], 0,
+                f"no cloud pixels may cross hero text or booking controls: {probe}"
+            )
+            self.assertEqual(probe["cloudZ"], "-1", f"clouds remain behind hero content: {probe}")
+            self.assertEqual(
+                probe["heroIsolation"], "isolate",
+                f"hero contains its stacking context: {probe}",
+            )
+            self.assertEqual(probe["sunPosition"], "relative", f"sun remains above the cloud layer: {probe}")
+            before = p.evaluate("document.querySelector('.hero>.pi-clouds').toDataURL()")
+            p.wait_for_timeout(550)
+            after = p.evaluate("document.querySelector('.hero>.pi-clouds').toDataURL()")
+            self.assertNotEqual(before, after, f"cloud artwork must continue to animate: {probe}")
+            if artifacts:
+                os.makedirs(artifacts, exist_ok=True)
+                p.locator(".hero").screenshot(
+                    path=os.path.join(artifacts, f"site-pisun-clouds-behind-sun-{label}.png")
+                )
+
+    def test_clouds_are_gone_at_night(self):
+        page = self.page
+        page.emulate_media(color_scheme="dark", reduced_motion="reduce")
+        page.goto(self.origin + "/index.html")
+        page.wait_for_function(
+            "() => document.querySelector('.hero>.pi-clouds').width > 0"
+        )
+        self.assertEqual(
+            page.evaluate("""() => {
+                const canvas = document.querySelector('.hero>.pi-clouds');
+                const pixels = canvas.getContext('2d').getImageData(
+                    0, 0, canvas.width, canvas.height
+                ).data;
+                let count = 0;
+                for (let i = 3; i < pixels.length; i += 4) {
+                    if (pixels[i]) count++;
+                }
+                return count;
+            }"""),
+            0,
+        )
+
+    def test_slot_legend_uses_the_same_colours_as_the_grid(self):
+        page = self.open(self.tomorrow())
+        for nth, css_class in (
+            (1, "free:not(.hi):not(.lo)"),
+            (2, "free.hi"),
+            (3, "free.lo"),
+        ):
+            slot = page.locator(f"#grid .slot.{css_class}")
+            if not slot.count():
+                continue
+            self.assertEqual(
+                page.locator(f".gleg span:nth-child({nth}) i").evaluate(
+                    "e => getComputedStyle(e).backgroundColor"
+                ),
+                slot.first.evaluate("e => getComputedStyle(e).backgroundColor"),
+                f"legend entry {nth} matches .slot.{css_class}",
+            )
+
+    def test_waiter_request_retry_after_lost_response_does_not_duplicate(self):
+        p = self.open(self.tomorrow())
+        p.evaluate("""() => {
+            const realFetch = window.fetch.bind(window);
+            window.__waiterIdemKeys = [];
+            let loseFirstResponse = true;
+            window.fetch = (url, options) => {
+                if (String(url).includes("/public/service-calls")) {
+                    window.__waiterIdemKeys.push(options.headers["Idempotency-Key"]);
+                    const response = realFetch(url, options);
+                    if (loseFirstResponse) {
+                        loseFirstResponse = false;
+                        return response.then(() => Promise.reject(new TypeError("simulated lost response")));
+                    }
+                    return response;
+                }
+                return realFetch(url, options);
+            };
+        }""")
+        p.click("#waiterCallBtn")
+        p.wait_for_function(
+            "document.getElementById('waiterModal').style.display === 'block' && "
+            "Array.from(document.querySelectorAll('#waiterResource option')).some(option => option.value === 's7')"
+        )
+        p.select_option("#waiterResource", "s7")
+        p.fill("#waiterNote", "آب لطفاً")
+        p.click("#waiterSubmit")
+        p.wait_for_function(
+            "document.getElementById('waiterToast').textContent.includes('ارتباط با سرور کافه برقرار نشد')"
+        )
+        first = self.e.conn.execute(
+            "SELECT * FROM cafe_service_calls WHERE status='open' ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        self.assertIsNotNone(first, "the first request reached the server despite its lost response")
+        self.assertEqual(first["note"], "آب لطفاً")
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM cafe_service_calls").fetchone()[0], 1)
+        p.click("#waiterSubmit")
+        p.wait_for_function(
+            "document.getElementById('waiterToast').textContent.includes('ثبت شد')"
+        )
+        keys = p.evaluate("window.__waiterIdemKeys")
+        self.assertEqual(len(keys), 2)
+        self.assertEqual(keys[0], keys[1], "the retry must reuse the original idempotency key")
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM cafe_service_calls").fetchone()[0], 1)
+        self.assertEqual(
+            self.e.conn.execute(
+                "SELECT COUNT(*) FROM notify_outbox WHERE ref=?", (first["public_id"],)
+            ).fetchone()[0],
+            1,
+            "a retry must not enqueue another staff notification"
+        )
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,7 @@
 """R-102 / R-103: cash leaves only through a wallet withdrawal; a mistaken sale is corrected only while the
 credit is completely unused."""
 import unittest, uuid
-from tests.test_order_refund_status import Base
+from tests.test_refunds import Base
 from wifiyar.services import orders, wallet, withdrawals, ledger, accounts, shifts
 
 

@@ -775,11 +775,6 @@ class TestSeed(Base):
         got = {r["code"]: (r["map_x"], r["map_y"], r["capacity"]) for r in self.e.conn.execute(
             "SELECT code,map_x,map_y,capacity FROM resources WHERE code IN ('s1','s2','s7')")}
         self.assertEqual(got, {"s1": (49.3, 77.6, 2), "s2": (10, 20, 1), "s7": (83.4, 45.1, 13)})
-
-
-if __name__ == "__main__":
-    unittest.main()
-
 class TestRoomsAreBookedWhole(Base):
     def test_one_booking_takes_the_whole_room_whatever_the_head_count(self):
         a = self.guest(resource="s6", people=1)
@@ -1113,3 +1108,120 @@ class TestDeviceHeaderForAnotherOrigin(Base):
                      "Access-Control-Request-Headers": "content-type,x-wifiyar-device"}
         )
         self.assertIn("X-Wifiyar-Device", r.headers.get("Access-Control-Allow-Headers", ""))
+
+
+class TestCafeServiceCalls(Base):
+    def call_request(self, resource="s7", note="آب لطفاً", key="cafe-waiter-call-key-0001"):
+        return self.site.jpost(
+            "/api/v1/public/service-calls",
+            {"resource": resource, "note": note, "website": ""},
+            csrf=False,
+            headers={"Idempotency-Key": key}
+        )
+
+    def test_guest_service_call_is_queued_and_idempotent(self):
+        first = self.call_request()
+        self.assertEqual(first.status_code, 201, first.get_data(as_text=True))
+        data = first.get_json()["data"]
+        self.assertEqual(data["status"], "open")
+        row = self.e.conn.execute(
+            "SELECT * FROM cafe_service_calls WHERE public_id=?", (data["public_id"],)
+        ).fetchone()
+        self.assertIsNotNone(row)
+        self.assertEqual(row["note"], "آب لطفاً")
+        self.assertEqual(row["resource_id"], self.e.conn.execute(
+            "SELECT id FROM resources WHERE code='s7'"
+        ).fetchone()["id"])
+        queued = self.e.conn.execute(
+            "SELECT text FROM notify_outbox WHERE ref=?", (data["public_id"],)
+        ).fetchone()
+        self.assertIsNotNone(queued, "the request must enter the durable Telegram outbox")
+        self.assertIn("درخواست گارسون", queued["text"])
+
+        replay = self.call_request()
+        self.assertEqual(replay.status_code, 200, replay.get_data(as_text=True))
+        self.assertEqual(replay.get_json()["data"]["public_id"], data["public_id"])
+        self.assertEqual(
+            self.e.conn.execute("SELECT COUNT(*) FROM cafe_service_calls").fetchone()[0],
+            1,
+            "replaying the same device/idempotency key cannot create a second waiter call"
+        )
+        conflict = self.call_request(note="منو لطفاً")
+        self.assertEqual(conflict.status_code, 409, conflict.get_data(as_text=True))
+
+    def test_guest_cannot_call_walkin_only_resource_or_bypass_honeypot(self):
+        walkin = self.call_request(
+            resource="mid-seat",
+            key="cafe-waiter-call-key-0002"
+        )
+        self.assertEqual(walkin.status_code, 422, walkin.get_data(as_text=True))
+        trapped = self.site.jpost(
+            "/api/v1/public/service-calls",
+            {"resource": "s7", "note": "", "website": "spam.example"},
+            csrf=False,
+            headers={"Idempotency-Key": "cafe-waiter-call-key-0003"}
+        )
+        self.assertEqual(trapped.status_code, 422, trapped.get_data(as_text=True))
+        self.assertEqual(self.e.conn.execute("SELECT COUNT(*) FROM cafe_service_calls").fetchone()[0], 0)
+
+    def test_guest_service_calls_are_limited_per_device(self):
+        codes = [
+            self.call_request(key=f"cafe-waiter-rate-limit-{i:02d}").status_code
+            for i in range(4)
+        ]
+        self.assertEqual(codes, [201, 201, 201, 429])
+
+    def test_queue_authorized_staff_can_complete_service_request(self):
+        created = self.call_request(key="cafe-waiter-call-key-0004")
+        self.assertEqual(created.status_code, 201, created.get_data(as_text=True))
+        public_id = created.get_json()["data"]["public_id"]
+        call_id = self.e.conn.execute(
+            "SELECT id FROM cafe_service_calls WHERE public_id=?", (public_id,)
+        ).fetchone()["id"]
+        page = self.o.get("/admin/service-calls")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(public_id, page.get_data(as_text=True))
+        done = self.o.post(f"/admin/service-calls/{call_id}/complete", page="/admin/")
+        self.assertEqual(done.status_code, 302)
+        row = self.e.conn.execute(
+            "SELECT status,completed_by FROM cafe_service_calls WHERE id=?", (call_id,)
+        ).fetchone()
+        owner_id = self.e.conn.execute("SELECT id FROM staff WHERE username='own'").fetchone()["id"]
+        self.assertEqual((row["status"], row["completed_by"]), ("completed", owner_id))
+        self.assertEqual(
+            self.e.conn.execute(
+                "SELECT COUNT(*) FROM audit_log WHERE action='cafe.service_call.completed'"
+            ).fetchone()[0],
+            1
+        )
+
+        support = self.e.client()
+        self.e.add_staff("svc-support", "support")
+        support.staff_login("svc-support")
+        self.assertEqual(support.get("/admin/service-calls").status_code, 403)
+
+
+class BlueprintRegistry(unittest.TestCase):
+    def test_api_and_admin_route_contracts_are_registered_once(self):
+        env = WebEnv(gateway=False)
+        try:
+            rules = list(env.app.url_map.iter_rules())
+            api_rules = [rule for rule in rules if rule.rule.startswith("/api/v1")]
+            admin_rules = [rule for rule in rules if rule.rule.startswith("/admin")]
+
+            self.assertEqual(len(api_rules), 108, "the API route inventory changed")
+            self.assertEqual(len(admin_rules), 93, "the admin route inventory changed")
+
+            for label, selected in (("API", api_rules), ("admin", admin_rules)):
+                seen = set()
+                for rule in selected:
+                    methods = tuple(sorted(rule.methods - {"HEAD", "OPTIONS"}))
+                    key = (rule.rule, methods)
+                    self.assertNotIn(key, seen, f"duplicate {label} route: {key}")
+                    seen.add(key)
+        finally:
+            env.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

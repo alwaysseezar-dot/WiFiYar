@@ -1,0 +1,32 @@
+{% extends "admin/base.html" %}
+{% block title %}درخواست گارسون{% endblock %}
+{% block body %}
+<h1>درخواست‌های گارسون</h1>
+<p class="hint">درخواست‌های ثبت‌شده از سایت کافه پای؛ درخواست‌های باز در ابتدای فهرست قرار می‌گیرند.</p>
+{% if rows %}
+<div class="card">
+  {% for call in rows %}
+  <article class="admin-item service-call-item">
+    <div class="row">
+      <div>
+        <h3>{{ call.resource_name }}</h3>
+        <p class="mut">کد: <span dir="ltr">{{ call.public_id }}</span> · {{ call.created_at }}</p>
+      </div>
+      <span class="tag {{ 'ok' if call.status == 'completed' else 'warn' }}">{{ 'انجام‌شده' if call.status == 'completed' else 'در انتظار رسیدگی' }}</span>
+    </div>
+    {% if call.note %}<p>{{ call.note }}</p>{% else %}<p class="mut">بدون توضیح اضافه</p>{% endif %}
+    {% if call.status == 'open' %}
+    <form method="post" action="/admin/service-calls/{{ call.id }}/complete">
+      {{ csrf_field() }}
+      <button class="big" type="submit">ثبت انجام درخواست</button>
+    </form>
+    {% else %}
+    <p class="mut">رسیدگی‌شده در {{ call.completed_at }}{% if call.completed_by_name %} · {{ call.completed_by_name }}{% endif %}</p>
+    {% endif %}
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><p>هنوز درخواستی ثبت نشده است.</p></div>
+{% endif %}
+{% endblock %}

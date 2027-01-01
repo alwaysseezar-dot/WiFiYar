@@ -9,7 +9,10 @@
     var rows = [].slice.call(grid.querySelectorAll(".rname")), sel = grid.querySelector(".slot.sel");
     if (!rows.length) { box.innerHTML = tabs.innerHTML = ""; return; }
     if (sel) code = sel.dataset.code;
-    if (!rows.some(function (r) { return r.dataset.rowcode === code; })) code = rows[0].dataset.rowcode;
+    if (!rows.some(function (r) { return r.dataset.rowcode === code; })) {
+      var preferred = rows.filter(function (r) { return r.dataset.rowcode === "s7"; })[0];
+      code = preferred ? preferred.dataset.rowcode : rows[0].dataset.rowcode;
+    }
     var focus = box.contains(document.activeElement) ? document.activeElement.dataset.p : null;
     tabs.innerHTML = ""; rows.forEach(function (r) {
       var b = document.createElement("button"); b.type = "button"; b.textContent = r.querySelector("b").textContent;

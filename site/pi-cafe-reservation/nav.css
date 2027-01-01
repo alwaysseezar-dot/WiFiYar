@@ -1,0 +1,9 @@
+.nav-more{display:none}
+@media(max-width:720px){
+html body header.top nav.has-more[aria-label]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}
+html body header.top nav.has-more[aria-label]:not(.open) a:nth-of-type(n+4){display:none}
+html body header.top nav .nav-more{display:block;min-height:34px;border:0;border-radius:12px;background:#ffffff1f;color:#fff;font:inherit;font-size:12px;cursor:pointer}
+}
+/* The header is navy on every page, so the line beside the logo stays light */
+html body header.top .brand small{color:#c9d6f2}
+@media(max-width:720px){html body header.top .brand small{display:none}}
