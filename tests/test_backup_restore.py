@@ -21,6 +21,17 @@ class BackupRestoreRehearsalTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.addCleanup(self.source.close)
 
+    def test_backup_verification_registers_functions_used_by_expression_indexes(self):
+        index = self.source.conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type='index' AND name='ix_accounts_phone_norm'"
+        ).fetchone()
+        self.assertIsNotNone(index)
+        self.assertIn("wifiyar_norm_phone", index["sql"])
+
+        info = backup.create(self.source.cfg, "phone-index", self.source.conn)
+        path = os.path.join(self.source.cfg.BACKUP_DIR, info["filename"])
+        self.assertEqual(backup.verify(path), (True, "ok"))
+
     def destination_config(self):
         """Create a destination config with the source machine's required encryption keys."""
         root = self.temp.name
