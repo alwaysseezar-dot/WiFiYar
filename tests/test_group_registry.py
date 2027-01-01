@@ -18,6 +18,14 @@ def discover_test_modules() -> set[str]:
     }
 
 
+def walk_cases(suite):
+    for item in suite:
+        if isinstance(item, unittest.TestSuite):
+            yield from walk_cases(item)
+        else:
+            yield item
+
+
 class TestGroupRegistry(unittest.TestCase):
     def test_every_discoverable_test_module_has_exactly_one_group(self):
         discovered = discover_test_modules()
@@ -34,7 +42,10 @@ class TestGroupRegistry(unittest.TestCase):
         for name, spec in sorted(GROUP_MODULES.items()):
             with self.subTest(group=name):
                 suite = loader.loadTestsFromName(spec)
-                count = suite.countTestCases()
+                cases = list(walk_cases(suite))
+                failed_imports = [case.id() for case in cases if "_FailedTest" in case.id()]
+                self.assertEqual([], failed_imports, f"{spec} contains broken test imports")
+                count = len(cases)
                 self.assertGreater(count, 0, f"{spec} resolved to no test cases")
                 self.assertLessEqual(
                     count,
