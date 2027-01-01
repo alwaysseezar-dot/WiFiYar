@@ -31,6 +31,21 @@ class TestCiTestSelection(unittest.TestCase):
         self.assertFalse(blocked)
         self.assertEqual(["tests.groups.reservations"], groups)
 
+    def test_nested_beta_simulation_test_file_selects_its_domain_owner(self):
+        groups, blocked = select_tests(
+            ["tests/beta_simulation/test_infrastructure_simulations.py"],
+            self.available,
+        )
+        self.assertFalse(blocked)
+        self.assertEqual(["tests.groups.beta_simulation"], groups)
+
+    def test_nested_chr_test_file_selects_its_domain_owner(self):
+        groups, blocked = select_tests(
+            ["tests/chr_integration/test_chr_adapter.py"], self.available
+        )
+        self.assertFalse(blocked)
+        self.assertEqual(["tests.groups.chr_integration"], groups)
+
     def test_group_module_change_selects_only_that_group(self):
         groups, blocked = select_tests(["tests/groups/payments.py"], self.available)
         self.assertFalse(blocked)
