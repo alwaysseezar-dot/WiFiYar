@@ -35,6 +35,12 @@ PAYMENT_TESTS = (_group("reservation_payments"),)
 NETWORK_TESTS = (_group("reservation_connectivity"),)
 INFRA_TESTS = (_group("backup_configuration"), _group("service_runtime"))
 SITE_TESTS = (_group("cafe_public_site"),)
+BRAND_ASSET_PATHS = frozenset({
+    "site/pi-cafe-reservation/img/logo.webp",
+    "site/pi-cafe-reservation/img/mark.webp",
+    "wifiyar/web/static/logo.webp",
+    "wifiyar/web/static/mark.webp",
+})
 MIGRATION_TESTS = {
     "0041_cafe_service_calls.sql": (_group("reservation_lifecycle"),),
     "0042_owner_audit_indexes.sql": (_group("identity"), _group("customer_public_api")),
@@ -156,6 +162,11 @@ def select_tests(
     for raw_path in changed_paths:
         path = raw_path.replace("\\", "/").removeprefix("./")
         if not path:
+            continue
+
+        if path in BRAND_ASSET_PATHS:
+            if not _add_existing(selected, available, (_group("cafe_branding"),)):
+                full_suite = True
             continue
 
         if path.startswith("wifiyar/migrations/"):

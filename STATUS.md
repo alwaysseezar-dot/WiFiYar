@@ -1,3 +1,11 @@
+## Cafe Pi supplied logo refresh — 2027-01-02
+
+- Replaced four active public/customer-portal logo assets with the supplied artwork: a full wordmark and compact emblem, served locally by each origin.
+- Full wordmark: 720×777, SHA-256 `16e9e9548ba8956b625e789d4a5aef7987399b117c8288a0652f456f2adb9919`.
+- Compact emblem: 512×512, SHA-256 `3dd5001029ba747f53e3d7fbce98a3488772e7923e02fb71070c2f88226c96f9`.
+- Added a two-case Chromium group and exact four-path CI mapping. Bounded preflight must confirm no more than 100 cases.
+- Validation pending. No production, VPS, local-preview, database, API, CSP, router, payment or deployment behavior changed.
+
 ## Current project checkpoint — 2027-01-01
 
 - PR [#97](https://github.com/alwaysseezar-dot/WiFiYar/pull/97) adds a fail-closed docs-only fast path to the main PR gate. Exact-head run [#53183127657](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53183127657) passed the scope job and all four existing required checks on head `9352f8bcca005c3e256629423a99a43b5778c7f1`; the tooling group preflighted and passed 92/100 cases. The docs-only job-skip branch has classifier regression coverage; this follow-on documentation-only PR is also intended to verify the workflow-level skip behavior.

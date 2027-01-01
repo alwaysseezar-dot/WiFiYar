@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Cafe Pi logo refresh — 2027-01-02
+
+- Replaced the public booking site's full logo and compact mark with the owner's supplied black-and-gold artwork.
+- Copied the same logo pair into customer-portal static assets; same-origin paths and portal image CSP stay unchanged.
+- Added two focused Chromium cases for the public site, portal and menu-order brand.
+- Validation is pending on the exact candidate head. No merge, VPS operation or deployment is included.
+
 ### Fast PR finalization and merge discipline — 2027-01-01
 
 - Standardize a single-pass PR closeout: complete the substantive diff/review/documentation pass before final validation; freeze the head/base while checks run; defer non-blocking polish; and merge in the same session once exact-head checks, required reviews and mergeability are confirmed and the owner has authorized it.

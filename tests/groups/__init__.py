@@ -25,6 +25,7 @@ GROUP_NAMES = (
     "cafe_operations",
     "portal_routes",
     "cafe_public_site",
+    "cafe_branding",
     "site_content",
     "router_protocol",
     "router_operations",
@@ -44,7 +45,7 @@ GROUP_MODULES = {
     for name in GROUP_NAMES
 }
 
-BROWSER_GROUPS = frozenset({"portal_routes", "cafe_public_site"})
+BROWSER_GROUPS = frozenset({"portal_routes", "cafe_public_site", "cafe_branding"})
 
 def modules_for_group(name: str) -> tuple[str, ...]:
     """Return the concrete unittest modules owned by one named group."""

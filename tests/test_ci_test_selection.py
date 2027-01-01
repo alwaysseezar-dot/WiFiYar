@@ -87,6 +87,20 @@ class TestCiTestSelection(unittest.TestCase):
         self.assertNotIn("tests.groups.customer_public_api", groups)
         self.assertTrue(specs_require_browser(groups))
 
+    def test_cafe_brand_assets_select_only_the_branding_browser_group(self):
+        paths = (
+            "site/pi-cafe-reservation/img/logo.webp",
+            "site/pi-cafe-reservation/img/mark.webp",
+            "wifiyar/web/static/logo.webp",
+            "wifiyar/web/static/mark.webp",
+        )
+        for path in paths:
+            with self.subTest(path=path):
+                groups, blocked = select_tests([path], self.available)
+                self.assertFalse(blocked)
+                self.assertEqual(["tests.groups.cafe_branding"], groups)
+                self.assertTrue(specs_require_browser(groups))
+
     def test_public_site_content_change_selects_dedicated_cafe_site_group(self):
         groups, blocked = select_tests(
             ["site/pi-cafe-reservation/index.html"], self.available
