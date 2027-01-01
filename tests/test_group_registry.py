@@ -45,4 +45,4 @@ class TestGroupRegistry(unittest.TestCase):
     def test_browser_group_is_explicitly_declared(self):
         from tests.groups import BROWSER_GROUPS
 
-        self.assertEqual(BROWSER_GROUPS, frozenset({"website"}))
+        self.assertEqual(BROWSER_GROUPS, frozenset({"site_browser"}))
