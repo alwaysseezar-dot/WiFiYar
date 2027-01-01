@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+### Absolute bounded testing and owner-audit regression corrections — 2027-01-01
+
+- Enforce a hard ceiling of 100 individual test cases for every test execution. Add a shared exact-count preflight runner, cap the legacy per-file runner, remove full discovery from automatic/manual main workflows, route legacy Python workflows through the capped runner, and disable unbounded Android Gradle unit-test execution.
+- Correct the reservation RouterOS connection regression to expect the successful API-mode HTTP 200 page. Isolate phone-rate-limit fixture requests from the separate pending-request ceiling without changing either production anti-abuse limit.
+
+
+### Owner audit security and integrity remediation — 2027-01-01
+
+- Harden the Telegram staff bot so password-change gates, mandatory-role TOTP and staff-enabled TOTP apply to private commands, buttons and group reservation approvals; TOTP sessions are short-lived and replay-protected.
+- Restrict cashier sale correction to the cashier's own sale from the current open shift; default Windows autostart to loopback and require explicit `-Lan` opt-in for trusted test-LAN binding.
+- Remove the obsolete Alpha5 archive-integration workflow that could attempt direct pushes to the selected branch.
+- Move reservation RouterOS work outside the SQLite write transaction with an expiring connection lease and post-action eligibility check; invalidate cached router adapters when connection settings change.
+- Add indexed normalized-phone lookups and reservation anti-abuse counts; prevent API-key tab actions from being attributed to an owner and require a human for drawer/bank collections.
+- Validate discount plan references, degrade safely on malformed persisted health details, render unknown ledger codes, return exact receivables totals from one aggregate query, and publish backup manifests atomically with restrictive permissions.
+- Add owning-test mappings for affected services/APIs and document additive migration mappings 0042–0044. Existing passwordless external-account claim is intentionally deferred pending verified phone possession. Candidate validation is pending; these changes are not merged or deployed.
+
+
+### PR #91 initial CI triage and repair — 2027-01-01
+
+- Initial exact-head run [#53138548830](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53138548830) failed: dependency audit and Bandit passed; formatting/static checks and Python/Chromium regression failed. Full discovery ran 1,239 tests (4 failures, 13 errors, 2 skipped). Browser evidence: artifact 18401757706.
+- Root causes: backup verification omitted the migration-0042 SQLite phone-normalization function on its independent read-only connection; the reservation Internet regression module was truncated; cashier, phone-rate-limit and RouterOS adapter-pool fixtures no longer represented the conditions under test; ledger and Telegram formatting needed deterministic reflow.
+- Repairs committed through code checkpoint `37617b73a50e848b5097955ca26c4eaa2929d291`: centralize UDF registration in `wifiyar/db.py` and reuse it in backup verification; add an expression-index backup regression; restore reservation Internet coverage and retain the RouterOS transaction-boundary test; correct fixture setup without weakening assertions; apply the formatter's changes.
+- Second gate attempt [#53142665108](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53142665108) passed dependency audit and Bandit but found one remaining Telegram reflow difference (`805 -> 813` lines); the regression job was cancelled on branch advancement. The final audit-log reflow was committed as `b01e61436fb0c3aed4bbbc82afee27e119c82cca`. The final documentation-synced gate remains pending.
+- The failed run is retained as diagnostic history. Final four-check validation remains pending on the documentation-synced PR head/base pair; no merge or deployment is implied.
+
 ### Main merge-validation discipline — 2027-01-01
 
 - Require the four current PR checks to validate the latest PR head/base pair and use the final candidate's selector over the complete diff; earlier test scopes are not additive evidence.

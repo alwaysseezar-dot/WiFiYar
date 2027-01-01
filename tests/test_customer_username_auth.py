@@ -141,6 +141,15 @@ class CustomerUsernameAuth(unittest.TestCase):
         audit = accounts.audit_customer_credentials(self.e.conn)
         self.assertEqual(audit["canonical_phone_collision_groups"], 1)
         self.assertEqual(audit["accounts_in_canonical_phone_collisions"], 2)
+        query_plan = self.e.conn.execute(
+            "EXPLAIN QUERY PLAN SELECT id FROM accounts "
+            "WHERE phone IS NOT NULL AND phone<>'' AND wifiyar_norm_phone(phone)=?",
+            ("09121234567",)
+        ).fetchall()
+        self.assertTrue(
+            any("ix_accounts_phone_norm" in row["detail"] for row in query_plan),
+            [row["detail"] for row in query_plan]
+        )
 
     def test_new_customer_passwords_must_be_ascii_but_existing_unicode_passwords_still_login(self):
         cfg = self.e.cfg

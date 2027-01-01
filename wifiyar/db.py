@@ -14,6 +14,18 @@ def _read(path):
 class Conn(sqlite3.Connection):
     depth = 0
 
+
+def register_functions(conn):
+    """Register deterministic SQLite functions referenced by application schema indexes."""
+    conn.create_function(
+        "wifiyar_norm_phone",
+        1,
+        lambda value: util.norm_phone(value if isinstance(value, str) else ""),
+        deterministic=True
+    )
+    return conn
+
+
 def connect(path, readonly=False, ensure_wal=True):
     """Open SQLite with row objects, foreign keys, optional WAL setup, a 20 s timeout and FULL sync."""
     if path != ":memory:":
@@ -21,6 +33,7 @@ def connect(path, readonly=False, ensure_wal=True):
     c = sqlite3.connect(path, factory=Conn, timeout=20, isolation_level=None)
     c.row_factory = sqlite3.Row
     try:
+        register_functions(c)
         c.execute("PRAGMA foreign_keys=ON")
         if ensure_wal and path != ":memory:":
             # WAL persists in the database file. App startup enables it once; request connections can skip

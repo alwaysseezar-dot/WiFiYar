@@ -195,13 +195,24 @@ def overall(conn, cfg):
     comps = {}
     for r in conn.execute("SELECT * FROM health_state ORDER BY component"):
         st = r["status"]
+        try:
+            detail = json.loads(r["detail"])
+            if not isinstance(detail, dict):
+                raise ValueError("stored health detail is not an object")
+        except (TypeError, ValueError, json.JSONDecodeError):
+            detail = {"error": "invalid stored health detail"}
+            st = "degraded"
+        if st not in ORDER:
+            detail = {"error": "invalid stored health status"}
+            st = "degraded"
         if r["component"] == "worker":
-            st = worker_status(conn, cfg)
+            heartbeat_status = worker_status(conn, cfg)
+            st = "degraded" if detail.get("error") else heartbeat_status
         comps[r["component"]] = {
             "status": st,
             "since": r["since"],
             "checked_at": r["checked_at"],
-            "detail": json.loads(r["detail"])
+            "detail": detail
         }
     if "worker" not in comps:
         comps["worker"] = {

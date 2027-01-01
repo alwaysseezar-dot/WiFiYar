@@ -172,6 +172,14 @@ class TestGridAndConfig(Base):
         self.assertIn("map_x", d["resources"][0])
 
 class TestWhoCanEdit(Base):
+    def test_global_discount_with_nonexistent_plan_returns_validation_error_not_500(self):
+        response = self.o.jpost(
+            "/api/v1/discounts",
+            {"name": "invalid plan", "kind": "percent", "value": 10, "plan_id": 999999}
+        )
+        self.assertEqual(response.status_code, 422, response.get_data(as_text=True))
+        self.assertEqual(response.get_json()["error"]["code"], "invalid_discount")
+
     def test_manager_panel_cashier_preview_support_nothing(self):
         m = self.e.client()
         m.staff_login("mgr")

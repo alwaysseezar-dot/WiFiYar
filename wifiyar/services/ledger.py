@@ -19,6 +19,12 @@ METHOD_ACCOUNT = {
     "cash": "1100", "pos": "1110", "transfer": "1120", "gateway": "1200", "deposit": "2100", "wallet": "2120"
 }
 
+def _account_name(code):
+    """Render an unknown persisted account code safely instead of failing the whole report."""
+    entry = CHART.get(str(code))
+    return entry[0] if entry else f"Unknown account ({str(code)[:32]})"
+
+
 def post(conn, kind, ref_type, ref_id, lines, branch_id=None, memo=None, currency="IRT"):
     """lines: [(account_code, debit, credit)]; must balance."""
     # Zero lines carry no information (a sale without a discount, for example): dropping them keeps the
@@ -93,7 +99,7 @@ def journal(conn, after_id=0, limit=500, branch_id=None):
         out.append({"id": t["id"], "kind": t["kind"], "ref_type": t["ref_type"], "ref_id": t["ref_id"],
                     "branch_id": t["branch_id"], "memo": t["memo"],
                     "occurred_at": t["occurred_at"], "currency": t["currency"],
-                    "lines": [{"account": l["account_code"], "account_name": CHART[l["account_code"]][0],
+                    "lines": [{"account": l["account_code"], "account_name": _account_name(l["account_code"]),
                                "debit": l["debit"], "credit": l["credit"]} for l in ls]})
     return out
 
@@ -111,7 +117,9 @@ def trial_balance(conn, start=None, end=None, branch_id=None):
         q += " AND t.occurred_at<?"
         p.append(end)
     rows = conn.execute(q + " GROUP BY l.account_code ORDER BY l.account_code", p).fetchall()
-    return [{"account": r["a"], "name": CHART[r["a"]][0], "debit": r["d"], "credit": r["c"]} for r in rows]
+    return [
+        {"account": r["a"], "name": _account_name(r["a"]), "debit": r["d"], "credit": r["c"]} for r in rows
+    ]
 
 CHARGE_REVENUE = {"cafe": "4010", "reservation": "4020", "other": "4010"}
 def post_charge(conn, ch):

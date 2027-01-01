@@ -47,15 +47,54 @@ def _audit_snapshot(path):
         c.close()
 
 
+def _write_manifest(final, info):
+    """Atomically publish a private JSON sidecar after its contents are durable."""
+    temporary = final + ".json.part"
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    fd = os.open(temporary, flags, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            fd = None
+            json.dump(info, stream, ensure_ascii=False, sort_keys=True)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        if os.name == "posix":
+            os.chmod(temporary, 0o600)
+        os.replace(temporary, final + ".json")
+        if os.name == "posix":
+            directory_fd = os.open(
+                os.path.dirname(final) or ".",
+                os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+            )
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+    except BaseException:
+        if fd is not None:
+            os.close(fd)
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+        raise
+
+
 def create(cfg, kind="manual", conn=None, progress=None):
     """Make a backup of the database in BACKUP_DIR, named with the UTC time and the kind; an existing file
     is never overwritten."""
     os.makedirs(cfg.BACKUP_DIR, mode=0o700, exist_ok=True)
+    if os.name == "posix":
+        os.chmod(cfg.BACKUP_DIR, 0o700)
     stamp = util.now().strftime("%Y%m%dT%H%M%SZ")
     name = f"wifiyar-{stamp}-{kind}.db"
     final = os.path.join(cfg.BACKUP_DIR, name)
     n = 1
-    while os.path.exists(final):
+    while any(
+        os.path.exists(path)
+        for path in (final, final + ".json", final + ".part", final + ".json.part")
+    ):
         final = os.path.join(cfg.BACKUP_DIR, f"wifiyar-{stamp}-{kind}-{n}.db")
         n += 1
     tmp = final + ".part"
@@ -91,8 +130,7 @@ def create(cfg, kind="manual", conn=None, progress=None):
         "schema_version": _version(final),
         "audit_snapshot": _audit_snapshot(final)
     }
-    with open(final + ".json", "w") as f:
-        f.write(json.dumps(info))
+    _write_manifest(final, info)
     if conn is not None:
         conn.execute(
             "INSERT INTO backups(filename,size,sha256,kind,created_at) VALUES(?,?,?,?,?)",
@@ -151,6 +189,7 @@ def verify(path, progress=None):
         if progress:
             c.set_progress_handler(lambda: (_progress(progress), 0)[1], 100000)
         try:
+            db.register_functions(c)
             r = c.execute("PRAGMA integrity_check").fetchone()[0]
             if r != "ok":
                 return False, r

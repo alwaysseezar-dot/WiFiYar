@@ -39,10 +39,10 @@ jobs:
 
       - name: Run reservation and directly affected network regressions
         run: |
-          python -m unittest -v             tests.test_reservation_internet             tests.test_guest_internet             tests.test_waiting_connect             tests.test_wallet             tests.test_reservation_wallet
+          python tools/run_bounded_tests.py --run             tests.test_reservation_internet             tests.test_guest_internet             tests.test_waiting_connect             tests.test_wallet             tests.test_reservation_wallet
 
       - name: Check project style
         run: |
           python tools/reflow.py --check
           python tools/check_code.py
-          python -m unittest -v tests.test_code_style
+          python tools/run_bounded_tests.py --run tests.test_code_style

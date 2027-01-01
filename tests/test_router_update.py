@@ -39,6 +39,40 @@ class TestRouterUpdate(unittest.TestCase):
             self.e.conn.execute("SELECT 1 FROM audit_log WHERE action='router.connection_updated'").fetchone()
         )
 
+    def test_adapter_pool_rebuilds_cached_transport_after_db_connection_update(self):
+        created = []
+
+        class FakeAdapter:
+            def __init__(self, router):
+                self.host = router["host"]
+                self.closed = False
+            def close(self):
+                self.closed = True
+
+        def factory(cfg, router):
+            adapter = FakeAdapter(router)
+            created.append(adapter)
+            return adapter
+
+        pool = routers.AdapterPool(self.e.cfg, factory)
+        try:
+            old_row = self.e.conn.execute("SELECT * FROM routers WHERE id=?", (self.e.router_id,)).fetchone()
+            first = pool.get(old_row)
+            routers.update_router_connection(
+                self.e.conn, self.e.cfg, "r1", host="192.168.88.44", username="wifiyar",
+                password="rotated-password", tls_fingerprint="cc" * 32
+            )
+            new_row = self.e.conn.execute("SELECT * FROM routers WHERE id=?", (self.e.router_id,)).fetchone()
+            second = pool.get(new_row)
+            self.assertIsNot(first, second)
+            self.assertTrue(first.closed)
+            self.assertEqual(second.host, "192.168.88.44")
+            self.assertIs(pool.get(new_row), second)
+            self.assertEqual(len(created), 2)
+        finally:
+            pool.close()
+        self.assertTrue(second.closed)
+
     def test_update_of_unknown_router_fails_clearly(self):
         with self.assertRaises(ValueError):
             routers.update_router_connection(

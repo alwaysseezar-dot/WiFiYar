@@ -124,6 +124,16 @@ class TestMain(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("-t 150", out)
 
+    def test_selection_over_100_is_blocked_before_workers_start(self):
+        with mock.patch.object(
+            rt.glob, "glob", return_value=[os.path.join(ROOT, "tests", "test_example.py")]
+        ), mock.patch.object(rt, "missing_modules", lambda need_browser: []), mock.patch.object(
+            rt, "load_test_suite", return_value=(unittest.TestSuite(), 101)
+        ), mock.patch.object(rt, "run", side_effect=AssertionError("a test worker must not start")):
+            code, out = call_main(["example"])
+        self.assertEqual(code, 2)
+        self.assertIn("101 selected cases", out)
+        self.assertIn("Nothing was run", out)
 
 if __name__ == "__main__":
     unittest.main()

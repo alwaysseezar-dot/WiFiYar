@@ -14,7 +14,7 @@ class Base(unittest.TestCase):
         shifts.open_shift(self.e.conn, self.e.cfg, self.c1, 0, "")
     def tearDown(self):
         self.e.close()
-    def sale(self, method="cash"):
+    def sale(self, method="cash", account_id=None):
         return orders.sell_at_cashier(
             self.e.conn,
             self.e.cfg,
@@ -22,6 +22,7 @@ class Base(unittest.TestCase):
             plan_id=self.pid,
             payment_method=method,
             kind="token",
+            account_id=account_id,
             idem_key=uuid.uuid4().hex
         )[0]
     def net(self, code, side="debit"):
@@ -95,6 +96,31 @@ class TestDueRefund(Base):
         with self.assertRaises(orders.OrderError):
             orders.refund_done(self.e.conn, rid, self.c1, "cash", cfg=self.e.cfg)
         self.assertEqual(self.refund_row(rid)["status"], "due")
+
+    def test_cashier_cannot_correct_an_own_sale_after_the_shift_closes(self):
+        customer_id = self.e.customer("09120000088")
+        order = self.sale("pos", account_id=customer_id)
+        shifts.close(self.e.conn, self.e.cfg, self.c1, 0)
+        with self.assertRaises(orders.OrderError):
+            orders.correct_sale(
+                self.e.conn, self.e.cfg, order["id"], "late correction", self.c1,
+                new_plan_id=self.pid
+            )
+        self.assertEqual(
+            self.e.conn.execute("SELECT status FROM orders WHERE id=?", (order["id"],)).fetchone()["status"],
+            "paid"
+        )
+
+    def test_unknown_persisted_ledger_account_does_not_break_journal_or_trial_balance(self):
+        txn_id = ledger.post(
+            self.e.conn, "compatibility_fixture", "test", 1,
+            [("9999", 1000, 0), ("1100", 0, 1000)]
+        )
+        journal_entry = next(item for item in ledger.journal(self.e.conn) if item["id"] == txn_id)
+        unknown_line = next(line for line in journal_entry["lines"] if line["account"] == "9999")
+        self.assertEqual(unknown_line["account_name"], "Unknown account (9999)")
+        trial_entry = next(item for item in ledger.trial_balance(self.e.conn) if item["account"] == "9999")
+        self.assertEqual(trial_entry["name"], "Unknown account (9999)")
 
     def test_a_counter_refund_is_still_immediate(self):
         o = self.sale("pos")

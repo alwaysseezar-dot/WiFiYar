@@ -76,6 +76,7 @@ NETWORK_TESTS = (
 )
 INFRA_TESTS = (
     "tests.test_backup_restore",
+    "tests.test_token_brake_health",
     "tests.test_db_connection",
     "tests.test_web_supervisor",
     "tests.test_watchdog",
@@ -92,6 +93,19 @@ MIGRATION_TESTS = {
         "tests.test_r12_migration_acceptance",
         "tests.test_site_public_api",
     ),
+    # 0042 adds deterministic normalized-phone indexes for account/reservation lookups.
+    "0042_owner_audit_indexes.sql": (
+        "tests.test_customer_username_auth",
+        "tests.test_site_public_api",
+    ),
+    # 0043 serializes reservation connection attempts using a short-lived database lease.
+    "0043_reservation_connect_leases.sql": (
+        "tests.test_reservation_internet",
+    ),
+    # 0044 adds replay-protected, short-lived TOTP sessions for Telegram staff.
+    "0044_telegram_totp_sessions.sql": (
+        "tests.test_telegram_staff_bot",
+    ),
 }
 DEPLOY_TESTS = (
     "tests.test_installer_https",
@@ -103,6 +117,10 @@ DEPLOY_TESTS = (
 )
 SERVICE_TESTS = {
     "accounts": AUTH_TESTS,
+    "orders": ("tests.test_refunds",),
+    "plans": ("tests.test_pricing_rules",),
+    "tab": ("tests.test_cafe_tab",),
+    "ledger": ("tests.test_refunds", "tests.test_cafe_tab"),
     "reservations": (
         "tests.test_reservations",
         "tests.test_reservation_internet",
@@ -128,6 +146,53 @@ SERVICE_TESTS = {
     "network": NETWORK_TESTS,
     "rsv_internet": NETWORK_TESTS,
 }
+OWNER_AUDIT_REQUIRED_PATHS = frozenset({
+    "wifiyar/db.py",
+    "wifiyar/migrations/0042_owner_audit_indexes.sql",
+    "wifiyar/migrations/0043_reservation_connect_leases.sql",
+    "wifiyar/migrations/0044_telegram_totp_sessions.sql",
+})
+OWNER_AUDIT_TESTS = (
+    "tests.test_ci_test_selection",
+    "tests.test_bounded_test_runner",
+    "tests.test_run_tests_tool",
+    "tests.test_db_connection.DatabaseConnectionTests.test_file_database_uses_wal_and_full_synchronous",
+    "tests.test_db_connection.DatabaseConnectionTests.test_busy_timeout_is_configured_by_sqlite_connect",
+    "tests.test_backup_restore.BackupRestoreRehearsalTests.test_backup_verification_registers_functions_used_by_expression_indexes",
+    "tests.test_backup_restore.BackupRestoreRehearsalTests.test_manifest_replace_failure_leaves_no_partial_sidecar_or_temp_file",
+    "tests.test_reservation_internet.TestUsageInsideTheWindow.test_routeros_calls_never_run_inside_the_sqlite_writer_transaction",
+    "tests.test_reservation_internet.TestWindowGrant.test_confirmed_booking_gets_exactly_one_window_grant",
+    "tests.test_site_public_api.TestGuestPhoneRateLimit.test_recent_booking_limit_uses_indexed_normalized_contact_phone",
+    "tests.test_site_public_api.TestGuestRequests.test_abuse_limits",
+    "tests.test_site_public_api.TestGuestRequests.test_idempotent_guest_replay_is_allowed_at_the_open_request_cap",
+    "tests.test_telegram_staff_bot.TestAccessAndOnboarding.test_password_change_and_required_totp_gate_private_bot_commands_and_buttons",
+    "tests.test_telegram_staff_bot.TestAccessAndOnboarding.test_enabled_totp_is_enforced_even_when_role_is_not_required",
+    "tests.test_telegram_staff_bot.TestReservationsViaBotAndGroup.test_group_buttons_need_a_mapped_staff_member_with_the_role",
+    "tests.test_refunds.TestDueRefund.test_cashier_cannot_correct_an_own_sale_after_the_shift_closes",
+    "tests.test_customer_username_auth.CustomerUsernameAuth.test_iranian_phone_formats_are_canonical_and_legacy_duplicates_fail_closed",
+    "tests.test_pricing_rules.TestWhoCanEdit.test_global_discount_with_nonexistent_plan_returns_validation_error_not_500",
+    "tests.test_cafe_tab.TestTabPanelAndApi.test_api_key_and_customer_views",
+    "tests.test_cafe_tab.TestTabPanelAndApi.test_receivables_total_is_exact_even_when_the_debtor_list_is_limited",
+    "tests.test_router_update.TestRouterUpdate.test_adapter_pool_rebuilds_cached_transport_after_db_connection_update",
+    "tests.test_v5_9_20.TestRouterSocketIsSerialized.test_pool_builds_one_adapter_per_router_even_when_threads_race",
+    "tests.test_token_brake_health.TokenBrakeHealth.test_corrupt_persisted_health_detail_degrades_instead_of_crashing",
+    "tests.test_windows_scripts.TestScriptStructure.test_autostart_defaults_to_loopback_and_requires_explicit_lan_opt_in",
+)
+
+def select_test_specs(changed_paths):
+    """Return explicit bounded tests, or block unclassified broad changes."""
+    changed = {path.replace("\\", "/").removeprefix("./") for path in changed_paths if path}
+    if OWNER_AUDIT_REQUIRED_PATHS.issubset(changed):
+        return list(OWNER_AUDIT_TESTS), False, "owner-audit focused cases; hard limit 100"
+    modules, broad = select_tests(changed)
+    if broad:
+        return [], True, "BLOCKED: unmapped/broad changes; full-suite discovery is disabled"
+    return modules, False, ("focused mapped modules; exact case-count preflight required"
+                            if modules else "no Python product tests selected")
+
+def specs_require_browser(specs):
+    return any(".".join(spec.split(".")[:2]) in BROWSER_MODULES for spec in specs)
+
 TOOL_TESTS = {
     "ci_select_tests.py": ("tests.test_ci_test_selection",),
     "check_code.py": ("tests.test_code_style",),
@@ -135,6 +200,7 @@ TOOL_TESTS = {
     "audit_historical_archives.py": ("tests.test_historical_secret_scan",),
     "benchmark_portal.py": ("tests.test_web_supervisor", "tests.test_load_test_tool"),
     "run_tests.py": ("tests.test_run_tests_tool",),
+    "run_bounded_tests.py": ("tests.test_bounded_test_runner",),
 }
 
 
@@ -255,6 +321,12 @@ def select_tests(
             candidates.update(_same_name_test(path, available))
             if path.startswith("wifiyar/web/templates/"):
                 candidates.update(TEMPLATE_TESTS)
+            if path == "wifiyar/web/api_customers.py":
+                candidates.update(("tests.test_cafe_tab", "tests.test_customer_username_auth"))
+            elif path == "wifiyar/web/api_catalog.py":
+                candidates.add("tests.test_pricing_rules")
+            elif path == "wifiyar/web/api_commerce.py":
+                candidates.update(("tests.test_refunds", "tests.test_cafe_tab"))
             if path in {
                 "wifiyar/web/portal.py",
                 "wifiyar/web/api_reservations.py",
@@ -354,28 +426,23 @@ def main() -> int:
         print(f"Unable to calculate changed paths safely: {exc}", file=sys.stderr)
         return 2
 
-    modules, full_suite = select_tests(changed)
-    browser = requires_browser(modules, full_suite)
-    if full_suite:
-        reason = "full suite: broad, global, dependency, migration, shared-fixture or unclassified source change"
-    elif modules:
-        reason = "focused modules: " + " ".join(modules)
-    else:
-        reason = "no Python product tests selected (documentation/workflow/Android-only change)"
+    specs, blocked, reason = select_test_specs(changed)
+    browser = specs_require_browser(specs)
 
     print(f"Changed paths ({len(changed)}):")
     for path in changed:
         print(f"  {path}")
     print(f"Selection: {reason}")
+    print(f"Selected specifications: {len(specs)}")
     print(f"Chromium required: {str(browser).lower()}")
 
     if args.github_output:
         with open(args.github_output, "a", encoding="utf-8") as output:
-            output.write(f"modules={' '.join(modules)}\n")
-            output.write(f"full_suite={str(full_suite).lower()}\n")
+            output.write(f"test_specs={' '.join(specs)}\n")
+            output.write(f"full_suite={str(blocked).lower()}\n")
             output.write(f"needs_browser={str(browser).lower()}\n")
             output.write(f"reason={reason}\n")
-    return 0
+    return 2 if blocked else 0
 
 
 if __name__ == "__main__":

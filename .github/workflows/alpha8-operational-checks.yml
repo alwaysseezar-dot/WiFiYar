@@ -83,7 +83,7 @@ jobs:
 
       - name: Run focused Alpha 8 regressions
         run: |
-          python -m unittest -v             tests.test_web_helpers tests.test_timezone_helpers tests.test_seats tests.test_reservations             tests.test_backup_restore             tests.test_dashboard_worker_alert tests.test_benchmark_portal tests.test_food_orders             tests.test_web_watchdog             tests.test_web_liveness tests.test_accessibility_audit tests.test_historical_secret_scan tests.test_security_rbac
+          python tools/run_bounded_tests.py --run             tests.test_web_helpers tests.test_timezone_helpers tests.test_seats tests.test_reservations             tests.test_backup_restore             tests.test_dashboard_worker_alert tests.test_benchmark_portal tests.test_food_orders             tests.test_web_watchdog             tests.test_web_liveness tests.test_accessibility_audit tests.test_historical_secret_scan tests.test_security_rbac
 
       - name: Audit historical ZIP archives for credentials (redacted report only)
         run: python tools/audit_historical_archives.py --strict --output "$RUNNER_TEMP/historical-credential-audit.json"
@@ -92,7 +92,7 @@ jobs:
         run: |
           python tools/reflow.py --check
           python tools/check_code.py
-          python -m unittest -v tests.test_code_style
+          python tools/run_bounded_tests.py --run tests.test_code_style
 
       - name: Prepare browser evidence directory
         run: echo "WIFIYAR_BROWSER_ARTIFACTS=$RUNNER_TEMP/alpha8-browser-evidence" >> "$GITHUB_ENV"
@@ -103,14 +103,14 @@ jobs:
           python -m playwright install --with-deps chromium
 
       - name: Verify cashier Worker warning at 320px, 360px and desktop widths
-        run: python -m unittest -v tests.test_portal_browser.TestPortalPagesInBrowser.test_worker_failure_banner_is_visible_and_responsive
+        run: python tools/run_bounded_tests.py --run tests.test_portal_browser.TestPortalPagesInBrowser.test_worker_failure_banner_is_visible_and_responsive
 
       - name: Verify POS focus shortcuts and opt-in seating sounds
-        run: python -m unittest -v tests.test_portal_browser.TestPortalPagesInBrowser.test_pos_shortcuts_only_move_focus_and_never_submit tests.test_portal_browser.TestPortalPagesInBrowser.test_seat_entry_and_exit_sounds_are_opt_in
+        run: python tools/run_bounded_tests.py --run tests.test_portal_browser.TestPortalPagesInBrowser.test_pos_shortcuts_only_move_focus_and_never_submit tests.test_portal_browser.TestPortalPagesInBrowser.test_seat_entry_and_exit_sounds_are_opt_in
 
       - name: Verify RTL accessibility, keyboard dialogs and responsive layouts
         run: |
-          python -m unittest -v \
+          python tools/run_bounded_tests.py --run \
             tests.test_site_browser.TestSiteInBrowser.test_skip_link_jalali_group_and_booking_dialog_keyboard_focus \
             tests.test_site_browser.TestSiteInBrowser.test_public_layout_stays_within_phone_tablet_and_desktop_widths \
             tests.test_portal_browser.TestPortalPagesInBrowser.test_portal_and_staff_shells_have_accessible_landmarks_and_labels

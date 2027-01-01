@@ -25,6 +25,7 @@ class Base(unittest.TestCase):
         self.off = self.e.add_staff("gone", "cashier")
         self.e.conn.execute("UPDATE staff SET active=0 WHERE id=?", (self.off,))
         self.e.cfg.TELEGRAM_STAFF_MAP = f"{MGR}:{self.mgr},{CASH}:{self.cash},{SUP}:{self.sup},5555:{self.off},bad:1,7:x"
+        self.e.cfg.REQUIRE_2FA_ROLES = ()
         self.pid = self.e.plan(name="یک ساعته", price=15000)
         self.aid = self.e.customer("09121110000")
     def tearDown(self):
@@ -100,6 +101,114 @@ class TestAccessAndOnboarding(Base):
             any("5555" in t for t in self.texts()),
             "inactive staff is treated as unregistered (gets only their id)"
         )
+
+    def test_password_change_and_required_totp_gate_private_bot_commands_and_buttons(self):
+        from wifiyar import security, secrets_store
+
+        self.e.conn.execute("UPDATE staff SET must_change_password=1 WHERE id=?", (self.mgr,))
+        self.msg(MGR, "/customer 0912")
+        self.press(MGR, "wy:dashboard")
+        self.run_bot()
+        self.assertNotIn("09121110000", " ".join(self.texts()))
+        self.assertTrue(all("ورود" in text or "امنیتی" in text for text in self.texts()))
+        self.assertEqual(
+            self.e.conn.execute(
+                "SELECT COUNT(*) FROM audit_log WHERE action='telegram.denied' AND target_id=?",
+                (str(self.mgr),)
+            ).fetchone()[0],
+            2
+        )
+
+        self.tg.calls.clear()
+        self.e.conn.execute("UPDATE staff SET must_change_password=0,totp_enabled=0 WHERE id=?", (self.mgr,))
+        self.e.cfg.REQUIRE_2FA_ROLES = ("manager",)
+        self.msg(MGR, "/customer 0912")
+        self.run_bot()
+        self.assertNotIn("09121110000", " ".join(self.texts()))
+        self.assertIn("فعال کنید", self.last())
+
+        secret = security.totp_new_secret()
+        encrypted = secrets_store.encrypt(self.e.cfg.MASTER_KEY, secret)
+        self.e.conn.execute(
+            "UPDATE staff SET totp_secret=?,totp_enabled=1,totp_last_step=0 WHERE id=?",
+            (encrypted, self.mgr)
+        )
+        self.msg(MGR, "/customer 0912")
+        self.run_bot()
+        self.assertNotIn("09121110000", " ".join(self.texts()))
+        self.assertIn("/totp", self.last())
+        self.assertIsNone(
+            telegram._group_staff(
+                self.e.conn, self.e.cfg, {"from": {"id": MGR}}
+            ),
+            "group approval must also require a verified Telegram TOTP session"
+        )
+
+        step = int(self.e.clock().timestamp()) // 30
+        code = security.totp_code(secret, step)
+        self.msg(MGR, f"/totp {code}")
+        self.run_bot()
+        session = self.e.conn.execute(
+            "SELECT * FROM telegram_auth_sessions WHERE staff_id=? AND telegram_user_id=?",
+            (self.mgr, str(MGR))
+        ).fetchone()
+        self.assertIsNotNone(session)
+        self.assertEqual(session["totp_last_step"], step)
+        self.assertIn("تا پنج دقیقه", self.last())
+        self.assertIsNotNone(
+            telegram._group_staff(self.e.conn, self.e.cfg, {"from": {"id": MGR}})
+        )
+
+        self.msg(MGR, "/customer 0912")
+        self.run_bot()
+        self.assertIn("09121110000", " ".join(self.texts()))
+
+        self.e.conn.execute(
+            "UPDATE telegram_auth_sessions SET expires_at='2000-01-01T00:00:00+00:00' WHERE staff_id=?",
+            (self.mgr,)
+        )
+        self.msg(MGR, "/customer 0912")
+        self.run_bot()
+        self.assertNotIn("09121110000", " ".join(self.texts()[-1:]))
+        self.assertIn("/totp", self.last())
+
+        # The consumed code cannot be replayed to reopen the expired bot session.
+        self.msg(MGR, f"/totp {code}")
+        self.run_bot()
+        self.assertNotIn("09121110000", " ".join(self.texts()[-1:]))
+        self.assertIn("قبلاً استفاده شده", self.last())
+        audit_details = " ".join(
+            row["detail"] for row in self.e.conn.execute(
+                "SELECT detail FROM audit_log WHERE action IN ('telegram.totp_verified','telegram.totp_failed')"
+            ).fetchall()
+        )
+        self.assertNotIn(code, audit_details)
+
+    def test_enabled_totp_is_enforced_even_when_role_is_not_required(self):
+        from wifiyar import security, secrets_store
+
+        secret = security.totp_new_secret()
+        encrypted = secrets_store.encrypt(self.e.cfg.MASTER_KEY, secret)
+        self.e.conn.execute(
+            "UPDATE staff SET totp_secret=?,totp_enabled=1,totp_last_step=0 WHERE id=?",
+            (encrypted, self.cash)
+        )
+        self.e.cfg.REQUIRE_2FA_ROLES = ("manager",)
+
+        self.msg(CASH, "/start")
+        self.run_bot()
+        self.assertIn("/totp", self.last())
+        self.assertNotIn("ربات مدیریتی وای‌فای‌یار فعال است", " ".join(self.texts()))
+
+        step = int(self.e.clock().timestamp()) // 30
+        code = security.totp_code(secret, step)
+        self.msg(CASH, f"/totp {code}")
+        self.run_bot()
+        self.assertIn("تا پنج دقیقه", self.last())
+
+        self.msg(CASH, "/start")
+        self.run_bot()
+        self.assertIn("ربات مدیریتی وای‌فای‌یار فعال است", self.last())
 
     def test_malformed_map_entries_are_ignored(self):
         self.msg(7, "/start")

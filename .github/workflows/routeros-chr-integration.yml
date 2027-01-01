@@ -48,7 +48,7 @@ jobs:
           python-version: "3.12"
 
       - name: Apply migrations 0038 and 0039 to disposable schema-37/38 databases
-        run: python -m unittest -v tests.test_r12_migration_acceptance
+        run: python tools/run_bounded_tests.py --run tests.test_r12_migration_acceptance
 
       - name: Summarize database acceptance
         if: always()
@@ -234,7 +234,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Run RouterOS API and R-12 reservation-principal integration
-        run: python -m unittest -v tests.chr_integration.test_chr_adapter tests.chr_integration.test_chr_r12_reservation
+        run: python tools/run_bounded_tests.py --run tests.chr_integration.test_chr_adapter tests.chr_integration.test_chr_r12_reservation
 
       - name: Stop and remove disposable CHR
         if: always()

@@ -269,12 +269,13 @@ def reconcile_reservation(
         ds, nbytes = book_reservation_usage(conn, router, rra, ru)
         used = bool(ds or nbytes)
     else:
-        conn.execute(
-            """UPDATE reservation_router_accounts
-               SET last_uptime_s=0,last_bytes_in=0,last_bytes_out=0,updated_at=?
-               WHERE reservation_id=? AND router_id=?""",
-            (util.iso(), reservation_id, router["id"])
-        )
+        with tx(conn):
+            conn.execute(
+                """UPDATE reservation_router_accounts
+                   SET last_uptime_s=0,last_bytes_in=0,last_bytes_out=0,updated_at=?
+                   WHERE reservation_id=? AND router_id=?""",
+                (util.iso(), reservation_id, router["id"])
+            )
 
     now = util.now()
     terminal = (
@@ -286,14 +287,15 @@ def reconcile_reservation(
             adapter.kick(user=hs)
         if ru is not None:
             adapter.remove_user(hs)
-        _end_reservation_sessions(conn, router, reservation_id, "reservation_ended")
-        conn.execute(
-            """UPDATE reservation_router_accounts
-               SET state='purged',profile=NULL,pushed_limit_uptime_s=NULL,pushed_limit_bytes=NULL,
-                   disabled_since=COALESCE(disabled_since,?),updated_at=?
-               WHERE reservation_id=? AND router_id=?""",
-            (util.iso(now), util.iso(now), reservation_id, router["id"])
-        )
+        with tx(conn):
+            _end_reservation_sessions(conn, router, reservation_id, "reservation_ended")
+            conn.execute(
+                """UPDATE reservation_router_accounts
+                   SET state='purged',profile=NULL,pushed_limit_uptime_s=NULL,pushed_limit_bytes=NULL,
+                       disabled_since=COALESCE(disabled_since,?),updated_at=?
+                   WHERE reservation_id=? AND router_id=?""",
+                (util.iso(now), util.iso(now), reservation_id, router["id"])
+            )
         return {"state": "purged", "kicked": 1}
 
     branch_mismatch = (
@@ -309,15 +311,16 @@ def reconcile_reservation(
             )
         if active is UNSET or hs in active:
             adapter.kick(user=hs)
-        _end_reservation_sessions(
-            conn, router, reservation_id, "suspended" if suspended else "reservation_inactive"
-        )
-        conn.execute(
-            """UPDATE reservation_router_accounts
-               SET state='disabled',disabled_since=COALESCE(disabled_since,?),updated_at=?
-               WHERE reservation_id=? AND router_id=?""",
-            (util.iso(now), util.iso(now), reservation_id, router["id"])
-        )
+        with tx(conn):
+            _end_reservation_sessions(
+                conn, router, reservation_id, "suspended" if suspended else "reservation_inactive"
+            )
+            conn.execute(
+                """UPDATE reservation_router_accounts
+                   SET state='disabled',disabled_since=COALESCE(disabled_since,?),updated_at=?
+                   WHERE reservation_id=? AND router_id=?""",
+                (util.iso(now), util.iso(now), reservation_id, router["id"])
+            )
         return {"state": "disabled", "kicked": 1}
 
     grants = credits.usable_grants_for_reservation(
@@ -330,19 +333,21 @@ def reconcile_reservation(
             )
         if active is UNSET or hs in active:
             adapter.kick(user=hs)
-        _end_reservation_sessions(conn, router, reservation_id, "credit_exhausted")
-        conn.execute(
-            """UPDATE reservation_router_accounts
-               SET state='disabled',disabled_since=COALESCE(disabled_since,?),updated_at=?
-               WHERE reservation_id=? AND router_id=?""",
-            (util.iso(now), util.iso(now), reservation_id, router["id"])
-        )
+        with tx(conn):
+            _end_reservation_sessions(conn, router, reservation_id, "credit_exhausted")
+            conn.execute(
+                """UPDATE reservation_router_accounts
+                   SET state='disabled',disabled_since=COALESCE(disabled_since,?),updated_at=?
+                   WHERE reservation_id=? AND router_id=?""",
+                (util.iso(now), util.iso(now), reservation_id, router["id"])
+            )
         return {"state": "disabled", "kicked": 1}
 
     if password is not None or used:
-        credits.activate_reservation_head(
-            conn, booking["account_id"], reservation_id, router["branch_id"]
-        )
+        with tx(conn):
+            credits.activate_reservation_head(
+                conn, booking["account_id"], reservation_id, router["branch_id"]
+            )
         grants = credits.usable_grants_for_reservation(
             conn, booking["account_id"], reservation_id, router["branch_id"]
         )
@@ -375,13 +380,14 @@ def reconcile_reservation(
             adapter.invalidate_profiles()
             adapter.ensure_profile(lim["profile"], lim["down_kbps"], lim["up_kbps"], lim["devices"])
             adapter.upsert_user(hs, lim["profile"], lu, lb, False, password=pw)
-    conn.execute(
-        """UPDATE reservation_router_accounts
-           SET state='enabled',profile=?,pushed_limit_uptime_s=?,pushed_limit_bytes=?,
-               disabled_since=NULL,updated_at=?
-           WHERE reservation_id=? AND router_id=?""",
-        (lim["profile"], lu, lb, util.iso(), reservation_id, router["id"])
-    )
+    with tx(conn):
+        conn.execute(
+            """UPDATE reservation_router_accounts
+               SET state='enabled',profile=?,pushed_limit_uptime_s=?,pushed_limit_bytes=?,
+                   disabled_since=NULL,updated_at=?
+               WHERE reservation_id=? AND router_id=?""",
+            (lim["profile"], lu, lb, util.iso(), reservation_id, router["id"])
+        )
     return {"state": "enabled", "kicked": kicked, "profile": lim["profile"],
             "limit_uptime_s": lu, "limit_bytes": lb}
 

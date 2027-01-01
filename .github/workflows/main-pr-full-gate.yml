@@ -72,6 +72,13 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python tools/ci_select_tests.py --base-sha "$BASE_SHA" --github-output "$GITHUB_OUTPUT"
+      - name: Preflight exact test-case count before execution
+        id: test-plan
+        if: steps.selection.outputs.full_suite != 'true' && steps.selection.outputs.test_specs != ''
+        env:
+          TEST_SPECS: ${{ steps.selection.outputs.test_specs }}
+        run: python tools/run_bounded_tests.py --plan --github-output "$GITHUB_OUTPUT" $TEST_SPECS
+
       - name: Install Chromium only when selected browser tests require it
         if: steps.selection.outputs.needs_browser == 'true'
         run: |
@@ -80,16 +87,19 @@ jobs:
       - name: Prepare browser evidence directory
         if: steps.selection.outputs.needs_browser == 'true'
         run: echo "WIFIYAR_BROWSER_ARTIFACTS=$RUNNER_TEMP/wifiyar-focused-browser-evidence" >> "$GITHUB_ENV"
-      - name: Run complete regression suite for broad or cross-cutting changes
+      - name: Block broad automatic test discovery
         if: steps.selection.outputs.full_suite == 'true'
-        run: python -m unittest discover -v -s tests -t . -p "test_*.py"
-      - name: Run only the selected regression modules
-        if: steps.selection.outputs.full_suite != 'true' && steps.selection.outputs.modules != ''
+        run: |
+          echo "::error::Automatic full-suite discovery is disabled. Select a focused set of at most 100 test cases."
+          echo "No product test cases were started."
+          exit 2
+      - name: Run bounded selected regression cases
+        if: steps.selection.outputs.full_suite != 'true' && steps.selection.outputs.test_specs != ''
         env:
-          TEST_MODULES: ${{ steps.selection.outputs.modules }}
-        run: python -m unittest -v $TEST_MODULES
+          TEST_SPECS: ${{ steps.selection.outputs.test_specs }}
+        run: python tools/run_bounded_tests.py --run $TEST_SPECS
       - name: Record that no product tests were affected
-        if: steps.selection.outputs.full_suite != 'true' && steps.selection.outputs.modules == ''
+        if: steps.selection.outputs.full_suite != 'true' && steps.selection.outputs.test_specs == ''
         run: echo "No Python product tests selected; static/workflow checks still run."
       - name: Upload focused browser screenshots
         if: always() && steps.selection.outputs.needs_browser == 'true'
@@ -107,7 +117,9 @@ jobs:
             echo "- Tested commit: $GITHUB_SHA"
             echo "- Base commit: ${{ github.event.pull_request.base.sha }}"
             echo "- Selection: ${{ steps.selection.outputs.reason }}"
-            echo "- Full suite: ${{ steps.selection.outputs.full_suite }}"
+            echo "- Test-case count: ${{ steps.test-plan.outputs.test_count || '0' }} / 100 maximum."
+            echo "- Full-suite discovery: disabled."
+            echo "- Hard ceiling: 100 individual test cases per run."
             echo "- Chromium: ${{ steps.selection.outputs.needs_browser }}"
             echo "- Android remains on its separate Gradle workflow."
             echo "- Software CI is not physical hardware or production acceptance."

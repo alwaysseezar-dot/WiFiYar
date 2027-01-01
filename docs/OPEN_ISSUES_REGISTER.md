@@ -1,11 +1,55 @@
+## Owner audit update — bounded testing and two test-fixture corrections (2027-01-01)
+
+- The former global-database fallback started 1,256 tests in [run #53143005318](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53143005318). Two assertions failed: successful API-mode reservation connection renders HTTP 200, and the phone-throttle fixture first hit the separate three-pending-request cap.
+- Corrected the expected portal response and cancelled each successful fixture booking after assertion; the hourly normalized-phone throttle still counts saved bookings and the pending-request safety cap is unchanged.
+- **Absolute rule:** no execution may contain more than 100 individual tests, directly or indirectly. Full discovery is removed from main automatic/manual workflows. A common runner counts the exact selected cases before execution and rejects anything over 100. Broad/unmapped selector decisions are blocked until narrowed. Legacy Python workflows use the guard; Android CI no longer runs an unbounded Gradle unit-test task.
+- PR #91 remains pending the bounded exact-head gate. No production deployment or migration has occurred.
+
 # WiFiYar Open Issues Register
 
 **Purpose:** Durable working register for unresolved defects, test gaps, owner decisions, and review limitations. Update this file when an item is fixed, rejected, deferred, or superseded. Do not mark an item resolved merely because a branch or PR exists; verify the relevant change and its focused regression evidence first.
 
-**Last reviewed:** 2026-12-29  
+**Last reviewed:** 2027-01-01  
 **Previous review source:** `REVIEW_2026-12-27_alpha-7.2.0_Claude(1).md` (owner-provided attachment)  
 **Previous review baseline:** main at f40dc4191c7dcb0350deb3a8f1112583f0cc23fc (historical review baseline; Alpha 9 merged to main at 36feeeed9554fd267fd97c357f790cfddb25e92d)  
 **Baseline verification:** this was the latest main SHA when the owner review was performed. It is now a historical review baseline; current main includes the Alpha 9 squash merge.
+
+## Current checkpoint — 2027-01-01 owner audit
+
+- Static owner audit baseline: protected `main` at `bce32205d43ae016a8aa12fd7fcd83e6dba6e644`; candidate branch `fix/owner-audit-remediation-2027-01-01`; draft PR [#91](https://github.com/alwaysseezar-dot/WiFiYar/pull/91).
+- Initial exact-head gate [#53138548830](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53138548830) **failed**. Dependency audit and Bandit passed. Formatting/static checks failed on a truncated reservation test file plus pending reflow; the full Python/Chromium run executed 1,239 tests and reported 4 failures, 13 errors and 2 skipped.
+- The main failure groups were: missing `wifiyar_norm_phone` registration on backup verification connections; a truncated `tests/test_reservation_internet.py`; incorrect cashier close-count, phone-rate-limit and RouterOS adapter-pool fixtures. The failures and repairs are detailed in `docs/OWNER_AUDIT_REMEDIATION_EXECUTION_LOG_2027-01-01.md`.
+- Repairs are committed in the candidate: shared SQLite UDF registration reused by backup verification; expression-index backup regression; complete reservation Internet test restoration with RouterOS transaction-boundary coverage; corrected isolated fixtures; and deterministic reflow for the ledger and Telegram files.
+- Second gate attempt [#53142665108](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53142665108) passed dependency audit and Bandit but failed the remaining Telegram reflow check; its regression job was cancelled on branch advancement. The last four audit-log lines were reformatted in code checkpoint `b01e61436fb0c3aed4bbbc82afee27e119c82cca`. Final validation is pending on the documentation-synced head.
+- **No finding below is marked resolved yet.** The final documentation-synced PR head still needs all four required checks to pass. The failed first run is diagnostic history only.
+- The Telegram review includes staff who enabled TOTP voluntarily, not only roles listed in `REQUIRE_2FA_ROLES`; the bypass is covered in the candidate.
+- Passwordless external-account claim remains open/deferred until an approved proof-of-phone-possession flow exists. Do not assign a password to an existing external account based only on public name and phone submission.
+- LocalStorage booking-history exposure is Low and conditional on a shared browser profile; no code change is included.
+- The removed Alpha5 workflow attempted direct pushes to the selected ref. Its presence does not establish that branch protection was bypassed; no successful bypass was verified.
+- Candidate changes are not merged or deployed. Protected `main`, the VPS and live services remain unchanged.
+
+| Finding | Candidate disposition | Evidence still required |
+|---|---|---|
+| Telegram bot bypassed staff password-change / TOTP controls | Implemented, including enabled-TOTP consistency and migration 0044 | Final PR gate and TOTP regression within it |
+| Cashier correction outside the current shift | Implemented: same cashier, current open shift and sale time after shift open | Corrected refund/correction regression and final PR gate |
+| Passwordless external customer account cannot be safely claimed | **Deferred / unresolved** pending phone-possession verification | Owner-approved OTP/recovery flow and abuse/rate-limit design |
+| Windows autostart exposed Flask development server on LAN by default | Default bind is loopback; explicit `-Lan` opt-in retained for trusted test LAN only | Windows script regression and operator acceptance; never expose Flask dev server publicly |
+| Obsolete Alpha5 archive workflow had direct-push capability | Workflow deleted from candidate; protection bypass not proven | Final PR gate only; retain historical evidence without claiming successful bypass |
+| Reservation connection held a DB write lock over RouterOS calls | Short DB lease and separate validation/write transactions; RouterOS calls outside write transaction | Restored reservation integration simulation and final PR gate |
+| Public reservation throttles scanned large datasets | Indexed normalized-phone SQL count queries; migration 0042 | Auth/public API and reservation regressions, migration in final PR gate |
+| Router connection changes left stale adapters cached | Adapter fingerprint now covers credentials/TLS/host/port/hotspot settings | Corrected router-pool fixture, router update regression and final PR gate |
+| API-key tab audit actor and drawer collections | API key actor recorded by request audit context; cash/POS/transfer collections require human staff | Tab API regression and final PR gate |
+| Invalid discount plan could cause a database error/500 | Validate positive existing plan before insert; API catches integrity error defensively | Pricing regression and final PR gate |
+| Corrupt health detail / unknown ledger code broke reporting | Malformed health detail degrades; unknown account code gets safe fallback label | Health/token-brake and refund/ledger regressions and final PR gate |
+| Receivables list limit also capped the aggregate total | One CTE query returns bounded rows plus exact aggregate total | Tab/receivables regression and final PR gate |
+| Backup manifest was non-atomic / permission-unrestricted | Temp file, fsync, atomic replace, POSIX restrictive modes | Backup/restore regression, including phone-expression-index verification, and final PR gate |
+| Phone lookup canonicalized every account in Python | Deterministic SQLite normalization function plus expression index; migration 0042 | Customer auth/public API regressions, backup verification and final PR gate |
+
+**Selector / scope:** the shared `wifiyar/db.py` change forces the conservative full Python/Chromium suite (85 discoverable modules). Explicit migration mappings 0042–0044 and service/API owning mappings are covered by selector regressions; see `docs/CI_TESTING_POLICY.md`.
+
+**Next validation:** inspect the final complete base-to-head path selection and require all four PR checks to pass on the latest PR head/base pair. No merge, production migration, VPS or router operation is authorized by this record.
+
+---
 
 ## Current checkpoint — 2026-12-30
 

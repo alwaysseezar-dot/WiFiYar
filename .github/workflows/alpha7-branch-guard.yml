@@ -48,4 +48,4 @@ jobs:
           python tools/check_code.py
 
       - name: Version and package import smoke test
-        run: python -m unittest -v tests.test_version
+        run: python tools/run_bounded_tests.py --run tests.test_version

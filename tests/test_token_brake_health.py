@@ -43,6 +43,19 @@ class TokenBrakeHealth(unittest.TestCase):
             "SELECT COUNT(*) FROM audit_log WHERE action='token.guessing_recovered'"
         ).fetchone()[0], 1)
 
+    def test_corrupt_persisted_health_detail_degrades_instead_of_crashing(self):
+        health.set_state(self.e.conn, "corrupt_fixture", "ok", {"healthy": True})
+        self.e.conn.execute(
+            "UPDATE health_state SET detail=? WHERE component=?",
+            ("{broken json", "corrupt_fixture")
+        )
+        _, components = health.overall(self.e.conn, self.cfg)
+        self.assertEqual(components["corrupt_fixture"]["status"], "degraded")
+        self.assertEqual(
+            components["corrupt_fixture"]["detail"],
+            {"error": "invalid stored health detail"}
+        )
+
     def test_block_mode_remains_an_explicit_opt_in(self):
         self.cfg.TOKEN_GLOBAL_FAIL_ACTION = "block"
         for _ in range(3):

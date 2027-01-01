@@ -1,13 +1,15 @@
 """Unit tests for conservative changed-path CI selection."""
 import unittest
 
-from tools.ci_select_tests import requires_browser, select_tests
+from tools.ci_select_tests import OWNER_AUDIT_REQUIRED_PATHS, OWNER_AUDIT_TESTS, requires_browser, select_test_specs, select_tests
 
 
 class TestCiTestSelection(unittest.TestCase):
     def setUp(self):
         self.available = {
             "tests.test_ci_test_selection",
+            "tests.test_customer_username_auth",
+            "tests.test_reservation_internet",
             "tests.test_cli_developer",
             "tests.test_documented_commands",
             "tests.test_run_tests_tool",
@@ -37,6 +39,10 @@ class TestCiTestSelection(unittest.TestCase):
             "tests.test_payment_hardening",
             "tests.test_wallet",
             "tests.test_reservation_wallet",
+            "tests.test_cafe_tab",
+            "tests.test_pricing_rules",
+            "tests.test_token_brake_health",
+            "tests.test_e2e_journeys",
             "tests.test_edge_case_regressions",
             "tests.test_live_payment_reuse",
             "tests.test_floor",
@@ -142,6 +148,77 @@ class TestCiTestSelection(unittest.TestCase):
         )
         self.assertFalse(requires_browser(modules, full))
 
+    def test_owner_phone_index_migration_selects_auth_and_reservation_regressions(self):
+        modules, full = select_tests(
+            ["wifiyar/migrations/0042_owner_audit_indexes.sql"], self.available
+        )
+        self.assertFalse(full)
+        self.assertEqual(
+            ["tests.test_customer_username_auth", "tests.test_site_public_api"],
+            modules
+        )
+
+    def test_telegram_totp_session_migration_selects_bot_regression(self):
+        modules, full = select_tests(
+            ["wifiyar/migrations/0044_telegram_totp_sessions.sql"], self.available
+        )
+        self.assertFalse(full)
+        self.assertEqual(["tests.test_telegram_staff_bot"], modules)
+
+    def test_reservation_connect_lease_migration_selects_owning_regression(self):
+        modules, full = select_tests(
+            ["wifiyar/migrations/0043_reservation_connect_leases.sql"], self.available
+        )
+        self.assertFalse(full)
+        self.assertEqual(["tests.test_reservation_internet"], modules)
+
+    def test_global_database_runtime_change_requires_full_suite(self):
+        modules, full = select_tests(["wifiyar/db.py"], self.available)
+        self.assertTrue(full)
+        self.assertEqual(modules, [])
+
+    def test_orders_service_selects_cashier_correction_regressions(self):
+        modules, full = select_tests(["wifiyar/services/orders.py"], self.available)
+        self.assertFalse(full)
+        self.assertEqual(["tests.test_refunds"], modules)
+
+    def test_plans_service_selects_discount_validation_regressions(self):
+        modules, full = select_tests(["wifiyar/services/plans.py"], self.available)
+        self.assertFalse(full)
+        self.assertEqual(["tests.test_pricing_rules"], modules)
+
+    def test_tab_service_selects_tab_api_and_receivables_regressions(self):
+        modules, full = select_tests(["wifiyar/services/tab.py"], self.available)
+        self.assertFalse(full)
+        self.assertEqual(["tests.test_cafe_tab"], modules)
+
+    def test_ledger_service_selects_journal_and_tab_regressions(self):
+        modules, full = select_tests(["wifiyar/services/ledger.py"], self.available)
+        self.assertFalse(full)
+        self.assertEqual(["tests.test_cafe_tab", "tests.test_refunds"], modules)
+
+    def test_health_change_selects_health_and_token_brake_regressions(self):
+        modules, full = select_tests(["wifiyar/health.py"], self.available)
+        self.assertFalse(full)
+        self.assertIn("tests.test_token_brake_health", modules)
+
+    def test_customer_api_selects_customer_and_tab_regressions(self):
+        modules, full = select_tests(["wifiyar/web/api_customers.py"], self.available)
+        self.assertFalse(full)
+        self.assertIn("tests.test_cafe_tab", modules)
+        self.assertIn("tests.test_customer_username_auth", modules)
+
+    def test_catalog_api_selects_discount_regressions(self):
+        modules, full = select_tests(["wifiyar/web/api_catalog.py"], self.available)
+        self.assertFalse(full)
+        self.assertIn("tests.test_pricing_rules", modules)
+
+    def test_commerce_api_selects_sales_and_tab_regressions(self):
+        modules, full = select_tests(["wifiyar/web/api_commerce.py"], self.available)
+        self.assertFalse(full)
+        self.assertIn("tests.test_refunds", modules)
+        self.assertIn("tests.test_cafe_tab", modules)
+
     def test_dependency_changes_force_full_suite(self):
         _, full = select_tests(["requirements-lock.txt"], self.available)
         self.assertTrue(full)
@@ -195,6 +272,23 @@ class TestCiTestSelection(unittest.TestCase):
         self.assertFalse(full)
         self.assertEqual([], modules)
 
+    def test_owner_audit_uses_named_cases_and_never_full_discovery(self):
+        specs, blocked, reason = select_test_specs(OWNER_AUDIT_REQUIRED_PATHS)
+        self.assertFalse(blocked)
+        self.assertEqual(list(OWNER_AUDIT_TESTS), specs)
+        self.assertIn("hard limit 100", reason)
+        self.assertTrue(
+            any("test_routeros_calls_never_run_inside_the_sqlite_writer_transaction" in x for x in specs)
+        )
+        self.assertTrue(
+            any("test_recent_booking_limit_uses_indexed_normalized_contact_phone" in x for x in specs)
+        )
+
+    def test_global_database_fallback_is_blocked(self):
+        specs, blocked, reason = select_test_specs(["wifiyar/db.py"])
+        self.assertTrue(blocked)
+        self.assertEqual([], specs)
+        self.assertIn("full-suite discovery is disabled", reason)
 
 if __name__ == "__main__":
     unittest.main()
