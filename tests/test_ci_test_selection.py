@@ -307,6 +307,13 @@ class TestCiTestSelection(unittest.TestCase):
 
 
 class TestDocsOnlyFastPath(unittest.TestCase):
+    def test_classifier_tool_change_selects_tooling_group(self):
+        groups, blocked = select_tests(
+            ["tools/ci_classify_docs_only.py"], self.available
+        )
+        self.assertFalse(blocked)
+        self.assertEqual(["tests.groups.tooling"], groups)
+
     def test_paginated_github_file_response_is_flattened(self):
         payload = [
             [{"filename": "docs/guide.md"}],
