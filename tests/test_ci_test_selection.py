@@ -106,6 +106,7 @@ class TestCiTestSelection(unittest.TestCase):
                 "tests.groups.access_control",
                 "tests.groups.cafe_operations",
                 "tests.groups.identity",
+                "tests.groups.request_hardening",
             ],
             groups,
         )
