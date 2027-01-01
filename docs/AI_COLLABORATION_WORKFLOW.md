@@ -46,6 +46,17 @@ For imported archives:
 - Do not launch duplicate or overlapping workflows. Retry only a failed/unavailable job when supported and justified. Never run obsolete Alpha workflows for unrelated current branches.
 - Report the actual selected/excluded test counts, commands, exact SHA, run URL and job outcomes. A focused pass is not a full-suite pass.
 
+### Final validation and merge — one pass
+
+1. Before the final gate, finish the substantive review: inspect the complete diff, changed-file list, review threads, required documentation, test selection and current base/head SHAs. Update status and changelog now, not after a green run.
+2. Start one final gate for that candidate and then freeze the PR branch. Do not add cosmetic cleanup, wording changes, formatting-only commits or unrelated improvements while checks are queued or running. Keep non-blocking polish for a separate follow-up.
+3. If a real correctness, security, required-documentation or release blocker is discovered, fix it and accept that the previous green result is stale. Run one refreshed gate against the new exact head/base; never bypass required checks to save time.
+4. Read the workflow result and all required job states together. A required job is passed only when GitHub reports success; for a verified docs-only change, the scope job must succeed and the four existing required jobs may be skipped by their job-level conditions. Do not repeatedly poll an active run or launch a duplicate run; re-check only after a meaningful wait.
+5. Once the exact head/base is still current, all required checks are successful, required approvals are satisfied, no blocking review thread remains, and GitHub reports the PR mergeable, merge in the same session when the owner has explicitly authorized it. Do not add another review loop or routine post-merge test run.
+6. After merging, compare the merged `main` tree with the tested candidate tree. When the tree IDs match, keep the existing test evidence and do not rerun solely because squash merge created a new commit SHA. If the trees differ, run only the applicable required checks.
+
+The merge remains owner-authorized: green checks and mergeability do not independently grant permission to merge.
+
 ## 5. VPS and owner-effort discipline
 
 Use connected GitHub/operations integrations and existing verified helpers before asking the owner to operate a terminal or manually copy files. Do not ask the owner to repeat setup, installation, diagnostics or checks already verified.

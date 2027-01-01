@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fast PR finalization and merge discipline — 2027-01-01
+
+- Standardize a single-pass PR closeout: complete the substantive diff/review/documentation pass before final validation; freeze the head/base while checks run; defer non-blocking polish; and merge in the same session once exact-head checks, required reviews and mergeability are confirmed and the owner has authorized it.
+- Genuine correctness, security, required-documentation or release blockers must be fixed even if that invalidates prior checks; run one refreshed exact-head gate rather than relying on stale success. After merge, compare the merged and tested trees and skip redundant tests when they match.
+- This is process documentation only. It does not change application behavior, deployment configuration, branch protections or production state.
+
 ### Main PR documentation-only fast path — 2027-01-01
 
 - Added a count-verified, fail-closed classifier for the main PR workflow. Verified docs-only changes run a lightweight whitespace check and skip the expensive static/dependency/security/regression job bodies while preserving the four existing required check names; mixed, unknown, malformed, stale, or incomplete scopes use the normal gate.
