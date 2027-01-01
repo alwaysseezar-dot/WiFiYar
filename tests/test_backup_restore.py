@@ -1,9 +1,10 @@
 """Exercise a verified backup restore into a separate database directory."""
 import os
 import shutil
+import stat
 import tempfile
 import unittest
-from copy import copy
+from unittest import mock
 
 from tests.support.env import Env
 from wifiyar import audit, backup, db
@@ -50,6 +51,11 @@ class BackupRestoreRehearsalTests(unittest.TestCase):
         source_path = os.path.join(self.source.cfg.BACKUP_DIR, info["filename"])
         self.assertTrue(os.path.isfile(source_path))
         self.assertTrue(backup.verify(source_path)[0])
+        manifest_path = source_path + ".json"
+        self.assertTrue(os.path.isfile(manifest_path))
+        if os.name == "posix":
+            self.assertEqual(stat.S_IMODE(os.stat(manifest_path).st_mode), 0o600)
+            self.assertEqual(stat.S_IMODE(os.stat(self.source.cfg.BACKUP_DIR).st_mode), 0o700)
 
         destination = self.destination_config()
         self.target_with_existing_data(destination)
@@ -82,6 +88,27 @@ class BackupRestoreRehearsalTests(unittest.TestCase):
 
         self.assertEqual(destination.MASTER_KEY, self.source.cfg.MASTER_KEY)
         self.assertEqual(destination.SECRET_KEY, self.source.cfg.SECRET_KEY)
+
+    def test_manifest_replace_failure_leaves_no_partial_sidecar_or_temp_file(self):
+        real_replace = os.replace
+
+        def fail_only_manifest(source, destination):
+            if destination.endswith(".json"):
+                raise OSError("simulated atomic manifest replace failure")
+            return real_replace(source, destination)
+
+        with mock.patch("wifiyar.backup.os.replace", side_effect=fail_only_manifest):
+            with self.assertRaisesRegex(OSError, "manifest replace failure"):
+                backup.create(self.source.cfg, "manifest-failure", self.source.conn)
+
+        candidates = [
+            os.path.join(self.source.cfg.BACKUP_DIR, name)
+            for name in os.listdir(self.source.cfg.BACKUP_DIR)
+            if name.endswith("-manifest-failure.db")
+        ]
+        self.assertEqual(len(candidates), 1)
+        self.assertFalse(os.path.exists(candidates[0] + ".json"))
+        self.assertFalse(os.path.exists(candidates[0] + ".json.part"))
 
     def test_corrupted_backup_is_rejected_without_changing_destination(self):
         info = backup.create(self.source.cfg, "manual", self.source.conn)

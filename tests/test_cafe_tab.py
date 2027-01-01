@@ -183,6 +183,18 @@ class TestTabPanelAndApi(Base):
         c.post(f"/admin/tab/{aid}/collect", {"amount": "85000", "method": "pos"}, page="/admin/tab")
         self.assertEqual(tab.balance(self.e.conn, aid), 0)
 
+    def test_receivables_total_is_exact_even_when_the_debtor_list_is_limited(self):
+        for index, amount in enumerate((1000, 2000, 3000)):
+            account_id = self.aid if index == 0 else self.e.customer()
+            tab.create_charge(
+                self.e.conn, self.e.cfg, account_id=account_id, amount=amount,
+                description=f"debt {index}", staff=self.staff("cash")
+            )
+        rows, total_due = tab.receivables(self.e.conn, limit=1)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["due"], 3000)
+        self.assertEqual(total_due, 6000)
+
     def test_rbac(self):
         for u, can_tab in (("cash", True), ("mgr", True), ("own", True), ("sup", False)):
             self.assertEqual(self.login(u).get("/admin/tab").status_code == 200, can_tab, u)

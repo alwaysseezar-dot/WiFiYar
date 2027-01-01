@@ -218,8 +218,9 @@ def list_charges(conn, account_id, limit=50, branch_id=None):
     return conn.execute(sql, params).fetchall()
 
 def receivables(conn, limit=200, branch_id=None):
-    """Customers who owe, limited to one branch when one is selected."""
+    """Return a bounded debtor list and an exact all-debtor total from one aggregate query."""
     sql = (
+        "WITH per_account AS ("
         "SELECT a.id,a.name,a.phone,SUM(c.amount-c.paid_amount) due,MIN(c.created_at) oldest "
         "FROM charges c JOIN accounts a ON a.id=c.account_id WHERE c.status='open'"
     )
@@ -227,6 +228,14 @@ def receivables(conn, limit=200, branch_id=None):
     if branch_id is not None:
         sql += " AND c.branch_id=?"
         params.append(branch_id)
-    sql += " GROUP BY a.id HAVING due>0 ORDER BY due DESC LIMIT ?"
-    params.append(limit)
-    return conn.execute(sql, params).fetchall()
+    sql += (
+        " GROUP BY a.id HAVING SUM(c.amount-c.paid_amount)>0"
+        "), summary AS (SELECT COALESCE(SUM(due),0) total_due FROM per_account) "
+        "SELECT p.id,p.name,p.phone,p.due,p.oldest,summary.total_due "
+        "FROM summary LEFT JOIN per_account p ON 1=1 ORDER BY p.due DESC LIMIT ?"
+    )
+    params.append(max(1, int(limit)))
+    result = conn.execute(sql, params).fetchall()
+    total_due = result[0]["total_due"] if result else 0
+    rows = [row for row in result if row["id"] is not None]
+    return rows, total_due
