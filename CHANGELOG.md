@@ -6,7 +6,7 @@
 
 - Restrict automatic Android Alpha push and pull-request triggers to changes under `android/**`. Editing the workflow file or unrelated backend/docs files no longer starts Android lint, APK assembly or artifact upload; intentional manual dispatch remains available.
 - Record the PR #91 trigger mistake: workflow run [#53148312101](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53148312101) ran Android lint, assembled a debug APK and uploaded Actions artifact `18404364224` (2.55 MB). It was not an app-store release or deployment.
-- PR #92 is the corrective workflow/docs change; its earlier green run used the pre-PR-93 main revision and is not current merge evidence.
+- PR #92 exact-head run [#53179711685](https://github.com/alwaysseezar-dot/WiFiYar/actions/runs/53179711685) passed all four required checks against the post-PR-93 base. The changed-path selector chose 0 product tests; full-suite discovery, Chromium and the Android build workflow were skipped. PR #92 was squash-merged at `51ee6f480a6aa346b5998c19ace8b222825ddc0d`; the merged tree matched the tested candidate.
 
 ### Domain-owned test groups and focused CI selection — 2027-01-01
 
