@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Absolute bounded testing and owner-audit regression corrections — 2027-01-01
+
+- Enforce a hard ceiling of 100 individual test cases for every test execution. Add a shared exact-count preflight runner, cap the legacy per-file runner, remove full discovery from automatic/manual main workflows, route legacy Python workflows through the capped runner, and disable unbounded Android Gradle unit-test execution.
+- Correct the reservation RouterOS connection regression to expect the successful API-mode HTTP 200 page. Isolate phone-rate-limit fixture requests from the separate pending-request ceiling without changing either production anti-abuse limit.
+
+
 ### Owner audit security and integrity remediation — 2027-01-01
 
 - Harden the Telegram staff bot so password-change gates, mandatory-role TOTP and staff-enabled TOTP apply to private commands, buttons and group reservation approvals; TOTP sessions are short-lived and replay-protected.
