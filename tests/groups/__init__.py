@@ -17,10 +17,13 @@ GROUP_NAMES = (
     "payments",
     "cafe_operations",
     "public_api",
-    "website",
+    "site_browser",
+    "site_content",
     "routeros",
-    "data_integrity",
-    "runtime_operations",
+    "service_runtime",
+    "backup_configuration",
+    "deployment",
+    "cli",
     "tooling",
     "telegram",
     "legacy_cross_domain",
@@ -33,7 +36,7 @@ GROUP_MODULES = {
     for name in GROUP_NAMES
 }
 
-BROWSER_GROUPS = frozenset({"website"})
+BROWSER_GROUPS = frozenset({"site_browser"})
 
 def modules_for_group(name: str) -> tuple[str, ...]:
     """Return the concrete unittest modules owned by one named group."""
