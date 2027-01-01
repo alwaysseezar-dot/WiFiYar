@@ -127,6 +127,16 @@ class TestRegressions(Base):
         self.assertIn("توکن نامعتبر است.", h)
         self.assertNotIn("قبلاً استفاده شده", h)
 
+    def test_register_surfaces_unrelated_integrity_errors_loudly(self):
+        # only actual duplicates get the generic message; a different integrity failure
+        # (here: a bogus branch FK) must surface as itself, not masquerade as a duplicate
+        import sqlite3
+        with self.assertRaises(sqlite3.IntegrityError):
+            accounts.register_customer(
+                self.e.conn, self.e.cfg, "Ali", "09129990000", "Test2026ab-pass",
+                branch_id=999999, username="uniqueuser1",
+            )
+
     def test_registration_duplicates_share_one_generic_message(self):
         # regression: phone-taken and username-taken flashes were distinguishable oracles
         accounts.register_customer(

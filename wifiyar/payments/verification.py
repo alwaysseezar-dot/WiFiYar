@@ -31,6 +31,15 @@ def handle_callback(conn, cfg, gw, args):
         # failed only because we gave up waiting: the bank may still say "paid"
         if pay["last_error"] == EXPIRED_UNPAID:
             if not may_ask:
+                # DB-only reschedule even when throttled: the worker only re-asks EXPIRED
+                # needs_review rows that carry a next_check_at, so a throttled hit must not
+                # leave this payment unscheduled (a manager's re-check may have cleared it)
+                with tx(conn):
+                    conn.execute(
+                        "UPDATE payments SET next_check_at=?,updated_at=? WHERE id=? AND status='failed' "
+                        "AND last_error=? AND needs_review=1 AND next_check_at IS NULL",
+                        (_later(minutes=RECHECK_EVERY_MIN), util.iso(), pay["id"], EXPIRED_UNPAID)
+                    )
                 return "pending", order, False
             return _recheck_expired(conn, cfg, gw, pay)
         if (pay["last_error"] or "").startswith("manual:"):

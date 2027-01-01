@@ -8,7 +8,7 @@ Get-Content $EnvFile -Encoding UTF8 | ForEach-Object {
         $key = $line.Substring(0, $idx).Trim()
         # a trailing '  # comment' is not part of the value - except for secrets, where ' #'
         # can be part of the secret itself (kept in sync with SECRET_ENV_KEYS in wifiyar/config.py)
-        if ($key -in @('SECRET_KEY', 'MASTER_KEY', 'ZARINPAL_MERCHANT_ID', 'ALERT_TELEGRAM_TOKEN', 'TELEGRAM_TOKEN')) {
+        if ($key -in @('SECRET_KEY', 'MASTER_KEY')) {
             $value = $line.Substring($idx + 1).Trim()
         } else {
             $value = ($line.Substring($idx + 1) -replace '\s+#.*$', '').Trim()

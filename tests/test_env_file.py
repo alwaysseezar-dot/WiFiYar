@@ -62,6 +62,15 @@ class TestEnvFile(unittest.TestCase):
         self.assertEqual(Config(env={"SECRET_KEY": secret}).SECRET_KEY, secret)
         # ...while accidental OUTER whitespace is still trimmed, as before this change
         self.assertEqual(Config(env={"SECRET_KEY": "  " + secret + "  "}).SECRET_KEY, secret)
+    def test_fixed_format_identifiers_keep_comment_stripping(self):
+        # merchant ids / bot tokens have fixed charsets that can never contain ' #', so their
+        # lines keep the historic comment stripping (only free-form secrets are exempt)
+        c = Config(env={
+            "ZARINPAL_MERCHANT_ID": "12345678-1234-1234-1234-123456789012  # live",
+            "TELEGRAM_TOKEN": "123456:ABC-DEF  # the bot",
+        })
+        self.assertEqual(c.ZARINPAL_MERCHANT_ID, "12345678-1234-1234-1234-123456789012")
+        self.assertEqual(c.TELEGRAM_TOKEN, "123456:ABC-DEF")
     def test_a_master_key_with_lost_padding_is_accepted(self):
         # Fernet itself tolerates a key whose trailing '=' was lost in copy/paste; the boot
         # format check must not be stricter than the library it guards

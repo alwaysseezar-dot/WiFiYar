@@ -4,8 +4,9 @@ import threading, time, unittest
 from tests.test_food_orders import Base as FoodBase
 from tests.test_reservation_payment import Base as SiteBase
 from tests.test_wallet import Base as WalletBase
-from wifiyar import db, util
+from wifiyar import db, security, util
 from wifiyar.payments import service as pay
+from wifiyar.payments.common import EXPIRED_UNPAID
 from wifiyar.services import wallet
 
 def conn_for(e):
@@ -41,6 +42,28 @@ class TestStatusIsOnlyAHint(FoodBase):
         asked = self.e.gw.verify_calls - n0
         self.assertGreaterEqual(asked, 1)
         self.assertLessEqual(asked, 3, "browser-path asks per payment are bounded per minute")
+
+    def test_throttled_callback_still_reschedules_an_expired_review_payment(self):
+        # regression (deep review): the throttle returns 'pending' before _recheck_expired,
+        # whose DB-only branch reschedules needs_review expired payments whose next_check_at
+        # a manager cleared — the worker only re-asks DATED rows of that class, so a
+        # throttled hit must still write the schedule (without asking the gateway)
+        self.order()
+        a = self.e.gw.last_authority()
+        pid = self.e.conn.execute(
+            "SELECT id FROM payments WHERE authority=?", (a,)
+        ).fetchone()["id"]
+        self.e.conn.execute(
+            "UPDATE payments SET status='failed',last_error=?,needs_review=1,next_check_at=NULL WHERE id=?",
+            (EXPIRED_UNPAID, pid),
+        )
+        for _ in range(3):      # exhaust the per-payment callback budget
+            security.rate_limits(self.e.conn, ((f"cb:{pid}", 3, 60),))
+        n0 = self.e.gw.verify_calls
+        self.cust.get("/payment/callback/zarinpal", query_string={"Authority": a, "Status": "NOK"})
+        self.assertEqual(self.e.gw.verify_calls, n0, "throttled: no gateway ask")
+        nxt = self.e.conn.execute("SELECT next_check_at FROM payments WHERE id=?", (pid,)).fetchone()[0]
+        self.assertIsNotNone(nxt, "but the schedule the worker needs is still written")
 
     def test_duplicate_gateway_transaction_is_flagged_not_a_500(self):
         # regression: _finish_paid raises PaymentError on the ux_payments_txn UNIQUE conflict;

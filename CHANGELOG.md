@@ -13,7 +13,7 @@ All Low/Info severity; each fix lands with regression coverage and respects the 
 - **Enumeration oracles**: registration and token-entry code-state failures (taken/used/expired/revoked/suspended) show one generic message to unauthenticated callers; specifics remain in the audit log and for signed-in customers (the global "busy" throttle notice is unchanged).
 - **Audit log privacy**: phone-like keys are redacted from audit details, and customer actors are recorded with an HMAC reference instead of the raw phone number.
 - **Ledger reports**: branch-scoped journal/trial-balance now include shared (NULL-branch) entries as documented.
-- **Secret config**: values of secret settings are no longer comment-stripped (a ` #` inside a secret is part of it; `Load-Env.ps1` mirrors this), and `MASTER_KEY` is format-validated at boot so a malformed key fails fast.
+- **Secret config**: `SECRET_KEY`/`MASTER_KEY` values are no longer comment-stripped (a ` #` inside such a secret is part of it; `Load-Env.ps1` mirrors this), and `MASTER_KEY` is format-validated at boot so a malformed key fails fast.
 - **Writers stalled by scrypt**: password hashing moved out of the write transaction in register/reset/change paths.
 - **Telegram sales**: the poll offset persists per update, and a sale's one-time token codes are stashed encrypted before sending so a crash mid-send replays them instead of losing them.
 - **Expired tokens**: the expiry flip commits in its own transaction instead of being rolled back by the error that reports it.

@@ -1,13 +1,13 @@
 """Configuration. Every secret comes from the environment (or a file referenced by it), never from the frontend."""
 import base64, hashlib, logging, os, re, secrets, time
 
-# Keys whose values are secrets: a ' #' inside one is part of the secret, never the start of a
-# trailing comment, so g() must not strip it. (A Fernet MASTER_KEY with a pasted comment now fails
-# the format check at boot instead of being silently mutilated; the example env file and the
-# installer both write secret lines without trailing comments.)
-SECRET_ENV_KEYS = frozenset({
-    "SECRET_KEY", "MASTER_KEY", "ZARINPAL_MERCHANT_ID", "ALERT_TELEGRAM_TOKEN", "TELEGRAM_TOKEN",
-})
+# Keys whose values are free-form secrets: a ' #' inside one is part of the secret, never the
+# start of a trailing comment, so g() must not strip it. (A Fernet MASTER_KEY with a pasted
+# comment now fails the format check at boot instead of being silently mutilated; the example
+# env file and the installer both write secret lines without trailing comments. Fixed-format
+# identifiers like ZARINPAL_MERCHANT_ID / telegram tokens cannot contain ' #' and keep the
+# usual comment stripping, so commented lines keep working for them.)
+SECRET_ENV_KEYS = frozenset({"SECRET_KEY", "MASTER_KEY"})
 
 def _b(v, default=False):
     """Read a boolean setting (1, true, yes or on in any case); `default` when it is unset."""

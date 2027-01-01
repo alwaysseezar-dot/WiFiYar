@@ -209,9 +209,12 @@ def totp_disable(conn, cfg, staff_id, password, code):
         audit.log(conn, "staff.totp_secret_unavailable", "staff", staff_id, {})
         raise AccountError("رمز یا کد نادرست است.")
     step = security.totp_verify(secret, code, row["totp_last_step"])
-    if step is None or not _claim_totp_step(conn, staff_id, step):
+    if step is None:
         raise AccountError("رمز یا کد نادرست است.")
     with tx(conn):
+        # claim inside the same transaction: a failed disable must not consume the step
+        if not _claim_totp_step(conn, staff_id, step):
+            raise AccountError("رمز یا کد نادرست است.")
         conn.execute(
             "UPDATE staff SET totp_enabled=0,totp_secret=NULL,totp_last_step=0 WHERE id=?", (staff_id,)
         )
@@ -314,7 +317,7 @@ def register_customer(conn, cfg, name, phone, password, branch_id=None, username
             raise AccountError("این شماره تلفن یا نام کاربری قبلاً ثبت شده است.")
         if phone and find_by_phone(conn, phone):
             raise AccountError("این شماره تلفن یا نام کاربری قبلاً ثبت شده است.")
-        raise AccountError("این شماره تلفن یا نام کاربری قبلاً ثبت شده است.")
+        raise          # neither duplicate explains it: surface the real integrity error loudly
 
 
 def create_walkin(conn, name, phone, branch_id=None):
