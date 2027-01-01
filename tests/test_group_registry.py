@@ -82,6 +82,7 @@ class TestGroupRegistry(unittest.TestCase):
             "wifiyar/telegram.py",
             "wifiyar/backup.py",
             "site/pi-cafe-reservation/index.html",
+            "tools/benchmark_portal.py",
         )
         loader = unittest.defaultTestLoader
         for path in changed_paths:
