@@ -76,6 +76,7 @@ NETWORK_TESTS = (
 )
 INFRA_TESTS = (
     "tests.test_backup_restore",
+    "tests.test_token_brake_health",
     "tests.test_db_connection",
     "tests.test_web_supervisor",
     "tests.test_watchdog",
@@ -116,6 +117,10 @@ DEPLOY_TESTS = (
 )
 SERVICE_TESTS = {
     "accounts": AUTH_TESTS,
+    "orders": ("tests.test_refunds",),
+    "plans": ("tests.test_pricing_rules",),
+    "tab": ("tests.test_cafe_tab",),
+    "ledger": ("tests.test_refunds", "tests.test_cafe_tab"),
     "reservations": (
         "tests.test_reservations",
         "tests.test_reservation_internet",
@@ -268,6 +273,12 @@ def select_tests(
             candidates.update(_same_name_test(path, available))
             if path.startswith("wifiyar/web/templates/"):
                 candidates.update(TEMPLATE_TESTS)
+            if path == "wifiyar/web/api_customers.py":
+                candidates.update(("tests.test_cafe_tab", "tests.test_customer_username_auth"))
+            elif path == "wifiyar/web/api_catalog.py":
+                candidates.add("tests.test_pricing_rules")
+            elif path == "wifiyar/web/api_commerce.py":
+                candidates.update(("tests.test_refunds", "tests.test_cafe_tab"))
             if path in {
                 "wifiyar/web/portal.py",
                 "wifiyar/web/api_reservations.py",
