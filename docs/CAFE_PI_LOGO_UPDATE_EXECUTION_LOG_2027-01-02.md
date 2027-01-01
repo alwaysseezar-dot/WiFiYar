@@ -6,8 +6,8 @@ Install the logo artwork supplied by the owner in the current conversation. The 
 
 ## Prepared assets
 
-- Full wordmark: WebP, 720×777 pixels, SHA-256 `16e9e9548ba8956b625e789d4a5aef7987399b117c8288a0652f456f2adb9919`.
-- Compact emblem: WebP, 512×512 pixels, SHA-256 `3dd5001029ba747f53e3d7fbce98a3488772e7923e02fb71070c2f88226c96f9`.
+- Full wordmark: WebP, 320×345 pixels (6,620 bytes), SHA-256 `33473088aad59f6c53094155bccd86d136830e188cd77bd7fbb4703861b1800a`.
+- Compact emblem: WebP, 192×192 pixels (3,576 bytes), SHA-256 `9a3343c22f7b087a7ef17c1d262867e9ed5a55c7cdc1bc864d03a0885ea6ff21`.
 
 The compact mark is cropped from the supplied artwork's upper emblem. The full artwork is otherwise kept intact.
 

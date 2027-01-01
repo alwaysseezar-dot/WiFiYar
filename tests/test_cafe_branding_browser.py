@@ -108,17 +108,27 @@ class TestCafeBrandingInBrowser(unittest.TestCase):
             wait_until="domcontentloaded",
         )
         self.assertEqual(response.status, 200)
-        page.wait_for_function(
-            """() => {
-                const full = document.querySelector('.hero-photo img');
-                const mark = document.querySelector('header.top .brand img.mark');
-                return full && full.complete && full.naturalWidth === 720 &&
-                    mark && mark.complete && mark.naturalWidth === 512;
+        hero = page.locator(".hero-photo")
+        hero.wait_for(state="visible")
+        background = hero.evaluate(
+            "el => getComputedStyle(el).backgroundImage"
+        )
+        self.assertIn("img/logo.webp", background)
+        dimensions = page.evaluate(
+            """async () => {
+                const image = new Image();
+                image.src = new URL("img/logo.webp", location.href).href;
+                await image.decode();
+                return [image.naturalWidth, image.naturalHeight];
             }"""
         )
-        full = page.locator(".hero-photo img")
-        self.assertTrue(full.get_attribute("src").endswith("img/logo.webp"))
+        self.assertEqual(dimensions, [320, 345])
         mark = page.locator("header.top .brand img.mark")
+        mark.wait_for(state="visible")
+        mark_dimensions = mark.evaluate(
+            "img => [img.complete, img.naturalWidth, img.naturalHeight]"
+        )
+        self.assertEqual(mark_dimensions, [True, 192, 192])
         self.assertTrue(mark.get_attribute("src").endswith("img/mark.webp"))
         icon_href = page.locator('link[rel="icon"]').get_attribute("href")
         self.assertEqual(icon_href, "img/mark.webp")
@@ -135,20 +145,20 @@ class TestCafeBrandingInBrowser(unittest.TestCase):
                 f"http://127.0.0.1:{self.static_port}/{page_name}"
             )
             self.assertEqual(response.status, 200)
-            page.wait_for_function(
-                """() => {
-                    const mark = document.querySelector('header.top .brand img.mark');
-                    return mark && mark.complete && mark.naturalWidth === 512;
-                }"""
+            mark = page.locator("header.top .brand img.mark")
+            mark.wait_for(state="visible")
+            self.assertEqual(
+                mark.evaluate("img => img.naturalWidth"),
+                192,
             )
 
         page.goto(f"http://127.0.0.1:{self.static_port}/index.html")
         page.set_viewport_size({"width": 360, "height": 800})
-        page.wait_for_function(
-            """() => {
-                const mark = document.querySelector('header.top .brand img.mark');
-                return mark && mark.complete && mark.naturalWidth === 512;
-            }"""
+        mark = page.locator("header.top .brand img.mark")
+        mark.wait_for(state="visible")
+        self.assertEqual(
+            mark.evaluate("img => img.naturalWidth"),
+            192,
         )
         _capture(page, "cafe-pi-brand-public-mobile-360.png")
         self.assertEqual(failed_brand_requests, [])
@@ -171,13 +181,12 @@ class TestCafeBrandingInBrowser(unittest.TestCase):
         self.assertEqual(response.status, 200)
         csp = response.headers.get("content-security-policy", "")
         self.assertIn("img-src 'self' data:", csp)
-        page.wait_for_function(
-            """() => {
-                const image = document.querySelector('header.wrap .brand img');
-                return image && image.complete && image.naturalWidth === 720;
-            }"""
-        )
         logo = page.locator("header.wrap .brand img")
+        logo.wait_for(state="visible")
+        logo_dimensions = logo.evaluate(
+            "img => [img.complete, img.naturalWidth, img.naturalHeight]"
+        )
+        self.assertEqual(logo_dimensions, [True, 320, 345])
         self.assertTrue(logo.get_attribute("src").endswith("/static/logo.webp"))
         icon_href = page.locator('link[rel="icon"]').get_attribute("href")
         self.assertEqual(icon_href, "/static/mark.webp")
@@ -187,13 +196,12 @@ class TestCafeBrandingInBrowser(unittest.TestCase):
             f"http://127.0.0.1:{self.portal_port}/order"
         )
         self.assertEqual(response.status, 200)
-        page.wait_for_function(
-            """() => {
-                const image = document.querySelector('.cafe-order-brand img');
-                return image && image.complete && image.naturalWidth === 512;
-            }"""
-        )
         mark = page.locator(".cafe-order-brand img")
+        mark.wait_for(state="visible")
+        mark_dimensions = mark.evaluate(
+            "img => [img.complete, img.naturalWidth, img.naturalHeight]"
+        )
+        self.assertEqual(mark_dimensions, [True, 192, 192])
         self.assertTrue(mark.get_attribute("src").endswith("/static/mark.webp"))
         _capture(page, "cafe-pi-brand-order-desktop-1440.png")
         self.assertEqual(failed_brand_requests, [])

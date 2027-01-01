@@ -6,7 +6,7 @@
 
 - Replaced the public booking site's full logo and compact mark with the owner's supplied black-and-gold artwork.
 - Copied the same logo pair into customer-portal static assets; same-origin paths and portal image CSP stay unchanged.
-- Added two focused Chromium cases for the public site, portal and menu-order brand.
+- Added two focused Chromium cases for the public site, portal and menu-order brand. The 320×345 full logo and 192×192 emblem are locally served WebP assets.
 - Validation is pending on the exact candidate head. No merge, VPS operation or deployment is included.
 
 ### Fast PR finalization and merge discipline — 2027-01-01

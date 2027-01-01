@@ -1,8 +1,8 @@
 ## Cafe Pi supplied logo refresh — 2027-01-02
 
 - Replaced four active public/customer-portal logo assets with the supplied artwork: a full wordmark and compact emblem, served locally by each origin.
-- Full wordmark: 720×777, SHA-256 `16e9e9548ba8956b625e789d4a5aef7987399b117c8288a0652f456f2adb9919`.
-- Compact emblem: 512×512, SHA-256 `3dd5001029ba747f53e3d7fbce98a3488772e7923e02fb71070c2f88226c96f9`.
+- Full wordmark: 320×345 WebP (6,620 bytes), SHA-256 `33473088aad59f6c53094155bccd86d136830e188cd77bd7fbb4703861b1800a`.
+- Compact emblem: 192×192 WebP (3,576 bytes), SHA-256 `9a3343c22f7b087a7ef17c1d262867e9ed5a55c7cdc1bc864d03a0885ea6ff21`.
 - Added a two-case Chromium group and exact four-path CI mapping. Bounded preflight must confirm no more than 100 cases.
 - Validation pending. No production, VPS, local-preview, database, API, CSP, router, payment or deployment behavior changed.
 
