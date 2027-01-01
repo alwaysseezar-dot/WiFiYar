@@ -12,14 +12,15 @@ import sys
 from pathlib import Path, PurePosixPath
 from typing import Iterable
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
 from tests.groups import (
     BROWSER_GROUPS,
     GROUP_MODULES,
     MODULE_TO_GROUP,
     modules_for_group,
 )
-
-ROOT = Path(__file__).resolve().parents[1]
 
 def _group(name: str) -> str:
     return GROUP_MODULES[name]
